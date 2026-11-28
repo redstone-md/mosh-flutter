@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/settings/voice_settings_section.dart';
 import 'package:mosh/src/features/settings/audio_device_picker.dart';
 import 'package:mosh/src/state/audio_device_picks_provider.dart';
+import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
 import 'package:mosh/src/state/native_call_owner_provider.dart';
 import 'package:record/record.dart' show InputDevice;
 
@@ -66,6 +67,30 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
   }
+
+  testWidgets('a speaker picked during a call switches the call to it',
+      (tester) async {
+    final bridge = ScriptableBridge();
+    final owner = NativeCallOwner(bridge, () async => true);
+    addTearDown(owner.dispose);
+    await tester.runAsync(() => owner.bind('sess-1', 'call'));
+    await pumpScreen(tester, const Scaffold(body: VoiceSettingsSection()),
+        overrides: [
+          ...settingsAudioOverrides(),
+          ...settingsCameraOverrides(),
+          nativeCallOwnerProvider.overrideWithValue(owner),
+          bridgeFacadeProvider.overrideWithValue(bridge),
+        ]);
+    await tester.tap(_pickers.last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Desk speakers').last);
+    await tester.pumpAndSettle();
+    // The call's session was started outside the test's clock.
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump();
+    expect(bridge.callsTo(BridgeMethod.nativeCallChoices).last.args['output'],
+        'speaker');
+  });
 
   testWidgets('leaving Sound stops the speaker test immediately',
       (tester) async {

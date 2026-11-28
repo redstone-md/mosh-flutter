@@ -102,7 +102,8 @@ impl Hub {
     /// Hands the choices to the owner and returns once it holds the call
     /// state, without waiting for the owner's next step. The snapshot shows
     /// the request at once and the outcome, such as a refused microphone,
-    /// after that step.
+    /// after that step. A new device pick is matched against the engine's
+    /// inventory first ([`devices::requested_pick`]).
     pub fn choices(
         &self,
         session: &str,
@@ -110,20 +111,21 @@ impl Hub {
         mut choices: Choices,
         camera_selection: bool,
     ) -> Result<(), String> {
-        choices.input = choices
-            .input
-            .as_deref()
-            .map(devices::canonical)
-            .map(str::to_owned);
-        choices.output = choices
-            .output
-            .as_deref()
-            .map(devices::canonical)
-            .map(str::to_owned);
         let mut state = self
             .state
             .lock()
             .map_err(|_| "native call state poisoned")?;
+        let (inputs, outputs) = (&state.snapshot.inputs, &state.snapshot.outputs);
+        let (input, output) = (&state.choices.input, &state.choices.output);
+        let listed = !inputs.is_empty() || !outputs.is_empty();
+        choices.input =
+            devices::requested_pick(choices.input.as_deref(), input.as_deref(), inputs, listed);
+        choices.output = devices::requested_pick(
+            choices.output.as_deref(),
+            output.as_deref(),
+            outputs,
+            listed,
+        );
         if !state.prepared
             || !state
                 .context

@@ -18,6 +18,27 @@ pub(super) fn canonical(stored: &str) -> &str {
         .unwrap_or(stored)
 }
 
+/// The pick the owner is to run for what the app `asked`. The pick the call
+/// already has stays as it is, lost or not: every control sends it again,
+/// and a microphone that disappeared must not come back as another device.
+/// A new pick the engine does not list means its default, as when the call
+/// began: settings may name a device under an id this engine does not use.
+/// Until the engine has listed its devices (`listed`) a pick only loses its
+/// host prefix, and the owner matches it once it connects.
+pub(super) fn requested_pick(
+    asked: Option<&str>,
+    current: Option<&str>,
+    devices: &[Device],
+    listed: bool,
+) -> Option<String> {
+    let native = asked.map(canonical);
+    if listed && asked != current && native != current {
+        initial_pick(asked, devices)
+    } else {
+        native.map(str::to_owned)
+    }
+}
+
 /// The audio devices the engine last selected, both usable. Selecting
 /// restarts the recording and playout devices, so only a new pick selects;
 /// the microphone and camera switches leave the devices running.

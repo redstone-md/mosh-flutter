@@ -45,6 +45,66 @@ fn ending_a_call_before_its_preparation_is_applied_rejects_it() {
     );
 }
 
+/// A pick saved in settings may name a device under an id this engine does
+/// not use. It must not count as a lost microphone.
+#[test]
+fn a_pick_the_engine_does_not_list_means_its_default() {
+    let mut state = State {
+        context: Some(pending("call")),
+        prepared: true,
+        ..Default::default()
+    };
+    let listed = |id: &str| types::Device {
+        id: id.into(),
+        name: id.into(),
+        stable: true,
+    };
+    state.snapshot.inputs = vec![listed("mic")];
+    state.snapshot.outputs = vec![listed("speaker")];
+    let hub = Hub {
+        state: Arc::new(Mutex::new(state)),
+    };
+    let choices = Choices {
+        microphone: true,
+        input: Some("an id only the recorder knows".into()),
+        output: Some("wasapi:speaker".into()),
+        ..Default::default()
+    };
+    hub.choices("dm", "call", choices, false).unwrap();
+    let snapshot = hub.snapshot("dm", "call").unwrap();
+    assert_eq!(snapshot.input, None);
+    assert_eq!(snapshot.output.as_deref(), Some("speaker"));
+    assert!(snapshot.microphone_requested);
+}
+
+/// Unmuting sends the call's pick again. A microphone that disappeared stays
+/// the pick, so the owner keeps it off instead of opening another device.
+#[test]
+fn the_pick_a_call_has_is_kept_when_the_engine_lost_it() {
+    let mut state = State {
+        context: Some(pending("call")),
+        prepared: true,
+        ..Default::default()
+    };
+    state.choices.input = Some("unplugged".into());
+    state.snapshot.outputs = vec![types::Device {
+        id: "speaker".into(),
+        name: "speaker".into(),
+        stable: true,
+    }];
+    let hub = Hub {
+        state: Arc::new(Mutex::new(state)),
+    };
+    let unmute = Choices {
+        microphone: true,
+        input: Some("unplugged".into()),
+        ..Default::default()
+    };
+    hub.choices("dm", "call", unmute, false).unwrap();
+    let snapshot = hub.snapshot("dm", "call").unwrap();
+    assert_eq!(snapshot.input.as_deref(), Some("unplugged"));
+}
+
 #[test]
 fn choices_show_in_the_snapshot_without_waiting_for_the_owner() {
     let mut state = State {
