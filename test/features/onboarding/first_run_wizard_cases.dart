@@ -74,7 +74,7 @@ void main() {
     await tester.tap(find.byIcon(MoshIcons.forward));
     await tester.pumpAndSettle();
     expect(harness.link.imported, ['mosh://device-link/example']);
-    expect(find.text('ABCDEF123456'), findsOneWidget);
+    expect(find.text('ABCD EF12 3456'), findsOneWidget);
     await tapSetup(tester, 'Cancel linking and continue independently');
     expect(harness.link.cancellations, 1);
     expect(harness.store.profile!.step, SetupStep.network);
@@ -107,7 +107,7 @@ void main() {
     await tester.pumpAndSettle();
     harness.link.actionError = StateError('cancel');
     await tapSetup(tester, 'Cancel link');
-    expect(find.text('ABCDEF123456'), findsOneWidget);
+    expect(find.text('ABCD EF12 3456'), findsOneWidget);
     harness.link.actionError = null;
     await tapSetup(tester, 'Cancel link');
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
@@ -119,7 +119,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(harness.link.imported,
         ['mosh://device-link/first', 'mosh://device-link/second']);
-    expect(find.text('ABCDEF123456'), findsOneWidget);
+    expect(find.text('ABCD EF12 3456'), findsOneWidget);
   });
 
   testWidgets('committed delivery disables cancellation and continuing',
@@ -179,7 +179,7 @@ void main() {
     harness.link.actionError = StateError('cancel');
     await tapSetup(tester, 'Cancel linking and continue independently');
     expect(harness.store.profile!.step, SetupStep.device);
-    expect(find.text('ABCDEF123456'), findsOneWidget);
+    expect(find.text('ABCD EF12 3456'), findsOneWidget);
     expect(find.textContaining('Could not finish the device step'),
         findsOneWidget);
     harness.link.actionError = null;

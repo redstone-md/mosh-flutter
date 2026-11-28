@@ -107,7 +107,7 @@ void main() {
           onImage: () => image = true,
           onScan: () => camera = true,
         ));
-    await tester.tap(find.text('Scan QR with camera'));
+    await tester.tap(find.text('Scan with camera'));
     await tester.tap(find.text('Choose QR image'));
     expect(camera, isTrue);
     expect(image, isTrue);
@@ -124,7 +124,7 @@ void main() {
           onSubmit: (_) {},
           onImage: () {},
         ));
-    expect(find.text('Scan QR with camera'), findsNothing);
+    expect(find.text('Scan with camera'), findsNothing);
     expect(tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
         isNull);
     expect(
@@ -144,7 +144,9 @@ void main() {
           onApprove: (code) => approved = code,
           onCancel: () => cancelled = true,
         ));
-    await tester.enterText(find.byType(TextField), '1234ABCD5678');
+    // The new device shows its code in groups of four; typed or pasted that
+    // way, it is approved as the code itself.
+    await tester.enterText(find.byType(TextField), '1234 ABCD 5678');
     await tester.tap(find.text('Approve device'));
     expect(approved, '1234ABCD5678');
     await tester.tap(find.text('Cancel link'));
@@ -227,7 +229,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('This device'), findsOneWidget);
         expect(
-            find.text('1234ABCD5678'),
+            find.text('1234 ABCD 5678'),
             phase == DeviceLinkPhase.awaitingConfirmation
                 ? findsOneWidget
                 : findsNothing);

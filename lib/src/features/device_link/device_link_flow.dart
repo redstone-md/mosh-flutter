@@ -4,8 +4,8 @@ import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/shared/toasts/toaster.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
-import 'package:mosh/src/app/mosh_theme.dart';
 import 'package:mosh/src/features/settings/settings_card.dart';
+import 'package:mosh/src/features/shared/code_plate.dart';
 import 'package:mosh/src/rust/device_link/types.dart';
 
 import 'device_link_approval_form.dart';
@@ -66,51 +66,38 @@ class DeviceLinkFlow extends StatelessWidget {
 
   List<Widget> _content(BuildContext context, AppLocalizations l) => [
         if (importForm != null) importForm!,
-        if (snapshot.qrUri != null) ...[
-          DeviceLinkQr(uri: snapshot.qrUri!, label: l.deviceLinkQrLabel),
-          const SizedBox(height: 12),
-          TextButton.icon(
-            onPressed: () async {
-              final toaster = context.toaster;
-              await Clipboard.setData(ClipboardData(text: snapshot.qrUri!));
-              toaster.show(l.messageCopied, kind: ToastKind.success);
-            },
-            icon: const Icon(MoshIcons.copy),
-            label: Text(l.deviceLinkCopy),
-          ),
-          Text(l.deviceLinkExpires,
-              style: Theme.of(context).textTheme.bodySmall),
-        ],
+        if (snapshot.qrUri case final uri?) ..._qr(context, l, uri),
         if (snapshot.pendingDevice != null) ...[
           Text(snapshot.pendingDevice!.name,
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
+              style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: MoshSpace.s4),
         ],
+        // The approval form takes the code with or without the groups' spaces.
         if (snapshot.confirmationCode case final code?)
-          // A plate set into the card to hold the code apart.
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: MoshSpace.s4),
-            decoration: BoxDecoration(
-              color: MoshColors.of(context).surfaceContainer,
-              borderRadius:
-                  const BorderRadius.all(Radius.circular(MoshRadius.small)),
-            ),
-            child: Column(children: [
-              Text(l.deviceLinkConfirmationCode,
-                  style: Theme.of(context).textTheme.labelMedium),
-              const SizedBox(height: MoshSpace.s1),
-              SelectableText(code,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context)
-                      .textTheme
-                      .displaySmall!
-                      .copyWith(fontFeatures: kLiveNumberFontFeatures)),
-            ]),
-          ),
+          CodePlate(label: l.deviceLinkConfirmationCode, code: groupCode(code)),
         if (snapshot.phase == DeviceLinkPhase.awaitingApproval)
           DeviceLinkApprovalForm(busy: busy, onApprove: onApprove),
         if (snapshot.phase == DeviceLinkPhase.connecting ||
             snapshot.phase == DeviceLinkPhase.delivering)
           const LinearProgressIndicator(),
+      ];
+
+  /// The QR with the way to copy its link under it, and how long it lasts.
+  List<Widget> _qr(BuildContext context, AppLocalizations l, String uri) => [
+        DeviceLinkQr(uri: uri, label: l.deviceLinkQrLabel),
+        const SizedBox(height: MoshSpace.s2),
+        Center(
+          child: TextButton.icon(
+            onPressed: () async {
+              final toaster = context.toaster;
+              await Clipboard.setData(ClipboardData(text: uri));
+              toaster.show(l.messageCopied, kind: ToastKind.success);
+            },
+            icon: const Icon(MoshIcons.copy),
+            label: Text(l.deviceLinkCopy),
+          ),
+        ),
+        const SizedBox(height: MoshSpace.s4),
+        Text(l.deviceLinkExpires, style: Theme.of(context).textTheme.bodySmall),
       ];
 }

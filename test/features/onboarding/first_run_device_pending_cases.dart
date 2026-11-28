@@ -34,7 +34,7 @@ void main() {
 
     harness.link.release(DeviceLinkMethod.joinLink);
     await tester.pumpAndSettle();
-    expect(find.text('ABCDEF123456'), findsOneWidget);
+    expect(find.text('ABCD EF12 3456'), findsOneWidget);
     expect(harness.store.profile!.step, SetupStep.device);
   });
 
