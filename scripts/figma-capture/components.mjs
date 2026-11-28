@@ -37,7 +37,7 @@ export const COMPONENTS = [
   component('rows', 'Attachment card', ['FileCard', 'MiddleCutText', 'attachment_card._MediaCard', 'ConversationSharedFile']),
   component('rows', 'Voice message', ['VoiceMessageCard', 'VoiceWaveform', 'VoiceCardTimeLabel']),
   component('rows', 'Composer', ['ConversationComposer', 'ComposerSendButton', 'AttachmentPicker', 'VoiceComposer', 'voice_composer._RecordedTake', 'VoiceRecordingDot', 'TypingHint']),
-  component('rows', 'Search bar', ['ConversationSearchBox', 'ConversationFilterToggle', 'MobileConversationSearch', 'MobileConversationFilterNotice']),
+  component('rows', 'Search bar', ['ConversationSearchBox', 'MobileConversationSearch', 'MobileConversationFilterNotice']),
   component('rows', 'Selection bar', ['MessageSelectionBar', 'MessageSelectionActions', 'MessageSelectionComposer', 'Checkbox']),
 
   component('surfaces', 'Window title bar', ['MoshTitleBar', 'mosh_title_bar._ChatListToggle', 'desktop_caption_buttons._CaptionButton']),

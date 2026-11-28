@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
-import 'package:mosh/src/app/mosh_icons.dart';
-import 'package:mosh/src/app/mosh_segmented.dart';
 
-import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/conversation/conversation_helpers.dart'
     show feedPadding;
 import 'package:mosh/src/features/shared/search_field.dart';
@@ -77,33 +74,5 @@ class _ConversationSearchBoxState extends State<ConversationSearchBox> {
         focusNode: widget.focusNode,
         autofocus: widget.autofocus,
         clearable: widget.clearable,
-      );
-}
-
-/// The All / Files choice of a conversation's search: the Segmented control
-/// with the attachments segment marked by its glyph.
-class ConversationFilterToggle extends StatelessWidget {
-  const ConversationFilterToggle({
-    super.key,
-    required this.attachmentsActive,
-    required this.onAll,
-    required this.onAttachments,
-    required this.l,
-  });
-
-  final bool attachmentsActive;
-  final VoidCallback onAll;
-  final VoidCallback onAttachments;
-  final AppLocalizations l;
-
-  @override
-  Widget build(BuildContext context) => MoshSegmented<bool>(
-        semanticLabel: l.chatFilterAttachments,
-        segments: [
-          MoshSegment(false, l.chatFilterAll),
-          MoshSegment(true, l.chatFilterAttachments, icon: MoshIcons.attach),
-        ],
-        selected: attachmentsActive,
-        onChanged: (attachments) => attachments ? onAttachments() : onAll(),
       );
 }

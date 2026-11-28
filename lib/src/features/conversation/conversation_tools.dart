@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
+import 'package:mosh/src/app/mosh_icons.dart';
+import 'package:mosh/src/app/mosh_segmented.dart';
 import 'package:mosh/src/features/conversation/conversation_search_box.dart';
 import 'package:mosh/src/features/conversation/conversation_snapshot.dart';
 
@@ -86,11 +88,16 @@ class ConversationTools extends StatelessWidget {
                   : l.chatSearchPlaceholder,
             ),
           ),
-          ConversationFilterToggle(
-            attachmentsActive: files,
-            onAll: () => onFilter(ConversationFilter.all),
-            onAttachments: () => onFilter(ConversationFilter.attachments),
-            l: l,
+          MoshSegmented<ConversationFilter>(
+            semanticLabel: l.chatFilterAttachments,
+            segments: [
+              MoshSegment(ConversationFilter.all, l.chatFilterAll),
+              MoshSegment(
+                  ConversationFilter.attachments, l.chatFilterAttachments,
+                  icon: MoshIcons.attach),
+            ],
+            selected: filter,
+            onChanged: onFilter,
           ),
         ],
       ),
