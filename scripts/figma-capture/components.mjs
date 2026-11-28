@@ -72,7 +72,7 @@ export const SCREEN_PARTS = [
   'ConversationScreen', 'ConversationScreenBody', 'chat_drop_zone._DropOverlay',
   'SettingsScreen', 'SettingsContent', 'ProfileSettingsSection', 'DevicesSettingsSection', 'VoiceSettingsSection', 'DisplayNameForm',
   'BindInterfaceControls', 'DeviceLinkImportForm', 'DeviceLinkQr', 'DeviceLinkApprovalForm', 'DeviceQrScanner',
-  'PlusMainnetSettings', 'PlusCurrencyCheckout', 'PlusPaymentDetails', 'PlusPaymentAddresses', 'PlusNewPayment', 'PlusPendingPayment',
+  'PlusMainnetSettings', 'PlusCurrencyCheckout', 'PlusPaymentAddresses', 'PlusNewPayment', 'PlusPendingPayment',
   'PlusScan', 'plus_checkout._PaymentActions', 'plus_checkout._PilotTerms', 'PlusRecoveryPanel', 'PlusMembershipStatus',
   'FirstRunGate', 'FirstRunWizard', 'FirstRunDeviceStep', 'FirstRunNetworkForm', 'FirstRunNetworkStep',
   'StartMenu', 'OnboardJoinStep', 'JoinPreview', 'ChatCreateStep', 'GroupCreateStep', 'ChannelJoinStep', 'channel_join_step._Examples', 'InviteResult',
