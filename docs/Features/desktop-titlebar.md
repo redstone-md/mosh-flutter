@@ -19,6 +19,9 @@ colour under the pointer and a maximized window offers Restore. Caption and
 diagnostic controls have localized tooltips, accessible names and keyboard
 actions.
 
+The media viewer opens under the bar, so the window can still be moved,
+minimized and closed while a file is open. A dialog's scrim covers the bar.
+
 ## Native behavior
 
 - Windows keeps its resize frame and Alt+Space menu. Right-clicking blank

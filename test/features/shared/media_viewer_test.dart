@@ -6,9 +6,9 @@
 // close the viewer, the stage tap does NOT close, and the Semantics label ==
 // file_name.
 //
-// The viewer is pumped via `showDialog` (the same path the real
-// [showMediaViewer] helper uses) so it renders as a true fullscreen route
-// -- mirroring the ConfirmDialog test harness. The image test installs a
+// The viewer is pumped via `showDialog`, a dialog route like the one the
+// real [showMediaViewer] helper pushes, so it renders as a true fullscreen
+// route -- mirroring the ConfirmDialog test harness. The image test installs a
 // global `HttpOverrides` whose client throws on connect, so a file:// image
 // that wrongly went to the network shows the broken-image fallback.
 import 'dart:async';

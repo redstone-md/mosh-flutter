@@ -2,7 +2,7 @@
 // the window buttons and the room the window is dragged by.
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/sessions/sessions_screen.dart';
 import 'package:mosh/src/features/shared/media_viewer.dart';
@@ -48,7 +48,7 @@ void main() {
     expect(viewer.top, tester.getRect(bar).bottom);
     expect(viewer.bottom, 800);
 
-    await tester.tap(find.byTooltip('Close viewer'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(MediaViewer), findsNothing);
   });

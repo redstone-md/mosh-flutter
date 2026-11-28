@@ -31,8 +31,8 @@ import 'package:mosh/src/rust/conversation/attachments.dart';
 part 'media_viewer_controls.dart';
 part 'media_viewer_stages.dart';
 
-/// The Media viewer card: the whole window on the lowest tone, so nothing
-/// competes with the picture. The file's name and who sent it sit in a bar
+/// The Media viewer card: the whole window under its title bar, on the
+/// lowest tone, so nothing competes with the picture. The file's name and who sent it sit in a bar
 /// at the top with the two things to do: save it and close. A sound gets a
 /// player; what Mosh cannot show says so and offers to save the file.
 ///
@@ -318,12 +318,7 @@ Future<void> showMediaViewer({
     saving = false;
   }
 
-  // The router's navigator: the desktop window frame keeps its title bar,
-  // with the window buttons, on a navigator above it. Outside a router the
-  // viewer takes the root one.
-  final navigator =
-      GoRouter.maybeOf(context)?.routerDelegate.navigatorKey.currentState ??
-          Navigator.of(context, rootNavigator: true);
+  final navigator = _viewerNavigator(context);
   return navigator.push(DialogRoute<void>(
     context: context,
     themes: InheritedTheme.capture(from: context, to: navigator.context),
@@ -339,3 +334,10 @@ Future<void> showMediaViewer({
     ),
   ));
 }
+
+/// The router's navigator: the desktop window frame keeps its title bar,
+/// with the window buttons, on a navigator above it. Outside a router the
+/// viewer takes the root one.
+NavigatorState _viewerNavigator(BuildContext context) =>
+    GoRouter.maybeOf(context)?.routerDelegate.navigatorKey.currentState ??
+    Navigator.of(context, rootNavigator: true);
