@@ -43,40 +43,30 @@ void main() {
   final en = lookupAppLocalizations(const Locale('en'));
   final ru = lookupAppLocalizations(const Locale('ru'));
 
-  group('dmStateSentence', () {
-    test('pending waits for the contact', () {
-      expect(
-        dmStateSentence(en, DmSessionState.pending, PeerTransport.none),
-        'Waiting for your contact',
-      );
-      expect(
-        dmStateSentence(ru, DmSessionState.pending, PeerTransport.none),
-        'Ожидание собеседника',
-      );
-    });
-
-    test('handshaking says the contact is offline', () {
-      expect(
-        dmStateSentence(en, DmSessionState.handshaking, PeerTransport.none),
-        'Contact is offline',
-      );
-      expect(
-        dmStateSentence(ru, DmSessionState.handshaking, PeerTransport.none),
-        'Собеседник не в сети',
-      );
+  group('dmHeaderLine', () {
+    test('short of a connection it is the short label', () {
+      for (final state in [
+        DmSessionState.pending,
+        DmSessionState.handshaking
+      ]) {
+        expect(dmHeaderLine(en, state, PeerTransport.none),
+            dmStateLabel(en, state));
+        expect(dmHeaderLine(ru, state, PeerTransport.none),
+            dmStateLabel(ru, state));
+      }
     });
 
     test('connected names the transport next to it', () {
       expect(
-        dmStateSentence(en, DmSessionState.connected, PeerTransport.direct),
+        dmHeaderLine(en, DmSessionState.connected, PeerTransport.direct),
         'Connected, direct',
       );
       expect(
-        dmStateSentence(en, DmSessionState.connected, PeerTransport.relayed),
+        dmHeaderLine(en, DmSessionState.connected, PeerTransport.relayed),
         'Connected, relayed by the network',
       );
       expect(
-        dmStateSentence(ru, DmSessionState.connected, PeerTransport.relayed),
+        dmHeaderLine(ru, DmSessionState.connected, PeerTransport.relayed),
         'Подключено, через ретранслятор сети',
       );
     });
@@ -85,11 +75,11 @@ void main() {
       // Authenticated frames prove the contact while moss lists no row for
       // it: gossip carries the chat through other peers.
       expect(
-        dmStateSentence(en, DmSessionState.connected, PeerTransport.none),
+        dmHeaderLine(en, DmSessionState.connected, PeerTransport.none),
         'Connected, through the mesh',
       );
       expect(
-        dmStateSentence(ru, DmSessionState.connected, PeerTransport.none),
+        dmHeaderLine(ru, DmSessionState.connected, PeerTransport.none),
         'Подключено, через сеть',
       );
     });
@@ -119,7 +109,7 @@ void main() {
     testWidgets('waiting for the contact', (tester) async {
       await _pumpHeader(tester, _snapshot(state: DmSessionState.pending));
       // Scoped to the AppBar: the rail badge shows the same words for
-      // `pending` (its label IS the sentence), so the bare finder
+      // `pending` (the header line IS the label), so the bare finder
       // matches both.
       expect(
         find.descendant(

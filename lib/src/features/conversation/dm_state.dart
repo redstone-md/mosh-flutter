@@ -12,21 +12,21 @@ String dmStateLabel(AppLocalizations l, DmSessionState state) =>
       DmSessionState.connected => l.stateReady,
     };
 
-/// The one line the chat header shows. Connected names the transport
-/// next to it, so the reader knows why a chat may be slower. A connected
-/// contact with no direct or relayed path still talks: gossip carries the
-/// chat through other peers, so the sentence says that instead of "no path".
-String dmStateSentence(
+/// The one line the chat header shows: the short label, and for a connected
+/// chat the transport next to it, so the reader knows why a chat may be
+/// slower. A connected contact with no direct or relayed path still talks:
+/// gossip carries the chat through other peers, so the line says that
+/// instead of "no path".
+String dmHeaderLine(
   AppLocalizations l,
   DmSessionState state,
   PeerTransport transport,
-) =>
-    switch (state) {
-      DmSessionState.pending => l.dmStateWaiting,
-      DmSessionState.handshaking => l.stateOffline,
-      DmSessionState.connected =>
-        '${l.stateReady}, ${_connectedVia(l, transport)}',
-    };
+) {
+  final label = dmStateLabel(l, state);
+  return state == DmSessionState.connected
+      ? '$label, ${_connectedVia(l, transport)}'
+      : label;
+}
 
 String _connectedVia(AppLocalizations l, PeerTransport transport) =>
     transport == PeerTransport.none
