@@ -165,7 +165,5 @@ abstract final class MoshIcons {
       IconData(0xe46c, fontFamily: 'PhosphorFill'); // stop-fill
   static const IconData text =
       IconData(0xe6ee, fontFamily: 'Phosphor'); // text-aa
-  static const IconData plus =
-      IconData(0xe606, fontFamily: 'Phosphor'); // seal-check
   static const IconData scan = IconData(0xebb6, fontFamily: 'Phosphor'); // scan
 }

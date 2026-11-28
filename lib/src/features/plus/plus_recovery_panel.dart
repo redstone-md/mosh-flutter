@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
+import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 import 'package:mosh/src/features/shared/code_plate.dart';
 import 'package:mosh/src/rust/plus/recovery_types.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -32,7 +33,8 @@ class PlusRecoveryPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: MoshSpace.s4,
         children: [
-          Text(l.plusRestoreTerms),
+          Text(l.plusRestoreTerms,
+              style: TextStyle(color: MoshColors.of(context).onSurfaceVariant)),
           CodePlate(label: l.plusDeviceCode, code: session.code),
           if (url != null)
             PlusScan(

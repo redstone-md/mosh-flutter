@@ -2,12 +2,23 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
+import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 import 'package:qr_flutter/qr_flutter.dart';
 
 const _preferredModulePixels = 4;
 
 /// The quiet zone a QR needs around it to be read, in modules.
 const _quietModules = 4;
+
+/// The plate and the modules of the QR card: the inverse surface pair of the
+/// theme. The dark theme has the light tone as `inverseSurface`, the light
+/// theme swaps the two, and a code of light modules on a dark plate does not
+/// scan reliably. So the plate is always the lighter of the pair and the
+/// modules the darker, whichever theme is on.
+(Color plate, Color ink) _tones(MoshColors colors) {
+  final a = colors.inverseSurface, b = colors.onInverseSurface;
+  return a.computeLuminance() >= b.computeLuminance() ? (a, b) : (b, a);
+}
 
 /// Whole pixel modules keep dense pairing screenshots readable.
 class DeviceLinkQr extends StatelessWidget {
@@ -22,6 +33,7 @@ class DeviceLinkQr extends StatelessWidget {
             version: QrVersions.auto,
             errorCorrectionLevel: QrErrorCorrectLevel.L)
         .qrCode!;
+    final (plate, ink) = _tones(MoshColors.of(context));
     return LayoutBuilder(builder: (context, constraints) {
       // The quiet zone shrinks with the modules, so a narrow box still
       // holds the whole code.
@@ -41,7 +53,7 @@ class DeviceLinkQr extends StatelessWidget {
               heightFactor: 1,
               child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: plate,
                     borderRadius: BorderRadius.circular(MoshRadius.medium),
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -49,7 +61,12 @@ class DeviceLinkQr extends StatelessWidget {
                       qr: qr,
                       size: size,
                       padding: EdgeInsets.all(padding),
-                      backgroundColor: Colors.white,
+                      backgroundColor: plate,
+                      eyeStyle:
+                          QrEyeStyle(eyeShape: QrEyeShape.square, color: ink),
+                      dataModuleStyle: QrDataModuleStyle(
+                          dataModuleShape: QrDataModuleShape.square,
+                          color: ink),
                       semanticsLabel: label))));
     });
   }

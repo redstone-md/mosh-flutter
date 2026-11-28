@@ -5,8 +5,8 @@ import 'package:mosh/src/app/distribution_channel_provider.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/settings/settings_card.dart';
-import 'package:mosh/src/rust/plus/types.dart';
 import 'plus_checkout.dart';
+import 'plus_order_progress.dart';
 import 'plus_provider.dart';
 import 'plus_state.dart';
 import 'plus_mainnet_settings.dart';
@@ -49,7 +49,7 @@ class _PlusSettingsCardState extends ConsumerState<PlusSettingsCard> {
             spacing: MoshSpace.s4,
             children: [
           SettingsCardHeader(
-              icon: MoshIcons.plus,
+              icon: MoshIcons.plusBadge,
               title: 'Mosh+',
               subtitle: config.mainnet ? l.plusSupportHint : l.plusPilotHint),
           ref.watch(plusProvider).when(
@@ -80,7 +80,7 @@ class _PlusSettingsCardState extends ConsumerState<PlusSettingsCard> {
             snapshot: snapshot,
             busy: value.busy,
             onVisibility: controller.visibility),
-      ] else if (snapshot.order case final order? when _pending(order))
+      ] else if (snapshot.order case final order? when plusOrderOpen(order))
         PlusPendingPayment(
             order: order, busy: value.busy, onRefresh: controller.refresh)
       else ...[
@@ -115,10 +115,6 @@ class _PlusSettingsCardState extends ConsumerState<PlusSettingsCard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: MoshSpace.s4,
       children: children);
-
-  bool _pending(PlusOrder order) =>
-      order.status == PlusPaymentStatus.awaitingPayment ||
-      (order.expiresAtMs?.toInt() ?? 0) > DateTime.now().millisecondsSinceEpoch;
 
   Widget _retry(AppLocalizations l, VoidCallback retry) => Column(children: [
         Text(l.plusRetryError),

@@ -1,4 +1,5 @@
 import 'package:mosh/src/rust/plus/types.dart';
+import 'plus_order_progress.dart';
 
 /// Bounds automatic HTTP work; manual checks remain available for late payments.
 class PlusBillingPoll {
@@ -21,7 +22,11 @@ class PlusBillingPoll {
       if (snapshot.canInitializeSeries && !snapshot.seriesRegistered)
         'bootstrap',
       if (snapshot.checkoutIntent case final intent?) intent.requestId,
-      ...snapshot.unissuedOrderIds,
+      // An unissued order past its period will never be issued: no work.
+      for (final order in snapshot.orders)
+        if (snapshot.unissuedOrderIds.contains(order.id) &&
+            plusOrderOpen(order, now: now))
+          order.id,
       if (snapshot.recovery case final session?
           when session.expiresAtMs.toInt() > now.millisecondsSinceEpoch)
         session.id,

@@ -60,6 +60,10 @@ class MainnetTestCommands extends PlusCommands {
   PlusOrder? pending;
   PlusRecoverySession? recovery;
   bool ready = true;
+
+  /// Whether another device wrote the pending order: that device, not this
+  /// one, can issue it.
+  bool writtenElsewhere = false;
   BigInt? reservedUntil;
   final expiry = BigInt.from(
       DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch);
@@ -76,7 +80,9 @@ class MainnetTestCommands extends PlusCommands {
       checkoutIntent: intent,
       recovery: recovery,
       reservedUntilMs: reservedUntil,
-      unissuedOrderIds: pending == null ? const [] : [pending!.id]);
+      unissuedOrderIds: pending == null ? const [] : [pending!.id],
+      issuableOrderIds:
+          pending == null || writtenElsewhere ? const [] : [pending!.id]);
 
   @override
   Future<PlusSnapshot> configureMainnet(String key) async => current;

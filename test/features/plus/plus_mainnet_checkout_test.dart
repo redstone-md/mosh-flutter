@@ -49,6 +49,21 @@ void main() {
         tester.widget<MoshSwitchRow>(find.byType(MoshSwitchRow)).value, isTrue);
   }, variant: plusDesktop);
 
+  testWidgets('a screen reader hears which currency is chosen', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await screen(tester, MainnetTestCommands());
+    expect(find.bySemanticsLabel('Payment currency'), findsOneWidget);
+    expect(tester.getSemantics(find.text('USDC')),
+        isSemantics(label: 'USDC', isButton: true, isSelected: true));
+    await tester.tap(find.text('CLXAI'));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(find.text('CLXAI')),
+        isSemantics(label: 'CLXAI', isSelected: true));
+    expect(tester.getSemantics(find.text('USDC')),
+        isSemantics(label: 'USDC', isSelected: false));
+    semantics.dispose();
+  });
+
   testWidgets(
       'the offer is one press away while a payment is awaited, and buys again',
       (tester) async {
@@ -91,6 +106,48 @@ void main() {
       expect(find.text('One payment, no automatic charges'), findsWidgets);
     });
   }
+
+  testWidgets('a paid order inside its period is shown as being issued',
+      (tester) async {
+    final native = MainnetTestCommands()
+      ..pending = _clxaiOrder(PlusPaymentStatus.paid);
+    await screen(tester, native);
+    expect(find.text(_issuing), findsOneWidget);
+  });
+
+  testWidgets('a paid order another device wrote waits for that device',
+      (tester) async {
+    final native = MainnetTestCommands()
+      ..writtenElsewhere = true
+      ..pending = _clxaiOrder(PlusPaymentStatus.paid);
+    await screen(tester, native);
+    expect(find.text(_issuing), findsNothing);
+    expect(
+        find.text(
+            'Payment verified. Mosh+ arrives once the device where you started the purchase is online.'),
+        findsOneWidget);
+    expect(find.text('Check payment'), findsOneWidget);
+  });
+
+  testWidgets('a paid order that names no period yet is shown as being issued',
+      (tester) async {
+    final native = MainnetTestCommands()
+      ..pending = _clxaiOrder(PlusPaymentStatus.paid, period: false);
+    await screen(tester, native);
+    expect(find.text(_issuing), findsOneWidget);
+    expect(find.text('2575 CLXAI for 30 days'), findsOneWidget);
+  });
+
+  testWidgets('a paid order past its period leaves the card to the offer',
+      (tester) async {
+    final native = MainnetTestCommands()
+      ..pending = _clxaiOrder(PlusPaymentStatus.paid,
+          periodEnd: DateTime.now().subtract(const Duration(days: 1)));
+    await screen(tester, native);
+    expect(find.text(_issuing), findsNothing);
+    expect(find.text('2575 CLXAI for 30 days'), findsNothing);
+    expect(find.text('Add 30 days'), findsOneWidget);
+  });
 
   testWidgets('a phone opens its wallet where the desktop shows a payment QR',
       (tester) async {
@@ -185,20 +242,34 @@ void _narrow(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-/// The order the test billing quotes, as the core holds it at [status].
-PlusOrder _clxaiOrder(PlusPaymentStatus status) => PlusOrder(
-    id: mainnetOrder['id'] as String,
-    network: mainnetOrder['network'] as String,
-    product: mainnetOrder['product'] as String,
-    mint: mainnetOrder['mint'] as String,
-    recipient: mainnetOrder['recipient'] as String,
-    amountAtomic: mainnetOrder['amount_atomic'] as String,
-    reference: mainnetOrder['reference'] as String,
-    status: status,
-    paymentUri: mainnetOrder['payment_uri'] as String,
-    asset: mainnetOrder['asset'] as String,
-    tokenDecimals: mainnetOrder['token_decimals'] as int,
-    accessToken: mainnetOrder['access_token'] as String);
+const _issuing = 'Payment verified. Completing Mosh+ issuance…';
+
+/// The order the test billing quotes, as the core holds it at [status]. Once
+/// paid it names the period it bought, which runs to [periodEnd]: a month
+/// ahead unless the test says otherwise. Without [period] it names none yet.
+PlusOrder _clxaiOrder(PlusPaymentStatus status,
+    {DateTime? periodEnd, bool period = true}) {
+  final end = periodEnd ?? DateTime.now().add(const Duration(days: 30));
+  final paid = period && status != PlusPaymentStatus.awaitingPayment;
+  return PlusOrder(
+      id: mainnetOrder['id'] as String,
+      network: mainnetOrder['network'] as String,
+      product: mainnetOrder['product'] as String,
+      mint: mainnetOrder['mint'] as String,
+      recipient: mainnetOrder['recipient'] as String,
+      amountAtomic: mainnetOrder['amount_atomic'] as String,
+      reference: mainnetOrder['reference'] as String,
+      status: status,
+      expiresAtMs: paid ? BigInt.from(end.millisecondsSinceEpoch) : null,
+      validFromMs: paid
+          ? BigInt.from(
+              end.subtract(const Duration(days: 30)).millisecondsSinceEpoch)
+          : null,
+      paymentUri: mainnetOrder['payment_uri'] as String,
+      asset: mainnetOrder['asset'] as String,
+      tokenDecimals: mainnetOrder['token_decimals'] as int,
+      accessToken: mainnetOrder['access_token'] as String);
+}
 
 Future<ProviderContainer> screen(
     WidgetTester tester, MainnetTestCommands native,

@@ -83,7 +83,10 @@ for durable acknowledgement from the active roster before initial checkout. A
 committed series syncs to later devices and survives revocation/restart. Conflicts
 fail closed. An offline initializer/sibling can delay this initial gate. Prepared
 issuance secrets sync so other devices can complete the same blinded request;
-before that copy exists, issuance waits for its originating device.
+before that copy exists, issuance waits for its originating device, and the
+card on other devices says that Mosh+ arrives once the original device is online
+instead of reporting issuance. A paid order whose period billing has not named
+yet is read from billing again on each due check until the period arrives.
 
 Recovery starts a 15-minute session with a native-generated destination key and
 separate polling capability. The public `/recover/:id` page shows the device code,
@@ -172,8 +175,11 @@ Automatic billing HTTP requests run only while Mosh+ settings are mounted and
 there is pending work. Checks run every five seconds during the first minute,
 then every thirty seconds, stopping after ten minutes. Reopening settings or a
 manual check restarts the window; late payments and durable issuance remain
-recoverable. The recovery panel also provides a manual status check, including
-the remaining five minutes of its fifteen-minute session. A fresh visible card
+recoverable. A paid order is issued only while the period it bought has not
+ended: past that end the client does not resume it, poll for it or show it as
+being issued, and the card returns to the offer. An order whose end is not
+known yet stays on the card. The recovery panel also provides a manual status
+check, including the remaining five minutes of its fifteen-minute session. A fresh visible card
 registers its series before enabling purchase/recovery; idle accounts do not
 register in the background. Local badge refresh continues independently without billing requests.
 The renewal tail is fetched when unknown or advanced, rather than on every unpaid

@@ -8,6 +8,7 @@ import 'plus_commands.dart';
 import 'plus_config.dart';
 import 'plus_state.dart';
 import 'plus_mainnet_flow.dart';
+import 'plus_order_progress.dart';
 
 export 'plus_config.dart';
 
@@ -165,7 +166,7 @@ class PlusController extends AsyncNotifier<PlusState> {
 
   Future<void> _resume(Ref scope, PlusCommands commands, PlusBilling client,
       PlusOrder order) async {
-    if (order.status == PlusPaymentStatus.awaitingPayment) {
+    if (plusOrderAwaitsBilling(order)) {
       final json = await client.refresh(order);
       if (!scope.mounted) return;
       final next = await commands.saveOrder(json);
@@ -173,11 +174,7 @@ class PlusController extends AsyncNotifier<PlusState> {
       _update(scope, next);
       order = next.order!;
     }
-    if (order.status == PlusPaymentStatus.awaitingPayment ||
-        (order.expiresAtMs?.toInt() ?? 0) <=
-            DateTime.now().millisecondsSinceEpoch) {
-      return;
-    }
+    if (!plusOrderIssuable(order)) return;
     final blinded = await commands.prepare();
     if (!scope.mounted) return;
     final issued = await client.issue(order, blinded);

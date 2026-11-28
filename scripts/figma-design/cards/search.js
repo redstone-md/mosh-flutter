@@ -1,4 +1,4 @@
-// Search inside a conversation (ConversationSearchBox, ConversationFilterToggle,
+// Search inside a conversation (ConversationSearchBox, MoshSegmented,
 // MobileConversationSearch, MobileConversationFilterNotice,
 // ConversationSearchEmpty) and message selection (MessageSelectionBar,
 // MessageSelectionActions, Checkbox; "Selection actions" is MessageSelectionComposer, the phone's bottom bar).

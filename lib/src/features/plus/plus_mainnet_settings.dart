@@ -7,6 +7,7 @@ import 'plus_provider.dart';
 import 'plus_state.dart';
 import 'plus_checkout.dart';
 import 'plus_membership_status.dart';
+import 'plus_order_progress.dart';
 import 'plus_recovery_panel.dart';
 
 /// The mainnet Mosh+ card under its header: what the account holds, then
@@ -63,7 +64,8 @@ class _PlusMainnetSettingsState extends ConsumerState<PlusMainnetSettings> {
     ];
   }
 
-  /// Orders on their way to a membership, a recovery, and the checkout.
+  /// Orders on their way to a membership, a recovery, and the checkout. A
+  /// paid order whose period has ended is on its way nowhere and is left out.
   List<Widget> _purchase(AppLocalizations l, bool canPurchase) {
     final snapshot = _value.snapshot;
     final controller = ref.read(plusProvider.notifier);
@@ -73,7 +75,8 @@ class _PlusMainnetSettingsState extends ConsumerState<PlusMainnetSettings> {
       for (final order in snapshot.orders)
         if (snapshot.unissuedOrderIds.contains(order.id) &&
             order.accessToken != null &&
-            !recoveryIds.contains(order.id))
+            !recoveryIds.contains(order.id) &&
+            plusOrderOpen(order))
           order
     ];
     final awaiting = pending
@@ -86,7 +89,10 @@ class _PlusMainnetSettingsState extends ConsumerState<PlusMainnetSettings> {
     return [
       for (final order in pending)
         PlusPendingPayment(
-            order: order, busy: _value.busy, onRefresh: controller.refresh),
+            order: order,
+            busy: _value.busy,
+            onRefresh: controller.refresh,
+            issuedElsewhere: !snapshot.issuableOrderIds.contains(order.id)),
       if (recovery != null)
         PlusRecoveryPanel(
             session: recovery,

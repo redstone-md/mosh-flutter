@@ -3,6 +3,7 @@ import 'package:mosh/src/rust/plus/types.dart';
 import 'plus_billing.dart';
 import 'plus_catalog.dart';
 import 'plus_commands.dart';
+import 'plus_order_progress.dart';
 import 'plus_recovery_flow.dart';
 import 'plus_billing_poll.dart';
 
@@ -16,7 +17,8 @@ class PlusMainnetFlow {
       required this.update,
       DateTime Function()? now,
       bool Function()? checkoutVisible})
-      : _poll = PlusBillingPoll(now: now),
+      : _now = now ?? DateTime.now,
+        _poll = PlusBillingPoll(now: now),
         _checkoutVisible = checkoutVisible ?? (() => true);
   final PlusCommands commands;
   final PlusBilling client;
@@ -25,6 +27,9 @@ class PlusMainnetFlow {
   final void Function(PlusSnapshot) update;
   String _after = '';
   final PlusBillingPoll _poll;
+
+  /// The clock the poll and the orders' periods are read against.
+  final DateTime Function() _now;
   final bool Function() _checkoutVisible;
 
   void resumePolling() => _poll.reset();
@@ -141,17 +146,17 @@ class PlusMainnetFlow {
     return failure;
   }
 
+  /// Takes [order] one step on: asks billing about it while billing owes an
+  /// answer, then issues it if it can be issued. A refresh that brings
+  /// nothing new ends here; the next due poll asks again.
   Future<void> resumeOrder(PlusOrder order) async {
-    if (order.status == PlusPaymentStatus.awaitingPayment) {
+    if (plusOrderAwaitsBilling(order)) {
       final json = await client.refresh(order);
       if (!alive()) return;
       final snapshot = await record(commands.saveOrder(json));
       order = snapshot.orders.firstWhere((o) => o.id == order.id);
     }
-    if (!alive() ||
-        order.status == PlusPaymentStatus.awaitingPayment ||
-        (order.expiresAtMs?.toInt() ?? 0) <=
-            DateTime.now().millisecondsSinceEpoch) {
+    if (!alive() || !plusOrderIssuable(order, now: _now())) {
       return;
     }
     final snapshot = await commands.snapshot();

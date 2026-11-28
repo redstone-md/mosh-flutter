@@ -83,8 +83,11 @@ PlusSnapshot _mainnet({
       nextActiveFromMs: nextActiveFrom,
       reservedUntilMs: reservedUntil,
       unissuedOrderIds: [for (final order in orders) order.id],
+      // This device wrote its orders, so it is the one to issue them.
+      issuableOrderIds: [for (final order in orders) order.id],
     );
 
+/// A paid order names the period it bought, as the core holds it.
 PlusOrder _order(PlusPaymentStatus status) => PlusOrder(
     id: 'order-7c21',
     network: 'solana-mainnet',
@@ -94,6 +97,10 @@ PlusOrder _order(PlusPaymentStatus status) => PlusOrder(
     amountAtomic: '5000000',
     reference: 'So11111111111111111111111111111111111111112',
     status: status,
+    validFromMs:
+        status == PlusPaymentStatus.awaitingPayment ? null : _inDays(0),
+    expiresAtMs:
+        status == PlusPaymentStatus.awaitingPayment ? null : _inDays(30),
     paymentUri: 'solana:11111111111111111111111111111111?amount=5'
         '&spl-token=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
         '&reference=So11111111111111111111111111111111111111112',
