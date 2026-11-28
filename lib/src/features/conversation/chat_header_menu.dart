@@ -6,9 +6,10 @@ import 'package:mosh/src/app/mosh_menu_item.dart';
 import 'package:mosh/src/app/mosh_theme.dart'
     show MoshColors, moshTonalIconButtonStyle;
 
-/// One entry in the mobile kebab menu: an immutable value with a `label`,
-/// an `icon`, an `onSelect` callback, and optional `disabled` + `danger`
-/// flags (`danger` renders the menu item in the theme error color).
+/// One action of the chat header: an immutable value with a `label`, an
+/// `icon`, an `onSelect` callback, and optional `disabled` + `danger` flags.
+/// It is an item of the chat menu, or a button of the bar where the bar has
+/// room for it. `danger` renders a menu item in the theme error color.
 @immutable
 class ChatHeaderMenuAction {
   const ChatHeaderMenuAction({

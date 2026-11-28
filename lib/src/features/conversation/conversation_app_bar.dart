@@ -7,7 +7,11 @@ import 'package:mosh/src/features/conversation/chat_header_menu.dart';
 import 'package:mosh/src/features/conversation/conversation_helpers.dart';
 import 'package:mosh/src/features/conversation/conversation_chrome.dart';
 import 'package:mosh/src/features/conversation/conversation_tools.dart'
-    show ConversationFilter, MobileSearchToggle, isMobileBreakpoint;
+    show
+        ConversationFilter,
+        MobileSearchToggle,
+        isMobileBreakpoint,
+        kMobileBreakpoint;
 import 'package:mosh/src/features/shared/rail_back_button.dart';
 import 'package:mosh/src/features/shared/conversation_kind_style.dart';
 import 'package:mosh/src/gateway/conversation_target.dart';
@@ -19,9 +23,11 @@ export 'package:mosh/src/features/conversation/chat_header_menu.dart'
 
 /// The Top bar card: who the conversation is with, how it is connected and
 /// what can be done with it. A narrow window, and so every phone, leads with
-/// the way back and takes the smaller avatar and the tighter spacing. It
-/// keeps only the primary action beside the menu, so the name and the line
-/// under it get the width: search and the other actions open from the menu.
+/// the way back and takes the smaller avatar and the tighter spacing. A bar
+/// no wider than a phone, which is also the chat pane of a small desktop
+/// window, keeps only the primary action beside the menu, so the name and
+/// the line under it get the width: search and the other actions open from
+/// the menu.
 class ConversationAppBar extends StatelessWidget
     implements PreferredSizeWidget {
   const ConversationAppBar({
@@ -57,7 +63,7 @@ class ConversationAppBar extends StatelessWidget
   final ChatHeaderMenuAction? primaryAction;
 
   /// The kind's other actions: buttons before the primary one in a wide
-  /// bar, menu items on a phone.
+  /// bar, menu items in a compact one.
   final List<ChatHeaderMenuAction> secondaryActions;
 
   final ConversationChrome chrome;
@@ -87,21 +93,26 @@ class ConversationAppBar extends StatelessWidget
     final narrow = isMobileBreakpoint(context);
     final edge = narrow ? MoshSpace.s1 : MoshSpace.s5;
     final back = railBackButton(context);
-    return AppBar(
-      leading: back == null
-          ? null
-          : Padding(
-              padding: EdgeInsets.only(left: edge), child: Center(child: back)),
-      leadingWidth: edge + MoshControl.height(Theme.of(context).platform),
-      titleSpacing: back == null ? edge : MoshSpace.s2,
-      title: _identity(l, narrow),
-      actions: [
-        Padding(
-            padding: EdgeInsets.only(right: edge),
-            child: Row(
-                mainAxisSize: MainAxisSize.min, children: _actions(l, narrow))),
-      ],
-    );
+    return LayoutBuilder(
+        builder: (context, bar) => AppBar(
+              leading: back == null
+                  ? null
+                  : Padding(
+                      padding: EdgeInsets.only(left: edge),
+                      child: Center(child: back)),
+              leadingWidth:
+                  edge + MoshControl.height(Theme.of(context).platform),
+              titleSpacing: back == null ? edge : MoshSpace.s2,
+              title: _identity(l, narrow),
+              actions: [
+                Padding(
+                    padding: EdgeInsets.only(right: edge),
+                    child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children:
+                            _actions(l, bar.maxWidth <= kMobileBreakpoint))),
+              ],
+            ));
   }
 
   Widget _identity(AppLocalizations l, bool narrow) => Row(
@@ -126,16 +137,16 @@ class ConversationAppBar extends StatelessWidget
         ],
       );
 
-  List<Widget> _actions(AppLocalizations l, bool narrow) => [
-        if (!narrow) ...secondaryActions.map(_button),
+  List<Widget> _actions(AppLocalizations l, bool compact) => [
+        if (!compact) ...secondaryActions.map(_button),
         if (primaryAction case final action?) _button(action),
-        if (!narrow)
+        if (!compact)
           MobileSearchToggle(
               open: chrome.mobileSearchOpen,
               onToggle: chrome.onToggleMobileSearch,
               l: l),
         ChatHeaderMenu(l: l, actions: [
-          if (narrow) ...[_searchAction(l), ...secondaryActions],
+          if (compact) ...[_searchAction(l), ...secondaryActions],
           ChatHeaderMenuAction(
               label: l.chatDetailsTitle,
               icon: MoshIcons.info,

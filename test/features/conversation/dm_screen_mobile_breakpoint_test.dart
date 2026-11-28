@@ -23,27 +23,25 @@ SessionSnapshot _snapshot({required String sessionId}) => TestSnapshots.dm(
 // set must be identical on every re-pump.
 const _allSessionIds = ['sess-a', 'sess-b'];
 
-// Pumps DmScreen at the given surface width, overriding the inherited
-// MediaQuery so `isMobileBreakpoint` reads the test width (not the default
-// 800x600). Re-pumping with a new [sessionId] reuses the DmScreen element
-// (same widget type) so `didUpdateWidget` fires -- the path the
-// sessionId-reset case exercises.
+// Pumps DmScreen in a window of the given width, so both the breakpoint and
+// the bar's own width are the test's. Re-pumping with a new [sessionId]
+// reuses the DmScreen element (same widget type) so `didUpdateWidget` fires
+// -- the path the sessionId-reset case exercises.
 Future<void> _pumpDm(
   WidgetTester tester, {
   required String sessionId,
   required double width,
-}) =>
-    pumpScreen(
-        tester,
-        MediaQuery(
-          data: MediaQueryData(size: Size(width, 800)),
-          child: DmScreen(sessionId: sessionId),
-        ),
-        overrides: [
-          for (final id in _allSessionIds)
-            activeSessionProvider(id)
-                .overrideWith((ref) async => _snapshot(sessionId: id)),
-        ]);
+}) {
+  tester.view
+    ..physicalSize = Size(width, 800)
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  return pumpScreen(tester, DmScreen(sessionId: sessionId), overrides: [
+    for (final id in _allSessionIds)
+      activeSessionProvider(id)
+          .overrideWith((ref) async => _snapshot(sessionId: id)),
+  ]);
+}
 
 /// On a phone search opens from the chat menu, not from a button in the bar.
 Future<void> _openSearchFromMenu(WidgetTester tester) async {

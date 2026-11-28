@@ -104,7 +104,7 @@ String _groupSubtitle(GroupSnapshot group, AppLocalizations l) => [
       l.membersCount(group.memberCount.toInt()),
       l.groupMlsState(group.state),
       if (group.nameStatus?.error != null)
-        l.chatNameRejected
+        l.chatNameRejectedLine
       else if (group.nameStatus?.pending == true)
         l.chatNameWaiting,
     ].join(', ');

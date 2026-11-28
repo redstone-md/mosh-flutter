@@ -13,6 +13,7 @@ import 'package:mosh/src/features/conversation/conversation_call_binding.dart'
 import 'package:mosh/src/features/conversation/dm_screen.dart';
 import 'package:mosh/src/features/conversation/group_screen.dart';
 import 'package:mosh/src/features/voice_call/voice_call_binding.dart';
+import 'package:mosh/src/rust/private_group_runtime.dart' show GroupNameStatus;
 import 'package:mosh/src/rust/private_dm_runtime/transport.dart'
     show PeerTransport;
 import 'package:mosh/src/state/channel_group_providers.dart';
@@ -53,6 +54,24 @@ final _cases = <String, (Widget, List<Override>, Map<String, String>)>{
     {
       'en': 'Admin, 128 members, MLS ready',
       'ru': 'Администратор, 128 участников, MLS готов',
+    },
+  ),
+  'group whose rename has not been sent': (
+    const GroupScreen(groupId: 'group'),
+    [
+      groupSnapshotProvider('group').overrideWith((ref) async =>
+          TestSnapshots.group(
+              groupId: 'group',
+              deviceFingerprint: 'fp-me',
+              messages: [],
+              label: 'Weekend plans',
+              nameStatus: const GroupNameStatus(pending: true),
+              memberCount: BigInt.from(128))),
+    ],
+    {
+      'en': 'Admin, 128 members, MLS ready, name change not sent yet',
+      'ru': 'Администратор, 128 участников, MLS готов, '
+          'название ещё не отправлено',
     },
   ),
   'channel': (
@@ -97,4 +116,18 @@ void main() {
       });
     }
   }
+
+  testWidgets('the phone keeps the call in the bar; video is in the menu',
+      (tester) async {
+    tester.view
+      ..physicalSize = _phone
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final (screen, overrides, _) = _cases['private chat over a relay']!;
+    await pumpScreen(tester, screen, overrides: overrides);
+    expect(find.byTooltip('Start voice call'), findsOneWidget);
+    await tester.tap(find.byTooltip('More chat actions'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start video call'), findsOneWidget);
+  });
 }

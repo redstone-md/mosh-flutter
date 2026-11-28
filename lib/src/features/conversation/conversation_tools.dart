@@ -16,7 +16,10 @@ enum ConversationFilter { all, attachments }
 /// Whether the window is narrow enough for the mobile chat layout. Below
 /// this width the search row moves into the header and opens as a panel.
 bool isMobileBreakpoint(BuildContext context) =>
-    MediaQuery.sizeOf(context).width <= 580;
+    MediaQuery.sizeOf(context).width <= kMobileBreakpoint;
+
+/// The widest window that is laid out as a phone.
+const double kMobileBreakpoint = 580;
 
 /// Keeps the messages the search box and the filter leave visible: a
 /// message survives when the filter is not "attachments" or it carries one,
