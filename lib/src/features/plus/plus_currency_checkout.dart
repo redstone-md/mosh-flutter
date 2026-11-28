@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'plus_catalog.dart';
 import 'plus_payment_details.dart';
 
@@ -28,27 +29,37 @@ class _PlusCurrencyCheckoutState extends State<PlusCurrencyCheckout> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final asset = widget.catalog.assets.firstWhere((a) => a.id == _asset);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 16,
-          runSpacing: 8,
-          children: [
-            Text(l.plusPaidPrice(asset.amount, asset.id),
-                style: Theme.of(context).textTheme.headlineSmall),
-            _currencies(),
-          ]),
-      const SizedBox(height: 4),
-      Text(l.plusOneTimeHint, style: Theme.of(context).textTheme.bodySmall),
-      const SizedBox(height: 16),
-      _actions(l, asset),
-      const SizedBox(height: 4),
-      PlusPaymentDetails(catalog: widget.catalog, asset: asset),
-    ]);
+    final text = Theme.of(context).textTheme;
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: MoshSpace.s4,
+        children: [
+          // The currencies stand beside the price, and under it where the
+          // card is too narrow for both.
+          Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: MoshSpace.s3,
+              runSpacing: MoshSpace.s3,
+              children: [
+                Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l.plusPaidPrice(asset.amount, asset.id),
+                          style: text.titleLarge),
+                      Text(l.plusOneTimeHint, style: text.bodySmall),
+                    ]),
+                _currencies(),
+              ]),
+          _actions(l, asset),
+          const Divider(),
+          PlusPaymentDetails.offer(widget.catalog, asset),
+        ]);
   }
 
-  Widget _currencies() => Wrap(spacing: 8, runSpacing: 8, children: [
+  Widget _currencies() =>
+      Wrap(spacing: MoshSpace.s2, runSpacing: MoshSpace.s2, children: [
         for (final item in widget.catalog.assets)
           ChoiceChip(
               visualDensity: VisualDensity.standard,
@@ -59,8 +70,8 @@ class _PlusCurrencyCheckoutState extends State<PlusCurrencyCheckout> {
       ]);
 
   Widget _actions(AppLocalizations l, PlusAsset asset) => Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: MoshSpace.s2,
+          runSpacing: MoshSpace.s2,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             FilledButton(

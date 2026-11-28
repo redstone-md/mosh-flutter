@@ -177,7 +177,7 @@ final List<FigmaScene> plusScenes = [
     await _card(tester, size, _plusOverrides(_Native(_mainnet())));
     await tester.tap(find.text('CLXAI'));
     await tester.pumpAndSettle();
-    final details = find.text('Payment details & terms');
+    final details = find.text('Payment details and terms');
     await tester.ensureVisible(details);
     await tester.tap(details);
     await tester.pumpAndSettle();

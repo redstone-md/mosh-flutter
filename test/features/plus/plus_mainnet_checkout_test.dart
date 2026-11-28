@@ -8,7 +8,10 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:mosh/src/features/device_link/qr_image.dart';
+import 'package:flutter/foundation.dart';
+import 'package:mosh/src/rust/plus/types.dart';
 import '../../support/plus/mainnet_fakes.dart';
+import '../../support/plus/platforms.dart';
 import '../../support/pump.dart';
 import 'package:mosh/src/rust/plus/recovery_types.dart';
 
@@ -44,6 +47,116 @@ void main() {
     expect(await readQr(tester), mainnetOrder['payment_uri']);
     expect(
         tester.widget<MoshSwitchRow>(find.byType(MoshSwitchRow)).value, isTrue);
+  }, variant: plusDesktop);
+
+  testWidgets(
+      'the offer is one press away while a payment is awaited, and buys again',
+      (tester) async {
+    final native = MainnetTestCommands();
+    await screen(tester, native);
+    await tester.tap(find.text('CLXAI'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add 30 days'));
+    await tester.tap(find.text('Add 30 days'));
+    await tester.pumpAndSettle();
+    expect(find.text('2575 CLXAI for 30 days'), findsOneWidget);
+    expect(find.text('Add 30 days'), findsNothing);
+
+    await tester.ensureVisible(find.text('Pay another way'));
+    await tester.tap(find.text('Pay another way'));
+    await tester.pumpAndSettle();
+    expect(find.text('2575 CLXAI for 30 days'), findsOneWidget);
+    expect(find.text('5 USDC for 30 days'), findsOneWidget);
+    expect(find.text('Recover purchase'), findsOneWidget);
+    native.selectedAsset = null;
+    await tester.ensureVisible(find.text('Add 30 days'));
+    await tester.tap(find.text('Add 30 days'));
+    await tester.pumpAndSettle();
+    expect(native.selectedAsset, 'USDC');
+  });
+
+  for (final status in [
+    PlusPaymentStatus.awaitingPayment,
+    PlusPaymentStatus.paid
+  ]) {
+    testWidgets('a ${status.name} order names its own token in its details',
+        (tester) async {
+      final native = MainnetTestCommands()..pending = _clxaiOrder(status);
+      await screen(tester, native);
+      final details = find.text('Payment details and terms').first;
+      await tester.ensureVisible(details);
+      await tester.tap(details);
+      await tester.pumpAndSettle();
+      expect(find.text(mainnetOrder['mint'] as String), findsOneWidget);
+      expect(find.text('One payment, no automatic charges'), findsWidgets);
+    });
+  }
+
+  testWidgets('a phone opens its wallet where the desktop shows a payment QR',
+      (tester) async {
+    final phone = defaultTargetPlatform == TargetPlatform.android;
+    final native = MainnetTestCommands()
+      ..pending = _clxaiOrder(PlusPaymentStatus.awaitingPayment);
+    await screen(tester, native);
+    expect(find.byType(QrImageView), phone ? findsNothing : findsOneWidget);
+    expect(find.text('Open in wallet'), phone ? findsOneWidget : findsNothing);
+    expect(find.text('Copy payment link'), findsOneWidget);
+  }, variant: plusDesktopAndPhone);
+
+  testWidgets('a Russian payment fits a narrow window with enlarged text',
+      (tester) async {
+    _narrow(tester);
+    final container = await screen(tester, MainnetTestCommands(),
+        locale: const Locale('ru'), textScale: 2);
+    await container.read(plusProvider.notifier).purchase('CLXAI');
+    await tester.pumpAndSettle();
+    expect(find.text('Скопировать ссылку оплаты'), findsOneWidget);
+    await tester.ensureVisible(find.text('Оплатить по-другому'));
+    await tester.tap(find.text('Оплатить по-другому'));
+    await tester.pumpAndSettle();
+    expect(find.text('Восстановить покупку'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }, variant: plusDesktopAndPhone);
+
+  testWidgets('a Russian recovery fits a narrow window with enlarged text',
+      (tester) async {
+    _narrow(tester);
+    final container = await screen(tester, MainnetTestCommands(),
+        locale: const Locale('ru'), textScale: 2);
+    await container.read(plusProvider.notifier).recover();
+    await tester.pumpAndSettle();
+    expect(find.text('Скопировать ссылку восстановления'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }, variant: plusDesktopAndPhone);
+
+  testWidgets('an open recovery session takes the place of the offer',
+      (tester) async {
+    await screen(tester, MainnetTestCommands());
+    await tester.ensureVisible(find.text('Recover purchase'));
+    await tester.tap(find.text('Recover purchase'));
+    await tester.pumpAndSettle();
+    expect(find.text('ABCDEF12'), findsOneWidget);
+    expect(find.text('Add 30 days'), findsNothing);
+    expect(find.text('Recover purchase'), findsNothing);
+  });
+
+  testWidgets('a lapsed recovery can be started again', (tester) async {
+    final native = MainnetTestCommands()
+      ..recovery = PlusRecoverySession(
+          id: 'session',
+          pollToken: 'private-poll-token',
+          publicKeyB64: 'public-key',
+          code: 'ABCDEF12',
+          expiresAtMs: BigInt.from(DateTime.now().millisecondsSinceEpoch - 1),
+          orders: const [],
+          completedOrders: 0);
+    await screen(tester, native);
+    expect(find.textContaining('expired'), findsOneWidget);
+    await tester.ensureVisible(find.text('Recover purchase'));
+    await tester.tap(find.text('Recover purchase'));
+    await tester.pumpAndSettle();
+    expect(find.text('ABCDEF12'), findsOneWidget);
+    expect(find.textContaining('expired'), findsNothing);
   });
 
   testWidgets(
@@ -63,11 +176,36 @@ void main() {
     await tester.tap(find.text('Refresh status'));
     await tester.pumpAndSettle();
     expect(billing.recoveryChecks, 1);
-  });
+  }, variant: plusDesktop);
 }
 
-Future<void> screen(WidgetTester tester, MainnetTestCommands native,
-    {bool salesEnabled = true, MainnetTestBilling? billing}) async {
+void _narrow(WidgetTester tester) {
+  tester.view.physicalSize = const Size(320, 2400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+/// The order the test billing quotes, as the core holds it at [status].
+PlusOrder _clxaiOrder(PlusPaymentStatus status) => PlusOrder(
+    id: mainnetOrder['id'] as String,
+    network: mainnetOrder['network'] as String,
+    product: mainnetOrder['product'] as String,
+    mint: mainnetOrder['mint'] as String,
+    recipient: mainnetOrder['recipient'] as String,
+    amountAtomic: mainnetOrder['amount_atomic'] as String,
+    reference: mainnetOrder['reference'] as String,
+    status: status,
+    paymentUri: mainnetOrder['payment_uri'] as String,
+    asset: mainnetOrder['asset'] as String,
+    tokenDecimals: mainnetOrder['token_decimals'] as int,
+    accessToken: mainnetOrder['access_token'] as String);
+
+Future<ProviderContainer> screen(
+    WidgetTester tester, MainnetTestCommands native,
+    {bool salesEnabled = true,
+    MainnetTestBilling? billing,
+    Locale? locale,
+    double textScale = 1}) async {
   final container = ProviderContainer(overrides: [
     plusConfigProvider.overrideWithValue(mainnetConfig),
     plusCommandsProvider.overrideWithValue(native),
@@ -78,11 +216,20 @@ Future<void> screen(WidgetTester tester, MainnetTestCommands native,
   addTearDown(container.dispose);
   await pumpScreen(
       tester,
-      const Scaffold(
-          body: SingleChildScrollView(
-              child: RepaintBoundary(
-                  key: ValueKey('mainnet-card'), child: PlusSettingsCard()))),
+      Builder(
+          builder: (context) => Localizations.override(
+              context: context,
+              locale: locale,
+              child: MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: TextScaler.linear(textScale)),
+                  child: const Scaffold(
+                      body: SingleChildScrollView(
+                          child: RepaintBoundary(
+                              key: ValueKey('mainnet-card'),
+                              child: PlusSettingsCard())))))),
       container: container);
+  return container;
 }
 
 class RecoveryRefreshBilling extends MainnetTestBilling {

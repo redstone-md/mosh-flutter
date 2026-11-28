@@ -6,10 +6,14 @@ features. Initial prices are **5 USDC** or **2,575 CLXAI** for 30 days on Solana
 mainnet. External wallets approve each payment; there are no automatic charges.
 Open **Settings → Profile** and scroll to the **Mosh+** card below the display-name
 form for purchase, renewal and recovery. The card keeps price, currency and
-purchase/recovery actions visible. Expand **Payment details & terms** for the
-mint, recipient, full payment/privacy information and terms/support links.
+purchase/recovery actions visible. Expand **Payment details and terms** for the
+network, mint, recipient, full payment/privacy information and terms/support
+links. While a payment is awaited or a recovery session is open, that block
+takes the place of the offer; an awaited payment keeps the details fold, with
+the mint and recipient of its own order. A phone shows no QR: it opens the
+link in a wallet on the same device or copies it.
 Paused sales disable the purchase button with **Purchases paused**; recovery
-remains available, including when the catalog cannot load.
+remains available in the offer, including when the catalog cannot load.
 
 Builds for stores that do not sell Mosh+ (`fdroid`, `rustore`, `play`, `appstore`) show
 only the membership: its expiry and the badge visibility switch, or **Mosh+ is

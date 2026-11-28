@@ -16,6 +16,7 @@ import 'package:mosh/src/features/device_link/qr_image.dart';
 
 import '../../support/pump.dart';
 import '../../support/plus/fakes.dart';
+import '../../support/plus/platforms.dart';
 
 void main() {
   testWidgets('checkout persists QR, resumes issuance and opts in explicitly',
@@ -71,7 +72,7 @@ void main() {
     await tester.tap(find.byType(MoshSwitchRow));
     await tester.pumpAndSettle();
     expect(native.current.visible, isTrue);
-  });
+  }, variant: plusDesktop);
 
   testWidgets('Russian checkout fits a narrow window with enlarged text',
       (tester) async {
@@ -102,9 +103,9 @@ void main() {
         container: container);
     await container.read(plusProvider.notifier).purchase();
     await tester.pumpAndSettle();
-    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.text('Скопировать ссылку оплаты'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
+  }, variant: plusDesktopAndPhone);
 
   testWidgets('a phone hands the pending payment to a wallet app or copies it',
       (tester) async {
