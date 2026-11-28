@@ -227,6 +227,10 @@ void main() {
   ]) {
     testWidgets('$name keeps the image/link alternative available',
         (tester) async {
+      // A phone on its side: the words scroll where they have no room.
+      tester.view.physicalSize = const Size(640, 300);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       _install(hardware());
       final results = <String?>[];
       await _open(tester, results.add);

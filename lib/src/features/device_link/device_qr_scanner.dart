@@ -174,16 +174,22 @@ class _DeviceQrScannerState extends State<DeviceQrScanner>
   Widget _view(CameraController camera) =>
       Stack(alignment: Alignment.center, children: [
         CameraPreview(camera),
+        // A square, smaller where the picture is: a phone on its side.
         IgnorePointer(
-          child: Container(
-            width: _finder,
-            height: _finder,
-            decoration: BoxDecoration(
-              border: Border.all(
-                  color: MoshColors.of(context).onSurface,
-                  width: MoshBorder.thick),
-              borderRadius:
-                  const BorderRadius.all(Radius.circular(MoshRadius.large)),
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(maxWidth: _finder, maxHeight: _finder),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(
+                      color: MoshColors.of(context).onSurface,
+                      width: MoshBorder.thick),
+                  borderRadius:
+                      const BorderRadius.all(Radius.circular(MoshRadius.large)),
+                ),
+              ),
             ),
           ),
         ),
@@ -218,18 +224,21 @@ class _CameraOff extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final quiet = MoshColors.of(context).onSurfaceVariant;
+    // Scrolls where a low screen or large text leaves it no room.
     return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _width),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(MoshIcons.videoOff, size: MoshSpace.s10, color: quiet),
-          const SizedBox(height: MoshSpace.s3),
-          Text(title, textAlign: TextAlign.center, style: text.titleMedium),
-          const SizedBox(height: MoshSpace.s1),
-          Text(line,
-              textAlign: TextAlign.center,
-              style: text.bodyMedium!.copyWith(color: quiet)),
-        ]),
+      child: SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _width),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(MoshIcons.videoOff, size: MoshSpace.s10, color: quiet),
+            const SizedBox(height: MoshSpace.s3),
+            Text(title, textAlign: TextAlign.center, style: text.titleMedium),
+            const SizedBox(height: MoshSpace.s1),
+            Text(line,
+                textAlign: TextAlign.center,
+                style: text.bodyMedium!.copyWith(color: quiet)),
+          ]),
+        ),
       ),
     );
   }
