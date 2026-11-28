@@ -83,7 +83,10 @@ for durable acknowledgement from the active roster before initial checkout. A
 committed series syncs to later devices and survives revocation/restart. Conflicts
 fail closed. An offline initializer/sibling can delay this initial gate. Prepared
 issuance secrets sync so other devices can complete the same blinded request;
-before that copy exists, issuance waits for its originating device.
+before that copy exists, issuance waits for its originating device, and the
+card on other devices says that Mosh+ arrives once the original device is online
+instead of reporting issuance. A paid order whose period billing has not named
+yet is read from billing again on each due check until the period arrives.
 
 Recovery starts a 15-minute session with a native-generated destination key and
 separate polling capability. The public `/recover/:id` page shows the device code,

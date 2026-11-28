@@ -89,7 +89,10 @@ class _PlusMainnetSettingsState extends ConsumerState<PlusMainnetSettings> {
     return [
       for (final order in pending)
         PlusPendingPayment(
-            order: order, busy: _value.busy, onRefresh: controller.refresh),
+            order: order,
+            busy: _value.busy,
+            onRefresh: controller.refresh,
+            issuedElsewhere: !snapshot.issuableOrderIds.contains(order.id)),
       if (recovery != null)
         PlusRecoveryPanel(
             session: recovery,

@@ -88,8 +88,13 @@ class PlusPendingPayment extends StatelessWidget {
       {super.key,
       required this.order,
       required this.busy,
-      required this.onRefresh});
+      required this.onRefresh,
+      this.issuedElsewhere = false});
   final PlusOrder order;
+
+  /// Whether another device holds what issuing a paid [order] takes: the
+  /// membership then arrives by sync, and the block says so.
+  final bool issuedElsewhere;
   final bool busy;
   final VoidCallback onRefresh;
 
@@ -114,7 +119,12 @@ class PlusPendingPayment extends StatelessWidget {
               children: [
                 Text(price, style: Theme.of(context).textTheme.titleLarge),
                 // Where the order stands, said quietly under its price.
-                Text(awaiting ? l.plusAwaiting : l.plusIssuing,
+                Text(
+                    awaiting
+                        ? l.plusAwaiting
+                        : issuedElsewhere
+                            ? l.plusIssuingElsewhere
+                            : l.plusIssuing,
                     style: TextStyle(
                         color: MoshColors.of(context).onSurfaceVariant)),
               ]),

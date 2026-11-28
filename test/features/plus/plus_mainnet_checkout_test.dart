@@ -115,6 +115,20 @@ void main() {
     expect(find.text(_issuing), findsOneWidget);
   });
 
+  testWidgets('a paid order another device wrote waits for that device',
+      (tester) async {
+    final native = MainnetTestCommands()
+      ..writtenElsewhere = true
+      ..pending = _clxaiOrder(PlusPaymentStatus.paid);
+    await screen(tester, native);
+    expect(find.text(_issuing), findsNothing);
+    expect(
+        find.text(
+            'Payment verified. Mosh+ arrives once the original device is online.'),
+        findsOneWidget);
+    expect(find.text('Check payment'), findsOneWidget);
+  });
+
   testWidgets('a paid order that names no period yet is shown as being issued',
       (tester) async {
     final native = MainnetTestCommands()

@@ -83,6 +83,8 @@ PlusSnapshot _mainnet({
       nextActiveFromMs: nextActiveFrom,
       reservedUntilMs: reservedUntil,
       unissuedOrderIds: [for (final order in orders) order.id],
+      // This device wrote its orders, so it is the one to issue them.
+      issuableOrderIds: [for (final order in orders) order.id],
     );
 
 /// A paid order names the period it bought, as the core holds it.
