@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:mosh/src/app/mosh_theme.dart';
 import 'package:mosh/src/features/device_link/device_link_qr.dart';
 import 'package:mosh/src/features/device_link/qr_image.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -13,30 +14,45 @@ import '../../support/pump.dart';
 import '../../support/device_link_fixture.dart';
 
 void main() {
-  testWidgets('a real rendered pairing QR can be imported from a desktop image',
-      (tester) async {
-    final link = deviceLinkQrFixture();
-    const imageKey = ValueKey('rendered device QR');
-    await pumpScreen(
-        tester,
-        Center(
-            child: SizedBox(
-                width: 300,
-                height: 300,
-                child: RepaintBoundary(
-                    key: imageKey,
-                    child: ColoredBox(
-                        color: Colors.white,
-                        child: DeviceLinkQr(uri: link, label: 'Device QR'))))));
-    final boundary =
-        tester.renderObject<RenderRepaintBoundary>(find.byKey(imageKey));
-    await tester.runAsync(() async {
-      final image = await boundary.toImage();
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      expect(await decodeDeviceQr(bytes!.buffer.asUint8List()), link);
-      image.dispose();
+  // The light theme swaps the tones the QR is drawn in. Its plate must stay
+  // the light one in both: an inverted code does not scan reliably.
+  for (final (name, colors) in [
+    ('dark', MoshColors.dark),
+    ('light', MoshColors.light)
+  ]) {
+    testWidgets(
+        'a real rendered pairing QR can be imported from a desktop image, '
+        '$name theme', (tester) async {
+      final link = deviceLinkQrFixture();
+      const imageKey = ValueKey('rendered device QR');
+      await pumpScreen(
+          tester,
+          Theme(
+              data: buildMoshTheme(colors),
+              child: Center(
+                  child: SizedBox(
+                      width: 300,
+                      height: 300,
+                      child: RepaintBoundary(
+                          key: imageKey,
+                          child: ColoredBox(
+                              color: colors.surface,
+                              child: DeviceLinkQr(
+                                  uri: link, label: 'Device QR')))))));
+      final qr = tester.widget<QrImageView>(find.byType(QrImageView));
+      expect(qr.backgroundColor.computeLuminance(),
+          greaterThan(qr.dataModuleStyle.color!.computeLuminance() + 0.5));
+      expect(qr.eyeStyle.color, qr.dataModuleStyle.color);
+      final boundary =
+          tester.renderObject<RenderRepaintBoundary>(find.byKey(imageKey));
+      await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        expect(await decodeDeviceQr(bytes!.buffer.asUint8List()), link);
+        image.dispose();
+      });
     });
-  });
+  }
 
   // Regression (CodeAnt PR #7): pixels went to the reader in the wrong
   // channel order. Blue on light yellow has one brightness in that order,
