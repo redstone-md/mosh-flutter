@@ -49,6 +49,21 @@ void main() {
         tester.widget<MoshSwitchRow>(find.byType(MoshSwitchRow)).value, isTrue);
   }, variant: plusDesktop);
 
+  testWidgets('a screen reader hears which currency is chosen', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await screen(tester, MainnetTestCommands());
+    expect(find.bySemanticsLabel('Payment currency'), findsOneWidget);
+    expect(tester.getSemantics(find.text('USDC')),
+        isSemantics(label: 'USDC', isButton: true, isSelected: true));
+    await tester.tap(find.text('CLXAI'));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(find.text('CLXAI')),
+        isSemantics(label: 'CLXAI', isSelected: true));
+    expect(tester.getSemantics(find.text('USDC')),
+        isSemantics(label: 'USDC', isSelected: false));
+    semantics.dispose();
+  });
+
   testWidgets(
       'the offer is one press away while a payment is awaited, and buys again',
       (tester) async {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
+import 'package:mosh/src/app/mosh_segmented.dart';
 import 'plus_catalog.dart';
 import 'plus_payment_details.dart';
 
@@ -50,7 +51,7 @@ class _PlusCurrencyCheckoutState extends State<PlusCurrencyCheckout> {
                           style: text.titleLarge),
                       Text(l.plusOneTimeHint, style: text.bodySmall),
                     ]),
-                _currencies(),
+                _currencies(l),
               ]),
           _actions(l, asset),
           const Divider(),
@@ -58,16 +59,14 @@ class _PlusCurrencyCheckoutState extends State<PlusCurrencyCheckout> {
         ]);
   }
 
-  Widget _currencies() =>
-      Wrap(spacing: MoshSpace.s2, runSpacing: MoshSpace.s2, children: [
-        for (final item in widget.catalog.assets)
-          ChoiceChip(
-              visualDensity: VisualDensity.standard,
-              label: Text(item.id),
-              selected: item.id == _asset,
-              onSelected:
-                  widget.busy ? null : (_) => setState(() => _asset = item.id))
-      ]);
+  Widget _currencies(AppLocalizations l) => MoshSegmented<String>(
+      semanticLabel: l.plusCurrency,
+      segments: [
+        for (final item in widget.catalog.assets) MoshSegment(item.id, item.id)
+      ],
+      selected: _asset,
+      onChanged:
+          widget.busy ? null : (asset) => setState(() => _asset = asset));
 
   Widget _actions(AppLocalizations l, PlusAsset asset) => Wrap(
           spacing: MoshSpace.s2,

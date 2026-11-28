@@ -2375,6 +2375,7 @@
   "plusBuy": "Buy Mosh+",
   "plusPayAnotherWay": "Pay another way",
   "plusOneTimeHint": "One payment, no automatic charges",
+  "plusCurrency": "Payment currency",
   "plusSalesPaused": "Purchases paused",
   "plusPaymentDetails": "Payment details and terms",
   "callLogNoAnswerLabel": "No answer",
