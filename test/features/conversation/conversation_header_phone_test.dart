@@ -133,6 +133,20 @@ void main() {
     }
   }
 
+  testWidgets('enlarged text keeps the status inside the bar', (tester) async {
+    tester.view
+      ..physicalSize = _phone
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final (screen, overrides, _, _) =
+        _cases['group whose rename has not been sent']!;
+    await pumpScreen(tester, screen, overrides: overrides);
+    final title = find.byKey(const ValueKey('conversation-header-details'));
+    expect(tester.getSize(title).height, lessThanOrEqualTo(64));
+  });
+
   testWidgets('the phone keeps the call in the bar; video is in the menu',
       (tester) async {
     tester.view

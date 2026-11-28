@@ -15,13 +15,22 @@ SessionSnapshot _snapshot({required String sessionId}) => TestSnapshots.dm(
       peerDisplayName: 'peer',
     );
 
-// The two session ids the reset test re-pumps between. Overriding BOTH up
+// Every session id these tests pump. Overriding ALL of them up
 // front (and reusing the same override list across every pump) keeps the
 // ProviderScope's override set stable across re-pumps -- Riverpod throws
 // "Tried to update the override of a provider that was not overridden
 // before" if the override key set changes between pumpWidget calls, so the
 // set must be identical on every re-pump.
-const _allSessionIds = ['sess-a', 'sess-b'];
+const _allSessionIds = [
+  'sess-a',
+  'sess-b',
+  'sess-desktop',
+  'sess-h',
+  'sess-mobile',
+  'search-a',
+  'search-b',
+  'search-close',
+];
 
 // Pumps DmScreen in a window of the given width, so both the breakpoint and
 // the bar's own width are the test's. Re-pumping with a new [sessionId]
