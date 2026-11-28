@@ -36,9 +36,13 @@ class ToastCard extends StatelessWidget {
     final colors = MoshColors.of(context);
     // One node per toast, so its text and its close button stay apart
     // from whatever the stack covers.
+    // The edge is part of the height the stack counts with.
     Widget body = _MeasuredHeight(
       onHeight: onHeight,
-      child: Opacity(opacity: pose.content, child: _body(context)),
+      child: Padding(
+        padding: MoshLevel.popup.shape(colors).dimensions,
+        child: Opacity(opacity: pose.content, child: _body(context)),
+      ),
     );
     if (pose.height case final height?) {
       body = SizedBox(
@@ -53,8 +57,7 @@ class ToastCard extends StatelessWidget {
         ),
       );
     }
-    // A Container keeps the toast's body inside its edge.
-    Widget card = Container(
+    Widget card = DecoratedBox(
       decoration: MoshLevel.popup.decoration(colors),
       child: Material(
         type: MaterialType.transparency,
