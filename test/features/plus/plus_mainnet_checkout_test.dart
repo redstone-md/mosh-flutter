@@ -15,6 +15,8 @@ import 'package:mosh/src/rust/plus/recovery_types.dart';
 // A QR is for a wallet on another device: the desktop shows one, a phone
 // opens its own wallet instead.
 const _desktop = TargetPlatformVariant({TargetPlatform.windows});
+const _desktopAndPhone =
+    TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.android});
 
 void main() {
   testWidgets(
@@ -70,6 +72,27 @@ void main() {
     expect(find.text(mainnetOrder['mint'] as String), findsOneWidget);
   });
 
+  testWidgets(
+      'Russian payment and recovery fit a narrow window with enlarged text',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final native = MainnetTestCommands();
+    final container =
+        await screen(tester, native, locale: const Locale('ru'), textScale: 2);
+    await container.read(plusProvider.notifier).purchase('CLXAI');
+    await tester.pumpAndSettle();
+    expect(find.text('Скопировать ссылку оплаты'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    native.pending = null;
+    await container.read(plusProvider.notifier).recover();
+    await tester.pumpAndSettle();
+    expect(find.text('Скопировать ссылку восстановления'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }, variant: _desktopAndPhone);
+
   testWidgets('a lapsed recovery can be started again', (tester) async {
     final native = MainnetTestCommands()
       ..recovery = PlusRecoverySession(
@@ -109,8 +132,12 @@ void main() {
   }, variant: _desktop);
 }
 
-Future<void> screen(WidgetTester tester, MainnetTestCommands native,
-    {bool salesEnabled = true, MainnetTestBilling? billing}) async {
+Future<ProviderContainer> screen(
+    WidgetTester tester, MainnetTestCommands native,
+    {bool salesEnabled = true,
+    MainnetTestBilling? billing,
+    Locale? locale,
+    double textScale = 1}) async {
   final container = ProviderContainer(overrides: [
     plusConfigProvider.overrideWithValue(mainnetConfig),
     plusCommandsProvider.overrideWithValue(native),
@@ -121,11 +148,20 @@ Future<void> screen(WidgetTester tester, MainnetTestCommands native,
   addTearDown(container.dispose);
   await pumpScreen(
       tester,
-      const Scaffold(
-          body: SingleChildScrollView(
-              child: RepaintBoundary(
-                  key: ValueKey('mainnet-card'), child: PlusSettingsCard()))),
+      Builder(
+          builder: (context) => Localizations.override(
+              context: context,
+              locale: locale,
+              child: MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: TextScaler.linear(textScale)),
+                  child: const Scaffold(
+                      body: SingleChildScrollView(
+                          child: RepaintBoundary(
+                              key: ValueKey('mainnet-card'),
+                              child: PlusSettingsCard())))))),
       container: container);
+  return container;
 }
 
 class RecoveryRefreshBilling extends MainnetTestBilling {

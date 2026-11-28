@@ -20,6 +20,8 @@ import '../../support/plus/fakes.dart';
 // A QR is for a wallet on another device: the desktop shows one, a phone
 // opens its own wallet instead.
 const _desktop = TargetPlatformVariant({TargetPlatform.windows});
+const _desktopAndPhone =
+    TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.android});
 
 void main() {
   testWidgets('checkout persists QR, resumes issuance and opts in explicitly',
@@ -106,9 +108,9 @@ void main() {
         container: container);
     await container.read(plusProvider.notifier).purchase();
     await tester.pumpAndSettle();
-    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.text('Скопировать ссылку оплаты'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  }, variant: _desktop);
+  }, variant: _desktopAndPhone);
 
   testWidgets('a phone hands the pending payment to a wallet app or copies it',
       (tester) async {

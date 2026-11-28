@@ -13,7 +13,7 @@ takes the place of the offer; an awaited payment keeps the details fold, with
 the mint and recipient of its own order. A phone shows no QR: it opens the
 link in a wallet on the same device or copies it.
 Paused sales disable the purchase button with **Purchases paused**; recovery
-remains available, including when the catalog cannot load.
+remains available in the offer, including when the catalog cannot load.
 
 Builds for stores that do not sell Mosh+ (`fdroid`, `rustore`, `play`, `appstore`) show
 only the membership: its expiry and the badge visibility switch, or **Mosh+ is
