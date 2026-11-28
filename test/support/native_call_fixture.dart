@@ -12,6 +12,10 @@ native.Snapshot nativeCallSnapshot(
         bool camera = false,
         bool remoteCamera = true,
         bool cameraFailed = false,
+        bool reconnecting = false,
+        List<native.Device> inputs = const [
+          native.Device(id: 'mic', name: 'Microphone', stable: true)
+        ],
         native.Surface localVideo = const native.Surface(width: 0, height: 0),
         native.Surface remoteVideo =
             const native.Surface(width: 0, height: 0)}) =>
@@ -27,13 +31,13 @@ native.Snapshot nativeCallSnapshot(
         cameraStarting: false,
         cameraFailed: cameraFailed,
         remoteCamera: remoteCamera,
-        reconnecting: false,
+        reconnecting: reconnecting,
         failed: false,
         videoWidth: 0,
         videoHeight: 0,
         videoFps: 0,
         packetsDropped: BigInt.zero,
-        inputs: const [],
+        inputs: inputs,
         outputs: const [],
         cameras: const [],
         localVideo: localVideo,

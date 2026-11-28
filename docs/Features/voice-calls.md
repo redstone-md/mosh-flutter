@@ -17,8 +17,12 @@ shape of the frame it shows and is 16:9 until one arrives, so a phone on its
 side gives a wide picture the whole height of the screen and a phone held
 upright gives an upright one nearly all of it; the name and the time move
 to a plate beside the minimize button. The buttons stand on a dock at the
-bottom, and a warning or an error sits just above them. A ringing call offers
-only Decline and Accept. On the desktop the window also has the full screen
+bottom, and a warning or an error sits just above them. The buttons keep their
+size: in a window too low for both, the notice is cut to the lines there is
+room for and, without room for one, left out. Your own camera takes a quarter
+of the stage's width in its lower right corner and keeps that share, and its
+distance from the edges, at any size. A ringing call offers only Decline and
+Accept. On the desktop the window also has the full screen
 button.
 
 While the other side's video is showing, the dock, the name plate and the
@@ -91,7 +95,10 @@ when Mosh is stopped, or guarantee calls after dismissing/locking its Activity.
   Automatic setup-failure completion uses the same serialized terminal path.
   The main window retains its navigation and dialog Escape shortcuts.
 - The microphone button follows the engine's microphone state, and muting is
-  the engine's microphone choice. A setup error retains hang-up controls when
+  the engine's microphone choice. While the device lists no microphone the
+  button is disabled, since a press could bring none; a microphone the system
+  refused keeps its button, which asks again. The camera button stays enabled
+  after a camera failure for the same reason: a press starts the camera again. A setup error retains hang-up controls when
   signaling also fails.
 - Incoming calls time out after 30 seconds; the caller rings for 45, so the
   callee's no-answer decline reaches it first. Answer, decline, cancel and end stop

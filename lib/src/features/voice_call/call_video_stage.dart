@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
@@ -62,12 +64,13 @@ class CallVideoStage extends StatelessWidget {
                       color: MoshColors.of(context).surfaceContainerLowest,
                       child: Stack(
                           fit: StackFit.expand,
-                          children: _layers(context, pictures,
+                          children: _layers(context, pictures, box.biggest,
                               remoteStage: remoteStage)))))),
     );
   }
 
-  List<Widget> _layers(BuildContext context, CallVideoPictures pictures,
+  List<Widget> _layers(
+      BuildContext context, CallVideoPictures pictures, Size stage,
       {required bool remoteStage}) {
     final remote = pictures.remote;
     final preview = pictures.local;
@@ -84,7 +87,7 @@ class CallVideoStage extends StatelessWidget {
             child: Semantics(
                 label: peer, child: const Icon(MoshIcons.person, size: 32))),
       if (remoteStage && preview != null)
-        _preview(context, preview, l.callLocalPreview),
+        _preview(context, preview, l.callLocalPreview, stage),
     ];
   }
 
@@ -104,43 +107,60 @@ class CallVideoStage extends StatelessWidget {
                             color: MoshColors.of(context).onSurfaceVariant)),
                   ]))));
 
-  /// The preview is a quarter-width inset over remote video, inside its
-  /// padding, else the whole stage.
+  /// The preview is the inset over remote video, else the whole stage.
   static CallVideoSurfaces _surfaces(
       BuildContext context, Size stage, bool remoteStage) {
     final ratio = MediaQuery.devicePixelRatioOf(context);
+    // The engine reads a side of zero as a surface not yet reported and
+    // then converts whole frames, so what is reported is a pixel at least.
     native.Surface surface(Size size) => native.Surface(
-        width: (size.width * ratio).ceil(),
-        height: (size.height * ratio).ceil());
-    final inset = _previewPadding.deflateSize(stage);
+        width: math.max(1, (size.width * ratio).ceil()),
+        height: math.max(1, (size.height * ratio).ceil()));
     return CallVideoSurfaces(
-        local: surface(remoteStage
-            ? Size(inset.width * _previewShare, inset.height)
-            : stage),
+        local: surface(remoteStage ? _previewPlace(stage).room : stage),
         remote: surface(stage));
   }
 
-  Widget _preview(
-          BuildContext context, CallVideoPicture picture, String label) =>
-      Align(
-        alignment: Alignment.bottomRight,
-        child: Padding(
-            padding: _previewPadding,
-            child: FractionallySizedBox(
-                widthFactor: _previewShare,
-                child: AspectRatio(
-                    aspectRatio: picture.aspectRatio,
-                    child: DecoratedBox(
-                        position: DecorationPosition.foreground,
-                        decoration: BoxDecoration(
-                            borderRadius: _previewCorners,
-                            border: Border.all(
-                                color: MoshColors.of(context).outlineVariant)),
-                        child: ClipRRect(
-                            borderRadius: _previewCorners,
-                            child:
-                                _picture(picture, label, mirrored: true)))))),
-      );
+  /// Where your own camera stands over the other side's video: how far from
+  /// the edges of the [stage], and the room it has there, a share of the
+  /// stage's width and the height its inset leaves. Both grow with the
+  /// stage. A stage too flat for the inset leaves no height, never less.
+  static ({double inset, Size room}) _previewPlace(Size stage) {
+    final inset = stage.width * _previewInsetShare;
+    return (
+      inset: inset,
+      room: Size(
+          stage.width * _previewShare, math.max(0, stage.height - inset * 2)),
+    );
+  }
+
+  /// Your own camera in the lower right corner of the [stage].
+  Widget _preview(BuildContext context, CallVideoPicture picture, String label,
+      Size stage) {
+    final place = _previewPlace(stage);
+    return Align(
+      alignment: Alignment.bottomRight,
+      child: Padding(
+          padding: EdgeInsets.all(place.inset),
+          child: _previewFrame(context, picture, label, place.room.width)),
+    );
+  }
+
+  Widget _previewFrame(BuildContext context, CallVideoPicture picture,
+          String label, double width) =>
+      SizedBox(
+          width: width,
+          child: AspectRatio(
+              aspectRatio: picture.aspectRatio,
+              child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                      borderRadius: _previewCorners,
+                      border: Border.all(
+                          color: MoshColors.of(context).outlineVariant)),
+                  child: ClipRRect(
+                      borderRadius: _previewCorners,
+                      child: _picture(picture, label, mirrored: true)))));
 
   Widget _picture(CallVideoPicture picture, String label,
           {required bool mirrored}) =>
@@ -159,6 +179,10 @@ class CallVideoStage extends StatelessWidget {
                       child: Texture(textureId: picture.id)))));
 }
 
-const _previewShare = .25;
-const _previewPadding = EdgeInsets.all(MoshSpace.s2);
+/// Your own camera's share of the stage's width.
+const _previewShare = 1 / 4;
+
+/// Its distance from the stage's edges, as a share of that width: 8 px on
+/// the Call video stage card's 480 px.
+const _previewInsetShare = 1 / 60;
 const _previewCorners = BorderRadius.all(Radius.circular(MoshRadius.small));

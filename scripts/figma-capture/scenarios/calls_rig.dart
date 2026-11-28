@@ -18,6 +18,7 @@ import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
 import 'package:mosh/src/state/native_call_owner_provider.dart';
 
 import '../../../test/features/routing/shell_harness.dart';
+import '../../../test/support/desktop_window_platform.dart';
 import '../../../test/support/gateway_snapshots.dart';
 import '../../../test/support/message_builders.dart';
 import '../../../test/support/native_call_fixture.dart';
@@ -31,15 +32,24 @@ const _me = 'Alex';
 const _peer = 'Maya Chen';
 final _time = DateTime(2026, 10, 3, 9, 41);
 
-/// The main window, without its platform channel: with it the call host
-/// behaves as on desktop (incoming calls ring in the mini view, the
-/// expanded call offers full screen).
+/// The main window over the test window channel. With it the app is framed
+/// as on desktop (the title bar stays above the open call) and the call host
+/// behaves as there (incoming calls ring in the mini view, the expanded call
+/// offers full screen). macOS draws the window's buttons itself, so the bar
+/// is the mockups' one, without them.
 class _Window extends DesktopWindowController {
-  _Window() : super(platform: TargetPlatform.linux);
+  _Window() : super(platform: TargetPlatform.macOS);
 
   @override
   Future<void> setFullScreen(bool fullScreen) async =>
       fullScreen ? onWindowEnterFullScreen() : onWindowLeaveFullScreen();
+}
+
+_Window _framed() {
+  DesktopWindowPlatform().install();
+  final window = _Window();
+  addTearDown(window.dispose);
+  return window;
 }
 
 /// An active call that started four minutes ago.
@@ -94,10 +104,11 @@ native.Snapshot callMedia(
         videoHeight: camera ? 720 : 0,
         videoFps: camera ? 30 : 0,
         packetsDropped: BigInt.zero,
-        inputs: _inputs,
+        // Without a microphone the device lists none.
+        inputs: microphoneAvailable ? _inputs : const [],
         outputs: _outputs,
         cameras: _cameras,
-        input: 'usb-mic',
+        input: microphoneAvailable ? 'usb-mic' : null,
         output: 'headphones',
         localVideo: camera ? _hd : _none,
         remoteVideo: remoteFrames ? _hd : _none);
@@ -208,12 +219,12 @@ Future<void> openCall(WidgetTester tester, Size size,
   }
   script?.call(bridge);
   mockCallVideoPlugin(tester);
-  final window = size == FigmaDevice.desktop.size ? _Window() : null;
-  if (window != null) addTearDown(window.dispose);
+  final window = size == FigmaDevice.desktop.size ? _framed() : null;
   await pumpShellApp(tester,
       gateway: gateway,
       bridge: bridge,
       physical: size,
+      windowController: window,
       location: location ?? AppRoutes.dmFor(callSession),
       overrides: [
         ...figmaLocale,
