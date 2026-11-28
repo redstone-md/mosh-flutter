@@ -19,9 +19,6 @@ enum MoshNoticeTone {
 
   bool get quiet => this != warning && this != error;
 
-  /// The room the edge of a quiet notice takes on each side.
-  double get _edge => quiet ? MoshBorder.thin : 0;
-
   /// A quiet notice is a card of the panel level; a toned one is a plate
   /// of its container colour, without an edge.
   Decoration _surface(MoshColors c, BorderRadius corners) => switch (this) {
@@ -104,15 +101,15 @@ class MoshNotice extends StatelessWidget {
   static const _line = MoshSpace.s5;
   static const _pad = MoshSpace.s4;
 
-  /// How many lines of a [detail] standing alone a notice of [tone]
-  /// [height] tall has room for, at the reader's text size: what [maxLines]
-  /// takes where the room is short. The text's own size is what is scaled, as a scaler need
+  /// How many lines of a [detail] standing alone a notice [height] tall has
+  /// room for, at the reader's text size: what [maxLines] takes where the
+  /// room is short. The text's own size is what is scaled, as a scaler need
   /// not grow every size alike.
-  static int linesIn(BuildContext context, MoshNoticeTone tone, double height) {
+  static int linesIn(BuildContext context, double height) {
     final style = Theme.of(context).textTheme.bodyMedium!;
     final line =
         MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
-    return ((height - (_pad + tone._edge) * 2) / line).clamp(0, 100).floor();
+    return ((height - _pad * 2) / line).clamp(0, 100).floor();
   }
 
   @override

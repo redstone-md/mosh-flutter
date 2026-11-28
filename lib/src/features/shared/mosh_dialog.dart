@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
-import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
+import 'package:mosh/src/app/mosh_theme.dart' show MoshColors, MoshLevel;
 import 'package:mosh/src/features/shared/modal_focus_trap.dart';
 
 /// The Dialog card: a surface of the modal level that names one decision in
@@ -69,8 +69,8 @@ class MoshDialog extends StatelessWidget {
             namesRoute: true,
             label: title,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(MoshSpace.s6)
-                  .add(DialogTheme.of(context).shape!.dimensions),
+              padding: const EdgeInsets.all(MoshSpace.s6).add(
+                  MoshLevel.modal.shape(MoshColors.of(context)).dimensions),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -26,7 +26,7 @@ WidgetStateProperty<BorderSide?> _edge(MoshColors c,
     });
 
 /// What the three kinds of the Button card share: a pill 40 px tall on the
-/// desktop and 48 px on the phone, its label in [ink].
+/// desktop and 48 px on the phone, its label in [ink], [inset] from an edge.
 ButtonStyle _buttonStyle(MoshColors c, TextTheme text, TargetPlatform platform,
         {required Color ink, double inset = MoshSpace.s6}) =>
     ButtonStyle(
@@ -56,7 +56,6 @@ FilledButtonThemeData _filledButtonTheme(
 OutlinedButtonThemeData _outlinedButtonTheme(
         MoshColors c, TextTheme text, TargetPlatform platform) =>
     OutlinedButtonThemeData(
-      // The edge takes room of its own before the label.
       style: _buttonStyle(c, text, platform,
               ink: c.primary, inset: MoshSpace.s6 + MoshBorder.thin)
           .copyWith(
@@ -125,7 +124,6 @@ InputDecorationTheme _inputDecorationTheme(
     // The app theme is compact; a well keeps the height of its card.
     visualDensity: VisualDensity.standard,
     isDense: true,
-    // The text starts past the well's edge.
     contentPadding: EdgeInsets.symmetric(
         horizontal: MoshSpace.s4 + MoshBorder.thin,
         vertical: (height - line) / 2),
@@ -155,7 +153,7 @@ ButtonStyle moshSelectWellStyle(ThemeData theme,
     textStyle: WidgetStatePropertyAll(theme.textTheme.bodyMedium),
     minimumSize:
         WidgetStatePropertyAll(Size(0, MoshControl.height(theme.platform))),
-    // The label and the chevron stand past the well's edge.
+    // A well's edge takes room: its content starts past it, as a field's.
     padding: const WidgetStatePropertyAll(EdgeInsetsDirectional.only(
         start: MoshSpace.s4 + MoshBorder.thin,
         end: MoshSpace.s3 + MoshBorder.thin)),

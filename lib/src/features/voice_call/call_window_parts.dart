@@ -215,8 +215,7 @@ class CallMiddle extends StatelessWidget {
         final notice = this.notice;
         final lines = notice == null
             ? 0
-            : MoshNotice.linesIn(
-                context, notice.tone, box.maxHeight - _noticeGap);
+            : MoshNotice.linesIn(context, box.maxHeight - _noticeGap);
         return Column(children: [
           Expanded(child: who ?? const SizedBox.shrink()),
           if (notice != null && lines > 0) _notice(notice, lines),
