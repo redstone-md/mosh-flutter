@@ -112,18 +112,16 @@ class _DmScreenHeaderState extends ConsumerState<DmScreenHeader> {
         ..._invitationActions(s, l),
         _renameAction(l, target, name, original, personal),
       ],
-      inlineActions: [
-        if (widget.onStartVideoCall != null)
-          IconButton(
-              icon: const Icon(MoshIcons.video),
-              tooltip: l.callStartVideo,
-              onPressed: widget.onStartVideoCall),
-        // Primary action precedes search and the menu in every header.
-        IconButton(
-          icon: const Icon(MoshIcons.call),
-          tooltip: l.callStart,
-          onPressed: widget.onStartCall,
-        ),
+      primaryAction: ChatHeaderMenuAction(
+          label: l.callStart,
+          icon: MoshIcons.call,
+          onSelect: widget.onStartCall),
+      secondaryActions: [
+        if (widget.onStartVideoCall case final startVideo?)
+          ChatHeaderMenuAction(
+              label: l.callStartVideo,
+              icon: MoshIcons.video,
+              onSelect: startVideo),
       ],
     );
   }

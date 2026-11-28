@@ -180,7 +180,7 @@
  },
   "closeMessageSearch": "Close message search",
   "@closeMessageSearch": {
-    "description": "Tooltip/semantics for the mobile search toggle when open and the mobile search close button (mirrors React's inline literal)"
+    "description": "Label of the open search toggle (a button in the bar, an item of the chat menu on a phone) and of the search panel's close button"
   },
   "chatSearchEmptyTitle": "No matching messages",
   "@chatSearchEmptyTitle": {
@@ -222,7 +222,7 @@
   "@transportDirect": {
     "description": "How the contact is reached: a direct connection"
   },
-  "transportRelayed": "relayed by the network",
+  "transportRelayed": "relayed",
   "@transportRelayed": {
     "description": "How the contact is reached: through the network's own relay"
   },
@@ -1931,7 +1931,14 @@
   "chatNamePersonal": "Visible only to you. Syncs with your linked devices.",
   "chatNameShared": "The new name will be visible to everyone in the group.",
   "chatNameInvalid": "Use 1–64 characters on one line, without control characters.",
-  "chatNameWaiting": "Name change waiting to send",
+  "chatNameWaiting": "name change not sent yet",
+  "@chatNameWaiting": {
+    "description": "End of a group's header line, after a comma: its rename has not reached the group yet"
+  },
+  "chatNameRejectedLine": "name change rejected",
+  "@chatNameRejectedLine": {
+    "description": "End of a group's header line, after a comma: its rename was rejected. The feed gives the reason."
+  },
   "chatNamePermissionDenied": "You don't have permission to rename this chat.",
   "chatNameRejected": "Name change rejected: admin rights changed.",
   "chatUnreadDivider": "Unread messages",

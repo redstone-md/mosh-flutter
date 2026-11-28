@@ -1,9 +1,9 @@
 // The window's title bar on the desktop (MoshTitleBar with its chat list
 // toggle and DesktopCaptionButtons) and the bar at the top of a conversation
-// (ConversationAppBar, ConversationHeaderTitle, ChatHeaderMenu, MobileSearchToggle).
+// (ConversationAppBar, ConversationHeaderTitle, ChatHeaderMenu, and MobileSearchToggle where the bar is wide).
 // The app today shows FingerprintLock beside the name. The redesign takes it out of the bar:
 // checking the fingerprint becomes a row of the details panel (cards/details.js).
-card('Title bar and top bar', 'The title bar belongs to the window: the app’s mark, a toggle for the chat list and whether Mosh is connected, on the panel level so it reads as part of the frame and not of the chat. The phone has no window, so it has no title bar. The top bar belongs to the conversation: who it is with, how it is connected, and what can be done with it. Private chats and groups are always end-to-end encrypted, so the bar does not say so beside every name. It names the exception: a public channel says in its line that it is not encrypted. Checking the fingerprint is in the details panel.');
+card('Title bar and top bar', 'The title bar belongs to the window: the app’s mark, a toggle for the chat list and whether Mosh is connected, on the panel level so it reads as part of the frame and not of the chat. The phone has no window, so it has no title bar. The top bar belongs to the conversation: who it is with, how it is connected, and what can be done with it. Private chats and groups are always end-to-end encrypted, so the bar does not say so beside every name. It names the exception: a public channel says in its line that it is not encrypted. Checking the fingerprint is in the details panel. The phone keeps the call beside the menu and opens search from the menu, so the name and the line under it are read in full; a long line takes a second row there.');
 function logo() {
   const m = box('logo', { dir: 'H', wk: 6, hk: 6, r: 'small', fill: 'primary', justify: 'CENTER' });
   add(m, text('M', 'labelLargeEmphasized', 'onPrimary'));
@@ -50,24 +50,23 @@ function topBar({ Kind, Device }) {
   avatarSlot(b, { ...avatar, Size: phone ? 'Small' : 'Medium' });
   const col = add(b, box('title', { dir: 'V', align: 'MIN' }), { fillW: true });
   add(col, text(name, 'titleMedium', 'onSurface', { name: 'name', truncate: true }), { fillW: true });
-  if (line) add(col, text(line, 'bodySmall', 'onSurfaceVariant', { name: 'status', truncate: true }), { fillW: true });
+  if (line) add(col, text(line, 'bodySmall', 'onSurfaceVariant', { name: 'status', truncate: true, lines: 2 }), { fillW: true });
   const actions = add(b, box('actions', { dir: 'H' }));
   if (calls) add(actions, action('call', Device)).name = 'call';
-  add(actions, action('search', Device)).name = 'search';
+  if (!phone) add(actions, action('search', Device)).name = 'search';
   add(actions, action('more', Device)).name = 'menu';
   return b;
 }
 display(await grid('Top bar', axis('Kind', Object.keys(TOPS)), DEVICES, topBar));
 
-/** A top bar with what it opens under it: [under] gets the frame to add to. */
+/** A top bar with what it opens under it: [under] gets the frame to add to. [lit] names the button that stands on a plate, if one does. */
 function opened(label, Kind, Device, lit, under) {
   const f = surface(label, 'background', { dir: 'V', w: FEED[Device], align: 'MAX' });
   const bar = add(f, inst('Top bar', { Kind, Device }), { fillW: true });
-  const b = bar.findOne((n) => n.name === lit);
-  b.swapComponent(variant('Icon button', { Kind: 'Tonal', State: 'Default', Device }));
+  if (lit) bar.findOne((n) => n.name === lit).swapComponent(variant('Icon button', { Kind: 'Tonal', State: 'Default', Device }));
   under(f);
   return f;
 }
 const menuOpen = opened('Chat menu open', 'Group', 'Desktop', 'menu', (f) => add(add(f, box('place', { dir: 'H', pad: [0, 5, 5, 0] })), inst('Menu', { Kind: 'Group', Device: 'Desktop' })));
-const searching = opened('Search on the phone', 'Private chat', 'Phone', 'search', (f) => add(f, inst('Conversation search', { State: 'Search', Device: 'Phone' }), { fillW: true }));
+const searching = opened('Search on the phone', 'Private chat', 'Phone', null, (f) => add(f, inst('Conversation search', { State: 'Search', Device: 'Phone' }), { fillW: true }));
 await examples('The chat menu open, and search open on the phone', [menuOpen, searching], 'MIN');

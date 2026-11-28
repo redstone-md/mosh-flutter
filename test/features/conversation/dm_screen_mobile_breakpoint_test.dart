@@ -15,35 +15,50 @@ SessionSnapshot _snapshot({required String sessionId}) => TestSnapshots.dm(
       peerDisplayName: 'peer',
     );
 
-// The two session ids the reset test re-pumps between. Overriding BOTH up
+// Every session id these tests pump. Overriding ALL of them up
 // front (and reusing the same override list across every pump) keeps the
 // ProviderScope's override set stable across re-pumps -- Riverpod throws
 // "Tried to update the override of a provider that was not overridden
 // before" if the override key set changes between pumpWidget calls, so the
 // set must be identical on every re-pump.
-const _allSessionIds = ['sess-a', 'sess-b'];
+const _allSessionIds = [
+  'sess-a',
+  'sess-b',
+  'sess-desktop',
+  'sess-h',
+  'sess-mobile',
+  'search-a',
+  'search-b',
+  'search-close',
+];
 
-// Pumps DmScreen at the given surface width, overriding the inherited
-// MediaQuery so `isMobileBreakpoint` reads the test width (not the default
-// 800x600). Re-pumping with a new [sessionId] reuses the DmScreen element
-// (same widget type) so `didUpdateWidget` fires -- the path the
-// sessionId-reset case exercises.
+// Pumps DmScreen in a window of the given width, so both the breakpoint and
+// the bar's own width are the test's. Re-pumping with a new [sessionId]
+// reuses the DmScreen element (same widget type) so `didUpdateWidget` fires
+// -- the path the sessionId-reset case exercises.
 Future<void> _pumpDm(
   WidgetTester tester, {
   required String sessionId,
   required double width,
-}) =>
-    pumpScreen(
-        tester,
-        MediaQuery(
-          data: MediaQueryData(size: Size(width, 800)),
-          child: DmScreen(sessionId: sessionId),
-        ),
-        overrides: [
-          for (final id in _allSessionIds)
-            activeSessionProvider(id)
-                .overrideWith((ref) async => _snapshot(sessionId: id)),
-        ]);
+}) {
+  tester.view
+    ..physicalSize = Size(width, 800)
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  return pumpScreen(tester, DmScreen(sessionId: sessionId), overrides: [
+    for (final id in _allSessionIds)
+      activeSessionProvider(id)
+          .overrideWith((ref) async => _snapshot(sessionId: id)),
+  ]);
+}
+
+/// On a phone search opens from the chat menu, not from a button in the bar.
+Future<void> _openSearchFromMenu(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('More chat actions'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Search messages'));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   testWidgets('desktop width (600): header search opens the desktop tools',
@@ -59,30 +74,22 @@ void main() {
   });
 
   testWidgets(
-      'mobile width (400): MobileSearchToggle present, desktop row absent; '
-      'tapping the toggle opens MobileConversationSearch', (tester) async {
+      'mobile width (400): the menu opens MobileConversationSearch, '
+      'the bar keeps no search button', (tester) async {
     await _pumpDm(tester, sessionId: 'sess-mobile', width: 400);
-    // Mobile: the toggle renders in the AppBar actions; the desktop row
-    // does not.
-    expect(find.byType(MobileSearchToggle), findsOneWidget);
-    expect(find.byType(ConversationTools), findsNothing);
-    // The mobile search panel is closed initially.
+    expect(find.byType(MobileSearchToggle), findsNothing);
     expect(find.byType(MobileConversationSearch), findsNothing);
 
-    // Tapping the toggle opens the mobile search panel (autofocusing
-    // TextField).
-    await tester.tap(find.byType(MobileSearchToggle));
-    await tester.pumpAndSettle();
+    await _openSearchFromMenu(tester);
     expect(find.byType(MobileConversationSearch), findsOneWidget);
+    expect(find.byType(ConversationTools), findsNothing);
   });
 
   testWidgets(
       'changing sessionId resets _mobileSearchOpen to false '
       '(didUpdateWidget reset)', (tester) async {
     await _pumpDm(tester, sessionId: 'sess-a', width: 400);
-    // Open the mobile search panel.
-    await tester.tap(find.byType(MobileSearchToggle));
-    await tester.pumpAndSettle();
+    await _openSearchFromMenu(tester);
     expect(find.byType(MobileConversationSearch), findsOneWidget);
 
     // Re-pump with a NEW sessionId (same DmScreen type so the element is
@@ -90,9 +97,6 @@ void main() {
     // must close.
     await _pumpDm(tester, sessionId: 'sess-b', width: 400);
     expect(find.byType(MobileConversationSearch), findsNothing);
-    // The toggle is still rendered (still mobile width) and back to the
-    // closed-state tooltip.
-    expect(find.byType(MobileSearchToggle), findsOneWidget);
   });
 
   testWidgets('closing message search clears the query before hiding it',

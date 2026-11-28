@@ -51,8 +51,8 @@ void main() {
           find.textContaining('Admin, 2 members, MLS Active'), findsOneWidget);
       expect(
           find.textContaining(status.pending
-              ? 'Name change waiting to send'
-              : 'Name change rejected'),
+              ? 'name change not sent yet'
+              : 'name change rejected'),
           findsOneWidget);
     });
   }

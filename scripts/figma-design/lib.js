@@ -95,7 +95,7 @@ async function flush() {
   for (const [t, s] of pendingText.splice(0)) await t.setTextStyleIdAsync(s.id);
   for (const [n, s] of pendingEffects.splice(0)) await n.setEffectStyleIdAsync(s.id);
 }
-// Text in a Mosh/* style. o: w (fixed width, wraps), truncate (one line of the width it is given), cut (one line that hugs, cut at add()'s max), name.
+// Text in a Mosh/* style. o: w (fixed width, wraps), truncate (one line of the width it is given, or `lines` of them), cut (one line that hugs, cut at add()'s max), name.
 function text(chars, slot, color, o = {}) {
   const s = TS[slot] ?? fail(slot), t = figma.createText();
   t.fontName = s.fontName; t.fontSize = s.fontSize; t.lineHeight = s.lineHeight; t.letterSpacing = s.letterSpacing;
@@ -103,7 +103,7 @@ function text(chars, slot, color, o = {}) {
   t.name = o.name ?? chars;
   t.fills = paint(color);
   if (o.w) { t.textAutoResize = 'HEIGHT'; t.resize(o.w, t.height); }
-  if (o.truncate) { t.textAutoResize = 'HEIGHT'; t.textTruncation = 'ENDING'; t.maxLines = 1; }
+  if (o.truncate) { t.textAutoResize = 'HEIGHT'; t.textTruncation = 'ENDING'; t.maxLines = o.lines ?? 1; }
   // One line that hugs its text and is cut where add() caps it with max.
   if (o.cut) { t.textTruncation = 'ENDING'; t.maxLines = 1; }
   pendingText.push([t, s]);

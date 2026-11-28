@@ -17,6 +17,7 @@ prop(items, 'Label', 'TEXT', 'Rename chat', 'label');
 prop(items, 'Icon glyph', 'INSTANCE_SWAP', ICONS.edit, 'glyph');
 
 // Per menu: [glyph, label] in order; the last entry of a list marked `ends` is the destructive one.
+// The phone's top bar has no search button, so a chat's menu leads with search there.
 const MENUS = {
   'Chat row': { items: [['edit', 'Rename chat']] },
   'Private chat': { items: [['info', 'Conversation details'], ['attach', 'Files'], ['edit', 'Rename chat'], ['delete', 'Delete chat']], ends: true },
@@ -25,8 +26,10 @@ const MENUS = {
   Message: { items: [['copy', 'Copy message'], ['success', 'Select message'], ['select_all', 'Select all'], ['delete', 'Delete…']], ends: true },
   'Shared file': { items: [['download', 'Save as…'], ['copy', 'Copy file name'], ['success', 'Select message'], ['delete', 'Delete…']], ends: true },
 };
+const CHAT_MENUS = ['Private chat', 'Group', 'Channel'];
 display(await grid('Menu', axis('Kind', Object.keys(MENUS)), DEVICES, ({ Kind, Device }) => {
-  const { items: list, ends } = MENUS[Kind];
+  const { items, ends } = MENUS[Kind];
+  const list = Device === 'Phone' && CHAT_MENUS.includes(Kind) ? [['search', 'Search messages'], ...items] : items;
   const m = surface('Menu', 'popup', { component: true, dir: 'V', pad: 2, gap: 1, w: 232, align: 'MIN' });
   list.forEach(([glyph, Label], i) => {
     const last = ends && i === list.length - 1;
