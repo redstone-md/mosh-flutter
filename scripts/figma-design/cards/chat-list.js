@@ -32,12 +32,12 @@ await grid('Settings row', axis('State', ['Default', 'Hover', 'Pressed', 'Focus'
   return r;
 });
 
-const NOTICE = { 'No chats': ['No conversations yet', 'Start one, or open an invite link someone sent you'], 'No results': ['Nothing matches “cabin”', 'Search looks through chat names and messages'], 'Could not load': ['The chat list could not be loaded', 'Your chats are safe on this device. Try again.'] };
+const NOTICE = { 'No chats': ['No conversations yet', 'Start one, or open an invite link someone sent you'], 'No results': ['Nothing matches “cabin”', 'Search looks through chat names and messages'], 'Could not load': ['The chat list could not be loaded'] };
 display(await grid('List notice', axis('Kind', Object.keys(NOTICE)), DEVICES, ({ Kind, Device }) => {
   const [title, detail] = NOTICE[Kind], failed = Kind === 'Could not load';
   const n = box('List notice', { component: true, dir: 'V', gap: 1, pad: [6, 4], w: ROW[Device], align: 'MIN' });
   add(n, text(title, 'titleSmall', failed ? 'error' : 'onSurface', { w: 260 }), { fillW: true });
-  add(n, text(detail, 'bodySmall', 'onSurfaceVariant', { w: 260 }), { fillW: true });
+  if (detail) add(n, text(detail, 'bodySmall', 'onSurfaceVariant', { w: 260 }), { fillW: true });
   if (failed) add(n, setProps(inst('Button', { Kind: 'Outlined', Device, State: 'Default' }), { Label: 'Try again' }));
   return n;
 }));

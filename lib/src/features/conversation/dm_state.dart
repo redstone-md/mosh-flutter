@@ -12,7 +12,7 @@ String dmStateLabel(AppLocalizations l, DmSessionState state) =>
       DmSessionState.connected => l.stateReady,
     };
 
-/// The full sentence the chat header shows. Connected names the transport
+/// The one line the chat header shows. Connected names the transport
 /// next to it, so the reader knows why a chat may be slower. A connected
 /// contact with no direct or relayed path still talks: gossip carries the
 /// chat through other peers, so the sentence says that instead of "no path".
@@ -23,7 +23,7 @@ String dmStateSentence(
 ) =>
     switch (state) {
       DmSessionState.pending => l.dmStateWaiting,
-      DmSessionState.handshaking => l.stateOfflineSentence,
+      DmSessionState.handshaking => l.stateOffline,
       DmSessionState.connected =>
         '${l.stateReady}, ${_connectedVia(l, transport)}',
     };

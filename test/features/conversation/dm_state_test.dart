@@ -55,16 +55,14 @@ void main() {
       );
     });
 
-    test('handshaking says the contact is offline and messages will wait', () {
+    test('handshaking says the contact is offline', () {
       expect(
         dmStateSentence(en, DmSessionState.handshaking, PeerTransport.none),
-        'Contact is offline. Messages will be delivered when you are both '
-        'online',
+        'Contact is offline',
       );
       expect(
         dmStateSentence(ru, DmSessionState.handshaking, PeerTransport.none),
-        'Собеседник не в сети. Сообщения будут доставлены, когда вы оба '
-        'будете в сети',
+        'Собеседник не в сети',
       );
     });
 
@@ -134,9 +132,12 @@ void main() {
 
     testWidgets('contact is offline', (tester) async {
       await _pumpHeader(tester, _snapshot(state: DmSessionState.handshaking));
+      // Scoped to the AppBar: the rail badge shows the same words.
       expect(
-        find.text('Contact is offline. Messages will be delivered when you '
-            'are both online'),
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Contact is offline'),
+        ),
         findsOneWidget,
       );
     });

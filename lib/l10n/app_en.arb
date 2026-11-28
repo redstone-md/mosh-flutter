@@ -37,7 +37,7 @@
   "firstRunNetworkAdapter": "Connection",
   "firstRunAutomatic": "Automatic, system connection",
   "firstRunAutomaticHint": "Mosh follows your system routing, including an active VPN.",
-  "firstRunBypassHint": "Mosh will use this interface directly, outside your VPN. Your public IP may be visible to peers and trackers.",
+  "firstRunBypassHint": "Mosh will use this interface directly, outside your VPN. Peers and trackers may see your real network address.",
   "firstRunAdapterUnavailable": "{adapter} (unavailable)",
   "firstRunFinish": "Save and finish",
   "firstRunSaveRestart": "Save and restart",
@@ -242,10 +242,6 @@
   "@sessionsError": {
     "description": "Error message shown when loading the session list fails"
   },
-  "sessionsErrorBody": "Your chats are safe on this device. Try again.",
-  "@sessionsErrorBody": {
-    "description": "Line under the chat list's load error when the failure has no worded reason"
-  },
   "sessionsRetry": "Try again",
   "@sessionsRetry": {
     "description": "Button label for retrying the sessions list fetch"
@@ -262,7 +258,7 @@
   "@cryptoNoticeTitle": {
     "description": "Lock tooltip in the chat header, and the title of the end-to-end encryption notice"
   },
-  "cryptoNoticeBody": "Personal chats and private groups use OpenMLS end-to-end encryption. Public channels do not use end-to-end encryption.",
+  "cryptoNoticeBody": "Private chats and private groups use OpenMLS end-to-end encryption. Public channels do not use end-to-end encryption.",
   "@cryptoNoticeBody": {
     "description": "Always-visible About summary distinguishing private conversations from public channels"
   },
@@ -1027,16 +1023,12 @@
   "@summaryChannelDescription": {
     "description": "Description of the diagnostics summary card when a public channel is active"
   },
-  "summaryGroupFallbackTitle": "Encrypted group",
-  "@summaryGroupFallbackTitle": {
-    "description": "Title fallback for the diagnostics summary card when a private group has no label"
-  },
-  "summaryGroupDescription": "{memberCount} members on an MLS-protected group mesh.",
+  "summaryGroupDescription": "{memberCount, plural, =1{1 member} other{{memberCount} members}} in a group protected by MLS.",
   "@summaryGroupDescription": {
     "description": "Description of the diagnostics summary card when a private group is active, with the member count",
     "placeholders": {
       "memberCount": {
-        "type": "String"
+        "type": "int"
       }
     }
   },
@@ -1519,7 +1511,7 @@
   "@bindAdapterSaving": {
     "description": "Switch status while saving the choice and invoking the relauncher"
   },
-  "bindAdapterHint": "Traffic can bypass your VPN. Your local IP may be visible to peers, trackers and STUN services.",
+  "bindAdapterHint": "Traffic can bypass your VPN. Peers, trackers and STUN services may see your real network address.",
   "@bindAdapterHint": {
     "description": "Visible VPN bypass and local IP exposure warning"
   },
@@ -1641,12 +1633,12 @@
   "@settingsReadReceiptsTitle": {
     "description": "Settings row title for the app-level read-receipts toggle (one answer for every DM)"
   },
-  "settingsReadReceiptsSubtitle": "Share when you read a personal chat and see your counterpart's receipts. Off by default.",
+  "settingsReadReceiptsSubtitle": "Share when you read a private chat and see your contact's receipts.",
   "@settingsReadReceiptsSubtitle": {
     "description": "Short summary beside the read-receipts switch, including its default-off state"
   },
   "settingsReadReceiptsDetailsTitle": "How it works",
-  "settingsReadReceiptsDetails": "You send a receipt when you open a personal chat. Receipts are mutual: if you do not send them, you do not see others' receipts.",
+  "settingsReadReceiptsDetails": "You send a receipt when you open a private chat. Receipts are mutual: if you do not send them, you do not see others' receipts.",
   "settingsSectionDevices": "Devices",
   "deviceLinkUserId": "Mosh user",
   "deviceLinkThisDevice": "This device",
@@ -1722,7 +1714,7 @@
   "@settingsCrashReportsTitle": {
     "description": "Title of the opt-in crash-reporting switch"
   },
-  "settingsCrashReportsSubtitle": "Help fix errors in Mosh. Off by default.",
+  "settingsCrashReportsSubtitle": "Help fix errors in Mosh.",
   "@settingsCrashReportsSubtitle": {
     "description": "Short summary beside the opt-in crash-reporting switch"
   },
@@ -1756,7 +1748,7 @@
   "chatListPersonal": "Personal",
   "chatListGroups": "Groups",
   "chatListChannels": "Channels",
-  "conversationTypeDm": "Personal chat",
+  "conversationTypeDm": "Private chat",
   "conversationTypeGroup": "Group",
   "conversationTypeChannel": "Channel",
   "chatListYou": "You",

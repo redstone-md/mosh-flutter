@@ -141,13 +141,13 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
 
   /// The list could not be loaded. Only a bridge failure has a worded
   /// reason; anything else would show raw exception text, so the notice
-  /// says what is safe instead.
+  /// keeps to its title and the retry.
   Widget _failed(Object error, AppLocalizations l) {
     final reason = ConversationActionError.of(error);
     return RailNotice(
       failed: true,
       title: l.sessionsError,
-      detail: reason.kind == null ? l.sessionsErrorBody : reason.describe(l),
+      detail: reason.kind == null ? null : reason.describe(l),
       actionLabel: l.sessionsRetry,
       onAction: _retry,
     );

@@ -37,7 +37,7 @@
   "firstRunNetworkAdapter": "Подключение",
   "firstRunAutomatic": "Автоматически, системное подключение",
   "firstRunAutomaticHint": "Mosh использует системные маршруты, включая активный VPN.",
-  "firstRunBypassHint": "Mosh будет использовать этот интерфейс напрямую, в обход VPN. Участникам сети и трекерам может быть виден ваш публичный IP-адрес.",
+  "firstRunBypassHint": "Mosh будет использовать этот интерфейс напрямую, в обход VPN. Участники сети и трекеры могут увидеть ваш реальный сетевой адрес.",
   "firstRunAdapterUnavailable": "{adapter} (недоступен)",
   "firstRunFinish": "Сохранить и завершить",
   "firstRunSaveRestart": "Сохранить и перезапустить",
@@ -107,7 +107,6 @@
   "transportMesh": "через сеть",
   "backToConversations": "К чатам",
   "sessionsError": "Не удалось загрузить список чатов",
-  "sessionsErrorBody": "Ваши чаты в сохранности на этом устройстве. Попробуйте ещё раз.",
   "sessionsRetry": "Повторить",
   "sessionsLoading": "Загрузка чатов",
   "cryptoNoticeTitle": "Сквозное шифрование",
@@ -547,16 +546,12 @@
   "@summaryChannelDescription": {
     "description": "Description of the diagnostics summary card when a public channel is active"
   },
-  "summaryGroupFallbackTitle": "Зашифрованная группа",
-  "@summaryGroupFallbackTitle": {
-    "description": "Title fallback for the diagnostics summary card when a private group has no label"
-  },
-  "summaryGroupDescription": "{memberCount} участников в группе под защитой MLS.",
+  "summaryGroupDescription": "{memberCount, plural, one{{memberCount} участник} few{{memberCount} участника} other{{memberCount} участников}} в группе под защитой MLS.",
   "@summaryGroupDescription": {
     "description": "Description of the diagnostics summary card when a private group is active, with the member count",
     "placeholders": {
       "memberCount": {
-        "type": "String"
+        "type": "int"
       }
     }
   },
@@ -811,7 +806,7 @@
   "bindAdapterDisabled": "Выключен",
   "bindAdapterUnknown": "Состояние неизвестно",
   "bindAdapterSaving": "Сохраняем…",
-  "bindAdapterHint": "Трафик может идти в обход VPN. Ваш локальный IP может быть виден участникам сети, трекерам и серверам STUN.",
+  "bindAdapterHint": "Трафик может идти в обход VPN. Участники сети, трекеры и серверы STUN могут увидеть ваш реальный сетевой адрес.",
   "bindAdapterReadError": "Не удалось прочитать состояние сети",
   "bindAdapterApplyError": "Не удалось применить выбор адаптера"
   ,
@@ -839,7 +834,7 @@
   "typingHint": "{name} печатает",
   "typingHintAnd": "печатают",
   "settingsReadReceiptsTitle": "Отчёты о прочтении",
-  "settingsReadReceiptsSubtitle": "Сообщать о прочтении в личных чатах и видеть отчёты собеседников. По умолчанию выключено.",
+  "settingsReadReceiptsSubtitle": "Сообщать о прочтении в личных чатах и видеть отчёты собеседников.",
   "settingsReadReceiptsDetailsTitle": "Как это работает",
   "settingsReadReceiptsDetails": "Вы отправляете отчёт, когда открываете личный чат. Отчёты взаимны: кто не отправляет их, тот не видит чужие.",
   "settingsSectionDevices": "Устройства",
@@ -905,7 +900,7 @@
   "dmRemovalPendingBody": "Отвязка завершится, когда остальные участники чата появятся в сети и получат обновление.",
   "settingsSectionPrivacy": "Приватность",
   "settingsCrashReportsTitle": "Отправлять отчёты о сбоях",
-  "settingsCrashReportsSubtitle": "Помогает исправлять ошибки Mosh. По умолчанию выключено.",
+  "settingsCrashReportsSubtitle": "Помогает исправлять ошибки Mosh.",
   "settingsCrashReportsDetailsTitle": "Что отправляется",
   "settingsCrashReportsDetails": "Отчёты отправляются в Sentry и содержат стектрейсы, типы ошибок, версию Mosh и ОС. В метаданные не включаются сообщения, контакты, ключи, приглашения и IP-адреса; идентификаторы заменяются хешами.",
   "settingsCrashReportsNativeWarning": "Отчёт о нативном сбое может содержать память стеков потоков, включая фрагменты данных. Эта память не проходит очистку.",

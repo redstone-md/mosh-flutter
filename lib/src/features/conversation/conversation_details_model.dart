@@ -22,8 +22,7 @@ class ConversationDetailsModel {
 
   String get originalName => switch (snapshot) {
         DmConversation(:final source) => peerLabel(l, source),
-        GroupConversation(:final source) =>
-          source.label ?? l.summaryGroupFallbackTitle,
+        GroupConversation(:final source) => source.label ?? l.groupUntitled,
         ChannelConversation(:final source) => '#${source.name}',
       };
 

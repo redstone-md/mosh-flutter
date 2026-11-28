@@ -24,7 +24,7 @@ const values = display(await grid('Value row', ONE, DEVICES, ({ Device }) => {
 prop(values, 'Label', 'TEXT', 'Version', 'label');
 prop(values, 'Value', 'TEXT', '0.21.4, build 214', 'value');
 
-const CRASH = ['Send crash reports', 'Help fix errors in Mosh. Off by default.'];
+const CRASH = ['Send crash reports', 'Help fix errors in Mosh.'];
 const SENT = 'Reports go to Sentry and hold stack traces, error types, the Mosh version and the system. They leave out messages, contacts, keys, invites and IP addresses, and replace identifiers with hashes.';
 // Per kind: what the card holds under its header.
 const CONTENTS = {
