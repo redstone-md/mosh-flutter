@@ -1877,13 +1877,13 @@
   "settingsSectionDevices": "Devices",
   "deviceLinkUserId": "Mosh user",
   "deviceLinkThisDevice": "This device",
-  "deviceLinkHelp": "Open Mosh on the new device → Settings → Devices → Connect this device. Scan the QR shown here. Keep both devices online.",
+  "deviceLinkHelp": "On the new device, open Mosh, then Settings, Devices, Connect this device. Scan the QR shown here. Keep both devices online.",
   "deviceLinkJoinHelp": "On the device you already use, open Settings, Devices, Link another device. Read its QR here, then show it your confirmation code.",
   "deviceLinkLinkOther": "Link another device",
   "deviceLinkQrHelp": "Scan this QR on the new device. You will confirm its code here before it gets access.",
   "deviceLinkConnecting": "Connecting devices…",
   "deviceLinkApprovalHelp": "Enter the code shown on the device you want to link. Approve only a device you control.",
-  "deviceLinkConfirmationHelp": "Enter this code on your trusted device to approve this device.",
+  "deviceLinkConfirmationHelp": "Enter this code on your trusted device to approve this one",
   "deviceLinkDelivering": "Approval saved. Waiting for the new device to save its device list. Keep both devices online.",
   "deviceLinkSuccess": "Device linked. Both devices use this Mosh user. Keep the original device online to transfer your conversations and message history.",
   "deviceLinkTryAgain": "You can start a new link.",
@@ -1901,6 +1901,10 @@
     "description": "Label over the code a new device shows while it is being linked, to be compared on the trusted device"
   },
   "deviceLinkCodeLabel": "Code from the new device",
+  "deviceLinkCodePlaceholder": "12 characters",
+  "@deviceLinkCodePlaceholder": {
+    "description": "Placeholder of the field for the confirmation code: how long the code is"
+  },
   "deviceLinkApprove": "Approve device",
   "deviceLinkDecline": "Cancel link",
   "deviceLinkRetry": "Retry",
@@ -2069,8 +2073,12 @@
   "deviceLinkConnectThis": "Connect this device",
   "deviceLinkDevicesTitle": "Your devices",
   "deviceLinkDevicesHint": "Each device keeps its own keys. Linked devices share your Mosh user and conversations.",
-  "deviceLinkScan": "Scan QR with camera",
-  "deviceLinkScanHint": "Point the camera at the QR on your trusted device.",
+  "deviceLinkScan": "Scan with camera",
+  "deviceLinkScanTitle": "Scan QR with camera",
+  "@deviceLinkScanTitle": {
+    "description": "Title of the camera screen that the Scan with camera button opens"
+  },
+  "deviceLinkScanHint": "Point the camera at the QR on your trusted device",
   "deviceLinkCameraDenied": "Allow camera access in Android settings, or return to choose a QR image or paste the link.",
   "deviceLinkCameraUnavailable": "The camera is unavailable. Return to choose a QR image or paste the link.",
   "deviceLinkCameraFallback": "Use an image or link",

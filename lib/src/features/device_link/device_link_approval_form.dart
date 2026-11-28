@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mosh/src/app/mosh_field.dart';
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/app/mosh_dimensions.dart';
 
 class DeviceLinkApprovalForm extends StatefulWidget {
   const DeviceLinkApprovalForm({
@@ -34,14 +36,21 @@ class _DeviceLinkApprovalFormState extends State<DeviceLinkApprovalForm> {
         child: TextField(
           controller: _code,
           maxLength: 12,
+          // The new device shows the code in groups; the spaces between
+          // them are not part of it.
+          inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
           autocorrect: false,
           enableSuggestions: false,
           textCapitalization: TextCapitalization.characters,
           textInputAction: TextInputAction.done,
           onSubmitted: widget.busy ? null : widget.onApprove,
+          decoration: InputDecoration(
+            counterText: '',
+            hintText: l.deviceLinkCodePlaceholder,
+          ),
         ),
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: MoshSpace.s4),
       FilledButton(
         onPressed: widget.busy ? null : () => widget.onApprove(_code.text),
         child: Text(l.deviceLinkApprove),

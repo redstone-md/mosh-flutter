@@ -66,51 +66,67 @@ class DeviceLinkFlow extends StatelessWidget {
 
   List<Widget> _content(BuildContext context, AppLocalizations l) => [
         if (importForm != null) importForm!,
-        if (snapshot.qrUri != null) ...[
-          DeviceLinkQr(uri: snapshot.qrUri!, label: l.deviceLinkQrLabel),
-          const SizedBox(height: 12),
-          TextButton.icon(
-            onPressed: () async {
-              final toaster = context.toaster;
-              await Clipboard.setData(ClipboardData(text: snapshot.qrUri!));
-              toaster.show(l.messageCopied, kind: ToastKind.success);
-            },
-            icon: const Icon(MoshIcons.copy),
-            label: Text(l.deviceLinkCopy),
-          ),
-          Text(l.deviceLinkExpires,
-              style: Theme.of(context).textTheme.bodySmall),
-        ],
+        if (snapshot.qrUri case final uri?) ..._qr(context, l, uri),
         if (snapshot.pendingDevice != null) ...[
           Text(snapshot.pendingDevice!.name,
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
+              style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: MoshSpace.s4),
         ],
-        if (snapshot.confirmationCode case final code?)
-          // A plate set into the card to hold the code apart.
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: MoshSpace.s4),
-            decoration: BoxDecoration(
-              color: MoshColors.of(context).surfaceContainer,
-              borderRadius:
-                  const BorderRadius.all(Radius.circular(MoshRadius.small)),
-            ),
-            child: Column(children: [
-              Text(l.deviceLinkConfirmationCode,
-                  style: Theme.of(context).textTheme.labelMedium),
-              const SizedBox(height: MoshSpace.s1),
-              SelectableText(code,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context)
-                      .textTheme
-                      .displaySmall!
-                      .copyWith(fontFeatures: kLiveNumberFontFeatures)),
-            ]),
-          ),
+        if (snapshot.confirmationCode case final code?) _CodePlate(code: code),
         if (snapshot.phase == DeviceLinkPhase.awaitingApproval)
           DeviceLinkApprovalForm(busy: busy, onApprove: onApprove),
         if (snapshot.phase == DeviceLinkPhase.connecting ||
             snapshot.phase == DeviceLinkPhase.delivering)
           const LinearProgressIndicator(),
       ];
+
+  /// The QR with the way to copy its link under it, and how long it lasts.
+  List<Widget> _qr(BuildContext context, AppLocalizations l, String uri) => [
+        DeviceLinkQr(uri: uri, label: l.deviceLinkQrLabel),
+        const SizedBox(height: MoshSpace.s2),
+        Center(
+          child: TextButton.icon(
+            onPressed: () async {
+              final toaster = context.toaster;
+              await Clipboard.setData(ClipboardData(text: uri));
+              toaster.show(l.messageCopied, kind: ToastKind.success);
+            },
+            icon: const Icon(MoshIcons.copy),
+            label: Text(l.deviceLinkCopy),
+          ),
+        ),
+        const SizedBox(height: MoshSpace.s4),
+        Text(l.deviceLinkExpires, style: Theme.of(context).textTheme.bodySmall),
+      ];
+}
+
+/// A plate set into the card to hold the code apart. The code is shown in
+/// groups of four, which are easier to read across to the other device; the
+/// approval form takes it with or without the spaces.
+class _CodePlate extends StatelessWidget {
+  const _CodePlate({required this.code});
+  final String code;
+
+  static final _group = RegExp(r'.{4}(?=.)');
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(MoshSpace.s4),
+      decoration: BoxDecoration(
+        color: MoshColors.of(context).surfaceContainer,
+        borderRadius: const BorderRadius.all(Radius.circular(MoshRadius.small)),
+      ),
+      child: Column(children: [
+        Text(AppLocalizations.of(context)!.deviceLinkConfirmationCode,
+            style: text.labelMedium),
+        const SizedBox(height: MoshSpace.s1),
+        SelectableText(code.replaceAllMapped(_group, (match) => '${match[0]} '),
+            textAlign: TextAlign.center,
+            style: text.headlineMedium!
+                .copyWith(fontFeatures: kLiveNumberFontFeatures)),
+      ]),
+    );
+  }
 }

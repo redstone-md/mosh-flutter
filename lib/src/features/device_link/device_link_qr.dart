@@ -1,9 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-const _padding = 16.0;
+const _padding = MoshSpace.s4;
 const _preferredModulePixels = 4;
 
 /// Whole pixel modules keep dense pairing screenshots readable.
@@ -36,11 +37,7 @@ class DeviceLinkQr extends StatelessWidget {
               child: Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.15),
-                      width: 1,
-                    ),
+                    borderRadius: BorderRadius.circular(MoshRadius.medium),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: QrImageView.withQr(
