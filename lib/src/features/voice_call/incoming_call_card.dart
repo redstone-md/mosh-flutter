@@ -33,6 +33,7 @@ class IncomingCallCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = MoshColors.of(context);
+    final shape = MoshLevel.popup.shape(colors);
     final l = AppLocalizations.of(context)!;
     return Semantics(
       label: label,
@@ -42,9 +43,9 @@ class IncomingCallCard extends StatelessWidget {
         child: Material(
           color: MoshLevel.popup.fill(colors),
           elevation: MoshLevel.popup.elevation!.dp,
-          shape: MoshLevel.popup.shape(colors),
+          shape: shape,
           child: Padding(
-            padding: const EdgeInsets.all(MoshSpace.s4),
+            padding: const EdgeInsets.all(MoshSpace.s4).add(shape.dimensions),
             child: Column(
                 mainAxisSize: MainAxisSize.min,
                 spacing: MoshSpace.s4,

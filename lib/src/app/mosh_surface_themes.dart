@@ -43,6 +43,11 @@ ListTileThemeData _listTileTheme(MoshColors c, TextTheme text) =>
 /// until its choice is made (menu, toast); a modal stops the screen and
 /// always lies on the [MoshColors.scrim]. A surface takes its tone, edge,
 /// corners and shadow from its level.
+///
+/// An edge takes room of its own, as a stroke does in the mockups: what
+/// lies on the surface starts inside it. A `Container` gives a decoration
+/// that room by itself; a surface Material paints pads what it holds by
+/// its shape's `dimensions`.
 enum MoshLevel {
   background,
   panel,

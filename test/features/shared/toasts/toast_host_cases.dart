@@ -147,6 +147,12 @@ void main() {
     // Fanned: the older one sits fully below the newer one.
     expect(tester.getTopLeft(find.text('one')).dy,
         greaterThan(tester.getBottomLeft(find.text('two')).dy));
+    // The gap is between the cards' edges, not between their bodies.
+    Finder card(String text) => find
+        .ancestor(of: find.text(text), matching: find.byType(DecoratedBox))
+        .first;
+    expect(tester.getRect(card('one')).top - tester.getRect(card('two')).bottom,
+        moreOrLessEquals(8));
     await tester.pump(const Duration(seconds: 10));
     expect(toaster.toasts, hasLength(2));
     await mouse.moveTo(const Offset(5, 790));

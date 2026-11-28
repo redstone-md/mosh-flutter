@@ -8,7 +8,9 @@ import 'mosh_theme.dart' show MoshColors, MoshLevel;
 abstract final class MoshMenuTheme {
   /// The width of a menu of actions; a longer label makes it wider.
   static const double width = 232;
-  static const double _inset = MoshSpace.s2;
+
+  /// The panel's padding and the edge around it.
+  static const double _inset = MoshSpace.s2 + MoshBorder.thin;
 
   /// The width of a row that fills such a menu.
   static const double rowWidth = width - _inset * 2;
