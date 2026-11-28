@@ -95,8 +95,9 @@ The host-architecture macOS CI lane runs RunnerTests against the compiled menu.
   and persisted `audio-devices.json` choices. Changing one preserves the others.
   A choice applies to the next recording and playback, and a call that is
   running switches to it at once, as it does for its own selectors
-  (`callDevicePicksProvider`). Each card's line says only what the device is
-  used for.
+  (`callDevicePicksProvider`). A phone's call is the exception for the
+  microphone: it takes the one of its audio route, so the pick there is for
+  recordings. Each card's line says only what the device is used for.
 - The desktop camera selector reuses the hardware selector and capture helper's
   bounded inventory without starting a call or capturing frames. Only stable
   platform IDs can be saved across restarts; devices with call-scoped IDs remain
