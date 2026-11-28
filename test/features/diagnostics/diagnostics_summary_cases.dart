@@ -100,7 +100,7 @@ void main() {
 
       expect(sum.tone, DiagnosticSummaryTone.ready);
       expect(sum.description,
-          'MLS is ready; Moss peer telemetry is still catching up.');
+          'MLS is ready, and Moss sees no peers on this mesh yet.');
     });
 
     test(
@@ -111,7 +111,7 @@ void main() {
 
       expect(sum.tone, DiagnosticSummaryTone.ready);
       expect(sum.description,
-          'MLS is ready; Moss peer telemetry is still catching up.');
+          'MLS is ready, and Moss sees no peers on this mesh yet.');
       expect(sum.facts, [
         _fact('Peers', 'booting'),
         _fact('NAT', 'unknown'),
@@ -127,7 +127,7 @@ void main() {
       expect(sum.tone, DiagnosticSummaryTone.waiting);
       expect(sum.state, 'Waiting for your contact');
       expect(sum.description,
-          'Invite created. Waiting for the peer and Moss mesh to complete discovery.');
+          'Invite created. Waiting for Moss to find the peer.');
     });
 
     test('handshaking session -> tone waiting, contact-is-offline copy', () {
@@ -187,7 +187,7 @@ void main() {
       final sum = diagnosticsSummary(l: _l, session: null);
 
       expect(sum.tone, DiagnosticSummaryTone.idle);
-      expect(sum.title, 'No active session');
+      expect(sum.title, 'No chat selected');
       expect(sum.state, 'Waiting');
       expect(sum.description,
           'Open a conversation to inspect connection state, peer count, NAT, relay, and events.');
@@ -204,7 +204,7 @@ void main() {
       expect(sum.tone, DiagnosticSummaryTone.error);
       expect(sum.state, 'Error');
       // Kicker/title/description/facts still come from the idle branch.
-      expect(sum.title, 'No active session');
+      expect(sum.title, 'No chat selected');
       expect(sum.facts, [
         _fact('Session', 'none'),
         _fact('Mesh', 'paused'),

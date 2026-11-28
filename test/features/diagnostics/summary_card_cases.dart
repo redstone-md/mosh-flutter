@@ -98,7 +98,7 @@ void main() {
       final sum = diagnosticsSummary(l: l, session: null);
       await _pump(tester, SummaryCard(summary: sum));
 
-      expect(find.text('No active session'), findsOneWidget);
+      expect(find.text('No chat selected'), findsOneWidget);
       expect(find.text('Waiting'), findsOneWidget);
       expect(
         find.text(

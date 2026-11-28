@@ -64,7 +64,7 @@ void main() {
       expect(
         dmStateSentence(ru, DmSessionState.handshaking, PeerTransport.none),
         'Собеседник не в сети. Сообщения будут доставлены, когда вы оба '
-        'будете онлайн',
+        'будете в сети',
       );
     });
 

@@ -60,11 +60,11 @@ void main() {
       // The group label "Session" is uppercased.
       expect(find.text('Session'), findsOneWidget);
       // The empty-state title + description.
-      expect(find.text('No active session'), findsOneWidget);
+      expect(find.text('No chat selected'), findsOneWidget);
       expect(
         find.text(
-          'Select a DM, channel, or group to inspect its Moss network '
-          'and recent events.',
+          'Select a personal chat, channel, or group to inspect its Moss '
+          'network and recent events.',
         ),
         findsOneWidget,
       );

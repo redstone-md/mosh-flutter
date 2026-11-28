@@ -358,7 +358,7 @@ void main() {
         await _pump(tester, gateway: gateway, onAccept: () async => restarts++);
         await tester.tap(find.byType(MoshSwitchRow));
         await tester.pumpAndSettle();
-        expect(find.text('Could not apply override'), findsOneWidget);
+        expect(find.text('Could not apply the adapter choice'), findsOneWidget);
         final toggle = tester.widget<MoshSwitchRow>(find.byType(MoshSwitchRow));
         expect(toggle.value, savedAdapter != null);
         expect(toggle.onChanged, isNotNull);

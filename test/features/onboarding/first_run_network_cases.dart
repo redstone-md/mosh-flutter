@@ -183,14 +183,14 @@ void main() {
       ..bridge.seedVpnConsent(
           const VpnBypassConsent(interface_: 'Missing', index: 2));
     await harness.pump(tester);
-    expect(find.text('Missing · unavailable'), findsOneWidget);
+    expect(find.text('Missing (unavailable)'), findsOneWidget);
     expect(
         tester
             .widget<FilledButton>(
                 find.widgetWithText(FilledButton, 'Save and finish'))
             .onPressed,
         isNull);
-    await tapSetup(tester, 'Missing · unavailable');
+    await tapSetup(tester, 'Missing (unavailable)');
     await tapSetup(tester, 'Automatic, system connection');
     await tapSetup(tester, 'Save and finish');
     await tapSetup(tester, 'Understood');

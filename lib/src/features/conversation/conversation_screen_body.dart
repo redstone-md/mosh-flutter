@@ -218,9 +218,7 @@ class ConversationScreenBody extends ConsumerWidget {
           title: query.isEmpty
               ? l.chatSearchEmptyTitle
               : l.chatSearchEmptyQuery(query),
-          line: query.isEmpty
-              ? l.chatAttachmentEmptyBody
-              : l.chatSearchEmptyBody);
+          line: query.isEmpty ? l.chatFilesEmptyBody : l.chatSearchEmptyBody);
     }
     return ConversationMessageListView(
       messages: visible,
@@ -296,7 +294,7 @@ class _ConversationEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (title, body) = switch (kind) {
-      ConversationKind.dm => (l.chatEmptyTitle, l.chatEmptyBody),
+      ConversationKind.dm => (l.chatEmptyTitle, l.dmEmptyBody),
       ConversationKind.channel => (l.channelEmptyTitle, l.channelEmptyBody),
       ConversationKind.group => (l.groupEmptyTitle, l.groupEmptyBody),
     };

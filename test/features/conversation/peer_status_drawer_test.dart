@@ -120,11 +120,11 @@ void main() {
     );
     // The panel's head names it.
     expect(find.text('Connection status'), findsOneWidget);
-    // NoActiveSession fallback: `diagNoActiveTitle` is "No active session".
+    // NoActiveSession fallback: `diagNoActiveTitle` is "No chat selected".
     // It renders twice -- once as the `Session` group label and once as
     // the empty-state title (mirrors `diagnostics_sections_cases.dart`'s
     // NoActiveSession assertions, which also find both).
-    expect(find.text('No active session'), findsNWidgets(2));
+    expect(find.text('No chat selected'), findsNWidgets(2));
   });
 
   testWidgets('session branch renders the SessionDiagnostics section',
@@ -145,7 +145,7 @@ void main() {
     // (diagnostics_sections_cases asserts the same value for this branch).
     expect(find.text('alice'), findsWidgets);
     // The idle fallback must NOT render when a session is active.
-    expect(find.text('No active session'), findsNothing);
+    expect(find.text('No chat selected'), findsNothing);
   });
 
   testWidgets('refresh button is disabled while refreshing', (tester) async {
