@@ -197,6 +197,22 @@ void main() {
     expect((hardware.starts, hardware.releases), (1, 1));
   });
 
+  testWidgets('the header names the route and its back arrow cancels the scan',
+      (tester) async {
+    final hardware = _install(ScannerPlatform());
+    final results = <String?>[];
+    await _open(tester, results.add);
+    expect(
+        tester.getSemantics(find.bySemanticsLabel('Scan QR with camera').first),
+        isSemantics(scopesRoute: true, namesRoute: true));
+    expect(find.textContaining('Point the camera'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(results, [null]);
+    expect(find.byType(DeviceQrScanner), findsNothing);
+    expect(hardware.releases, hardware.starts);
+  });
+
   for (final (name, hardware, message) in [
     (
       'denied permission',
@@ -215,6 +231,8 @@ void main() {
       final results = <String?>[];
       await _open(tester, results.add);
       expect(find.textContaining(message), findsOneWidget);
+      // The hint is about a camera that is open.
+      expect(find.textContaining('Point the camera'), findsNothing);
       await tester.tap(find.text('Use an image or link'));
       await tester.pumpAndSettle();
       expect(results, [null]);

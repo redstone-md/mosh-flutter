@@ -2079,8 +2079,10 @@
     "description": "Title of the camera screen that the Scan with camera button opens"
   },
   "deviceLinkScanHint": "Point the camera at the QR on your trusted device",
-  "deviceLinkCameraDenied": "Allow camera access in Android settings, or return to choose a QR image or paste the link.",
-  "deviceLinkCameraUnavailable": "The camera is unavailable. Return to choose a QR image or paste the link.",
+  "deviceLinkCameraDeniedTitle": "Mosh cannot use the camera",
+  "deviceLinkCameraDenied": "Allow camera access in Android settings, or return to choose a QR image or paste the link",
+  "deviceLinkCameraUnavailableTitle": "The camera is unavailable",
+  "deviceLinkCameraUnavailable": "Return to choose a QR image or paste the link",
   "deviceLinkCameraFallback": "Use an image or link",
   "deviceLinkStepShow": "Show QR",
   "deviceLinkStepRead": "Read QR",

@@ -2,6 +2,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
+import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/app/mosh_theme.dart';
 import 'package:mosh/src/features/settings/settings_card.dart';
 import 'package:mosh/src/features/shared/page_header.dart';
@@ -10,7 +11,8 @@ import 'qr_image.dart';
 
 enum _CameraFailure { denied, unavailable }
 
-/// The side of the finder drawn over the camera's picture.
+/// The side of the Scanner card's finder: the square drawn over the middle
+/// of the camera's picture to show where to hold the QR.
 const _finder = 240.0;
 
 /// The scanner owns camera lifecycle and permissions. URI validation stays native.
@@ -130,29 +132,42 @@ class _DeviceQrScannerState extends State<DeviceQrScanner>
     final l = AppLocalizations.of(context)!;
     final camera = _camera;
     return Scaffold(
-      body: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(
-            MoshSpace.s4, MoshSpace.s1, MoshSpace.s4, MoshSpace.s4),
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          PageHeader(
-              title: l.deviceLinkScanTitle,
-              onBack: () => Navigator.of(context).pop(),
-              backTooltip: MaterialLocalizations.of(context).backButtonTooltip),
-          Expanded(
-              child: switch (_failure) {
-            _CameraFailure.denied => _message(l.deviceLinkCameraDenied),
-            _CameraFailure.unavailable =>
-              _message(l.deviceLinkCameraUnavailable),
-            null => camera != null && camera.value.isInitialized
-                ? _view(camera)
-                : const SizedBox.expand(),
-          }),
-          _foot(l),
-        ]),
+      // The header's title names the route to a screen reader, as an app
+      // bar's would.
+      body: Semantics(
+        scopesRoute: true,
+        namesRoute: true,
+        explicitChildNodes: true,
+        label: l.deviceLinkScanTitle,
+        child: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(
+              MoshSpace.s4, MoshSpace.s1, MoshSpace.s4, MoshSpace.s4),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            PageHeader(
+                title: l.deviceLinkScanTitle,
+                onBack: () => Navigator.of(context).pop(),
+                backTooltip: l.onboardBack),
+            Expanded(child: _picture(l, camera)),
+            _foot(l, hint: _failure == null),
+          ]),
+        ),
       ),
     );
   }
+
+  Widget _picture(AppLocalizations l, CameraController? camera) =>
+      switch (_failure) {
+        _CameraFailure.denied => _CameraOff(
+            title: l.deviceLinkCameraDeniedTitle,
+            line: l.deviceLinkCameraDenied),
+        _CameraFailure.unavailable => _CameraOff(
+            title: l.deviceLinkCameraUnavailableTitle,
+            line: l.deviceLinkCameraUnavailable),
+        null => camera != null && camera.value.isInitialized
+            ? _view(camera)
+            : const SizedBox.expand(),
+      };
 
   /// The camera's picture with the finder over its middle: where to hold
   /// the QR. The whole picture is read, not only what the finder frames.
@@ -174,21 +189,48 @@ class _DeviceQrScannerState extends State<DeviceQrScanner>
         ),
       ]);
 
-  Widget _message(String text) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(MoshSpace.s6),
-          child: Text(text, textAlign: TextAlign.center),
-        ),
-      );
-
-  /// What to do, and the way out to the other ways of reading the link.
-  Widget _foot(AppLocalizations l) => SettingsSurface(
+  /// The way out to the other ways of reading the link and, with [hint],
+  /// what to do with the camera while it is open.
+  Widget _foot(AppLocalizations l, {required bool hint}) => SettingsSurface(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(l.deviceLinkScanHint, textAlign: TextAlign.center),
-          const SizedBox(height: MoshSpace.s1),
+          if (hint) ...[
+            Text(l.deviceLinkScanHint, textAlign: TextAlign.center),
+            const SizedBox(height: MoshSpace.s1),
+          ],
           TextButton(
               onPressed: () => Navigator.of(context).pop(),
               child: Text(l.deviceLinkCameraFallback)),
         ]),
       );
+}
+
+/// What stands in for a picture the camera cannot give: why, under a mark,
+/// and what to do instead.
+class _CameraOff extends StatelessWidget {
+  const _CameraOff({required this.title, required this.line});
+  final String title;
+  final String line;
+
+  /// The widest the words are set.
+  static const _width = 280.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final quiet = MoshColors.of(context).onSurfaceVariant;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _width),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(MoshIcons.videoOff, size: MoshSpace.s10, color: quiet),
+          const SizedBox(height: MoshSpace.s3),
+          Text(title, textAlign: TextAlign.center, style: text.titleMedium),
+          const SizedBox(height: MoshSpace.s1),
+          Text(line,
+              textAlign: TextAlign.center,
+              style: text.bodyMedium!.copyWith(color: quiet)),
+        ]),
+      ),
+    );
+  }
 }
