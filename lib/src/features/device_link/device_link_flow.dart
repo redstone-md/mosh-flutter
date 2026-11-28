@@ -4,8 +4,8 @@ import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/shared/toasts/toaster.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
-import 'package:mosh/src/app/mosh_theme.dart';
 import 'package:mosh/src/features/settings/settings_card.dart';
+import 'package:mosh/src/features/shared/code_plate.dart';
 import 'package:mosh/src/rust/device_link/types.dart';
 
 import 'device_link_approval_form.dart';
@@ -72,7 +72,9 @@ class DeviceLinkFlow extends StatelessWidget {
               style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: MoshSpace.s4),
         ],
-        if (snapshot.confirmationCode case final code?) _CodePlate(code: code),
+        // The approval form takes the code with or without the groups' spaces.
+        if (snapshot.confirmationCode case final code?)
+          CodePlate(label: l.deviceLinkConfirmationCode, code: groupCode(code)),
         if (snapshot.phase == DeviceLinkPhase.awaitingApproval)
           DeviceLinkApprovalForm(busy: busy, onApprove: onApprove),
         if (snapshot.phase == DeviceLinkPhase.connecting ||
@@ -98,35 +100,4 @@ class DeviceLinkFlow extends StatelessWidget {
         const SizedBox(height: MoshSpace.s4),
         Text(l.deviceLinkExpires, style: Theme.of(context).textTheme.bodySmall),
       ];
-}
-
-/// A plate set into the card to hold the code apart. The code is shown in
-/// groups of four, which are easier to read across to the other device; the
-/// approval form takes it with or without the spaces.
-class _CodePlate extends StatelessWidget {
-  const _CodePlate({required this.code});
-  final String code;
-
-  static final _group = RegExp(r'.{4}(?=.)');
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(MoshSpace.s4),
-      decoration: BoxDecoration(
-        color: MoshColors.of(context).surfaceContainer,
-        borderRadius: const BorderRadius.all(Radius.circular(MoshRadius.small)),
-      ),
-      child: Column(children: [
-        Text(AppLocalizations.of(context)!.deviceLinkConfirmationCode,
-            style: text.labelMedium),
-        const SizedBox(height: MoshSpace.s1),
-        SelectableText(code.replaceAllMapped(_group, (match) => '${match[0]} '),
-            textAlign: TextAlign.center,
-            style: text.headlineMedium!
-                .copyWith(fontFeatures: kLiveNumberFontFeatures)),
-      ]),
-    );
-  }
 }

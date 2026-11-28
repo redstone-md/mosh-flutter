@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-const _padding = MoshSpace.s4;
 const _preferredModulePixels = 4;
+
+/// The quiet zone a QR needs around it to be read: four modules, at the
+/// preferred module size.
+const _padding = 4.0 * _preferredModulePixels;
 
 /// Whole pixel modules keep dense pairing screenshots readable.
 class DeviceLinkQr extends StatelessWidget {
