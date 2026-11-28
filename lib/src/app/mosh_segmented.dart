@@ -20,7 +20,8 @@ class MoshSegment<T> {
 /// disabled, the lit segment still marked. [semanticLabel] names the choice
 /// to a screen reader, which also hears each segment's name and which one is
 /// selected. On a phone every segment sits in a 48 px tap target. It never
-/// overflows the place it is given.
+/// overflows the place it is given: where that place is narrower than the
+/// labels need, the whole control is scaled down, its tap targets with it.
 class MoshSegmented<T> extends StatelessWidget {
   const MoshSegmented({
     super.key,
