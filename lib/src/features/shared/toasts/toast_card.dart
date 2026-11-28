@@ -53,7 +53,8 @@ class ToastCard extends StatelessWidget {
         ),
       );
     }
-    Widget card = DecoratedBox(
+    // A Container keeps the toast's body inside its edge.
+    Widget card = Container(
       decoration: MoshLevel.popup.decoration(colors),
       child: Material(
         type: MaterialType.transparency,

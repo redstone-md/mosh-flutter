@@ -171,18 +171,17 @@ class _AudioCard extends StatelessWidget {
     final colors = MoshColors.of(context);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 640),
-      child: DecoratedBox(
+      // A Container keeps the controls inside the card's edge.
+      child: Container(
         decoration: MoshLevel.card(colors,
             const BorderRadius.all(Radius.circular(MoshRadius.extraLarge))),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-              MoshSpace.s3, MoshSpace.s3, MoshSpace.s5, MoshSpace.s3),
-          // A slider is as tall as it is allowed to be: the column lets
-          // the controls keep their own height.
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [_PlaybackControls(player: player)],
-          ),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+            MoshSpace.s3, MoshSpace.s3, MoshSpace.s5, MoshSpace.s3),
+        // A slider is as tall as it is allowed to be: the column lets
+        // the controls keep their own height.
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [_PlaybackControls(player: player)],
         ),
       ),
     );

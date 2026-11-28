@@ -39,7 +39,8 @@ void main() {
 
     final files = tester.getRect(find.widgetWithText(MenuItemButton, 'Files'));
     final leave = tester.getRect(find.widgetWithText(MenuItemButton, 'Leave'));
-    expect(files.width, 232 - 16);
+    // A 232 px menu: 8 px of padding inside a 1 px edge on each side.
+    expect(files.width, 232 - 2 * (8 + 1));
     final line = tester.getRect(find.byType(Divider));
     expect(line.top, greaterThanOrEqualTo(files.bottom));
     expect(line.bottom, lessThanOrEqualTo(leave.top));

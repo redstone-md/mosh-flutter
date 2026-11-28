@@ -119,7 +119,8 @@ class MoshNotice extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: announced,
-      child: DecoratedBox(
+      // A Container keeps what it holds inside the edge of a quiet notice.
+      child: Container(
         decoration: tone._surface(
             colors,
             BorderRadius.all(Radius.circular(

@@ -56,7 +56,10 @@ FilledButtonThemeData _filledButtonTheme(
 OutlinedButtonThemeData _outlinedButtonTheme(
         MoshColors c, TextTheme text, TargetPlatform platform) =>
     OutlinedButtonThemeData(
-      style: _buttonStyle(c, text, platform, ink: c.primary).copyWith(
+      // The edge takes room of its own before the label.
+      style: _buttonStyle(c, text, platform,
+              ink: c.primary, inset: MoshSpace.s6 + MoshBorder.thin)
+          .copyWith(
         side: _edge(c,
             rest: BorderSide(color: c.outline),
             disabled: BorderSide(color: c.outlineVariant)),
@@ -122,8 +125,10 @@ InputDecorationTheme _inputDecorationTheme(
     // The app theme is compact; a well keeps the height of its card.
     visualDensity: VisualDensity.standard,
     isDense: true,
+    // The text starts past the well's edge.
     contentPadding: EdgeInsets.symmetric(
-        horizontal: MoshSpace.s4, vertical: (height - line) / 2),
+        horizontal: MoshSpace.s4 + MoshBorder.thin,
+        vertical: (height - line) / 2),
     prefixIconConstraints: affix,
     suffixIconConstraints: affix,
     prefixIconColor: c.onSurfaceVariant,
@@ -150,8 +155,10 @@ ButtonStyle moshSelectWellStyle(ThemeData theme,
     textStyle: WidgetStatePropertyAll(theme.textTheme.bodyMedium),
     minimumSize:
         WidgetStatePropertyAll(Size(0, MoshControl.height(theme.platform))),
-    padding: const WidgetStatePropertyAll(
-        EdgeInsetsDirectional.only(start: MoshSpace.s4, end: MoshSpace.s3)),
+    // The label and the chevron stand past the well's edge.
+    padding: const WidgetStatePropertyAll(EdgeInsetsDirectional.only(
+        start: MoshSpace.s4 + MoshBorder.thin,
+        end: MoshSpace.s3 + MoshBorder.thin)),
     shape: const WidgetStatePropertyAll(
         RoundedRectangleBorder(borderRadius: MoshShapes.field)),
     backgroundColor:

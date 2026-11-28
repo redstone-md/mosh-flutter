@@ -69,7 +69,8 @@ class MoshDialog extends StatelessWidget {
             namesRoute: true,
             label: title,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(MoshSpace.s6),
+              padding: const EdgeInsets.all(MoshSpace.s6)
+                  .add(DialogTheme.of(context).shape!.dimensions),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,

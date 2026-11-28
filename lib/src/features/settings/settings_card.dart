@@ -64,7 +64,9 @@ class SettingsSurface extends StatelessWidget {
       color: card.color,
       shape: card.shape,
       clipBehavior: Clip.antiAlias,
-      child: Padding(padding: EdgeInsets.all(inset(context)), child: child),
+      child: Padding(
+          padding: card.padding.add(EdgeInsets.all(inset(context))),
+          child: child),
     );
   }
 }

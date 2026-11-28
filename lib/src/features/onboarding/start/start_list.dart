@@ -70,6 +70,7 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = MoshColors.of(context);
+    final card = MoshLevel.card(colors, StartRow.radius);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -91,18 +92,21 @@ class _Section extends StatelessWidget {
           ]),
         ),
         Material(
-          color: MoshLevel.panel.fill(colors),
-          shape: MoshLevel.card(colors, StartRow.radius).shape,
+          color: card.color,
+          shape: card.shape,
           clipBehavior: Clip.antiAlias,
-          child: Column(children: [
-            for (final action in actions)
-              StartRow(
-                  icon: action.icon,
-                  accent: action.accent,
-                  title: action.title,
-                  line: action.description,
-                  onTap: action.onTap),
-          ]),
+          child: Padding(
+            padding: card.padding,
+            child: Column(children: [
+              for (final action in actions)
+                StartRow(
+                    icon: action.icon,
+                    accent: action.accent,
+                    title: action.title,
+                    line: action.description,
+                    onTap: action.onTap),
+            ]),
+          ),
         ),
       ],
     );
