@@ -75,10 +75,24 @@ class ConversationDetailsModel {
           ),
       ];
     }
-    final authors = <String, ConversationParticipant>{};
+    // The user is a member of their own group whatever they wrote, so their
+    // row comes from the device and never from a message: a message proves
+    // its author by a signed origin, and a rename notice carries none. A
+    // public channel has no members, only authors, the user among them once
+    // a signed message of theirs is there.
+    final group = snapshot is GroupConversation;
+    final authors = <String, ConversationParticipant>{
+      if (group)
+        snapshot.ownFingerprint: (
+          identity: snapshot.ownFingerprint,
+          name: snapshot.ownDeviceName,
+          authenticated: true,
+          own: true
+        ),
+    };
     for (final message in snapshot.messages) {
       final identity = message.fromFingerprint;
-      if (identity != null) {
+      if (identity != null && !(group && identity == snapshot.ownFingerprint)) {
         final authenticated = message.metadata?.origin != null;
         if (!authenticated && authors[identity]?.authenticated == true) {
           continue;
@@ -93,15 +107,17 @@ class ConversationDetailsModel {
     }
     if (snapshot case GroupConversation(:final source)
         when source.memberPeerIds.isNotEmpty) {
+      // An org group lists its roster; a member who wrote nothing is named
+      // by their identity.
       return [
         for (final id in source.memberPeerIds)
-          (authors[id] ??
+          authors[id] ??
               (
                 identity: id,
                 name: shorten(id, 8),
                 authenticated: true,
-                own: id == snapshot.ownFingerprint
-              ))
+                own: false
+              )
       ];
     }
     return authors.values.toList();
