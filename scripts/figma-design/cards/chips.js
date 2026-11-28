@@ -5,6 +5,8 @@ function filter({ Selected, State, Device }) {
   const on = Selected === 'Yes', off = State === 'Disabled';
   const ink = off ? 'onSurface' : on ? 'onSecondaryContainer' : 'onSurfaceVariant';
   const chip = box('chip', { dir: 'H', gap: 1, pad: [0, 3], hk: 8, r: 'full', clip: true, fill: on && !off ? 'secondaryContainer' : null, stroke: on || State === 'Focus' ? null : 'outlineVariant' });
+  // The edge takes no room: a chip keeps its width when it is selected, and its neighbours stay put.
+  chip.strokesIncludedInLayout = false;
   const lead = add(chip, icon('group', ink, 4)); lead.name = 'leading icon';
   const label = add(chip, text('Groups', 'labelLarge', ink, { name: 'label' }));
   if (off) disable(chip, [lead, label], on);

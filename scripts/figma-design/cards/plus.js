@@ -1,7 +1,7 @@
 // Mosh+ in the profile settings: buying it (PlusCurrencyCheckout, PlusPaymentDetails),
 // a payment that is awaited (PlusPendingPayment), getting a purchase back on
 // another device (PlusRecoveryPanel) and the membership itself (PlusMembershipStatus).
-card('Mosh+', 'Mosh+ is one card that changes with how far the purchase has got. It names the price and what it buys before anything else, and keeps the mint, the recipient and the terms folded under a line, since they are checked once and not read each time. A payment is made in a wallet. The desktop shows a QR for the phone that holds it; the phone cannot scan its own screen, so there the card opens the wallet instead. Either way it says that Mosh can be closed meanwhile. While a payment is awaited the card offers no second purchase. A paid membership says until when it runs and holds the one setting it has.');
+card('Mosh+', 'Mosh+ is one card that changes with how far the purchase has got. It names the price and what it buys before anything else, and keeps the mint, the recipient and the terms folded under a line, since they are checked once and not read each time. A payment is made in a wallet. The desktop shows a QR for the phone that holds it; the phone cannot scan its own screen, so there the card opens the wallet instead. Either way it says that Mosh can be closed meanwhile. While a payment is awaited the offer steps back behind “Pay another way”, so an order nobody pays does not hold the card. A paid membership says until when it runs and holds the one setting it has.');
 const OFFER = '5 USDC for 30 days';
 const TERMS = 'Payment details and terms';
 /** The [buttons] of the card in a row. */
@@ -52,6 +52,9 @@ const KINDS = {
     reach(c, Device, 'Scan with your phone’s Camera app and pay from your wallet', 'Pay from the wallet on this phone, or copy the link to pay from another device');
     buttonRow(c, withOpen(Device, 'Open in wallet', 'wallet', [labelButton(Device, 'Copy payment link', { Kind: 'Outlined', glyph: 'copy' }), labelButton(Device, 'Check payment', { Kind: 'Text', glyph: 'refresh' })]));
     fold(c, Device, 'Closed', TERMS);
+    // The way back to the offer, for an order that will not be paid.
+    add(c, inst('Divider', { Orientation: 'Horizontal' }), { fillW: true });
+    buttonRow(c, [labelButton(Device, 'Pay another way', { Kind: 'Text' })]);
   },
   Recovery: (c, Device) => {
     para(c, 'Only the wallet that paid can recover its remaining periods. This restores Mosh+ to this account, without chats or account keys. Each purchase permits one additional certificate; old certificates keep their original expiry.', 'bodyMedium', 'onSurfaceVariant', 'about');
