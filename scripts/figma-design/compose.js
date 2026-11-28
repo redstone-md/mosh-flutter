@@ -26,7 +26,8 @@ const GROUP = [
   { kind: 'in', from: 'Maya Chen', print: 'c4d2e8…b3e6', plate: '2', text: 'Count me in. The cabin is booked.', time: '08:15' },
   { kind: 'in', from: 'Maya Chen', print: 'c4d2e8…b3e6', plate: '2', text: 'Check-in is from 3 pm, keys are in the lockbox.', time: '08:16' },
   { kind: 'in', from: 'Maya Chen', state: 'Deleted' },
-  { kind: 'out', text: 'Great, I will sort out the playlist for the drive.', time: '09:02', ticks: 'Read' },
+  // A group knows nothing of delivery or reading, so its own messages carry no ticks.
+  { kind: 'out', text: 'Great, I will sort out the playlist for the drive.', time: '09:02' },
   { kind: 'out', state: 'Awaiting deletion' },
   { kind: 'in', from: 'Leo Park', print: '7e19b0…2f41', plate: '4', text: 'Leaving at 6 sharp. Coffee is on me.', time: '09:20' },
 ];
@@ -65,7 +66,9 @@ const initialsOf = (name) => name.split(' ').slice(0, 2).map((w) => w[0]).join('
 function dress(b, m, device, first) {
   if (m.time) setProps(b, { Time: m.time });
   if (m.text) setProps(b, { Text: m.text });
-  if (m.ticks) b.findOne((n) => n.name === 'ticks').setProperties({ State: m.ticks });
+  // A message that names no ticks shows none; one that is gone has no layer for them.
+  const ticks = b.findOne((n) => n.name === 'ticks');
+  if (m.ticks) ticks.setProperties({ State: m.ticks }); else if (ticks) ticks.visible = false;
   if (m.attach) {
     const [set, props, values, name] = m.attach;
     // A text under an attachment is its caption. With no text the time sits in the last line of a file or a voice message; a picture keeps a line for it.

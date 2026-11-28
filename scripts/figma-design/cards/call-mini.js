@@ -61,6 +61,8 @@ const TILE = { Desktop: 320, Phone: 196 };
 function floating({ Kind, Device }) {
   const w = TILE[Device];
   const t = surface('Floating call', 'popup', { component: true, dir: 'V', w, clip: true });
+  // The picture runs to the tile's edge, and the edge lies over it.
+  t.strokesIncludedInLayout = false;
   const stage = add(t, inst('Call video stage', { Kind }));
   stage.name = 'stage';
   stage.resize(w, Math.round(w * 9 / 16));

@@ -41,9 +41,9 @@ function linkSteps(parent, Device, first, at) {
   [first, 'Confirm code', 'Link devices'].forEach((Label, i) => add(r, setProps(inst('Link step', { State: stateOf(i, at) }), { Label, Number: String(i + 1) })));
 }
 // A QR is read by a camera, so it keeps dark modules on a light plate in either theme: the inverse surface and its ink.
-// The pattern only stands for a code: three finders and a scatter that is the same in every build.
+// The pattern only stands for a code: three finders and a scatter that is the same in every build. A real code is as large as what it carries.
 await grid('QR code', ONE, ONE, () => {
-  const N = 25, CELL = 8, finders = [[0, 0], [N - 7, 0], [0, N - 7]];
+  const N = 21, CELL = 8, finders = [[0, 0], [N - 7, 0], [0, N - 7]];
   const on = (x, y) => {
     const f = finders.find(([fx, fy]) => x >= fx - 1 && x < fx + 8 && y >= fy - 1 && y < fy + 8);
     if (!f) return Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1 < 0.48;
@@ -52,7 +52,8 @@ await grid('QR code', ONE, ONE, () => {
   };
   const cells = [];
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (on(x, y)) cells.push(`M ${x * CELL} ${y * CELL} L ${(x + 1) * CELL} ${y * CELL} L ${(x + 1) * CELL} ${(y + 1) * CELL} L ${x * CELL} ${(y + 1) * CELL} Z`);
-  const q = box('QR code', { component: true, pad: 4, r: 'medium', fill: 'inverseSurface' });
+  // The quiet zone a camera needs: four modules on every side.
+  const q = box('QR code', { component: true, pad: 8, r: 'medium', fill: 'inverseSurface' });
   const modules = figma.createVector();
   modules.name = 'modules'; modules.vectorPaths = [{ windingRule: 'NONZERO', data: cells.join(' ') }]; modules.strokes = []; modules.fills = paint('onInverseSurface');
   add(q, modules);

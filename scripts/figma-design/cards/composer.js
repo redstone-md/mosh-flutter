@@ -13,6 +13,8 @@ function send(Device, on) {
 function composer({ State, Device }) {
   const off = State === 'Disabled', over = State === 'Over the limit';
   const c = box('Composer', { component: true, dir: 'H', gap: 1, pad: 1, w: FEED[Device] - 32, r: 'extraLarge', fill: 'surfaceContainerHigh', stroke: over ? 'error' : null });
+  // The red edge lies over the field and takes no room, so the field does not jump as the limit is passed.
+  c.strokesIncludedInLayout = false;
   if (State === 'Recording') {
     // As in Telegram's locked recording: the clock, Cancel to throw it away, pause to hear it first, and send.
     const timer = add(c, box('timer', { dir: 'H', gap: 2, pad: [0, 4] }), { fillW: true });

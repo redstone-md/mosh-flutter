@@ -6,7 +6,8 @@ for (const Device of ['Desktop', 'Phone']) {
   const col = settingsPage('Settings, sound and video', Device), wide = pageWide(Device);
   add(col, inst('Page header', { Device }), wide);
   const cards = add(col, box('cards', { dir: 'V', gap: 3, align: 'MIN' }), wide);
-  for (const [glyph, Subject, About, Label] of USED) {
+  // Android has no choice of a default camera yet, so the phone shows no card for it.
+  for (const [glyph, Subject, About, Label] of USED.filter(([, Subject]) => Device === 'Desktop' || Subject !== 'Camera')) {
     const c = add(cards, setProps(inst('Settings card', { Kind: 'Control', Device }), { Subject, About, 'Subject glyph': glyphOf(glyph) }), wide);
     setProps(c.findOne((n) => n.type === 'INSTANCE' && n.name === 'Select'), { Label, Value: 'System default' });
   }

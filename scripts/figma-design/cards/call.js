@@ -16,8 +16,10 @@ const STATES = {
   Voice: ['4:12', null, TALK],
   Muted: ['4:12', null, talk('mic', ['mic_off', 'Lit'])],
   Reconnecting: ['4:12, reconnecting…', null, TALK],
+  // The device has no microphone at all. One the system refused keeps its button, which asks again.
   'Microphone unavailable': ['4:12', null, talk('mic', ['mic_off', 'Neutral', 'Disabled']), ['Warning', 'Microphone unavailable. You can still listen.']],
-  'Camera unavailable': ['4:12', null, talk('video_off', ['video_off', 'Neutral', 'Disabled']), ['Warning', 'Camera unavailable. Voice remains available.']],
+  // The camera's button stays: a press starts the camera again.
+  'Camera unavailable': ['4:12', null, TALK, ['Warning', 'Camera unavailable. Voice remains available.']],
   'Audio failed': ['Audio unavailable', null, [['mic', 'Neutral', 'Disabled'], CALL_END], ['Error', 'Microphone is in use by another app']],
   'Calls on another device': ['4:12', null, TALK, ['Warning', 'Calls are active on different devices. New calls are unavailable until they end.']],
   'Waiting for video': ['4:12', 'Waiting for video', TALK],

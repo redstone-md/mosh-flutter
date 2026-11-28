@@ -19,7 +19,8 @@ function section(parent, title, inset = TEXT_IN) {
   add(add(s, box('title', { dir: 'H', pad: [0, TEXT_IN] })), text(title, 'titleSmall', 'onSurface'));
   return add(s, box('content', { dir: 'V', pad: [0, inset], align: 'MIN' }), { fillW: true });
 }
-const PEOPLE = [['Alex (you)', 'A', '1', false], ['Leo Park', 'LP', '4', false], ['Maya Chen', 'MC', '2', true], ['Priya Nair', 'PN', '3', false]];
+// The app knows one role, the viewer's own: the admin mark can stand on that row alone.
+const PEOPLE = [['Alex (you)', 'A', '1', true], ['Leo Park', 'LP', '4', false], ['Maya Chen', 'MC', '2', false], ['Priya Nair', 'PN', '3', false]];
 // Per kind: avatar, name, the line under it, how many of PEOPLE take part, shared files, and whether the connection is open.
 const PANELS = {
   'Private chat': [{ Kind: 'Person', Plate: '2' }, 'Maya Chen', 'Connected', [0, 2], false, false],
@@ -46,7 +47,8 @@ const panels = display(await grid('Details panel', axis('Kind', Object.keys(PANE
   add(who, setProps(inst('Avatar', { ...avatar, Size: 'Large' }), avatar.Kind === 'Person' ? { Initials: 'MC', Presence: true } : {}));
   add(add(who, box('name', { dir: 'H', pad: [2, 0, 0, 0] })), text(name, 'headlineSmall', 'onSurface', { name: 'name' }));
   add(who, text(line, 'bodySmall', 'onSurfaceVariant', { name: 'line' }));
-  const members = section(body, 'Participants', EDGE);
+  // A public channel has no roster, only the people whose messages this device has seen.
+  const members = section(body, avatar.Kind === 'Channel' ? 'Known authors' : 'Participants', EDGE);
   for (const i of people) {
     const [Name, Initials, Plate, Admin] = PEOPLE[i];
     dressAvatar(add(members, setProps(inst('Member row', { Device }), { Name, 'Show peer': false, Admin: Admin && avatar.Kind === 'Group' }), { fillW: true }), { Plate, Size: 'Compact' }, { Initials });
