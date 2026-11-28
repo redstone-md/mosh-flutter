@@ -128,13 +128,11 @@ class _OrgAddMissing extends ConsumerWidget {
     final prompt = ref.watch(orgAddPromptProvider(groupId));
     if (prompt == null || prompt.count == 0) return const SizedBox.shrink();
     return FeedBanner(OrgAddMissingBanner(
-      count: prompt.count,
+      title: l.orgMissing(prompt.count),
       busy: prompt.busy,
       onAdd: () => ref
           .read(conversationControllerProvider(GroupTarget(groupId)).notifier)
           .inviteMembers(prompt),
-      missingOne: l.orgMissingOne,
-      missingMany: l.orgMissingMany,
       addLabel: l.orgAddMissing,
     ));
   }

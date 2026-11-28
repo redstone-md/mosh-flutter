@@ -137,8 +137,8 @@ void main() {
         'mosh://org?mesh=7x9v&name=drift-collective#org='
         '91a4d2c877b091a4d2c877b091a4d2c877b091a4d2c877b091a4d2c877b091a4');
     await tester.pump();
-    // ok badge: the "organization bundle detected" label.
-    expect(find.text('Organization bundle detected'), findsOneWidget);
+    // ok badge: the "Organization invite detected" label.
+    expect(find.text('Organization invite detected'), findsOneWidget);
     // The preview shows the name the bundle carries.
     expect(find.text('drift-collective'), findsOneWidget);
     // org join is wired (slice-3 seam): Connect is ENABLED.

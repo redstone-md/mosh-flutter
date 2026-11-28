@@ -21,7 +21,7 @@ import '../../support/scriptable_gateway.dart';
 
 const _fingerprint = '0011223344556677';
 const _dmHint =
-    'The same on both sides. Compare it with your peer over a call or in person.';
+    'The same on both sides. Compare it with your contact over a call or in person.';
 const _groupHint =
     'The same for every member. Compare it with the group creator.';
 

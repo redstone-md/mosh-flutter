@@ -5,8 +5,8 @@ import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 
 /// The List notice card: what the chat list says in place of its rows. An
 /// empty list says what will appear and what to do next. When loading
-/// [failed] the title is in the error colour, [detail] says what is safe,
-/// and [onAction] under [actionLabel] offers to try again.
+/// [failed] the title is in the error colour, [detail] words the reason
+/// when one is known, and [onAction] under [actionLabel] offers to try again.
 class RailNotice extends StatelessWidget {
   const RailNotice({
     super.key,

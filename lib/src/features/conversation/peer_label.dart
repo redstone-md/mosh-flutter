@@ -9,7 +9,7 @@ import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
 ///      `fromDevice` differs from [SessionSnapshot.displayName]; return that
 ///      `fromDevice`.
 ///   3. else if [SessionSnapshot.state] is connected -> [AppLocalizations.callPeerFallback]
-///      (reuses the existing "Peer" call-modal key).
+///      (reuses the existing "Contact" call-modal key).
 ///   4. else if [SessionSnapshot.role] == `"alice"` ->
 ///      [AppLocalizations.peerLabelInviteSent].
 ///   5. else -> [AppLocalizations.peerLabelJoining].
@@ -25,7 +25,7 @@ String peerLabel(AppLocalizations l, SessionSnapshot session) {
 
   if (session.state == DmSessionState.connected) return l.callPeerFallback;
 
-  // Alice has not been answered yet -> "invite sent", otherwise "joining".
+  // Alice has not been answered yet -> "Invite sent", otherwise "Joining".
   return session.role == 'alice' ? l.peerLabelInviteSent : l.peerLabelJoining;
 }
 

@@ -27,6 +27,6 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'Try again'));
     await tester.pumpAndSettle();
     expect(title, findsNothing);
-    expect(find.text('No messages yet.'), findsOneWidget);
+    expect(find.text('No messages yet'), findsOneWidget);
   });
 }

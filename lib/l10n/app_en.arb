@@ -18,8 +18,7 @@
   "firstRunNameBody": "Your name is shown to the people you talk to. You can change it later.",
   "firstRunNameLabel": "Display name",
   "firstRunNamePlaceholder": "Your display name",
-  "firstRunNameHint": "You can change this name later in Settings.",
-  "firstRunNameScope": "This name is used for new conversations. Existing conversations keep their names.",
+  "firstRunNameScope": "New conversations use this name. Existing conversations keep the old one.",
   "firstRunNameRequired": "Enter a name to continue.",
   "firstRunNameSaved": "Name saved.",
   "firstRunSaveName": "Save name",
@@ -30,7 +29,7 @@
   "firstRunDeviceBody": "Start here if this is your first device, or connect it to the Mosh you already use.",
   "firstRunFirstDevice": "This is my first device",
   "firstRunCancelLink": "Cancel linking and continue independently",
-  "firstRunLinkAlreadyApproved": "Linking was already approved. This device is now connected to your existing profile. Continue with this profile.",
+  "firstRunLinkAlreadyApproved": "Linking was already approved. This device now uses your existing profile.",
   "firstRunDeviceError": "Could not finish the device step. Retry or cancel the pending link.",
   "firstRunNetworkTitle": "Choose your connection",
   "firstRunNetworkBody": "Use the system connection, or choose a physical network interface if a VPN interferes with discovery.",
@@ -38,8 +37,8 @@
   "firstRunNetworkAdapter": "Connection",
   "firstRunAutomatic": "Automatic, system connection",
   "firstRunAutomaticHint": "Mosh follows your system routing, including an active VPN.",
-  "firstRunBypassHint": "Mosh will use this interface directly, outside your VPN. Your public IP may be visible to peers and trackers.",
-  "firstRunAdapterUnavailable": "{adapter} · unavailable",
+  "firstRunBypassHint": "Mosh will use this interface directly, outside your VPN. Peers and trackers may see your real network address.",
+  "firstRunAdapterUnavailable": "{adapter} (unavailable)",
   "firstRunFinish": "Save and finish",
   "firstRunSaveRestart": "Save and restart",
   "firstRunRestartTitle": "Restart Mosh to apply the connection",
@@ -54,99 +53,19 @@
   "@shellProductName": {
     "description": "Product name shown in the app shell"
   },
-  "shellWindowSubtitle": "OpenMLS over Moss",
-  "@shellWindowSubtitle": {
-    "description": "Window subtitle shown in the app shell"
-  },
   "shellNewSession": "Start a conversation",
   "@shellNewSession": {
     "description": "Label for starting a new conversation (rail button, mobile title, sessions empty-state button); opens the start chooser"
-  },
-  "shellCloseSession": "Close session",
-  "@shellCloseSession": {
-    "description": "Label for closing the active session"
-  },
-  "shellNoActive": "No active session",
-  "@shellNoActive": {
-    "description": "Shown when no session is active"
-  },
-  "setupSectionTitle": "Session setup",
-  "@setupSectionTitle": {
-    "description": "Title of the session setup section"
   },
   "setupDisplayNameLabel": "Your display name",
   "@setupDisplayNameLabel": {
     "description": "Label for the display name field"
   },
-  "setupStaticPeerLabel": "Static peer (optional)",
-  "@setupStaticPeerLabel": {
-    "description": "Label for the static peer field"
-  },
-  "setupStaticPeerPlaceholder": "host:port — bypass trackers, direct dial",
-  "@setupStaticPeerPlaceholder": {
-    "description": "Placeholder for the static peer field"
-  },
-  "setupStaticPeerHint": "Empty = Moss public trackers + NAT punch.",
-  "@setupStaticPeerHint": {
-    "description": "Hint shown for the static peer field"
-  },
-  "setupListenPortLabel": "Listen port",
-  "@setupListenPortLabel": {
-    "description": "Label for the listen port field"
-  },
-  "setupListenPortHint": "0 = OS picks",
-  "@setupListenPortHint": {
-    "description": "Hint shown for the listen port field"
-  },
-  "inviteNewSessionTitle": "Start a private chat",
-  "@inviteNewSessionTitle": {
-    "description": "Title shown when starting a new session invite flow"
-  },
-  "inviteCreateSectionTitle": "Invite a friend",
-  "@inviteCreateSectionTitle": {
-    "description": "Heading of the invite-create section"
-  },
-  "inviteCreateHint": "Generates a one-time invite URI. Share it any channel you trust.",
-  "@inviteCreateHint": {
-    "description": "Hint explaining how invite creation works"
-  },
-  "inviteCreateButton": "Create invite",
-  "@inviteCreateButton": {
-    "description": "Button label for creating an invite"
-  },
-  "inviteRecreateButton": "Replace invite",
-  "@inviteRecreateButton": {
-    "description": "Button label for replacing an invite"
-  },
-  "inviteCopyButton": "Copy",
-  "@inviteCopyButton": {
-    "description": "Button label for copying an invite"
-  },
-  "inviteCopiedButton": "Copied",
-  "@inviteCopiedButton": {
-    "description": "Button label after copying an invite"
-  },
-  "inviteJoinSectionTitle": "Join via invite",
-  "@inviteJoinSectionTitle": {
-    "description": "Heading of the join-via-invite section"
-  },
-  "inviteJoinHint": "Paste the mosh:// URI your friend sent you.",
-  "@inviteJoinHint": {
-    "description": "Hint explaining how to join via invite"
-  },
-  "inviteJoinPlaceholder": "mosh://invite?mesh=...&session=...#fp=...",
-  "@inviteJoinPlaceholder": {
-    "description": "Placeholder for the join-via-invite field"
-  },
-  "inviteJoinButton": "Connect",
-  "@inviteJoinButton": {
-    "description": "Button label for joining an invite"
-  },
   "inviteFingerprintLabel": "Encryption fingerprint",
   "@inviteFingerprintLabel": {
     "description": "Title of the fingerprint dialog opened from the header lock"
   },
-  "inviteFingerprintHint": "The same on both sides. Compare it with your peer over a call or in person.",
+  "inviteFingerprintHint": "The same on both sides. Compare it with your contact over a call or in person.",
   "@inviteFingerprintHint": {
     "description": "Hint shown under the fingerprint in the fingerprint dialog (DM wording)"
   },
@@ -158,13 +77,13 @@
   "@dialogClose": {
     "description": "Generic close button label for dialogs"
   },
-  "chatEmptyTitle": "No messages yet.",
+  "chatEmptyTitle": "No messages yet",
   "@chatEmptyTitle": {
     "description": "Title shown when a chat has no messages"
   },
-  "chatEmptyBody": "Once the peer joins and MLS handshake finishes, plaintext stays only on your devices.",
-  "@chatEmptyBody": {
-    "description": "Body shown when a chat has no messages"
+  "dmEmptyBody": "Messages in this chat are end-to-end encrypted.",
+  "@dmEmptyBody": {
+    "description": "Body shown when a private chat has no messages"
   },
   "chatComposerPlaceholder": "Write a message",
   "@chatComposerPlaceholder": {
@@ -259,15 +178,11 @@
  "@chatMoreActions": {
    "description": "Tooltip/aria-label of the mobile kebab menu button in the chat header (React ChatHeaderMenu aria-label, ActiveChatHeader.tsx)"
  },
- "openMessageSearch": "Open message search",
-  "@openMessageSearch": {
-    "description": "Tooltip/semantics for the mobile search toggle when the panel is closed (mirrors React MobileSearchToggle non-open aria-label)"
-  },
   "closeMessageSearch": "Close message search",
   "@closeMessageSearch": {
     "description": "Tooltip/semantics for the mobile search toggle when open and the mobile search close button (mirrors React's inline literal)"
   },
-  "chatSearchEmptyTitle": "No matching messages.",
+  "chatSearchEmptyTitle": "No matching messages",
   "@chatSearchEmptyTitle": {
     "description": "Title shown when search has no results"
   },
@@ -275,13 +190,9 @@
   "@chatSearchEmptyBody": {
     "description": "Body shown when search has no results"
   },
-  "chatAttachmentEmptyBody": "No attachments match this view.",
-  "@chatAttachmentEmptyBody": {
-    "description": "Body shown when no attachments match the filter"
-  },
-  "chatCryptoFooter": "OpenMLS sealed · ciphertext over Moss gossip",
-  "@chatCryptoFooter": {
-    "description": "Footer noting the cryptographic transport"
+  "chatFilesEmptyBody": "This chat has no files",
+  "@chatFilesEmptyBody": {
+    "description": "Body shown when the Files filter is on and the chat has no files"
   },
   "stateIdle": "Idle",
   "@stateIdle": {
@@ -297,7 +208,7 @@
   },
   "dmStateWaiting": "Waiting for your contact",
   "@dmStateWaiting": {
-    "description": "DM state label and header sentence while nobody has joined the chat yet"
+    "description": "DM state label and header line while nobody has joined the chat yet"
   },
   "stateOffline": "Contact is offline",
   "@stateOffline": {
@@ -305,7 +216,7 @@
   },
   "stateOfflineSentence": "Contact is offline. Messages will be delivered when you are both online",
   "@stateOfflineSentence": {
-    "description": "DM header sentence while the contact is not reachable"
+    "description": "Diagnostics summary description of a DM whose contact is not reachable"
   },
   "transportDirect": "direct",
   "@transportDirect": {
@@ -323,10 +234,6 @@
   "@transportMesh": {
     "description": "How a connected contact is reached when there is no direct or relayed path: messages travel through other peers of the network"
   },
-  "sessionsListTitle": "Conversations",
-  "@sessionsListTitle": {
-    "description": "AppBar title of the DM sessions list screen"
-  },
   "backToConversations": "Back to conversations",
   "@backToConversations": {
     "description": "Mobile back control that returns from a chat pane to the conversation rail"
@@ -334,10 +241,6 @@
   "sessionsError": "The chat list could not be loaded",
   "@sessionsError": {
     "description": "Error message shown when loading the session list fails"
-  },
-  "sessionsErrorBody": "Your chats are safe on this device. Try again.",
-  "@sessionsErrorBody": {
-    "description": "Line under the chat list's load error when the failure has no worded reason"
   },
   "sessionsRetry": "Try again",
   "@sessionsRetry": {
@@ -355,7 +258,7 @@
   "@cryptoNoticeTitle": {
     "description": "Lock tooltip in the chat header, and the title of the end-to-end encryption notice"
   },
-  "cryptoNoticeBody": "Personal chats and private groups use OpenMLS end-to-end encryption. Public channels do not use end-to-end encryption.",
+  "cryptoNoticeBody": "Private chats and private groups use OpenMLS end-to-end encryption. Public channels do not use end-to-end encryption.",
   "@cryptoNoticeBody": {
     "description": "Always-visible About summary distinguishing private conversations from public channels"
   },
@@ -363,7 +266,7 @@
   "@settingsAboutVersion": {
     "placeholders": { "version": { "type": "String" } }
   },
-  "settingsAboutVersionBuild": "Version {version} · build {buildNumber}",
+  "settingsAboutVersionBuild": "Version {version}, build {buildNumber}",
   "@settingsAboutVersionBuild": {
     "placeholders": {
       "version": { "type": "String" },
@@ -372,7 +275,7 @@
   },
   "settingsAboutVersionLoading": "Reading version…",
   "settingsAboutVersionUnavailable": "Version unavailable",
-  "settingsAboutNetworkBody": "Moss delivers messages through a network of nodes. Public trackers are used to discover nodes.",
+  "settingsAboutNetworkBody": "Moss delivers messages through a network of nodes and finds them through public trackers.",
   "settingsAboutLicenses": "Open source licenses",
   "@settingsAboutLicenses": {
     "description": "Opens the list of licenses of the code and fonts the app ships"
@@ -438,50 +341,6 @@
   "@settingsAboutUpdateImageShow": {
     "description": "About action that opens the downloaded disk image again, for someone who closed the Finder window"
   },
-  "groupCreateCardTitle": "Create private group",
-  "@groupCreateCardTitle": {
-    "description": "Title of the create-group card"
-  },
-  "groupCreateHint": "MLS-encrypted N-member group with random mesh id. Only people you share the invite with can join. You are the admin until membership control is added.",
-  "@groupCreateHint": {
-    "description": "Hint explaining group creation"
-  },
-  "groupLabelLabel": "Group name (optional)",
-  "@groupLabelLabel": {
-    "description": "Label for the group name field"
-  },
-  "groupLabelHint": "Human-readable label embedded in the invite URI.",
-  "@groupLabelHint": {
-    "description": "Hint for the group name field"
-  },
-  "groupLabelPlaceholder": "Friends, work, etc.",
-  "@groupLabelPlaceholder": {
-    "description": "Placeholder for the group name field"
-  },
-  "groupCreateButton": "Create group",
-  "@groupCreateButton": {
-    "description": "Button label for creating a group"
-  },
-  "groupRecreateButton": "Replace group invite",
-  "@groupRecreateButton": {
-    "description": "Button label for replacing a group invite"
-  },
-  "groupJoinCardTitle": "Join private group",
-  "@groupJoinCardTitle": {
-    "description": "Title of the join-group card"
-  },
-  "groupJoinHint": "Paste a mosh://group invite URI from the admin.",
-  "@groupJoinHint": {
-    "description": "Hint explaining how to join a group"
-  },
-  "groupJoinPlaceholder": "mosh://group?mesh=...&group=...&name=...#fp=...",
-  "@groupJoinPlaceholder": {
-    "description": "Placeholder for the join-group field"
-  },
-  "groupJoinButton": "Join group",
-  "@groupJoinButton": {
-    "description": "Button label for joining a group"
-  },
   "groupNoticeTitle": "End-to-end encrypted group",
   "@groupNoticeTitle": {
     "description": "Title of the group encryption notice"
@@ -490,11 +349,11 @@
   "@groupNoticeBody": {
     "description": "Body of the group encryption notice"
   },
-  "groupEmptyTitle": "No messages in this group yet.",
+  "groupEmptyTitle": "No messages in this group yet",
   "@groupEmptyTitle": {
     "description": "Title shown when a group has no messages"
   },
-  "groupEmptyBody": "Once members join via invite, the admin admits them and they decrypt messages from this point onward.",
+  "groupEmptyBody": "New members read only messages sent after they join.",
   "@groupEmptyBody": {
     "description": "Body shown when a group has no messages"
   },
@@ -518,10 +377,6 @@
   "@groupUntitled": {
     "description": "Fallback title for an unnamed group"
   },
-  "startEyebrow": "Welcome to Mosh",
-  "@startEyebrow": {
-    "description": "Small uppercase line above the start menu title"
-  },
   "startTitleLead": "Start a",
   "@startTitleLead": {
     "description": "First, plain part of the start menu title"
@@ -541,14 +396,6 @@
   "onboardBack": "Back",
   "@onboardBack": {
     "description": "Label for the back navigation on onboarding"
-  },
-  "onboardAdvancedToggle": "Advanced connection settings",
-  "@onboardAdvancedToggle": {
-    "description": "Toggle label for advanced connection settings"
-  },
-  "onboardAboutToggle": "How Mosh protects you",
-  "@onboardAboutToggle": {
-    "description": "Toggle label for the about-protection panel"
   },
   "onboardTileChatTitle": "Start a private chat",
   "@onboardTileChatTitle": {
@@ -593,10 +440,6 @@
   "onboardInviteLinkLabel": "Invite link",
   "@onboardInviteLinkLabel": {
     "description": "Label of an invite link field"
-  },
-  "onboardInviteFooter": "Until your contact connects, anyone who has this link can use it. Send it to one person only.",
-  "@onboardInviteFooter": {
-    "description": "Note under a private chat invite; must not promise the link is single-use"
   },
   "onboardGroupInviteFooter": "Anyone who has this link can join the group. Send it only to people you want in.",
   "@onboardGroupInviteFooter": {
@@ -662,11 +505,7 @@
   "@onboardChatRecreate": {
     "description": "Button label to replace a chat invite link"
   },
-  "onboardInviteReady": "Share the link with one person.",
-  "@onboardInviteReady": {
-    "description": "Status shown when a chat invite is ready"
-  },
-  "onboardGroupStepBody": "Create a group with end-to-end encryption. You invite members once it exists.",
+  "onboardGroupStepBody": "Create a group with end-to-end encryption.",
   "@onboardGroupStepBody": {
     "description": "Body of the group step in onboarding"
   },
@@ -693,7 +532,7 @@
   "@railOfferDismiss": {
     "description": "Tooltip for the trailing dismiss X on a pending DM-offer row"
   },
-  "onboardJoinStepBody": "Paste a mosh:// invite link. Mosh detects whether it opens a private chat, a group or an organization.",
+  "onboardJoinStepBody": "Paste a mosh:// invite link.",
   "@onboardJoinStepBody": {
     "description": "Body of the join step in onboarding"
   },
@@ -709,9 +548,9 @@
   "@onboardJoinDetectGroup": {
     "description": "Detection message for a group invite"
   },
-  "onboardJoinDetectOrg": "Organization bundle detected",
+  "onboardJoinDetectOrg": "Organization invite detected",
   "@onboardJoinDetectOrg": {
-    "description": "Detection message for an organization bundle"
+    "description": "Detection message for an organization invite"
   },
   "onboardJoinDetectNone": "Waiting for a mosh:// link…",
   "@onboardJoinDetectNone": {
@@ -749,30 +588,6 @@
   "@onboardOpenGroup": {
     "description": "Button under the invite card that opens the group just created"
   },
-  "channelCardTitle": "Join a public channel",
-  "@channelCardTitle": {
-    "description": "Title of the join-channel card"
-  },
-  "channelCardHint": "Type a channel name to subscribe. Anyone who knows the name can join. Messages are NOT end-to-end encrypted — only Moss transport (Noise) protects in-flight bytes.",
-  "@channelCardHint": {
-    "description": "Hint explaining how public channels work"
-  },
-  "channelNameLabel": "Channel name",
-  "@channelNameLabel": {
-    "description": "Label for the channel name field"
-  },
-  "channelNamePlaceholder": "@mosh-dev",
-  "@channelNamePlaceholder": {
-    "description": "Placeholder for the channel name field"
-  },
-  "channelJoinButton": "Join channel",
-  "@channelJoinButton": {
-    "description": "Button label for joining a channel"
-  },
-  "channelSubtitle": "Public channel · plaintext over Moss",
-  "@channelSubtitle": {
-    "description": "Subtitle shown on the channel view"
-  },
   "channelLeaveLabel": "Leave channel",
   "@channelLeaveLabel": {
     "description": "Label for the leave-channel button"
@@ -793,11 +608,11 @@
   "@channelNoticeBody": {
     "description": "Body of the public-channel notice"
   },
-  "channelEmptyTitle": "No messages in this channel yet.",
+  "channelEmptyTitle": "No messages in this channel yet",
   "@channelEmptyTitle": {
     "description": "Title shown when a channel has no messages"
   },
-  "channelEmptyBody": "Say hi. Anyone subscribed to this channel will see your message.",
+  "channelEmptyBody": "Anyone in this channel will see your message.",
   "@channelEmptyBody": {
     "description": "Body shown when a channel has no messages"
   },
@@ -814,13 +629,14 @@
   "@orgAddMissing": {
     "description": "Button label to add missing members to a group"
   },
-  "orgMissingOne": "member from the list is not in this group",
-  "@orgMissingOne": {
-    "description": "Status text for one missing roster member"
-  },
-  "orgMissingMany": "members from the list are not in this group",
-  "@orgMissingMany": {
-    "description": "Status text for several missing roster members"
+  "orgMissing": "{count, plural, =1{1 member from the list is not in this group} other{{count} members from the list are not in this group}}",
+  "@orgMissing": {
+    "description": "Title of the banner that offers to add roster members missing from a group",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "orgRejoinNeededTitle": "Group out of sync",
   "@orgRejoinNeededTitle": {
@@ -829,10 +645,6 @@
   "orgRejoinNeededBody": "Ask an administrator to invite you again.",
   "@orgRejoinNeededBody": {
     "description": "Body of the rejoin-needed notice"
-  },
-  "diagnosticsDiagnostics": "Diagnostics",
-  "@diagnosticsDiagnostics": {
-    "description": "AppBar title of the diagnostics screen"
   },
   "attachmentStateDownloading": "Downloading {percent}%",
   "@attachmentStateDownloading": {
@@ -860,7 +672,7 @@
   "@attachmentStateCancelled": {
     "description": "Attachment transfer state label: either side cancelled the transfer"
   },
-  "unreadBadge": "{count} unread",
+  "unreadBadge": "{count, plural, other{{count} unread}}",
   "@unreadBadge": {
     "description": "Accessibility label for the unread-message count badge on a DM session row",
     "placeholders": {
@@ -877,7 +689,7 @@
   "@peerInviteSent": {
     "description": "Disabled-state label for the Message button in the PeerNickname popover when a DM offer was already sent to this peer this session (React MessageLists.tsx alreadyOffered ? \"Invite sent\" : \"Message\")"
   },
-  "summaryNoSessionTitle": "No active session",
+  "summaryNoSessionTitle": "No chat selected",
   "@summaryNoSessionTitle": {
     "description": "Title of the diagnostics summary card when no session is active"
   },
@@ -889,17 +701,13 @@
   "@summaryReadyWithPeers": {
     "description": "DM summary description shown when the session is ready and the mesh reports at least one peer"
   },
-  "summaryReadyNoPeers": "MLS is ready; Moss peer telemetry is still catching up.",
+  "summaryReadyNoPeers": "MLS is ready. Moss has not reported peers on this mesh yet.",
   "@summaryReadyNoPeers": {
-    "description": "DM summary description shown when the session is ready but the mesh reports zero peers"
+    "description": "DM summary description shown when the session is ready and the mesh reports no peers or has not reported yet"
   },
-  "summaryWaiting": "Invite created. Waiting for the peer and Moss mesh to complete discovery.",
+  "summaryWaiting": "Waiting for Moss to find the peer.",
   "@summaryWaiting": {
     "description": "DM summary description shown when the session is in the waiting state"
-  },
-  "summaryIdle": "Session exists, but the secure conversation is not connected yet.",
-  "@summaryIdle": {
-    "description": "DM summary description shown when the session is in an unknown/idle state"
   },
   "summaryFactPeers": "Peers",
   "@summaryFactPeers": {
@@ -989,11 +797,11 @@
   "@diagPeerUnknown": {
     "description": "Fallback value for the Peer row when the peer display name is empty"
   },
-  "diagNoActiveTitle": "No active session",
+  "diagNoActiveTitle": "No chat selected",
   "@diagNoActiveTitle": {
     "description": "Title of the empty state shown when no session is active in the diagnostics drawer"
   },
-  "diagNoActiveBody": "Select a DM, channel, or group to inspect its Moss network and recent events.",
+  "diagNoActiveBody": "Select a private chat, channel, or group to inspect its Moss network and recent events.",
   "@diagNoActiveBody": {
     "description": "Description of the empty state shown when no session is active in the diagnostics drawer"
   },
@@ -1080,14 +888,6 @@
   "closePeerStatus": "Close connection status",
   "@closePeerStatus": {
     "description": "Tooltip/aria-label of the close button in the Peer status drawer"
-  },
-  "openPeerStatus": "Open connection status",
-  "@openPeerStatus": {
-    "description": "Tooltip of the AppBar action that opens the Peer status drawer on the DM screen"
-  },
-  "attachmentOpen": "Open",
-  "@attachmentOpen": {
-    "description": "Tooltip of the Open action button on an attachment card (state == available)"
   },
   "attachmentDownload": "Download",
   "@attachmentDownload": {
@@ -1220,19 +1020,15 @@
   "@summaryChannelState": {
     "description": "State badge text for the diagnostics summary card when a public channel is active (channels are always in the Broadcast state)"
   },
-  "summaryChannelDescription": "Plaintext channel traffic is riding over the current Moss mesh.",
+  "summaryChannelDescription": "Channel messages travel over the Moss mesh without end-to-end encryption.",
   "@summaryChannelDescription": {
     "description": "Description of the diagnostics summary card when a public channel is active"
   },
-  "summaryGroupFallbackTitle": "Encrypted group",
-  "@summaryGroupFallbackTitle": {
-    "description": "Title fallback for the diagnostics summary card when a private group has no label"
-  },
-  "summaryGroupDescription": "{memberCount} members on an MLS-protected group mesh.",
+  "summaryGroupDescription": "{members} in a group protected by MLS.",
   "@summaryGroupDescription": {
-    "description": "Description of the diagnostics summary card when a private group is active, with the member count",
+    "description": "Description of the diagnostics summary card when a private group is active; {members} is the membersCount phrase",
     "placeholders": {
-      "memberCount": {
+      "members": {
         "type": "String"
       }
     }
@@ -1568,10 +1364,6 @@
   "@callLogMissedLabel": {
     "description": "Label for the missed-call pill rendered inline in a DM message row when ChatMessage.callEvent.kind === 'missed' (React CallLogEntry.tsx)"
   },
-  "callLogEndedLabel": "Call ended",
-  "@callLogEndedLabel": {
-    "description": "Label for the completed-call pill rendered inline in a DM message row when ChatMessage.callEvent.kind === 'completed' (React CallLogEntry.tsx)"
-  },
   "callIncomingAriaLabel": "Incoming call",
   "@callIncomingAriaLabel": {
     "description": "aria-label for the incoming-call modal (React IncomingCallModal.tsx aria-label)"
@@ -1620,31 +1412,31 @@
   "@callStart": {
     "description": "Tooltip/aria-label for the start-call button in the DM AppBar (React private-dm-screen.tsx onStartCall)"
   },
- "callPeerFallback": "Peer",
+  "callPeerFallback": "Contact",
  "@callPeerFallback": {
-   "description": "Fallback peer label for a call modal/overlay when the session's peerDisplayName is empty (React `peer_display_name || 'Peer'`)"
+   "description": "Fallback peer label for a call modal/overlay when the session's peerDisplayName is empty (the React client said 'Peer' here)"
  },
-  "deliveryDelivered": "\u2713\u2713 delivered",
+  "deliveryDelivered": "Delivered",
   "@deliveryDelivered": {
     "description": "Delivery-ticks label for a delivered own-message (React MessageLists.tsx DeliveryTicks)."
   },
-  "deliverySent": "\u2713 sent",
+  "deliverySent": "Sent",
   "@deliverySent": {
     "description": "Delivery-ticks label for a sent (server-acknowledged, not yet peer-acknowledged) own-message."
   },
-  "deliverySending": "sending\u2026",
+  "deliverySending": "Sending…",
   "@deliverySending": {
     "description": "Delivery-ticks label for a pending (in-flight) own-message."
   },
-  "deliveryQueued": "queued",
+  "deliveryQueued": "Queued",
   "@deliveryQueued": {
     "description": "Delivery-ticks label for a text that waits on the device until the contact is reachable; drawn after a clock icon."
   },
-  "peerLabelInviteSent": "invite sent",
+  "peerLabelInviteSent": "Invite sent",
   "@peerLabelInviteSent": {
     "description": "DM rail/header fallback label when the local role is alice and the session is not yet ready (React `peerLabel` role branch, private-dm-screen.tsx:542)"
   },
-  "peerLabelJoining": "joining",
+  "peerLabelJoining": "Joining",
   "@peerLabelJoining": {
     "description": "DM rail/header fallback label when the local role is bob and the session is not yet ready (React `peerLabel` role branch, private-dm-screen.tsx:542)"
   },
@@ -1661,7 +1453,7 @@
       }
     }
   },
-  "vpnConsentCaveat": "Peers will see your real network address rather than the VPN's. Mosh restarts to apply this, and you can change it later under Advanced.",
+  "vpnConsentCaveat": "Peers will see your real network address rather than the VPN's. Mosh restarts to apply this, and you can change it later in Settings.",
   "@vpnConsentCaveat": {
     "description": "Caveat paragraph under the VPN-consent body (React VpnConsentModal.tsx .vpn-consent-caveat)"
   },
@@ -1673,7 +1465,7 @@
   "@vpnConsentAccept": {
     "description": "Accept button label in the VPN-bypass consent modal (React VpnConsentModal.tsx btn-primary)"
   },
-  "vpnConsentAcceptSaving": "Restarting...",
+  "vpnConsentAcceptSaving": "Restarting…",
   "@vpnConsentAcceptSaving": {
     "description": "Accept button label while the VPN-bypass consent is being saved + the app is restarting (React VpnConsentModal.tsx phase saving)"
   },
@@ -1700,10 +1492,6 @@
   "@bindAdapterNoNic": {
  "description": "Hint shown when no physical NIC is available (React BindInterfaceField.tsx .bind-interface-hint)"
   },
-  "bindAdapterSelectAria": "Physical network adapter",
-  "@bindAdapterSelectAria": {
-    "description": "aria-label for the adapter DropdownButton (React BindInterfaceField.tsx select aria-label)"
-  },
   "bindAdapterToggle": "VPN bypass",
   "@bindAdapterToggle": {
     "description": "Switch controlling whether a physical adapter override is saved"
@@ -1724,14 +1512,7 @@
   "@bindAdapterSaving": {
     "description": "Switch status while saving the choice and invoking the relauncher"
   },
-  "bindAdapterActive": "Every conversation uses {adapter}.",
-  "@bindAdapterActive": {
-    "description": "Active line shown when bound; {adapter} is the bound interface (React BindInterfaceField.tsx .bind-interface-active)",
-    "placeholders": {
-      "adapter": { "type": "String" }
-    }
-  },
-  "bindAdapterHint": "Traffic can bypass your VPN. Your local IP may be visible to peers, trackers and STUN services.",
+  "bindAdapterHint": "Traffic can bypass your VPN. Peers, trackers and STUN services may see your real network address.",
   "@bindAdapterHint": {
     "description": "Visible VPN bypass and local IP exposure warning"
   },
@@ -1739,7 +1520,7 @@
   "@bindAdapterReadError": {
     "description": "Fallback error when listing interfaces / reading bind fails (React BindInterfaceField.tsx refresh catch fallback)"
   },
-  "bindAdapterApplyError": "Could not apply override",
+  "bindAdapterApplyError": "Could not apply the adapter choice",
   "@bindAdapterApplyError": {
     "description": "Fallback error when setVpnBypassConsent/restart throws a non-Error (React BindInterfaceField.tsx apply catch fallback)"
   },
@@ -1781,10 +1562,6 @@
       }
     }
   },
-  "orgMemberDmHint": "Message",
-  "@orgMemberDmHint": {
-    "description": "Tooltip prefix for a roster member row (React OrgSection.tsx orgText.memberDmHint)"
-  },
   "orgAdminBadge": "Org admin",
   "@orgAdminBadge": {
     "description": "Tooltip for the admin crown on a roster member (React OrgSection.tsx orgText.adminBadge)"
@@ -1817,30 +1594,11 @@
  "description": "aria-label for the dismiss-group-offer button; {name} is the inviter (React OrgSection.tsx)",
     "placeholders": { "name": { "type": "String" } }
   },
-  "orgMemberAria": "Message {name}",
-  "@orgMemberAria": {
- "description": "aria-label for a non-self roster member row; {name} is the member (React OrgSection.tsx)",
-    "placeholders": { "name": { "type": "String" } }
-  },
-  "orgNewGroupAria": "New org group in {name}",
-  "@orgNewGroupAria": {
- "description": "aria-label for the new-group input + submit; {name} is the org name (React OrgSection.tsx)",
-    "placeholders": { "name": { "type": "String" } }
-  },
-  "notificationNewMessageTitle": "Mosh",
-  "@notificationNewMessageTitle": {
-    "description": "OS toast title for a new unread message. Mirrors React's notificationBody (use-unread-notifications.ts) -- hardcoded 'Mosh' on both sides; the lifecycle provider sources the literal from util/unread.dart's notificationBody for parity, this key documents the canonical localized form."
-  },
-  "notificationNewMessageBody": "{label} - new message",
-  "@notificationNewMessageBody": {
-    "description": "OS toast body for a new unread message; {label} is '#name' for channels or the generic 'New message' for DMs/groups. Mirrors React's notificationBody (use-unread-notifications.ts).",
-    "placeholders": { "label": { "type": "String" } }
-  },
   "lockScreenTitle": "Mosh is locked",
   "@lockScreenTitle": {
     "description": "Title shown on the biometric-cancel MoshLockScreen retry UI (no React equivalent -- Flutter-native fail-closed surface per ADR 0011)"
   },
-  "lockScreenUnlocking": "Unlocking Mosh...",
+  "lockScreenUnlocking": "Unlocking Mosh…",
   "@lockScreenUnlocking": {
     "description": "Spinner label shown while MoshLockScreen re-runs initMobileDek (re-prompts biometric per ADR 0011)"
   },
@@ -1860,9 +1618,9 @@
   "@lockScreenInsecureDeviceTitle": {
     "description": "Title shown on MoshLockScreen when the device has no enrolled PIN/pattern/password/biometric (BIOMETRIC_UNAVAILABLE); NOT retry-recoverable -- the device must be secured first"
   },
-  "lockScreenInsecureDeviceMessage": "Mosh requires a screen lock (PIN, pattern, or biometric) to protect your conversations. Set one in Settings - Security, then reopen Mosh.",
+  "lockScreenInsecureDeviceMessage": "Mosh requires a screen lock (PIN, pattern, or biometric) to protect your conversations. Set one in the system settings under Security, then reopen Mosh.",
   "@lockScreenInsecureDeviceMessage": {
-    "description": "Body shown on MoshLockScreen in the insecureDevice state; explains the screen-lock requirement and points the user at Settings - Security (no Open Settings button is wired: android_intent_plus / url_launcher are not deps, so the deep-link is a documented follow-up)"
+    "description": "Body shown on MoshLockScreen in the insecureDevice state; explains the screen-lock requirement and points the user at the system settings, Security (no Open Settings button is wired: android_intent_plus / url_launcher are not deps, so the deep-link is a documented follow-up)"
   },
   "typingHint": "{name} is typing",
   "@typingHint": {
@@ -1876,12 +1634,12 @@
   "@settingsReadReceiptsTitle": {
     "description": "Settings row title for the app-level read-receipts toggle (one answer for every DM)"
   },
-  "settingsReadReceiptsSubtitle": "Share when you read a personal chat and see your counterpart's receipts. Off by default.",
+  "settingsReadReceiptsSubtitle": "Share when you read a private chat and see your contact's receipts.",
   "@settingsReadReceiptsSubtitle": {
-    "description": "Short summary beside the read-receipts switch, including its default-off state"
+    "description": "Short summary beside the read-receipts switch"
   },
   "settingsReadReceiptsDetailsTitle": "How it works",
-  "settingsReadReceiptsDetails": "You send a receipt when you open a personal chat. Receipts are mutual: if you do not send them, you do not see others' receipts.",
+  "settingsReadReceiptsDetails": "You send a receipt when you open a private chat. Receipts are mutual: if you do not send them, you do not see others' receipts.",
   "settingsSectionDevices": "Devices",
   "deviceLinkUserId": "Mosh user",
   "deviceLinkThisDevice": "This device",
@@ -1898,7 +1656,6 @@
   "deviceLinkQrLabel": "One-time device linking QR",
   "deviceLinkExpires": "This QR expires after five minutes. Do not share it with anyone else.",
   "deviceLinkCopy": "Copy link",
-  "deviceLinkDeviceName": "Name of this device",
   "deviceLinkJoin": "Create linking QR",
   "deviceLinkImportImage": "Choose QR image",
   "deviceLinkPastePlaceholder": "mosh://device-link/…",
@@ -1939,12 +1696,12 @@
       }
     }
   },
-  "deviceLinkRemoveBody": "Future DM messages are protected after remaining participants apply the removal. Offline participants apply it when they reconnect. Already received messages stay on that device.",
+  "deviceLinkRemoveBody": "Future messages in private chats are protected once the remaining participants apply the removal. Offline participants apply it when they reconnect. Already received messages stay on that device.",
   "deviceLinkRemovalPending": "Removal pending",
-  "deviceLinkRemovalPendingBody": "Waiting for remaining participants to accept the removal epoch. Offline participants apply it when they reconnect.",
+  "deviceLinkRemovalPendingBody": "Waiting for the remaining participants to apply the removal. Offline participants apply it when they reconnect.",
   "deviceLinkRemovalApplied": "Removal applied",
-  "deviceLinkRemovalAppliedBody": "Remaining participants have accepted the removal epoch. Already received messages remain on that device.",
-  "deviceLinkRevokedBody": "This device was removed. Received messages remain here. Request a fresh link and ask an authorized device to approve access.",
+  "deviceLinkRemovalAppliedBody": "The remaining participants applied the removal. Already received messages stay on that device.",
+  "deviceLinkRevokedBody": "This device was removed. Received messages remain here. Request a fresh link and approve it on a trusted device.",
   "deviceLinkFreshJoin": "Request access again",
   "dmDeviceRevokedTitle": "This device was removed",
   "dmDeviceRevokedBody": "Link this device again to continue sending and receiving messages.",
@@ -1958,7 +1715,7 @@
   "@settingsCrashReportsTitle": {
     "description": "Title of the opt-in crash-reporting switch"
   },
-  "settingsCrashReportsSubtitle": "Help fix errors in Mosh. Off by default.",
+  "settingsCrashReportsSubtitle": "Help fix errors in Mosh.",
   "@settingsCrashReportsSubtitle": {
     "description": "Short summary beside the opt-in crash-reporting switch"
   },
@@ -1992,7 +1749,7 @@
   "chatListPersonal": "Personal",
   "chatListGroups": "Groups",
   "chatListChannels": "Channels",
-  "conversationTypeDm": "Personal chat",
+  "conversationTypeDm": "Private chat",
   "conversationTypeGroup": "Group",
   "conversationTypeChannel": "Channel",
   "chatListYou": "You",
@@ -2032,7 +1789,6 @@
   },
   "chatDetailsParticipants": "Participants",
   "chatDetailsDiagnostics": "Connection details",
-  "chatDetailsProtection": "Conversation protection",
   "chatDetailsKnownAuthors": "Known authors",
   "settingsBackToChats": "Back to chats",
   "@settingsBackToChats": {

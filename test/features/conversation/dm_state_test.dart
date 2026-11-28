@@ -1,7 +1,8 @@
 // The words a DM's proven state gets, in both locales, and the header that
-// shows them. One state means one sentence everywhere: the header, the rail
+// shows them. One state means one label everywhere: the header, the rail
 // badge, the title-bar pill and the diagnostics card all go through
-// `dm_state.dart`, so this is where the wording is pinned.
+// `dm_state.dart`, so this is where the wording is pinned. The header adds
+// the transport to a connected chat.
 import 'dart:ui';
 
 import 'package:flutter/material.dart' show AppBar;
@@ -43,42 +44,18 @@ void main() {
   final en = lookupAppLocalizations(const Locale('en'));
   final ru = lookupAppLocalizations(const Locale('ru'));
 
-  group('dmStateSentence', () {
-    test('pending waits for the contact', () {
-      expect(
-        dmStateSentence(en, DmSessionState.pending, PeerTransport.none),
-        'Waiting for your contact',
-      );
-      expect(
-        dmStateSentence(ru, DmSessionState.pending, PeerTransport.none),
-        'Ожидание собеседника',
-      );
-    });
-
-    test('handshaking says the contact is offline and messages will wait', () {
-      expect(
-        dmStateSentence(en, DmSessionState.handshaking, PeerTransport.none),
-        'Contact is offline. Messages will be delivered when you are both '
-        'online',
-      );
-      expect(
-        dmStateSentence(ru, DmSessionState.handshaking, PeerTransport.none),
-        'Собеседник не в сети. Сообщения будут доставлены, когда вы оба '
-        'будете онлайн',
-      );
-    });
-
+  group('dmHeaderLine', () {
     test('connected names the transport next to it', () {
       expect(
-        dmStateSentence(en, DmSessionState.connected, PeerTransport.direct),
+        dmHeaderLine(en, DmSessionState.connected, PeerTransport.direct),
         'Connected, direct',
       );
       expect(
-        dmStateSentence(en, DmSessionState.connected, PeerTransport.relayed),
+        dmHeaderLine(en, DmSessionState.connected, PeerTransport.relayed),
         'Connected, relayed by the network',
       );
       expect(
-        dmStateSentence(ru, DmSessionState.connected, PeerTransport.relayed),
+        dmHeaderLine(ru, DmSessionState.connected, PeerTransport.relayed),
         'Подключено, через ретранслятор сети',
       );
     });
@@ -87,11 +64,11 @@ void main() {
       // Authenticated frames prove the contact while moss lists no row for
       // it: gossip carries the chat through other peers.
       expect(
-        dmStateSentence(en, DmSessionState.connected, PeerTransport.none),
+        dmHeaderLine(en, DmSessionState.connected, PeerTransport.none),
         'Connected, through the mesh',
       );
       expect(
-        dmStateSentence(ru, DmSessionState.connected, PeerTransport.none),
+        dmHeaderLine(ru, DmSessionState.connected, PeerTransport.none),
         'Подключено, через сеть',
       );
     });
@@ -121,7 +98,7 @@ void main() {
     testWidgets('waiting for the contact', (tester) async {
       await _pumpHeader(tester, _snapshot(state: DmSessionState.pending));
       // Scoped to the AppBar: the rail badge shows the same words for
-      // `pending` (its label IS the sentence), so the bare finder
+      // `pending` (the header line IS the label), so the bare finder
       // matches both.
       expect(
         find.descendant(
@@ -134,9 +111,12 @@ void main() {
 
     testWidgets('contact is offline', (tester) async {
       await _pumpHeader(tester, _snapshot(state: DmSessionState.handshaking));
+      // Scoped to the AppBar: the rail badge shows the same words.
       expect(
-        find.text('Contact is offline. Messages will be delivered when you '
-            'are both online'),
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Contact is offline'),
+        ),
         findsOneWidget,
       );
     });
@@ -149,7 +129,7 @@ void main() {
           transport: PeerTransport.relayed,
         ),
       );
-      // The subtitle is the plain status sentence: the fingerprint
+      // The subtitle is the plain status line: the fingerprint
       // suffix (confirmed/unverified) is gone with the confirm state --
       // the fingerprint now lives behind the header lock's dialog.
       expect(

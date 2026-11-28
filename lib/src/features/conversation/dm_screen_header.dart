@@ -91,8 +91,8 @@ class _DmScreenHeaderState extends ConsumerState<DmScreenHeader> {
     final l = AppLocalizations.of(context)!;
     final async = ref.watch(activeSessionProvider(widget.sessionId));
     final s = async.value;
-    // What the runtime has proven about the contact, in one sentence.
-    final status = s == null ? '' : dmStateSentence(l, s.state, s.transport);
+    // What the runtime has proven about the contact, in one line.
+    final status = s == null ? '' : dmHeaderLine(l, s.state, s.transport);
     final target = DmTarget(widget.sessionId);
     final original = s == null ? widget.sessionId : peerLabel(l, s);
     final personal = ref.watch(personalChatNameProvider(target.ref));

@@ -108,7 +108,7 @@ void main() {
 
     expect(
       tester.getSemantics(find.text('Alice')),
-      isSemantics(label: 'Personal chat\nAlice\nConnected', isButton: true),
+      isSemantics(label: 'Private chat\nAlice\nConnected', isButton: true),
     );
   });
 
@@ -137,10 +137,8 @@ void main() {
     expect(find.text('The chat list could not be loaded'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
     // A failure from outside the bridge has no worded kind: its raw
-    // exception text never reaches the rail, which says what is safe.
+    // exception text never reaches the rail.
     expect(find.textContaining('boom-listSessions'), findsNothing);
-    expect(find.text('Your chats are safe on this device. Try again.'),
-        findsOneWidget);
     final callsBefore = bridge.countOf(BridgeMethod.listSessions);
 
     await tester.tap(find.text('Try again'));

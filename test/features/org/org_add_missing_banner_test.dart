@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mosh/src/app/mosh_theme.dart';
+import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/org/org_add_missing_banner.dart';
 
 void main() {
@@ -15,11 +16,9 @@ void main() {
       theme: moshThemeData,
       home: Scaffold(
         body: OrgAddMissingBanner(
-          count: 2,
+          title: '2 members from the list are not in this group',
           busy: busy,
           onAdd: () => added++,
-          missingOne: 'member is not in this group',
-          missingMany: 'members are not in this group',
           addLabel: 'Add to group',
         ),
       ),
@@ -37,6 +36,14 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(added(), 0);
+  });
+
+  test('the Russian title declines the number of missing members', () {
+    final ru = lookupAppLocalizations(const Locale('ru'));
+    expect(ru.orgMissing(1), '1 участник из списка не в этой группе');
+    expect(ru.orgMissing(2), '2 участника из списка не в этой группе');
+    expect(ru.orgMissing(5), '5 участников из списка не в этой группе');
+    expect(ru.orgMissing(21), '21 участник из списка не в этой группе');
   });
 
   testWidgets('an idle Add button adds the missing members', (tester) async {

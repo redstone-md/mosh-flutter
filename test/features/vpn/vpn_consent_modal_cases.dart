@@ -234,7 +234,7 @@ void main() {
       await tester.pumpAndSettle();
       // The accept button is back to its non-saving label.
       expect(find.text('Route around the VPN'), findsOneWidget);
-      expect(find.text('Restarting...'), findsNothing);
+      expect(find.text('Restarting…'), findsNothing);
     },
   );
 }

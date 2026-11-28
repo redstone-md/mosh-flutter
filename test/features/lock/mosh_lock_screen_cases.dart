@@ -68,12 +68,12 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
     // Tap Retry -> state flips to authenticating. The fake retry is still
-    // pending (completer unresolved), so the spinner + "Unlocking Mosh..."
+    // pending (completer unresolved), so the spinner + "Unlocking Mosh…"
     // must be visible and no swap has happened yet.
     await tester.tap(find.text('Retry'));
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.text('Unlocking Mosh...'), findsOneWidget);
+    expect(find.text('Unlocking Mosh…'), findsOneWidget);
     // The Retry button is replaced by the spinner, so it is gone.
     expect(find.text('Retry'), findsNothing);
     expect(swaps, isEmpty);
@@ -161,8 +161,8 @@ void main() {
     expect(
       find.text(
         'Mosh requires a screen lock (PIN, pattern, or biometric) to '
-        'protect your conversations. Set one in Settings - Security, then '
-        'reopen Mosh.',
+        'protect your conversations. Set one in the system settings under '
+        'Security, then reopen Mosh.',
       ),
       findsOneWidget,
     );

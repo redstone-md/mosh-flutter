@@ -91,10 +91,10 @@ void main() {
   group('DeliveryTicks', () {
     final tone = MessageTone.from(MoshColors.dark, own: true);
     for (final (status, icon, label) in [
-      (MessageDeliveryStatus.delivered, MoshIcons.doneAll, '✓✓ delivered'),
-      (MessageDeliveryStatus.sent, MoshIcons.check, '✓ sent'),
-      (MessageDeliveryStatus.pending, MoshIcons.schedule, 'sending…'),
-      (MessageDeliveryStatus.queued, MoshIcons.schedule, 'queued'),
+      (MessageDeliveryStatus.delivered, MoshIcons.doneAll, 'Delivered'),
+      (MessageDeliveryStatus.sent, MoshIcons.check, 'Sent'),
+      (MessageDeliveryStatus.pending, MoshIcons.schedule, 'Sending…'),
+      (MessageDeliveryStatus.queued, MoshIcons.schedule, 'Queued'),
     ]) {
       testWidgets('${status.name} draws its glyph and says "$label"',
           (tester) async {

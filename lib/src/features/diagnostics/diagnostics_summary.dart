@@ -104,7 +104,7 @@ DiagnosticSummary diagnosticsSummary({
   }
   // Group branch. Tone is error -> error, else `_summaryTone(group.state)`
   // (the same state->tone mapping the DM branch uses). The title falls
-  // back to the localized "Encrypted group" when the group has no label;
+  // back to the localized "Private group" when the group has no label;
   // the state badge uses the shared `stateLabel` mapper (like the DM
   // branch); the description interpolates the member count. The Members
   // fact value is `group.memberCount.toString()` (BigInt -> decimal
@@ -115,9 +115,10 @@ DiagnosticSummary diagnosticsSummary({
       tone: error != null
           ? DiagnosticSummaryTone.error
           : _summaryTone(group.state),
-      title: group.label ?? l.summaryGroupFallbackTitle,
+      title: group.label ?? l.groupUntitled,
       state: stateLabel(l, group.state),
-      description: l.summaryGroupDescription(group.memberCount.toString()),
+      description:
+          l.summaryGroupDescription(l.membersCount(group.memberCount.toInt())),
       facts: [
         (label: l.summaryFactMembers, value: group.memberCount.toString()),
         (label: l.summaryFactPeers, value: peerCount(mesh)),

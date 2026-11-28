@@ -222,7 +222,7 @@ void main() {
       );
 
       expect(find.byIcon(MoshIcons.doneAll), findsOneWidget);
-      expect(find.byTooltip('✓✓ delivered'), findsOneWidget);
+      expect(find.byTooltip('Delivered'), findsOneWidget);
     });
 
     for (final kind in [ConversationKind.channel, ConversationKind.group]) {

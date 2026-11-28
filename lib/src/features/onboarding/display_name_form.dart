@@ -136,9 +136,7 @@ class _DisplayNameFormState extends State<DisplayNameForm> {
                 hintText: widget.inSetup ? l.firstRunNamePlaceholder : null,
                 prefixIcon:
                     widget.inSetup ? null : const Icon(MoshIcons.person),
-                helperText: widget.inSetup ? null : l.firstRunNameHint,
                 counterText: '',
-                helperMaxLines: 3,
                 errorMaxLines: 3)),
       );
 }

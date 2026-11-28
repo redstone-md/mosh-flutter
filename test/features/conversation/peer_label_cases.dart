@@ -1,6 +1,6 @@
 // Unit tests for [peerLabel]. Pure function; no widget pump. Uses the
 // generated `lookupAppLocalizations` singleton (en) for the localized
-// "Peer"/"invite sent"/"joining" strings so the test stays hermetic
+// "Contact"/"Invite sent"/"Joining" strings so the test stays hermetic
 // without a MaterialApp harness.
 import 'dart:ui';
 
@@ -57,7 +57,8 @@ void main() {
       expect(peerLabel(l, s), 'remote-peer');
     });
 
-    test('empty + no peer message + state==ready -> "Peer" (callPeerFallback)',
+    test(
+        'empty + no peer message + state==ready -> "Contact" (callPeerFallback)',
         () {
       final s = _session(
           role: 'alice',
@@ -66,16 +67,16 @@ void main() {
       expect(peerLabel(l, s), l.callPeerFallback);
     });
 
-    test('empty + not ready + role==alice -> "invite sent"', () {
+    test('empty + not ready + role==alice -> "Invite sent"', () {
       final s = _session(
           role: 'alice', state: DmSessionState.pending, messages: [_msg('me')]);
-      expect(peerLabel(l, s), 'invite sent');
+      expect(peerLabel(l, s), 'Invite sent');
     });
 
-    test('empty + not ready + role==bob -> "joining"', () {
+    test('empty + not ready + role==bob -> "Joining"', () {
       final s = _session(
           role: 'bob', state: DmSessionState.pending, messages: [_msg('me')]);
-      expect(peerLabel(l, s), 'joining');
+      expect(peerLabel(l, s), 'Joining');
     });
 
     test('messages from own display_name are skipped, not treated as peer', () {
@@ -86,8 +87,8 @@ void main() {
         state: DmSessionState.pending,
         messages: [_msg('me'), _msg('me')],
       );
-      // No peer message + not ready + alice -> invite sent.
-      expect(peerLabel(l, s), 'invite sent');
+      // No peer message + not ready + alice -> Invite sent.
+      expect(peerLabel(l, s), 'Invite sent');
     });
   });
 }
