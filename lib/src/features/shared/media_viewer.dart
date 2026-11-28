@@ -32,9 +32,9 @@ part 'media_viewer_controls.dart';
 part 'media_viewer_stages.dart';
 
 /// The Media viewer card: the whole window under its title bar, on the
-/// lowest tone, so nothing competes with the picture. The file's name and who sent it sit in a bar
-/// at the top with the two things to do: save it and close. A sound gets a
-/// player; what Mosh cannot show says so and offers to save the file.
+/// lowest tone, so nothing competes with the picture. The file's name and
+/// who sent it sit in a bar at the top with the two things to do: save it
+/// and close. A sound gets a player; what Mosh cannot show says so and offers to save the file.
 ///
 /// Construct directly and pass to `showDialog`, or use [showMediaViewer],
 /// which wires [onClose] to `Navigator.pop` and [onSave] to the system's
@@ -281,8 +281,8 @@ class _ImageStage extends StatelessWidget {
 }
 
 /// Shows a [MediaViewer] over everything but the desktop window's title
-/// bar: the close button, a press beside the media and Esc all pop the route. [sent] says who sent the file
-/// and when.
+/// bar: the close button, a press beside the media and Esc all pop the
+/// route. [sent] says who sent the file and when.
 ///
 /// A file that is on this device can be saved as a copy. [localPath] says
 /// where it is at the moment Save is pressed, so a file that was still

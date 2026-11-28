@@ -55,13 +55,15 @@ void showConversationMedia(
 }
 
 /// When a file was sent, as the viewer's bar says it: "Nov 21 at 9:38 AM",
-/// with the year for a file of another year.
+/// with the year for a file of another year and the device's 24-hour
+/// clock where it is set.
 String _sentAt(BuildContext context, AppLocalizations l, BigInt sentAtMs) {
   final at = DateTime.fromMillisecondsSinceEpoch(sentAtMs.toInt());
   final date = at.year == DateTime.now().year
       ? DateFormat.MMMd(l.localeName)
       : DateFormat.yMMMd(l.localeName);
-  final time = MaterialLocalizations.of(context)
-      .formatTimeOfDay(TimeOfDay.fromDateTime(at));
+  final time = MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(at),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
   return l.mediaViewerSentAt(date.format(at), time);
 }

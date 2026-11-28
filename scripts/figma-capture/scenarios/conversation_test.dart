@@ -123,8 +123,9 @@ class _ClipPlayback extends PlatformPlayer {
   }
 }
 
-/// Opens the DM and shows [descriptor] in the media viewer, the way the
-/// screen does, with [createPlayer] standing in for the native player.
+/// Opens the DM and shows [descriptor] in the media viewer over the whole
+/// scene, which has no window title bar, with [createPlayer] standing in
+/// for the native player.
 Future<void> _viewer(WidgetTester tester, Size size,
     AttachmentDescriptor descriptor, MediaPlayerFactory createPlayer) async {
   await _dm(tester, size, dmSession());
