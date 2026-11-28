@@ -32,7 +32,8 @@ class PlusScan extends StatelessWidget {
         spacing: MoshSpace.s3,
         children: [
           DeviceLinkQr(uri: link, label: label),
-          Text(scanHint, style: small),
+          // The line belongs to the QR and is centred under it.
+          Text(scanHint, style: small, textAlign: TextAlign.center),
         ]);
   }
 }

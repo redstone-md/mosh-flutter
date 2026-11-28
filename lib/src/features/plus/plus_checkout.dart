@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
+import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 import 'package:mosh/src/features/shared/toasts/toaster.dart';
 import 'package:mosh/src/rust/plus/types.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -112,7 +113,10 @@ class PlusPendingPayment extends StatelessWidget {
               spacing: MoshSpace.s1,
               children: [
                 Text(price, style: Theme.of(context).textTheme.titleLarge),
-                Text(awaiting ? l.plusAwaiting : l.plusIssuing),
+                // Where the order stands, said quietly under its price.
+                Text(awaiting ? l.plusAwaiting : l.plusIssuing,
+                    style: TextStyle(
+                        color: MoshColors.of(context).onSurfaceVariant)),
               ]),
           if (!mainnet)
             _PilotTerms(mint: order.mint, recipient: order.recipient),
