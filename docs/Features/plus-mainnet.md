@@ -172,7 +172,9 @@ Automatic billing HTTP requests run only while Mosh+ settings are mounted and
 there is pending work. Checks run every five seconds during the first minute,
 then every thirty seconds, stopping after ten minutes. Reopening settings or a
 manual check restarts the window; late payments and durable issuance remain
-recoverable. The recovery panel also provides a manual status check, including
+recoverable. A paid order is issued only while the period it bought has not
+ended: past that end the client neither resumes it nor shows it as being issued,
+and the card returns to the offer. The recovery panel also provides a manual status check, including
 the remaining five minutes of its fifteen-minute session. A fresh visible card
 registers its series before enabling purchase/recovery; idle accounts do not
 register in the background. Local badge refresh continues independently without billing requests.

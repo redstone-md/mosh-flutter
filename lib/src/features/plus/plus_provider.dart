@@ -8,6 +8,7 @@ import 'plus_commands.dart';
 import 'plus_config.dart';
 import 'plus_state.dart';
 import 'plus_mainnet_flow.dart';
+import 'plus_order_progress.dart';
 
 export 'plus_config.dart';
 
@@ -174,8 +175,7 @@ class PlusController extends AsyncNotifier<PlusState> {
       order = next.order!;
     }
     if (order.status == PlusPaymentStatus.awaitingPayment ||
-        (order.expiresAtMs?.toInt() ?? 0) <=
-            DateTime.now().millisecondsSinceEpoch) {
+        !plusOrderOpen(order)) {
       return;
     }
     final blinded = await commands.prepare();

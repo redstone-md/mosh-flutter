@@ -3,6 +3,7 @@ import 'package:mosh/src/rust/plus/types.dart';
 import 'plus_billing.dart';
 import 'plus_catalog.dart';
 import 'plus_commands.dart';
+import 'plus_order_progress.dart';
 import 'plus_recovery_flow.dart';
 import 'plus_billing_poll.dart';
 
@@ -150,8 +151,7 @@ class PlusMainnetFlow {
     }
     if (!alive() ||
         order.status == PlusPaymentStatus.awaitingPayment ||
-        (order.expiresAtMs?.toInt() ?? 0) <=
-            DateTime.now().millisecondsSinceEpoch) {
+        !plusOrderOpen(order)) {
       return;
     }
     final snapshot = await commands.snapshot();
