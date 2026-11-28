@@ -1,19 +1,17 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/shared/toasts/toaster.dart';
 import 'package:mosh/src/rust/plus/types.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'plus_provider.dart';
 import 'plus_catalog.dart';
 import 'plus_currency_checkout.dart';
 import 'plus_payment_details.dart';
-
-export 'plus_payment_details.dart' show PlusPaymentTerms;
+import 'plus_scan.dart';
 
 /// Hands a `solana:` payment request to a wallet app on this device.
 /// Injectable, so a widget test records the attempt instead of a plugin call.
@@ -69,9 +67,10 @@ class PlusNewPayment extends ConsumerWidget {
                   onPurchase: onSelectPurchase!)
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: MoshSpace.s3,
                   children: [
                       Text(l.plusPrice(catalog.amount)),
-                      PlusPaymentTerms(
+                      _PilotTerms(
                           mint: catalog.mint, recipient: catalog.recipient),
                       FilledButton(
                           onPressed: busy ? null : onPurchase,
@@ -81,7 +80,9 @@ class PlusNewPayment extends ConsumerWidget {
   }
 }
 
-class PlusPendingPayment extends ConsumerWidget {
+/// An order that is not yet a membership: what it costs, where it stands and,
+/// while its payment is awaited, the ways to pay it.
+class PlusPendingPayment extends StatelessWidget {
   const PlusPendingPayment(
       {super.key,
       required this.order,
@@ -92,84 +93,117 @@ class PlusPendingPayment extends ConsumerWidget {
   final VoidCallback onRefresh;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final awaiting = order.status == PlusPaymentStatus.awaitingPayment;
     final mainnet = order.network == 'solana-mainnet';
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(mainnet
-          ? l.plusPaidPrice(
-              formatPlusAmount(order.amountAtomic,
-                  decimals: order.tokenDecimals ?? 9),
-              order.asset ?? '')
-          : l.plusPrice(formatPlusAmount(order.amountAtomic))),
-      Text(awaiting ? l.plusAwaiting : l.plusIssuing),
-      PlusPaymentTerms(
-          mint: order.mint, recipient: order.recipient, mainnet: mainnet),
-      if (awaiting)
-        Center(
-            child: Semantics(
+    final price = mainnet
+        ? l.plusPaidPrice(
+            formatPlusAmount(order.amountAtomic,
+                decimals: order.tokenDecimals ?? 9),
+            order.asset ?? '')
+        : l.plusPrice(formatPlusAmount(order.amountAtomic));
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: MoshSpace.s4,
+        children: [
+          Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: MoshSpace.s1,
+              children: [
+                Text(price, style: Theme.of(context).textTheme.titleLarge),
+                Text(awaiting ? l.plusAwaiting : l.plusIssuing),
+              ]),
+          if (!mainnet)
+            _PilotTerms(mint: order.mint, recipient: order.recipient),
+          if (awaiting)
+            PlusScan(
+                link: order.paymentUri,
                 label: l.plusCreatePayment,
-                child: QrImageView(
-                    data: order.paymentUri,
-                    size: 220,
-                    backgroundColor: Colors.white))),
-      if (awaiting) _PaymentLinkActions(paymentUri: order.paymentUri),
-      TextButton.icon(
-          onPressed: busy ? null : onRefresh,
-          icon: const Icon(MoshIcons.refresh),
-          label: Text(l.plusRefresh)),
-    ]);
+                scanHint: l.plusScanHint,
+                phoneHint: l.plusPayOnPhoneHint),
+          _PaymentActions(
+              paymentUri: awaiting ? order.paymentUri : null,
+              onRefresh: busy ? null : onRefresh),
+          // The order being paid names its own mint and recipient: the offer
+          // and its choice of currency are off the card meanwhile.
+          if (mainnet && awaiting) ...[
+            const Divider(),
+            PlusPaymentDetails(
+                mint: order.mint,
+                recipient: order.recipient,
+                storageId: 'plus-payment-details:${order.id}'),
+          ],
+        ]);
   }
 }
 
-/// Copy and, on a phone, open the payment request: scanning a QR shown on the
-/// same phone that holds the wallet is not possible.
-class _PaymentLinkActions extends ConsumerWidget {
-  const _PaymentLinkActions({required this.paymentUri});
-  final String paymentUri;
+/// What the devnet pilot says about a payment, in the open: it has no fold.
+class _PilotTerms extends StatelessWidget {
+  const _PilotTerms({required this.mint, required this.recipient});
+  final String mint;
+  final String recipient;
 
-  static bool get _hasWalletApps =>
-      defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS;
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: MoshSpace.s2,
+        children: [
+          PlusPaymentAddresses(mint: mint, recipient: recipient),
+          Text(l.plusTerm),
+          Text(l.plusNetworkNotice),
+        ]);
+  }
+}
+
+/// What a pending order offers: checking it and, while [paymentUri] is still
+/// to be paid, copying the request or, on a phone, opening it in a wallet.
+class _PaymentActions extends ConsumerWidget {
+  const _PaymentActions({required this.paymentUri, required this.onRefresh});
+  final String? paymentUri;
+  final VoidCallback? onRefresh;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
-    return Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          if (_hasWalletApps)
-            FilledButton.icon(
-                onPressed: () => _open(ref, l),
-                icon: const Icon(MoshIcons.wallet),
-                label: Text(l.plusOpenWallet)),
-          OutlinedButton.icon(
-              onPressed: () => _copy(ref, l),
-              icon: const Icon(MoshIcons.copy),
-              label: Text(l.plusCopyPayment)),
-        ]);
+    return Wrap(spacing: MoshSpace.s2, runSpacing: MoshSpace.s2, children: [
+      if (paymentUri case final uri?) ...[
+        if (plusWalletOnThisDevice)
+          FilledButton.icon(
+              onPressed: () => _open(ref, l, uri),
+              icon: const Icon(MoshIcons.wallet),
+              label: Text(l.plusOpenWallet)),
+        OutlinedButton.icon(
+            onPressed: () => _copy(ref, l, uri),
+            icon: const Icon(MoshIcons.copy),
+            label: Text(l.plusCopyPayment)),
+      ],
+      TextButton.icon(
+          onPressed: onRefresh,
+          icon: const Icon(MoshIcons.refresh),
+          label: Text(l.plusRefresh)),
+    ]);
   }
 
   // Read from ref before awaiting: the card can close while the platform call
   // is pending, and a ref is unusable once its widget is unmounted.
-  Future<void> _open(WidgetRef ref, AppLocalizations l) async {
+  Future<void> _open(WidgetRef ref, AppLocalizations l, String uri) async {
     final toaster = ref.read(toasterProvider);
     final openWallet = ref.read(plusWalletOpenerProvider);
     bool opened;
     try {
-      opened = await openWallet(Uri.parse(paymentUri));
+      opened = await openWallet(Uri.parse(uri));
     } on PlatformException {
       opened = false;
     }
     if (!opened) toaster.show(l.plusWalletNotFound, kind: ToastKind.error);
   }
 
-  Future<void> _copy(WidgetRef ref, AppLocalizations l) async {
+  Future<void> _copy(WidgetRef ref, AppLocalizations l, String uri) async {
     final toaster = ref.read(toasterProvider);
-    await Clipboard.setData(ClipboardData(text: paymentUri));
+    await Clipboard.setData(ClipboardData(text: uri));
     toaster.show(l.messageCopied);
   }
 }

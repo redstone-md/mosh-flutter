@@ -12,6 +12,10 @@ import '../../support/plus/mainnet_fakes.dart';
 import '../../support/pump.dart';
 import 'package:mosh/src/rust/plus/recovery_types.dart';
 
+// A QR is for a wallet on another device: the desktop shows one, a phone
+// opens its own wallet instead.
+const _desktop = TargetPlatformVariant({TargetPlatform.windows});
+
 void main() {
   testWidgets(
       'paused sales disable new payment QR while keeping recovery available',
@@ -44,6 +48,45 @@ void main() {
     expect(await readQr(tester), mainnetOrder['payment_uri']);
     expect(
         tester.widget<MoshSwitchRow>(find.byType(MoshSwitchRow)).value, isTrue);
+  }, variant: _desktop);
+
+  testWidgets(
+      'a payment being awaited takes the place of the offer and names its own token',
+      (tester) async {
+    final native = MainnetTestCommands();
+    await screen(tester, native);
+    await tester.tap(find.text('CLXAI'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add 30 days'));
+    await tester.tap(find.text('Add 30 days'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2575 CLXAI for 30 days'), findsOneWidget);
+    expect(find.text('Add 30 days'), findsNothing);
+    final details = find.text('Payment details and terms');
+    await tester.ensureVisible(details);
+    await tester.tap(details);
+    await tester.pumpAndSettle();
+    expect(find.text(mainnetOrder['mint'] as String), findsOneWidget);
+  });
+
+  testWidgets('a lapsed recovery can be started again', (tester) async {
+    final native = MainnetTestCommands()
+      ..recovery = PlusRecoverySession(
+          id: 'session',
+          pollToken: 'private-poll-token',
+          publicKeyB64: 'public-key',
+          code: 'ABCDEF12',
+          expiresAtMs: BigInt.from(DateTime.now().millisecondsSinceEpoch - 1),
+          orders: const [],
+          completedOrders: 0);
+    await screen(tester, native);
+    expect(find.textContaining('expired'), findsOneWidget);
+    await tester.ensureVisible(find.text('Recover purchase'));
+    await tester.tap(find.text('Recover purchase'));
+    await tester.pumpAndSettle();
+    expect(find.text('ABCDEF12'), findsOneWidget);
+    expect(find.textContaining('expired'), findsNothing);
   });
 
   testWidgets(
@@ -63,7 +106,7 @@ void main() {
     await tester.tap(find.text('Refresh status'));
     await tester.pumpAndSettle();
     expect(billing.recoveryChecks, 1);
-  });
+  }, variant: _desktop);
 }
 
 Future<void> screen(WidgetTester tester, MainnetTestCommands native,

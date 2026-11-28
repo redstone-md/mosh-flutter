@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/distribution_channel_provider.dart';
+import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/settings/settings_card.dart';
 import 'package:mosh/src/rust/plus/types.dart';
@@ -41,17 +42,25 @@ class _PlusSettingsCardState extends ConsumerState<PlusSettingsCard> {
     final config = ref.watch(plusConfigProvider);
     if (!config.enabled) return const SizedBox.shrink();
     final l = AppLocalizations.of(context)!;
-    return SettingsCard(
-        icon: MoshIcons.plus,
-        title: 'Mosh+',
-        hint: config.mainnet ? l.plusSupportHint : l.plusPilotHint,
-        child: ref.watch(plusProvider).when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, __) => _retry(l, () => ref.invalidate(plusProvider)),
-              data: (value) => ref.watch(distributionChannelProvider).sellsPlus
-                  ? _content(ref, value, config, l)
-                  : _membership(value, l),
-            ));
+    // The Mosh+ card stands its blocks 16 px apart, the header among them.
+    return SettingsSurface(
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: MoshSpace.s4,
+            children: [
+          SettingsCardHeader(
+              icon: MoshIcons.plus,
+              title: 'Mosh+',
+              subtitle: config.mainnet ? l.plusSupportHint : l.plusPilotHint),
+          ref.watch(plusProvider).when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (_, __) => _retry(l, () => ref.invalidate(plusProvider)),
+                data: (value) =>
+                    ref.watch(distributionChannelProvider).sellsPlus
+                        ? _content(ref, value, config, l)
+                        : _membership(value, l),
+              ),
+        ]));
   }
 
   Widget _content(
@@ -59,13 +68,13 @@ class _PlusSettingsCardState extends ConsumerState<PlusSettingsCard> {
     final snapshot = value.snapshot;
     final controller = ref.read(plusProvider.notifier);
     if (config.mainnet) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      return _blocks([
         PlusMainnetSettings(value: value),
         if (value.error != null) _retry(l, controller.refresh),
       ]);
     }
     final expiry = snapshot.expiresAtMs;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return _blocks([
       if (snapshot.active) ...[
         PlusMembershipStatus(
             snapshot: snapshot,
@@ -82,7 +91,6 @@ class _PlusSettingsCardState extends ConsumerState<PlusSettingsCard> {
           Text(l.plusUnavailable),
       ],
       if (value.error != null) _retry(l, controller.refresh),
-      const SizedBox(height: 12),
       Text(l.plusPrivacyHint),
     ]);
   }
@@ -91,7 +99,7 @@ class _PlusSettingsCardState extends ConsumerState<PlusSettingsCard> {
   /// membership bought elsewhere arrives through device sync.
   Widget _membership(PlusState value, AppLocalizations l) {
     final controller = ref.read(plusProvider.notifier);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return _blocks([
       if (value.snapshot.active)
         PlusMembershipStatus(
             snapshot: value.snapshot,
@@ -102,6 +110,11 @@ class _PlusSettingsCardState extends ConsumerState<PlusSettingsCard> {
       if (value.error != null) _retry(l, controller.refresh),
     ]);
   }
+
+  Widget _blocks(List<Widget> children) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: MoshSpace.s4,
+      children: children);
 
   bool _pending(PlusOrder order) =>
       order.status == PlusPaymentStatus.awaitingPayment ||

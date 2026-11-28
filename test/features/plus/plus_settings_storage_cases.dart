@@ -35,12 +35,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Purchases paused'), findsOneWidget);
-    final details = find.text('Payment details & terms');
+    final details = find.text('Payment details and terms');
     await tester.ensureVisible(details);
     await tester.tap(details);
     await tester.pumpAndSettle();
-    final mint =
-        find.text('Token mint: ${mainnetCatalog['assets'][0]['mint']}');
+    final mint = find.text(mainnetCatalog['assets'][0]['mint'] as String);
     expect(mint, findsOneWidget);
 
     await tester.drag(scroll, const Offset(0, -60));

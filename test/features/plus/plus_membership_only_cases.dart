@@ -29,7 +29,7 @@ void main() {
     expect(find.text('USDC'), findsNothing);
     expect(find.byType(QrImageView), findsNothing);
     expect(find.text('Recover purchase'), findsNothing);
-    expect(find.text('Payment details & terms'), findsNothing);
+    expect(find.text('Payment details and terms'), findsNothing);
     // The snapshot invites a renewal series; polling must not register it.
     expect(billing, 0);
   }, variant: desktop);

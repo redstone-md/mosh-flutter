@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/app/mosh_dimensions.dart';
+import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/app/mosh_switch.dart';
+import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 import 'package:mosh/src/rust/plus/types.dart';
 
 class PlusMembershipStatus extends StatelessWidget {
@@ -16,14 +19,23 @@ class PlusMembershipStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(l.plusUntil(formatPlusDate(snapshot.expiresAtMs!))),
-      MoshSwitchRow(
-          title: l.plusVisibility,
-          subtitle: l.plusVisibilityHint,
-          value: snapshot.visible,
-          onChanged: busy ? null : onVisibility),
-    ]);
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: MoshSpace.s4,
+        children: [
+          Row(spacing: MoshSpace.s2, children: [
+            Icon(MoshIcons.success,
+                size: MoshSpace.s5, color: MoshColors.of(context).success),
+            Expanded(
+                child:
+                    Text(l.plusUntil(formatPlusDate(snapshot.expiresAtMs!)))),
+          ]),
+          MoshSwitchRow(
+              title: l.plusVisibility,
+              subtitle: l.plusVisibilityHint,
+              value: snapshot.visible,
+              onChanged: busy ? null : onVisibility),
+        ]);
   }
 }
 

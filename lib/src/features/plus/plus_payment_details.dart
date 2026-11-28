@@ -1,79 +1,100 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
+import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 import 'package:mosh/src/features/shared/mosh_disclosure.dart';
+import 'package:mosh/src/features/shared/value_row.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'plus_catalog.dart';
+import 'plus_provider.dart';
 
-/// Full payment and privacy information stays available before checkout.
-class PlusPaymentDetails extends StatelessWidget {
+/// Full payment and privacy information stays available before and during a
+/// mainnet checkout, folded under one line. [mint] and [recipient] are those
+/// of the offer or of the order being paid; the catalog adds only its links.
+class PlusPaymentDetails extends ConsumerWidget {
   const PlusPaymentDetails(
-      {super.key, required this.catalog, required this.asset});
-  final PlusCatalog catalog;
-  final PlusAsset asset;
+      {super.key,
+      required this.mint,
+      required this.recipient,
+      this.storageId = 'plus-payment-details'});
+  final String mint;
+  final String recipient;
+
+  /// Names the fold's own storage slot: one per fold on the screen.
+  final String storageId;
+
+  static const _network = 'Solana Mainnet';
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
-    final text = Theme.of(context).textTheme.bodySmall!;
+    final small = Theme.of(context).textTheme.bodySmall;
+    final catalog = ref.watch(plusCatalogProvider).value;
+    final links = {
+      l.plusPurchaseTerms: catalog?.termsUrl,
+      l.plusPaymentSupport: catalog?.supportUrl,
+    };
     // Expansion and selectable text scrolling need independent storage slots.
     return MoshDisclosure(
-      key: const PageStorageKey('plus-payment-details'),
+      key: PageStorageKey(storageId),
       label: l.plusPaymentDetails,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: MoshSpace.s3),
-        child: DefaultTextStyle(
-          style: text,
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            PlusPaymentTerms(
-                mint: asset.mint, recipient: catalog.recipient, mainnet: true),
-            Text(l.plusMainnetPrivacy),
-            const SizedBox(height: MoshSpace.s2),
-            Wrap(spacing: MoshSpace.s2, runSpacing: MoshSpace.s1, children: [
-              if (catalog.termsUrl case final url?)
-                TextButton(
-                    onPressed: () =>
-                        launchUrl(url, mode: LaunchMode.externalApplication),
-                    child: Text(l.plusPurchaseTerms)),
-              if (catalog.supportUrl case final url?)
-                TextButton(
-                    onPressed: () =>
-                        launchUrl(url, mode: LaunchMode.externalApplication),
-                    child: Text(l.plusPaymentSupport)),
+        padding: const EdgeInsets.fromLTRB(
+            MoshSpace.s3, MoshSpace.s4, MoshSpace.s3, 0),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: MoshSpace.s2,
+            children: [
+              ValueRow(label: l.plusNetwork, value: _network),
+              PlusPaymentAddresses(mint: mint, recipient: recipient),
+              Text(l.plusSupportTerm, style: small),
+              Text(l.plusMainnetPrivacy, style: small),
+              if (links.values.any((url) => url != null))
+                Wrap(
+                    spacing: MoshSpace.s2,
+                    runSpacing: MoshSpace.s2,
+                    children: [
+                      for (final MapEntry(key: label, value: url)
+                          in links.entries)
+                        if (url != null)
+                          TextButton(
+                              onPressed: () => launchUrl(url,
+                                  mode: LaunchMode.externalApplication),
+                              child: Text(label)),
+                    ]),
             ]),
-          ]),
-        ),
       ),
     );
   }
 }
 
-class PlusPaymentTerms extends StatelessWidget {
-  const PlusPaymentTerms(
-      {super.key,
-      required this.mint,
-      required this.recipient,
-      this.mainnet = false});
+/// Where a payment goes: the token's mint and the recipient, each under its
+/// name and selectable in full.
+class PlusPaymentAddresses extends StatelessWidget {
+  const PlusPaymentAddresses(
+      {super.key, required this.mint, required this.recipient});
   final String mint;
   final String recipient;
-  final bool mainnet;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SelectableText('${l.plusMint}: $mint',
-            key: PageStorageKey('plus-mint:$mint')),
-        SelectableText('${l.plusRecipient}: $recipient',
-            key: PageStorageKey('plus-recipient:$recipient')),
-        const SizedBox(height: 8),
-        Text(mainnet ? l.plusSupportTerm : l.plusTerm),
-        const SizedBox(height: 8),
-        Text(mainnet ? l.plusMainnetNotice : l.plusNetworkNotice),
-      ]),
-    );
+    final style = Theme.of(context).textTheme.bodyMedium!;
+    final muted =
+        style.copyWith(color: MoshColors.of(context).onSurfaceVariant);
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: MoshSpace.s2,
+        children: [
+          for (final (label, slot, address) in [
+            (l.plusMint, 'plus-mint', mint),
+            (l.plusRecipient, 'plus-recipient', recipient),
+          ])
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(label, style: muted),
+              SelectableText(address,
+                  key: PageStorageKey('$slot:$address'), style: style),
+            ]),
+        ]);
   }
 }
