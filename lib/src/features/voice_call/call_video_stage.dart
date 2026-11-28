@@ -111,9 +111,11 @@ class CallVideoStage extends StatelessWidget {
   static CallVideoSurfaces _surfaces(
       BuildContext context, Size stage, bool remoteStage) {
     final ratio = MediaQuery.devicePixelRatioOf(context);
+    // The engine reads a side of zero as a surface not yet reported and
+    // then converts whole frames, so what is reported is a pixel at least.
     native.Surface surface(Size size) => native.Surface(
-        width: (size.width * ratio).ceil(),
-        height: (size.height * ratio).ceil());
+        width: math.max(1, (size.width * ratio).ceil()),
+        height: math.max(1, (size.height * ratio).ceil()));
     return CallVideoSurfaces(
         local: surface(remoteStage ? _previewPlace(stage).room : stage),
         remote: surface(stage));

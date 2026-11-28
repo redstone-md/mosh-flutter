@@ -140,7 +140,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a frame too flat for your camera reports no height for it',
+  testWidgets(
+      'a frame too flat for your camera still reports a pixel of height',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -159,8 +160,9 @@ void main() {
                         video: pictures, peer: 'Alice', remoteCamera: true)))),
         settle: false);
     await tester.pump();
-    expect(reported.single, _surfaces((160, 0), (640, 16)),
-        reason: 'the engine takes unsigned sizes');
+    // Zero would read as a surface not yet reported, a negative size as
+    // garbage: the engine takes unsigned sizes.
+    expect(reported.single, _surfaces((160, 1), (640, 16)));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
