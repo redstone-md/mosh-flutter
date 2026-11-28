@@ -78,8 +78,14 @@ Future<void> _attachments(WidgetTester tester, Size size,
       dmSession(messages: data.messages, attachments: data.transfers));
 }
 
+/// Opens search from its button in the bar, or on a phone from the menu.
 Future<void> _search(WidgetTester tester, String query) async {
-  await _tapTooltip(tester, l10n.chatSearchPlaceholder);
+  final label = l10n.chatSearchPlaceholder;
+  if (find.byTooltip(label).evaluate().isEmpty) {
+    await _menu(tester, label);
+  } else {
+    await _tapTooltip(tester, label);
+  }
   await tester.enterText(
       find.widgetWithText(TextField, l10n.chatSearchPlaceholder), query);
   await _settle(tester);

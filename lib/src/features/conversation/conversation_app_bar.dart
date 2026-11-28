@@ -19,7 +19,9 @@ export 'package:mosh/src/features/conversation/chat_header_menu.dart'
 
 /// The Top bar card: who the conversation is with, how it is connected and
 /// what can be done with it. A narrow window, and so every phone, leads with
-/// the way back and takes the smaller avatar and the tighter spacing.
+/// the way back and takes the smaller avatar and the tighter spacing. It
+/// keeps only the primary action beside the menu, so the name and the line
+/// under it get the width: search and the other actions open from the menu.
 class ConversationAppBar extends StatelessWidget
     implements PreferredSizeWidget {
   const ConversationAppBar({
@@ -32,7 +34,8 @@ class ConversationAppBar extends StatelessWidget
     this.plusIdentity,
     this.kind = ConversationKind.dm,
     this.menuActions = const [],
-    this.inlineActions = const [],
+    this.primaryAction,
+    this.secondaryActions = const [],
   });
 
   /// The name and short status, normally a `ConversationHeaderTitle`.
@@ -49,8 +52,13 @@ class ConversationAppBar extends StatelessWidget
   /// leave item.
   final List<ChatHeaderMenuAction> menuActions;
 
-  /// Kind-specific primary actions, rendered before search and the menu.
-  final List<Widget> inlineActions;
+  /// What the kind does most, a call for a private chat: a button in the
+  /// bar at every width.
+  final ChatHeaderMenuAction? primaryAction;
+
+  /// The kind's other actions: buttons before the primary one in a wide
+  /// bar, menu items on a phone.
+  final List<ChatHeaderMenuAction> secondaryActions;
 
   final ConversationChrome chrome;
 
@@ -90,7 +98,8 @@ class ConversationAppBar extends StatelessWidget
       actions: [
         Padding(
             padding: EdgeInsets.only(right: edge),
-            child: Row(mainAxisSize: MainAxisSize.min, children: _actions(l))),
+            child: Row(
+                mainAxisSize: MainAxisSize.min, children: _actions(l, narrow))),
       ],
     );
   }
@@ -117,13 +126,16 @@ class ConversationAppBar extends StatelessWidget
         ],
       );
 
-  List<Widget> _actions(AppLocalizations l) => [
-        ...inlineActions,
-        MobileSearchToggle(
-            open: chrome.mobileSearchOpen,
-            onToggle: chrome.onToggleMobileSearch,
-            l: l),
+  List<Widget> _actions(AppLocalizations l, bool narrow) => [
+        if (!narrow) ...secondaryActions.map(_button),
+        if (primaryAction case final action?) _button(action),
+        if (!narrow)
+          MobileSearchToggle(
+              open: chrome.mobileSearchOpen,
+              onToggle: chrome.onToggleMobileSearch,
+              l: l),
         ChatHeaderMenu(l: l, actions: [
+          if (narrow) ...[_searchAction(l), ...secondaryActions],
           ChatHeaderMenuAction(
               label: l.chatDetailsTitle,
               icon: MoshIcons.info,
@@ -137,4 +149,18 @@ class ConversationAppBar extends StatelessWidget
               onSelect: chrome.onRequestLeave),
         ]),
       ];
+
+  Widget _button(ChatHeaderMenuAction action) => IconButton(
+      icon: Icon(action.icon),
+      tooltip: action.label,
+      onPressed: action.disabled ? null : action.onSelect);
+
+  /// The search toggle as a menu item; the search panel also closes itself.
+  ChatHeaderMenuAction _searchAction(AppLocalizations l) =>
+      ChatHeaderMenuAction(
+          label: chrome.mobileSearchOpen
+              ? l.closeMessageSearch
+              : l.chatSearchPlaceholder,
+          icon: MoshIcons.search,
+          onSelect: chrome.onToggleMobileSearch);
 }

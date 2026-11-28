@@ -48,7 +48,9 @@ Flutter chat list, messages and details for DMs, private groups and public chann
   actions remain on incoming rows. Each dated message shows a time; adjacent
   messages across a local date boundary start a fresh sender block. DM delivery
   icons retain localized tooltips/semantics and real authenticated read status.
-- Message search opens from the header. Closing it or changing conversations
+- Message search opens from the header: a button on the desktop, the chat
+  menu on a phone, where the bar keeps only the call beside the menu so the
+  name and status line fit. Closing it or changing conversations
   clears the query so a hidden search cannot suppress messages. The shared action menu exposes files,
   existing kind actions and the confirmed leave flow on desktop and mobile.
 - Details consume the same snapshot as the chat, showing participants, files and

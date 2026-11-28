@@ -45,6 +45,14 @@ Future<void> _pumpDm(
                 .overrideWith((ref) async => _snapshot(sessionId: id)),
         ]);
 
+/// On a phone search opens from the chat menu, not from a button in the bar.
+Future<void> _openSearchFromMenu(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('More chat actions'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Search messages'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('desktop width (600): header search opens the desktop tools',
       (tester) async {
@@ -59,30 +67,22 @@ void main() {
   });
 
   testWidgets(
-      'mobile width (400): MobileSearchToggle present, desktop row absent; '
-      'tapping the toggle opens MobileConversationSearch', (tester) async {
+      'mobile width (400): the menu opens MobileConversationSearch, '
+      'the bar keeps no search button', (tester) async {
     await _pumpDm(tester, sessionId: 'sess-mobile', width: 400);
-    // Mobile: the toggle renders in the AppBar actions; the desktop row
-    // does not.
-    expect(find.byType(MobileSearchToggle), findsOneWidget);
-    expect(find.byType(ConversationTools), findsNothing);
-    // The mobile search panel is closed initially.
+    expect(find.byType(MobileSearchToggle), findsNothing);
     expect(find.byType(MobileConversationSearch), findsNothing);
 
-    // Tapping the toggle opens the mobile search panel (autofocusing
-    // TextField).
-    await tester.tap(find.byType(MobileSearchToggle));
-    await tester.pumpAndSettle();
+    await _openSearchFromMenu(tester);
     expect(find.byType(MobileConversationSearch), findsOneWidget);
+    expect(find.byType(ConversationTools), findsNothing);
   });
 
   testWidgets(
       'changing sessionId resets _mobileSearchOpen to false '
       '(didUpdateWidget reset)', (tester) async {
     await _pumpDm(tester, sessionId: 'sess-a', width: 400);
-    // Open the mobile search panel.
-    await tester.tap(find.byType(MobileSearchToggle));
-    await tester.pumpAndSettle();
+    await _openSearchFromMenu(tester);
     expect(find.byType(MobileConversationSearch), findsOneWidget);
 
     // Re-pump with a NEW sessionId (same DmScreen type so the element is
@@ -90,9 +90,6 @@ void main() {
     // must close.
     await _pumpDm(tester, sessionId: 'sess-b', width: 400);
     expect(find.byType(MobileConversationSearch), findsNothing);
-    // The toggle is still rendered (still mobile width) and back to the
-    // closed-state tooltip.
-    expect(find.byType(MobileSearchToggle), findsOneWidget);
   });
 
   testWidgets('closing message search clears the query before hiding it',

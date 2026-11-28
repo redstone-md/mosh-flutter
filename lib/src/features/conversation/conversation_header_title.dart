@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_shapes.dart';
+import 'package:mosh/src/features/conversation/conversation_tools.dart'
+    show isMobileBreakpoint;
 
 /// The title of the Top bar card: who the conversation is with and, under
 /// the name, how it is connected. Pressing it opens the conversation's
-/// details.
+/// details. A phone gives the line a second row before cutting it short.
 class ConversationHeaderTitle extends StatelessWidget {
   const ConversationHeaderTitle({
     super.key,
@@ -39,7 +41,7 @@ class ConversationHeaderTitle extends StatelessWidget {
             if (subtitle.isNotEmpty)
               Text(subtitle,
                   style: text.bodySmall,
-                  maxLines: 1,
+                  maxLines: isMobileBreakpoint(context) ? 2 : 1,
                   overflow: TextOverflow.ellipsis),
           ],
         ),
