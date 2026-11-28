@@ -63,7 +63,7 @@ void main() {
       expect(find.text('No chat selected'), findsOneWidget);
       expect(
         find.text(
-          'Select a personal chat, channel, or group to inspect its Moss '
+          'Select a private chat, channel, or group to inspect its Moss '
           'network and recent events.',
         ),
         findsOneWidget,

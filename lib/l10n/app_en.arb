@@ -804,7 +804,7 @@
   "@diagNoActiveTitle": {
     "description": "Title of the empty state shown when no session is active in the diagnostics drawer"
   },
-  "diagNoActiveBody": "Select a personal chat, channel, or group to inspect its Moss network and recent events.",
+  "diagNoActiveBody": "Select a private chat, channel, or group to inspect its Moss network and recent events.",
   "@diagNoActiveBody": {
     "description": "Description of the empty state shown when no session is active in the diagnostics drawer"
   },
@@ -1460,7 +1460,7 @@
       }
     }
   },
-  "vpnConsentCaveat": "Peers will see your real network address rather than the VPN's. Mosh restarts to apply this, and you can change it later in Settings under Connection.",
+  "vpnConsentCaveat": "Peers will see your real network address rather than the VPN's. Mosh restarts to apply this, and you can change it later in Settings.",
   "@vpnConsentCaveat": {
     "description": "Caveat paragraph under the VPN-consent body (React VpnConsentModal.tsx .vpn-consent-caveat)"
   },
@@ -1703,7 +1703,7 @@
       }
     }
   },
-  "deviceLinkRemoveBody": "Future messages in personal chats are protected once the remaining participants apply the removal. Offline participants apply it when they reconnect. Already received messages stay on that device.",
+  "deviceLinkRemoveBody": "Future messages in private chats are protected once the remaining participants apply the removal. Offline participants apply it when they reconnect. Already received messages stay on that device.",
   "deviceLinkRemovalPending": "Removal pending",
   "deviceLinkRemovalPendingBody": "Waiting for the remaining participants to apply the removal. Offline participants apply it when they reconnect.",
   "deviceLinkRemovalApplied": "Removal applied",
