@@ -62,7 +62,7 @@ class PlusRecoveryPanel extends StatelessWidget {
         onPressed: () => Clipboard.setData(ClipboardData(text: url)),
         icon: const Icon(MoshIcons.copy),
         label: Text(l.plusCopyRecovery));
-    return plusWalletOnThisDevice
+    return plusOnPhone
         ? [
             FilledButton.icon(
                 onPressed: open,

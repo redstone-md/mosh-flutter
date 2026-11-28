@@ -16,12 +16,7 @@ import 'package:mosh/src/features/device_link/qr_image.dart';
 
 import '../../support/pump.dart';
 import '../../support/plus/fakes.dart';
-
-// A QR is for a wallet on another device: the desktop shows one, a phone
-// opens its own wallet instead.
-const _desktop = TargetPlatformVariant({TargetPlatform.windows});
-const _desktopAndPhone =
-    TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.android});
+import '../../support/plus/platforms.dart';
 
 void main() {
   testWidgets('checkout persists QR, resumes issuance and opts in explicitly',
@@ -77,7 +72,7 @@ void main() {
     await tester.tap(find.byType(MoshSwitchRow));
     await tester.pumpAndSettle();
     expect(native.current.visible, isTrue);
-  }, variant: _desktop);
+  }, variant: plusDesktop);
 
   testWidgets('Russian checkout fits a narrow window with enlarged text',
       (tester) async {
@@ -110,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Скопировать ссылку оплаты'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  }, variant: _desktopAndPhone);
+  }, variant: plusDesktopAndPhone);
 
   testWidgets('a phone hands the pending payment to a wallet app or copies it',
       (tester) async {

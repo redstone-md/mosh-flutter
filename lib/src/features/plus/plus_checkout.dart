@@ -125,14 +125,11 @@ class PlusPendingPayment extends StatelessWidget {
           _PaymentActions(
               paymentUri: awaiting ? order.paymentUri : null,
               onRefresh: busy ? null : onRefresh),
-          // The order being paid names its own mint and recipient: the offer
-          // and its choice of currency are off the card meanwhile.
-          if (mainnet && awaiting) ...[
+          // The order names its own network, mint and recipient: the offer
+          // may be off the card, or stand at another currency.
+          if (mainnet) ...[
             const Divider(),
-            PlusPaymentDetails(
-                mint: order.mint,
-                recipient: order.recipient,
-                storageId: 'plus-payment-details:${order.id}'),
+            PlusPaymentDetails.order(order),
           ],
         ]);
   }
@@ -170,7 +167,7 @@ class _PaymentActions extends ConsumerWidget {
     final l = AppLocalizations.of(context)!;
     return Wrap(spacing: MoshSpace.s2, runSpacing: MoshSpace.s2, children: [
       if (paymentUri case final uri?) ...[
-        if (plusWalletOnThisDevice)
+        if (plusOnPhone)
           FilledButton.icon(
               onPressed: () => _open(ref, l, uri),
               icon: const Icon(MoshIcons.wallet),

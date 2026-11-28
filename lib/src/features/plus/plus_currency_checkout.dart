@@ -54,8 +54,7 @@ class _PlusCurrencyCheckoutState extends State<PlusCurrencyCheckout> {
               ]),
           _actions(l, asset),
           const Divider(),
-          PlusPaymentDetails(
-              mint: asset.mint, recipient: widget.catalog.recipient),
+          PlusPaymentDetails.offer(widget.catalog, asset),
         ]);
   }
 

@@ -3,11 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/features/device_link/device_link_qr.dart';
 
-/// A phone holds the wallet itself: it opens a link in the wallet and has no
-/// use for a QR on its own screen.
-bool get plusWalletOnThisDevice =>
-    defaultTargetPlatform == TargetPlatform.android ||
-    defaultTargetPlatform == TargetPlatform.iOS;
+/// Whether Mosh runs on a phone. A phone holds the wallet itself: it opens a
+/// link in the wallet and has no use for a QR on its own screen.
+bool get plusOnPhone => MoshControl.touch(defaultTargetPlatform);
 
 /// How a payment or recovery [link] reaches the wallet: a QR to scan with a
 /// phone and a line about it, or on a phone only the line about its buttons.
@@ -28,7 +26,7 @@ class PlusScan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final small = Theme.of(context).textTheme.bodySmall;
-    if (plusWalletOnThisDevice) return Text(phoneHint, style: small);
+    if (plusOnPhone) return Text(phoneHint, style: small);
     return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: MoshSpace.s3,

@@ -11,16 +11,28 @@ import 'plus_recovery_panel.dart';
 
 /// The mainnet Mosh+ card under its header: what the account holds, then
 /// what is being bought or recovered, each part set off by a divider.
-class PlusMainnetSettings extends ConsumerWidget {
+class PlusMainnetSettings extends ConsumerStatefulWidget {
   const PlusMainnetSettings({super.key, required this.value});
   final PlusState value;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PlusMainnetSettings> createState() =>
+      _PlusMainnetSettingsState();
+}
+
+class _PlusMainnetSettingsState extends ConsumerState<PlusMainnetSettings> {
+  /// Asked for beside a payment that is awaited: the offer then stays on the
+  /// card for as long as the card does.
+  bool _otherWay = false;
+
+  PlusState get _value => widget.value;
+
+  @override
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final canPurchase = ref.watch(plusCanPurchaseProvider);
-    final held = _held(ref, l);
-    final purchase = _purchase(ref, l, canPurchase);
+    final held = _held(l);
+    final purchase = _purchase(l, canPurchase);
     return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: MoshSpace.s4,
@@ -35,13 +47,13 @@ class PlusMainnetSettings extends ConsumerWidget {
   }
 
   /// The membership and the periods already paid for.
-  List<Widget> _held(WidgetRef ref, AppLocalizations l) {
-    final snapshot = value.snapshot;
+  List<Widget> _held(AppLocalizations l) {
+    final snapshot = _value.snapshot;
     return [
       if (snapshot.active)
         PlusMembershipStatus(
             snapshot: snapshot,
-            busy: value.busy,
+            busy: _value.busy,
             onVisibility: ref.read(plusProvider.notifier).visibility),
       if (!snapshot.active && snapshot.nextActiveFromMs != null)
         Text(l.plusNextPeriod(formatPlusDate(snapshot.nextActiveFromMs!))),
@@ -51,11 +63,9 @@ class PlusMainnetSettings extends ConsumerWidget {
     ];
   }
 
-  /// Orders on their way to a membership, a recovery, and the offer. A
-  /// payment being awaited and a recovery under way each take the offer's
-  /// place: it returns when they are over.
-  List<Widget> _purchase(WidgetRef ref, AppLocalizations l, bool canPurchase) {
-    final snapshot = value.snapshot;
+  /// Orders on their way to a membership, a recovery, and the checkout.
+  List<Widget> _purchase(AppLocalizations l, bool canPurchase) {
+    final snapshot = _value.snapshot;
     final controller = ref.read(plusProvider.notifier);
     final recovery = snapshot.recovery;
     final recoveryIds = recovery?.orders.map((order) => order.id).toSet() ?? {};
@@ -66,38 +76,58 @@ class PlusMainnetSettings extends ConsumerWidget {
             !recoveryIds.contains(order.id))
           order
     ];
-    final offer = !pending.any(
-            (order) => order.status == PlusPaymentStatus.awaitingPayment) &&
-        (recovery == null || !plusRecoveryOpen(recovery));
-    final checkout = [
-      if (snapshot.checkoutIntent != null)
-        TextButton(
-            onPressed: value.busy ? null : controller.cancelCheckout,
-            child: Text(l.plusCancelSetup)),
-      if (!snapshot.checkoutReady) Text(l.plusWaitingSync),
-      if (offer)
-        PlusNewPayment(
-            busy: value.busy,
-            onPurchase: controller.purchase,
-            ready: snapshot.checkoutReady,
-            renewal: snapshot.active,
-            onRecover: controller.recover,
-            onSelectPurchase: controller.purchase),
-    ];
+    final awaiting = pending
+        .any((order) => order.status == PlusPaymentStatus.awaitingPayment);
+    final checkout = !canPurchase
+        ? [Text(l.plusUnavailable)]
+        : _checkout(l,
+            awaiting: awaiting,
+            recovering: recovery != null && plusRecoveryOpen(recovery));
     return [
       for (final order in pending)
         PlusPendingPayment(
-            order: order, busy: value.busy, onRefresh: controller.refresh),
+            order: order, busy: _value.busy, onRefresh: controller.refresh),
       if (recovery != null)
         PlusRecoveryPanel(
-            session: recovery, busy: value.busy, onRefresh: controller.refresh),
-      if (!canPurchase)
-        Text(l.plusUnavailable)
-      else if (checkout.isNotEmpty)
+            session: recovery,
+            busy: _value.busy,
+            onRefresh: controller.refresh),
+      if (checkout.isNotEmpty)
         Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: MoshSpace.s4,
             children: checkout),
+    ];
+  }
+
+  /// The offer and what stands in its way. A recovery under way takes the
+  /// offer's place until it is over. A payment being awaited does too, and
+  /// leaves one press to bring the offer back: an order nobody pays stays.
+  List<Widget> _checkout(AppLocalizations l,
+      {required bool awaiting, required bool recovering}) {
+    final snapshot = _value.snapshot;
+    final controller = ref.read(plusProvider.notifier);
+    final offer = !recovering && (!awaiting || _otherWay);
+    return [
+      if (snapshot.checkoutIntent != null)
+        TextButton(
+            onPressed: _value.busy ? null : controller.cancelCheckout,
+            child: Text(l.plusCancelSetup)),
+      if (!snapshot.checkoutReady) Text(l.plusWaitingSync),
+      if (offer)
+        PlusNewPayment(
+            busy: _value.busy,
+            onPurchase: controller.purchase,
+            ready: snapshot.checkoutReady,
+            renewal: snapshot.active,
+            onRecover: controller.recover,
+            onSelectPurchase: controller.purchase)
+      else if (!recovering)
+        Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+                onPressed: () => setState(() => _otherWay = true),
+                child: Text(l.plusPayAnotherWay))),
     ];
   }
 }

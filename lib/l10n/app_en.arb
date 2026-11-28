@@ -2365,6 +2365,7 @@
   "plusPaymentSupport": "Payment support",
   "plusCancelSetup": "Cancel payment setup",
   "plusBuy": "Buy Mosh+",
+  "plusPayAnotherWay": "Pay another way",
   "plusOneTimeHint": "One payment, no automatic charges",
   "plusSalesPaused": "Purchases paused",
   "plusPaymentDetails": "Payment details and terms",
