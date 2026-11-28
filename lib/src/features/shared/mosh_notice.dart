@@ -101,12 +101,16 @@ class MoshNotice extends StatelessWidget {
   static const _line = MoshSpace.s5;
   static const _pad = MoshSpace.s4;
 
-  /// How many lines of text a notice [height] tall has room for, at the
-  /// reader's text size: what [maxLines] takes where the room is short.
-  static int linesIn(BuildContext context, double height) =>
-      ((height - _pad * 2) / MediaQuery.textScalerOf(context).scale(_line))
-          .clamp(0, 100)
-          .floor();
+  /// How many lines of a [detail] standing alone a notice [height] tall has
+  /// room for, at the reader's text size: what [maxLines] takes where the
+  /// room is short. The text's own size is what is scaled, as a scaler need
+  /// not grow every size alike.
+  static int linesIn(BuildContext context, double height) {
+    final style = Theme.of(context).textTheme.bodyMedium!;
+    final line =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
+    return ((height - _pad * 2) / line).clamp(0, 100).floor();
+  }
 
   @override
   Widget build(BuildContext context) {
