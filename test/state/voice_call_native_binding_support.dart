@@ -52,6 +52,94 @@ void registerNativeBindingTests() {
     expect(owner.session, isNull);
   });
 
+  test('a device picked in settings switches it in the running call', () async {
+    // A desktop: a phone's call keeps the microphone of its audio route.
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final bridge = ScriptableBridge();
+    bridge.respondNext(
+        BridgeMethod.nativeCallSnapshot,
+        Future.value(nativeCallSnapshot(
+            sessionId: 'sess-1', microphoneRequested: false)));
+    final owner = NativeCallOwner(bridge, () async => false);
+    final controller =
+        _SessionController(_session('sess-1', activeCall: _activeCall('call')));
+    final container = _container(
+        controller: controller,
+        gateway: bridge,
+        native: owner,
+        overrides: [...settingsAudioOverrides(), ...settingsCameraOverrides()]);
+    final sub = _subscribe(container);
+    final follows = container.listen(callDevicePicksProvider, (_, __) {});
+    addTearDown(() {
+      follows.close();
+      sub.close();
+      container.dispose();
+      owner.dispose();
+    });
+    await container.read(activeSessionProvider('sess-1').future);
+    await pumpEventQueue();
+    Map<String, Object?> lastChoices() =>
+        bridge.callsTo(BridgeMethod.nativeCallChoices).last.args;
+
+    container
+        .read(audioDevicePicksProvider.notifier)
+        .set(inputDeviceId: 'headset');
+    await pumpEventQueue();
+    expect(lastChoices()['input'], 'headset');
+
+    container
+        .read(audioDevicePicksProvider.notifier)
+        .set(inputDeviceId: 'headset', outputDeviceId: 'speaker');
+    await pumpEventQueue();
+    expect(lastChoices()['output'], 'speaker');
+
+    final sent = bridge.countOf(BridgeMethod.nativeCallChoices);
+    container.read(defaultCameraProvider.notifier).set('webcam');
+    await pumpEventQueue();
+    expect(bridge.countOf(BridgeMethod.nativeCallChoices), sent + 1);
+    expect(lastChoices()['cameraId'], 'webcam');
+    expect(lastChoices()['cameraSelection'], true);
+  });
+
+  test('a phone call keeps the microphone of its audio route', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final bridge = ScriptableBridge();
+    final owner = NativeCallOwner(bridge, () async => false);
+    final controller =
+        _SessionController(_session('sess-1', activeCall: _activeCall('call')));
+    final container = _container(
+        controller: controller,
+        gateway: bridge,
+        native: owner,
+        overrides: settingsAudioOverrides());
+    final sub = _subscribe(container);
+    final follows = container.listen(callDevicePicksProvider, (_, __) {});
+    addTearDown(() {
+      follows.close();
+      sub.close();
+      container.dispose();
+      owner.dispose();
+    });
+    await container.read(activeSessionProvider('sess-1').future);
+    await pumpEventQueue();
+    final sent = bridge.countOf(BridgeMethod.nativeCallChoices);
+
+    container
+        .read(audioDevicePicksProvider.notifier)
+        .set(inputDeviceId: 'headset');
+    await pumpEventQueue();
+    expect(bridge.countOf(BridgeMethod.nativeCallChoices), sent);
+
+    container
+        .read(audioDevicePicksProvider.notifier)
+        .set(inputDeviceId: 'headset', outputDeviceId: 'speaker');
+    await pumpEventQueue();
+    expect(bridge.callsTo(BridgeMethod.nativeCallChoices).last.args['output'],
+        'speaker');
+  });
+
   test(
       'native preparation error is reported once without an automatic retry loop',
       () async {

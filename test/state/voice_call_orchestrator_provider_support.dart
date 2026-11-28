@@ -47,8 +47,10 @@ ProviderContainer _container({
   required _SessionController controller,
   required ScriptableBridge gateway,
   NativeCallOwner? native,
+  List<Override> overrides = const [],
 }) {
   return ProviderContainer(overrides: [
+    ...overrides,
     if (native != null) nativeCallOwnerProvider.overrideWithValue(native),
     activeSessionProvider('sess-1')
         .overrideWith((ref) => Future.value(controller.snapshot)),

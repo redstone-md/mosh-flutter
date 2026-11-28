@@ -8,6 +8,7 @@ import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/voice_call/ringtone_player.dart';
 import 'package:mosh/src/state/audio_device_picks_provider.dart';
+import 'package:mosh/src/state/call_device_picks_provider.dart';
 import 'package:mosh/src/state/native_call_owner_provider.dart';
 import 'package:mosh/src/state/voice_call_orchestrator_provider.dart'
     show ringtonePlayerProvider;
@@ -79,6 +80,8 @@ class _VoiceSettingsSectionState extends ConsumerState<VoiceSettingsSection> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final picks = ref.watch(audioDevicePicksProvider);
+    // A call that is running follows what is picked here.
+    ref.watch(callDevicePicksProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

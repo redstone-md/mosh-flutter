@@ -93,16 +93,17 @@ The host-architecture macOS CI lane runs RunnerTests against the compiled menu.
 
 - Microphone, desktop camera and speaker cards consume Riverpod device providers
   and persisted `audio-devices.json` choices. Changing one preserves the others.
-  Choices apply to subsequent recording or playback as before: each card's
-  line says "from the next call" or "from the next one", since the page
-  header only says that changes are saved as they are made.
+  A choice applies to the next recording and playback, and a call that is
+  running switches to it at once, as it does for its own selectors
+  (`callDevicePicksProvider`). Each card's line says only what the device is
+  used for.
 - The desktop camera selector reuses the hardware selector and capture helper's
   bounded inventory without starting a call or capturing frames. Only stable
   platform IDs can be saved across restarts; devices with call-scoped IDs remain
   selectable in the call view. Camera inventory refreshes when its card is
-  reopened. The saved camera applies to new calls. A missing saved device falls
-  back to the default when video is first enabled; the saved preference stays visible
-  as unavailable in settings. Changing the default leaves an active call alone.
+  reopened. A missing saved device falls back to the default when video is
+  first enabled; the saved preference stays visible as unavailable in settings.
+  Changing the default switches the camera of an active call too.
   Camera enumeration is asynchronous and does not delay voice-only startup.
 - Loading disables a selector. Enumeration failure offers retry and system
   default selection. A disconnected saved device remains visible as unavailable

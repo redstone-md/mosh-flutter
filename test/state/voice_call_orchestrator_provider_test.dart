@@ -11,7 +11,9 @@ import 'dart:async';
 import 'package:mosh/src/state/native_call_owner_provider.dart';
 import '../support/native_call_fixture.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mosh/src/features/voice_call/call_dialog.dart';
@@ -22,7 +24,11 @@ import '../support/scriptable_bridge.dart';
 import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
 import 'package:mosh/src/state/session_providers.dart'
     show activeSessionProvider;
+import 'package:mosh/src/state/audio_device_picks_provider.dart';
+import 'package:mosh/src/state/call_device_picks_provider.dart';
+import 'package:mosh/src/state/camera_device_picks_provider.dart';
 import 'package:mosh/src/state/voice_call_orchestrator_provider.dart';
+import '../support/settings.dart';
 
 part 'voice_call_orchestrator_provider_support.dart';
 part 'voice_call_native_binding_support.dart';

@@ -25,7 +25,11 @@ uses the normal default camera. Voice-only preparation never waits for camera
 enumeration, and the owner continues audio and device controls while inventory
 is pending. A failed inventory refresh retains the last successful camera list
 and logs the error; a successful empty result clears it. Per-call camera choices
-remain independent and do not overwrite the saved default. Merely opening
+remain independent and do not overwrite the saved default. A microphone,
+speaker or camera picked in settings during a call switches that call's device
+as its own selectors do, except the microphone on a phone, whose call takes
+the one of its audio route. A new audio pick the engine does not list, at the
+start of a call or during it, uses the default; it is not a lost device. Merely opening
 settings enumerates devices without opening a stream or preparing an engine.
 Only an explicit camera-selection command changes the per-call device ID.
 Microphone, speaker and camera on/off commands preserve the native owner's

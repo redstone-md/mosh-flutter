@@ -1519,10 +1519,10 @@
   "@settingsInputDevicePickerLabel": {
     "description": "Label above the input-device dropdown in Sound settings; also names it to a screen reader and titles its sheet on a phone"
   },
-  "settingsInputDeviceHint": "Calls and voice messages, from the next one",
-  "settingsInputDeviceHintRoute": "Voice messages, from the next one; calls follow the audio output",
+  "settingsInputDeviceHint": "Used for calls and voice messages",
+  "settingsInputDeviceHintRoute": "Used for voice messages; calls follow the audio output",
   "@settingsInputDeviceHint": {
-    "description": "Line under the title of the microphone card: what it is used for, and that a choice applies from the next call or recording, not to one in progress"
+    "description": "Line under the title of the microphone card: what it is used for. A call in progress switches to a new choice at once"
   },
   "settingsOutputDeviceLabel": "Speakers",
   "@settingsOutputDeviceLabel": {
@@ -1532,13 +1532,13 @@
   "@settingsOutputDevicePickerLabel": {
     "description": "Label above the output-device dropdown in Sound settings; also names it to a screen reader and titles its sheet on a phone"
   },
-  "settingsOutputDeviceHint": "Calls and ringtones, from the next call",
+  "settingsOutputDeviceHint": "Where calls and ringtones play",
   "@settingsOutputDeviceHint": {
-    "description": "Line under the title of the speakers card: what plays there, and that a choice applies from the next call"
+    "description": "Line under the title of the speakers card: what plays there. A call in progress switches to a new choice at once"
   },
-  "settingsCameraDeviceHint": "Video calls, from the next call",
+  "settingsCameraDeviceHint": "Used for video calls",
   "@settingsCameraDeviceHint": {
-    "description": "Line under the title of the camera card in sound and video settings: a choice applies from the next call"
+    "description": "Line under the title of the camera card in sound and video settings: what it is used for. A call in progress switches to a new choice at once"
   },
   "settingsCameraPickerLabel": "Video device",
   "@settingsCameraPickerLabel": {
