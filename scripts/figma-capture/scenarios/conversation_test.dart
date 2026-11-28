@@ -135,7 +135,7 @@ Future<void> _viewer(WidgetTester tester, Size size,
     builder: (context) => MediaViewer(
       descriptor: descriptor,
       src: 'file:///tmp/${descriptor.fileName}',
-      sent: 'Maya Chen, Nov 21, 2026 9:38',
+      sent: 'Maya Chen, Nov 21 at 9:38 AM',
       onSave: () {},
       onClose: () => Navigator.of(context).pop(),
       createPlayer: createPlayer,

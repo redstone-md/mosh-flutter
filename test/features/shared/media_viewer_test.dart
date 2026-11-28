@@ -132,11 +132,11 @@ void main() {
     await _pumpViewer(
       tester,
       descriptor: _descriptor(fileName: 'photo.png', mime: 'image/png'),
-      sent: 'Maya Chen, Nov 21, 2026 9:38',
+      sent: 'Maya Chen, Nov 21 at 9:38 AM',
     );
 
     expect(find.text('photo.png'), findsOneWidget);
-    expect(find.text('Maya Chen, Nov 21, 2026 9:38'), findsOneWidget);
+    expect(find.text('Maya Chen, Nov 21 at 9:38 AM'), findsOneWidget);
     expect(find.byTooltip('Close viewer'), findsOneWidget);
   });
 

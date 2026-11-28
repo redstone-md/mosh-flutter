@@ -1,9 +1,8 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import 'package:mosh/l10n/app_localizations.dart';
-import 'package:mosh/src/features/conversation/conversation_helpers.dart'
-    show formatClockFull;
 import 'package:mosh/src/features/shared/media_viewer.dart';
 import 'package:mosh/src/gateway/conversation_target.dart';
 import 'package:mosh/src/rust/conversation/attachments.dart';
@@ -36,7 +35,7 @@ void showConversationMedia(
       ? null
       : [
           message.own ? l.chatListYou : message.fromDevice,
-          formatClockFull(message.sentAtMs, locale: l.localeName),
+          if (message.sentAtMs case final at?) _sentAt(context, l, at),
         ].nonNulls.join(', ');
   // The container outlives the screen the viewer was opened from.
   final container = ProviderScope.containerOf(context, listen: false);
@@ -53,4 +52,16 @@ void showConversationMedia(
         .firstOrNull
         ?.localPath,
   );
+}
+
+/// When a file was sent, as the viewer's bar says it: "Nov 21 at 9:38 AM",
+/// with the year for a file of another year.
+String _sentAt(BuildContext context, AppLocalizations l, BigInt sentAtMs) {
+  final at = DateTime.fromMillisecondsSinceEpoch(sentAtMs.toInt());
+  final date = at.year == DateTime.now().year
+      ? DateFormat.MMMd(l.localeName)
+      : DateFormat.yMMMd(l.localeName);
+  final time = MaterialLocalizations.of(context)
+      .formatTimeOfDay(TimeOfDay.fromDateTime(at));
+  return l.mediaViewerSentAt(date.format(at), time);
 }
