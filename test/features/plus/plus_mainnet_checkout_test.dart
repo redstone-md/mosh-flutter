@@ -124,7 +124,7 @@ void main() {
     expect(find.text(_issuing), findsNothing);
     expect(
         find.text(
-            'Payment verified. Mosh+ arrives once the original device is online.'),
+            'Payment verified. Mosh+ arrives once the device where you started the purchase is online.'),
         findsOneWidget);
     expect(find.text('Check payment'), findsOneWidget);
   });
