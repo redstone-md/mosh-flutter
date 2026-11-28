@@ -113,39 +113,46 @@ void main() {
       });
     }
 
-    testWidgets(
-        '${testCase.label}: a downloaded video opens in the viewer under its sender and time',
-        (tester) async {
-      final file = testAttachment(attachmentId: 'clip', mime: 'video/mp4');
-      final sentAt = DateTime(2026, 11, 21, 9, 38);
-      await pumpConversation(tester, testCase, messages: [
-        TestMessage(
-            fromDevice: 'Maya Chen',
-            sentAtMs: BigInt.from(sentAt.millisecondsSinceEpoch),
-            attachment: file),
-      ], attachments: [
-        testAttachmentView(
-            attachmentId: 'clip',
-            state: AttachmentState.available,
-            localPath: '/downloads/clip.mp4'),
-      ]);
+    // The bar names the year only for a file of another year.
+    final thisYear = DateTime.now().year;
+    for (final (year, date) in [
+      (thisYear, 'Nov 21'),
+      (thisYear - 1, 'Nov 21, ${thisYear - 1}'),
+    ]) {
+      testWidgets(
+          '${testCase.label}: a downloaded video opens in the viewer under its sender and time ($date)',
+          (tester) async {
+        final file = testAttachment(attachmentId: 'clip', mime: 'video/mp4');
+        final sentAt = DateTime(year, 11, 21, 9, 38);
+        await pumpConversation(tester, testCase, messages: [
+          TestMessage(
+              fromDevice: 'Maya Chen',
+              sentAtMs: BigInt.from(sentAt.millisecondsSinceEpoch),
+              attachment: file),
+        ], attachments: [
+          testAttachmentView(
+              attachmentId: 'clip',
+              state: AttachmentState.available,
+              localPath: '/downloads/clip.mp4'),
+        ]);
 
-      await tester.tap(_rowIcon(false, MoshIcons.file));
-      await tester.pumpAndSettle();
+        await tester.tap(_rowIcon(false, MoshIcons.file));
+        await tester.pumpAndSettle();
 
-      expect(
-          find.descendant(
-              of: find.byType(MediaViewer),
-              matching: find.text('Maya Chen, Nov 21, 2026 09:38')),
-          findsOneWidget);
-      // A file that is here can be saved from the bar.
-      expect(
-          tester
-              .widget<IconButton>(
-                  find.widgetWithIcon(IconButton, MoshIcons.download))
-              .onPressed,
-          isNotNull);
-    });
+        expect(
+            find.descendant(
+                of: find.byType(MediaViewer),
+                matching: find.text('Maya Chen, $date at 9:38 AM')),
+            findsOneWidget);
+        // A file that is here can be saved from the bar.
+        expect(
+            tester
+                .widget<IconButton>(
+                    find.widgetWithIcon(IconButton, MoshIcons.download))
+                .onPressed,
+            isNotNull);
+      });
+    }
 
     testWidgets(
         '${testCase.label}: incoming transfers keep their cancel action',

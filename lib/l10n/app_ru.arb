@@ -712,6 +712,14 @@
   "description": "Подпись кнопки подтверждения диалога удаления DM (React useChatCloseFlow, ветка dm, `confirmLabel`)"
   }
   ,
+  "mediaViewerSentAt": "{date} в {time}",
+  "@mediaViewerSentAt": {
+    "description": "Когда файл отправлен, во второй строке панели просмотрщика после имени отправителя: дата вида 21 нояб. и время",
+    "placeholders": {
+      "date": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
   "mediaViewerSave": "Сохранить как…",
   "@mediaViewerSave": {
     "description": "Tooltip of the save button in the media viewer's bar and label of the button under a file the viewer cannot show"

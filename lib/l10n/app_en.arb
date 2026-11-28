@@ -1368,6 +1368,14 @@
   "description": "Confirm button label of the delete-DM ConfirmDialog (React useChatCloseFlow dm branch `confirmLabel`)"
   }
   ,
+  "mediaViewerSentAt": "{date} at {time}",
+  "@mediaViewerSentAt": {
+    "description": "When a file was sent, in the second line of the media viewer's bar after the sender's name: a date such as Nov 21 and a time of day",
+    "placeholders": {
+      "date": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
   "mediaViewerSave": "Save as…",
   "@mediaViewerSave": {
     "description": "Tooltip of the save button in the media viewer's bar and label of the button under a file the viewer cannot show"
