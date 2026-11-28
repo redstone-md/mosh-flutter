@@ -146,7 +146,7 @@ void main() {
       buildSignature: '',
     );
     await _pump(tester);
-    expect(find.text('Version 9.8.7-dev · build 42'), findsOneWidget);
+    expect(find.text('Version 9.8.7-dev, build 42'), findsOneWidget);
   });
 
   testWidgets('pending metadata keeps protection visible and completes safely',
@@ -227,7 +227,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('About'));
     await tester.pumpAndSettle();
-    expect(find.text('Version 9.8.7-dev · build 42'), findsOneWidget);
+    expect(find.text('Version 9.8.7-dev, build 42'), findsOneWidget);
     expect(reads, 2);
     expect(tester.takeException(), isNull);
   });
@@ -346,7 +346,7 @@ void main() {
       })),
     ]);
 
-    expect(find.text('Version 9.8.7-dev · build 42'), findsOneWidget);
+    expect(find.text('Version 9.8.7-dev, build 42'), findsOneWidget);
     expect(_updateActions, findsNothing);
     expect(reads, 0);
   });

@@ -23,9 +23,10 @@ String dmHeaderLine(
   PeerTransport transport,
 ) {
   final label = dmStateLabel(l, state);
-  return state == DmSessionState.connected
-      ? '$label, ${_connectedVia(l, transport)}'
-      : label;
+  return switch (state) {
+    DmSessionState.pending || DmSessionState.handshaking => label,
+    DmSessionState.connected => '$label, ${_connectedVia(l, transport)}',
+  };
 }
 
 String _connectedVia(AppLocalizations l, PeerTransport transport) =>

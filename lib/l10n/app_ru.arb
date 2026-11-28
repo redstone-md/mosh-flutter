@@ -32,7 +32,7 @@
   "firstRunLinkAlreadyApproved": "Привязка уже подтверждена. Это устройство теперь использует ваш существующий профиль.",
   "firstRunDeviceError": "Не удалось завершить настройку устройства. Повторите попытку или отмените незавершённую привязку.",
   "firstRunNetworkTitle": "Настройте подключение",
-  "firstRunNetworkBody": "Используйте системное подключение или выберите физический сетевой интерфейс, если VPN мешает обнаружению участников.",
+  "firstRunNetworkBody": "Используйте системное подключение или выберите физический сетевой интерфейс, если VPN мешает обнаружению участников сети.",
   "firstRunVpnDetected": "Сейчас маршрут по умолчанию проходит через VPN.",
   "firstRunNetworkAdapter": "Подключение",
   "firstRunAutomatic": "Автоматически, системное подключение",
@@ -51,11 +51,11 @@
   "shellNewSession": "Начать чат",
   "setupDisplayNameLabel": "Ваше отображаемое имя",
   "inviteFingerprintLabel": "Отпечаток шифрования",
-  "inviteFingerprintHint": "Одинаков у вас и у собеседника. Сравните его по звонку или лично.",
+  "inviteFingerprintHint": "Одинаков у вас и у собеседника. Сравните его во время звонка или лично.",
   "groupFingerprintHint": "Одинаков у всех участников. Сравните его с создателем группы.",
   "dialogClose": "Закрыть",
   "chatEmptyTitle": "Сообщений пока нет",
-  "chatEmptyBody": "Когда собеседник присоединится, сообщения будут защищены сквозным шифрованием.",
+  "dmEmptyBody": "Сообщения в этом чате защищены сквозным шифрованием.",
   "chatComposerPlaceholder": "Напишите сообщение",
   "chatComposerCharactersLeft": "{count, plural, one{Остался {count} символ} few{Осталось {count} символа} other{Осталось {count} символов}}",
   "chatComposerCharactersOver": "{count, plural, one{На {count} символ больше лимита} few{На {count} символа больше лимита} other{На {count} символов больше лимита}}",
@@ -113,7 +113,7 @@
   "noticeDismissFailed": "Не удалось скрыть уведомление. Попробуйте ещё раз.",
   "cryptoNoticeBody": "Личные чаты и приватные группы используют сквозное шифрование OpenMLS. В публичных каналах сквозного шифрования нет.",
   "settingsAboutVersion": "Версия {version}",
-  "settingsAboutVersionBuild": "Версия {version} · сборка {buildNumber}",
+  "settingsAboutVersionBuild": "Версия {version}, сборка {buildNumber}",
   "settingsAboutVersionLoading": "Читаем версию…",
   "settingsAboutVersionUnavailable": "Версия недоступна",
   "settingsAboutNetworkBody": "Moss передаёт сообщения через сеть узлов и находит узлы через публичные трекеры.",
@@ -170,13 +170,13 @@
   "onboardJoinPreviewGroup": "В ссылке нет названия группы.",
   "onboardJoinPreviewOrg": "В ссылке нет названия организации.",
   "onboardJoinPreviewBad": "Проверьте, что ссылка скопирована целиком.",
-  "onboardChannelStepLead": "Войдите в открытую комнату по её имени",
+  "onboardChannelStepLead": "Войдите в открытый канал по его имени",
   "onboardChannelNameLabel": "Имя канала",
   "onboardChannelNameRule": "Латинские буквы, цифры, «-» и «_»",
   "onboardChannelExamples": "Например",
   "onboardChatCreate": "Создать ссылку-приглашение",
   "onboardChatRecreate": "Заменить ссылку",
-  "onboardGroupStepBody": "Создайте группу со сквозным шифрованием. Участников пригласите после создания.",
+  "onboardGroupStepBody": "Создайте группу со сквозным шифрованием.",
   "onboardGroupCreate": "Создать группу",
   "onboardGroupInviteReady": "Отправьте ссылку тем, кого хотите видеть в группе.",
   "onboardGroupInvite": "Приглашение в группу",
@@ -205,8 +205,7 @@
   "channelEmptyBody": "Ваше сообщение увидит любой участник этого канала.",
   "orgRevokedBadge": "Больше не в {org}",
   "orgAddMissing": "Добавить в группу",
-  "orgMissingOne": "участник из списка не в этой группе",
-  "orgMissingMany": "участников из списка не в этой группе",
+  "orgMissing": "{count, plural, one{{count} участник из списка не в этой группе} few{{count} участника из списка не в этой группе} other{{count} участников из списка не в этой группе}}",
   "orgRejoinNeededTitle": "Группа рассинхронизирована",
   "orgRejoinNeededBody": "Попросите администратора пригласить вас заново.",
   "attachmentProgressOf": "{percent}% из {size}",
@@ -221,7 +220,7 @@
   "attachmentStateFailed": "Передача не удалась",
   "attachmentStateCancelled": "Передача отменена",
   "attachmentStateDownloading": "Загрузка {percent}%",
-  "unreadBadge": "{count} непрочитанных",
+  "unreadBadge": "{count, plural, one{{count} непрочитанное} other{{count} непрочитанных}}",
   "@unreadBadge": {
     "description": "Accessibility label for the unread-message count badge on a DM session row",
     "placeholders": {
@@ -246,7 +245,7 @@
   },
   "summaryReadyNoPeers": "MLS готов. Moss пока не сообщил о пирах в этой сети.",
   "@summaryReadyNoPeers": {
-    "description": "DM summary description shown when the session is ready but the mesh reports zero peers"
+    "description": "DM summary description shown when the session is ready and the mesh reports no peers or has not reported yet"
   },
   "summaryWaiting": "Ждём, пока Moss найдёт пир.",
   "@summaryWaiting": {
@@ -546,12 +545,12 @@
   "@summaryChannelDescription": {
     "description": "Description of the diagnostics summary card when a public channel is active"
   },
-  "summaryGroupDescription": "{memberCount, plural, one{{memberCount} участник} few{{memberCount} участника} other{{memberCount} участников}} в группе под защитой MLS.",
+  "summaryGroupDescription": "{members} в группе под защитой MLS.",
   "@summaryGroupDescription": {
-    "description": "Description of the diagnostics summary card when a private group is active, with the member count",
+    "description": "Description of the diagnostics summary card when a private group is active; {members} is the membersCount phrase",
     "placeholders": {
-      "memberCount": {
-        "type": "int"
+      "members": {
+        "type": "String"
       }
     }
   },
@@ -875,7 +874,7 @@
   "deviceLinkStorageError": "Не удалось сохранить список устройств. Проверьте локальное хранилище и попробуйте ещё раз.",
   "deviceLinkUnavailable": "Привязка устройств недоступна. Проверьте соединение и перезапустите Mosh.",
   "dmHistoryWaitingTitle": "Ожидание истории сообщений",
-  "dmHistoryWaitingBody": "Сообщения восстановятся, когда участник чата появится в сети.",
+  "dmHistoryWaitingBody": "Ждём, когда участник чата появится в сети, чтобы восстановить сообщения.",
   "dmHistoryImportingTitle": "Перенос истории сообщений",
   "dmHistoryImportingBody": "Вы можете продолжать переписку, пока старые сообщения загружаются.",
   "deviceLinkRemove": "Отвязать устройство",
@@ -1121,7 +1120,7 @@
   "callStartVideo": "Начать видеозвонок",
   "callCameraOn": "Включить камеру",
   "callCameraOff": "Выключить камеру",
-  "callCameraStarting": "Подключение камеры…",
+  "callCameraStarting": "Подключаем камеру…",
   "callCameraUnavailable": "Камера недоступна. Голосовой звонок продолжается.",
   "callMicrophoneUnavailable": "Микрофон недоступен. Вы можете слушать собеседника.",
   "callReconnecting": "{clock}, восстанавливаем соединение…",
@@ -1256,7 +1255,7 @@
   "settingsBackgroundOff": "Фоновое ожидание выключено.",
   "settingsBackgroundForeground": "Mosh работает, пока приложение открыто.",
   "settingsBackgroundReady": "Фоновое подключение установлено.",
-  "settingsBackgroundAttaching": "Подключение в фоне…",
+  "settingsBackgroundAttaching": "Подключаемся в фоне…",
   "settingsBackgroundUnavailable": "Фоновое подключение недоступно.",
   "settingsBackgroundUnsupported": "Эта сборка не поддерживает фоновые подключения.",
   "settingsBackgroundLimited": "Android ограничивает работу Mosh в фоне.",

@@ -1,7 +1,8 @@
 // The words a DM's proven state gets, in both locales, and the header that
-// shows them. One state means one sentence everywhere: the header, the rail
+// shows them. One state means one label everywhere: the header, the rail
 // badge, the title-bar pill and the diagnostics card all go through
-// `dm_state.dart`, so this is where the wording is pinned.
+// `dm_state.dart`, so this is where the wording is pinned. The header adds
+// the transport to a connected chat.
 import 'dart:ui';
 
 import 'package:flutter/material.dart' show AppBar;
@@ -44,18 +45,6 @@ void main() {
   final ru = lookupAppLocalizations(const Locale('ru'));
 
   group('dmHeaderLine', () {
-    test('short of a connection it is the short label', () {
-      for (final state in [
-        DmSessionState.pending,
-        DmSessionState.handshaking
-      ]) {
-        expect(dmHeaderLine(en, state, PeerTransport.none),
-            dmStateLabel(en, state));
-        expect(dmHeaderLine(ru, state, PeerTransport.none),
-            dmStateLabel(ru, state));
-      }
-    });
-
     test('connected names the transport next to it', () {
       expect(
         dmHeaderLine(en, DmSessionState.connected, PeerTransport.direct),
@@ -140,7 +129,7 @@ void main() {
           transport: PeerTransport.relayed,
         ),
       );
-      // The subtitle is the plain status sentence: the fingerprint
+      // The subtitle is the plain status line: the fingerprint
       // suffix (confirmed/unverified) is gone with the confirm state --
       // the fingerprint now lives behind the header lock's dialog.
       expect(

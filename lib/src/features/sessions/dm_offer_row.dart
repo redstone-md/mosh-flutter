@@ -8,7 +8,7 @@ import 'package:mosh/src/gateway/conversation_target.dart'
     show ConversationKind;
 import 'package:mosh/src/state/dm_offer_providers.dart' show PendingDmOffer;
 
-/// One pending offer of a personal chat, made in a channel or a group: an
+/// One pending offer of a private chat, made in a channel or a group: an
 /// [InvitationRow] whose two buttons accept and dismiss it. In the collapsed
 /// list it is an avatar that expands the list, so a click never accepts.
 class DmOfferRow extends StatelessWidget {

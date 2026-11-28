@@ -117,7 +117,8 @@ DiagnosticSummary diagnosticsSummary({
           : _summaryTone(group.state),
       title: group.label ?? l.groupUntitled,
       state: stateLabel(l, group.state),
-      description: l.summaryGroupDescription(group.memberCount.toInt()),
+      description:
+          l.summaryGroupDescription(l.membersCount(group.memberCount.toInt())),
       facts: [
         (label: l.summaryFactMembers, value: group.memberCount.toString()),
         (label: l.summaryFactPeers, value: peerCount(mesh)),

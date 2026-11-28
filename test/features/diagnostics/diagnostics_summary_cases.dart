@@ -6,8 +6,8 @@
 // for the DM and idle/error branches.
 //
 // Covered here: the DM branch (ready/waiting/unknown-state + error
-// override) and the idle/error (no-active-session) branch. The channel +
-// group branches are not asserted here.
+// override), the idle/error (no-active-session) branch and the wording of
+// a group. The channel branch is not asserted here.
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mosh/l10n/app_localizations_en.dart';
@@ -16,6 +16,8 @@ import 'package:mosh/src/features/diagnostics/diagnostics_summary.dart';
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
 import 'package:mosh/src/rust/private_dm_runtime/transport.dart';
 import 'package:mosh/src/rust/conversation/mesh.dart';
+
+import '../../support/gateway_snapshots.dart';
 
 AppLocalizationsEn _l = AppLocalizationsEn();
 
@@ -178,6 +180,18 @@ void main() {
             )).title,
         'Private session',
       );
+    });
+  });
+
+  group('diagnosticsSummary - group branch', () {
+    test('an unnamed group is a private group with a counted membership', () {
+      DiagnosticSummary of(int members) => diagnosticsSummary(
+          l: _l,
+          group: cannedGroupSnapshot(
+              groupId: 'g', memberCount: BigInt.from(members)));
+      expect(of(1).title, 'Private group');
+      expect(of(1).description, '1 member in a group protected by MLS.');
+      expect(of(4).description, '4 members in a group protected by MLS.');
     });
   });
 

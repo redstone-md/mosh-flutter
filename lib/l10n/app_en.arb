@@ -81,9 +81,9 @@
   "@chatEmptyTitle": {
     "description": "Title shown when a chat has no messages"
   },
-  "chatEmptyBody": "Once your contact joins, messages are end-to-end encrypted.",
-  "@chatEmptyBody": {
-    "description": "Body shown when a chat has no messages"
+  "dmEmptyBody": "Messages in this chat are end-to-end encrypted.",
+  "@dmEmptyBody": {
+    "description": "Body shown when a private chat has no messages"
   },
   "chatComposerPlaceholder": "Write a message",
   "@chatComposerPlaceholder": {
@@ -208,7 +208,7 @@
   },
   "dmStateWaiting": "Waiting for your contact",
   "@dmStateWaiting": {
-    "description": "DM state label and header sentence while nobody has joined the chat yet"
+    "description": "DM state label and header line while nobody has joined the chat yet"
   },
   "stateOffline": "Contact is offline",
   "@stateOffline": {
@@ -216,7 +216,7 @@
   },
   "stateOfflineSentence": "Contact is offline. Messages will be delivered when you are both online",
   "@stateOfflineSentence": {
-    "description": "DM header sentence while the contact is not reachable"
+    "description": "Diagnostics summary description of a DM whose contact is not reachable"
   },
   "transportDirect": "direct",
   "@transportDirect": {
@@ -266,7 +266,7 @@
   "@settingsAboutVersion": {
     "placeholders": { "version": { "type": "String" } }
   },
-  "settingsAboutVersionBuild": "Version {version} · build {buildNumber}",
+  "settingsAboutVersionBuild": "Version {version}, build {buildNumber}",
   "@settingsAboutVersionBuild": {
     "placeholders": {
       "version": { "type": "String" },
@@ -505,7 +505,7 @@
   "@onboardChatRecreate": {
     "description": "Button label to replace a chat invite link"
   },
-  "onboardGroupStepBody": "Create a group with end-to-end encryption. You invite members once it exists.",
+  "onboardGroupStepBody": "Create a group with end-to-end encryption.",
   "@onboardGroupStepBody": {
     "description": "Body of the group step in onboarding"
   },
@@ -629,13 +629,14 @@
   "@orgAddMissing": {
     "description": "Button label to add missing members to a group"
   },
-  "orgMissingOne": "member from the list is not in this group",
-  "@orgMissingOne": {
-    "description": "Status text for one missing roster member"
-  },
-  "orgMissingMany": "members from the list are not in this group",
-  "@orgMissingMany": {
-    "description": "Status text for several missing roster members"
+  "orgMissing": "{count, plural, =1{1 member from the list is not in this group} other{{count} members from the list are not in this group}}",
+  "@orgMissing": {
+    "description": "Title of the banner that offers to add roster members missing from a group",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "orgRejoinNeededTitle": "Group out of sync",
   "@orgRejoinNeededTitle": {
@@ -671,7 +672,7 @@
   "@attachmentStateCancelled": {
     "description": "Attachment transfer state label: either side cancelled the transfer"
   },
-  "unreadBadge": "{count} unread",
+  "unreadBadge": "{count, plural, other{{count} unread}}",
   "@unreadBadge": {
     "description": "Accessibility label for the unread-message count badge on a DM session row",
     "placeholders": {
@@ -1023,12 +1024,12 @@
   "@summaryChannelDescription": {
     "description": "Description of the diagnostics summary card when a public channel is active"
   },
-  "summaryGroupDescription": "{memberCount, plural, =1{1 member} other{{memberCount} members}} in a group protected by MLS.",
+  "summaryGroupDescription": "{members} in a group protected by MLS.",
   "@summaryGroupDescription": {
-    "description": "Description of the diagnostics summary card when a private group is active, with the member count",
+    "description": "Description of the diagnostics summary card when a private group is active; {members} is the membersCount phrase",
     "placeholders": {
-      "memberCount": {
-        "type": "int"
+      "members": {
+        "type": "String"
       }
     }
   },
@@ -1413,7 +1414,7 @@
   },
   "callPeerFallback": "Contact",
  "@callPeerFallback": {
-   "description": "Fallback peer label for a call modal/overlay when the session's peerDisplayName is empty (React `peer_display_name || 'Contact'`)"
+   "description": "Fallback peer label for a call modal/overlay when the session's peerDisplayName is empty (the React client said 'Peer' here)"
  },
   "deliveryDelivered": "Delivered",
   "@deliveryDelivered": {
@@ -1635,7 +1636,7 @@
   },
   "settingsReadReceiptsSubtitle": "Share when you read a private chat and see your contact's receipts.",
   "@settingsReadReceiptsSubtitle": {
-    "description": "Short summary beside the read-receipts switch, including its default-off state"
+    "description": "Short summary beside the read-receipts switch"
   },
   "settingsReadReceiptsDetailsTitle": "How it works",
   "settingsReadReceiptsDetails": "You send a receipt when you open a private chat. Receipts are mutual: if you do not send them, you do not see others' receipts.",

@@ -75,7 +75,7 @@ message server.
 ![Glass conversation bubbles connected through a peer mesh](docs/assets/mesh-conversations.png)
 
 - Send messages, share files and voice notes, and make one-to-one voice calls.
-- Keep personal chats, groups and public channels in one searchable list.
+- Keep private chats, groups and public channels in one searchable list.
 - See participants and shared files beside your chat on a wide window.
 - Use English or Russian, with layouts for desktop and smaller screens.
 
