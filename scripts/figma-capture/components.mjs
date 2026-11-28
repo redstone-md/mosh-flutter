@@ -20,7 +20,7 @@ export const COMPONENTS = [
   component('controls', 'Text field', ['TextField', 'MoshField', 'InlineError', 'invite_result._LinkField']),
   component('controls', 'Select', ['MoshSelect', 'AudioDevicePicker']),
   component('controls', 'Switch', ['MoshSwitchRow', 'mosh_switch._SwitchTrack']),
-  component('controls', 'Chip and segment', ['ChoiceChip', 'ActionChip', 'conversation_search_box._FilterSegment']),
+  component('controls', 'Chip and segment', ['ChoiceChip', 'ActionChip', 'MoshSegmented', 'mosh_segmented._Segment']),
   component('controls', 'Avatar', ['Avatar', 'UserPlusBadge']),
   component('controls', 'Badge and status pill', ['UnreadBadge', 'StatePill', 'summary_card._StatusBadge']),
   component('controls', 'Progress', ['CircularProgressIndicator', 'LinearProgressIndicator', 'MoshProgressBar', 'MoshSpinner']),

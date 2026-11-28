@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
-import 'package:mosh/src/app/mosh_shapes.dart';
+import 'package:mosh/src/app/mosh_segmented.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
-import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 import 'package:mosh/src/features/conversation/conversation_helpers.dart'
     show feedPadding;
 import 'package:mosh/src/features/shared/search_field.dart';
@@ -81,8 +80,8 @@ class _ConversationSearchBoxState extends State<ConversationSearchBox> {
       );
 }
 
-/// The Segment card: a recessed pill track around two 32 px segments, of
-/// which exactly one is lit.
+/// The All / Files choice of a conversation's search: the Segmented control
+/// with the attachments segment marked by its glyph.
 class ConversationFilterToggle extends StatelessWidget {
   const ConversationFilterToggle({
     super.key,
@@ -98,74 +97,13 @@ class ConversationFilterToggle extends StatelessWidget {
   final AppLocalizations l;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = MoshColors.of(context);
-    return Semantics(
-      label: l.chatFilterAttachments,
-      child: Container(
-        padding: const EdgeInsets.all(MoshSpace.s1),
-        decoration: ShapeDecoration(
-            color: colors.surfaceContainerLowest, shape: MoshShapes.pill),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: MoshSpace.s1,
-          children: <Widget>[
-            _FilterSegment(
-              label: l.chatFilterAll,
-              active: !attachmentsActive,
-              onTap: onAll,
-            ),
-            _FilterSegment(
-              label: l.chatFilterAttachments,
-              icon: MoshIcons.attach,
-              active: attachmentsActive,
-              onTap: onAttachments,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterSegment extends StatelessWidget {
-  const _FilterSegment({
-    required this.label,
-    required this.active,
-    required this.onTap,
-    this.icon,
-  });
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = MoshColors.of(context);
-    final color = active ? colors.onSurface : colors.onSurfaceVariant;
-    // A text button resized to the card: it brings the pill, the label
-    // style and the focus ring.
-    final style = TextButton.styleFrom(
-      foregroundColor: color,
-      iconColor: color,
-      backgroundColor: active ? colors.surfaceBright : Colors.transparent,
-      minimumSize: const Size(0, MoshSpace.s8),
-      padding: const EdgeInsets.symmetric(horizontal: MoshSpace.s3),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      iconSize: MoshSpace.s4,
-    ).copyWith(overlayColor: MoshState.layer(colors.onSurface));
-    // The card keeps 4 px between the glyph and the label, half of what a
-    // button with an icon does.
-    return TextButton(
-      onPressed: onTap,
-      style: style,
-      child:
-          Row(mainAxisSize: MainAxisSize.min, spacing: MoshSpace.s1, children: [
-        if (icon != null) Icon(icon),
-        Text(label),
-      ]),
-    );
-  }
+  Widget build(BuildContext context) => MoshSegmented<bool>(
+        semanticLabel: l.chatFilterAttachments,
+        segments: [
+          MoshSegment(false, l.chatFilterAll),
+          MoshSegment(true, l.chatFilterAttachments, icon: MoshIcons.attach),
+        ],
+        selected: attachmentsActive,
+        onChanged: (attachments) => attachments ? onAttachments() : onAll(),
+      );
 }
