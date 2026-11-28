@@ -52,11 +52,11 @@ void main() {
       );
       expect(
         dmHeaderLine(en, DmSessionState.connected, PeerTransport.relayed),
-        'Connected, relayed by the network',
+        'Connected, relayed',
       );
       expect(
         dmHeaderLine(ru, DmSessionState.connected, PeerTransport.relayed),
-        'Подключено, через ретранслятор сети',
+        'Подключено, через ретранслятор',
       );
     });
 
@@ -133,7 +133,7 @@ void main() {
       // suffix (confirmed/unverified) is gone with the confirm state --
       // the fingerprint now lives behind the header lock's dialog.
       expect(
-        find.text('Connected, relayed by the network'),
+        find.text('Connected, relayed'),
         findsOneWidget,
       );
       expect(find.byType(DmScreen), findsOneWidget);

@@ -24,8 +24,25 @@ import '../../support/pump.dart';
 
 const _phone = Size(390, 844);
 
-/// Per kind: the screen, what it reads, and its longest ordinary line.
-final _cases = <String, (Widget, List<Override>, Map<String, String>)>{
+/// Widths of the phones in use: the small Android one and the common one.
+const _phones = [360.0, 390.0];
+
+List<Override> _group([GroupNameStatus? nameStatus]) => [
+      groupSnapshotProvider('group').overrideWith((ref) async =>
+          TestSnapshots.group(
+              groupId: 'group',
+              deviceFingerprint: 'fp-me',
+              messages: [],
+              label: 'Weekend plans',
+              nameStatus: nameStatus,
+              memberCount: BigInt.from(128))),
+    ];
+
+/// Per kind: the screen, what it reads, the phone widths that must show the
+/// line whole, and the kind's longest line. A rename's note is held at the
+/// common width only: a narrower phone may cut that passing state.
+final _cases =
+    <String, (Widget, List<Override>, List<double>, Map<String, String>)>{
   'private chat over a relay': (
     const DmScreen(sessionId: 'dm'),
     [
@@ -35,22 +52,16 @@ final _cases = <String, (Widget, List<Override>, Map<String, String>)>{
           peerDisplayName: 'Maya Chen',
           transport: PeerTransport.relayed)),
     ],
+    _phones,
     {
-      'en': 'Connected, relayed by the network',
-      'ru': 'Подключено, через ретранслятор сети',
+      'en': 'Connected, relayed',
+      'ru': 'Подключено, через ретранслятор',
     },
   ),
   'group of 128 seen by its admin': (
     const GroupScreen(groupId: 'group'),
-    [
-      groupSnapshotProvider('group').overrideWith((ref) async =>
-          TestSnapshots.group(
-              groupId: 'group',
-              deviceFingerprint: 'fp-me',
-              messages: [],
-              label: 'Weekend plans',
-              memberCount: BigInt.from(128))),
-    ],
+    _group(),
+    _phones,
     {
       'en': 'Admin, 128 members, MLS ready',
       'ru': 'Администратор, 128 участников, MLS готов',
@@ -58,20 +69,21 @@ final _cases = <String, (Widget, List<Override>, Map<String, String>)>{
   ),
   'group whose rename has not been sent': (
     const GroupScreen(groupId: 'group'),
-    [
-      groupSnapshotProvider('group').overrideWith((ref) async =>
-          TestSnapshots.group(
-              groupId: 'group',
-              deviceFingerprint: 'fp-me',
-              messages: [],
-              label: 'Weekend plans',
-              nameStatus: const GroupNameStatus(pending: true),
-              memberCount: BigInt.from(128))),
-    ],
+    _group(const GroupNameStatus(pending: true)),
+    [390],
     {
       'en': 'Admin, 128 members, MLS ready, name change not sent yet',
       'ru': 'Администратор, 128 участников, MLS готов, '
           'название ещё не отправлено',
+    },
+  ),
+  'group whose rename was rejected': (
+    const GroupScreen(groupId: 'group'),
+    _group(const GroupNameStatus(pending: false, error: 'permission_changed')),
+    [390],
+    {
+      'en': 'Admin, 128 members, MLS ready, name change rejected',
+      'ru': 'Администратор, 128 участников, MLS готов, название не изменено',
     },
   ),
   'channel': (
@@ -81,6 +93,7 @@ final _cases = <String, (Widget, List<Override>, Map<String, String>)>{
           TestSnapshots.channel(
               name: 'photography', deviceFingerprint: 'fp-me', messages: [])),
     ],
+    _phones,
     {
       'en': 'Public channel, not encrypted',
       'ru': 'Публичный канал, без шифрования',
@@ -96,24 +109,27 @@ void main() {
         .load();
   });
 
-  for (final MapEntry(key: kind, value: (screen, overrides, lines))
+  for (final MapEntry(key: kind, value: (screen, overrides, widths, lines))
       in _cases.entries) {
     for (final MapEntry(key: locale, value: line) in lines.entries) {
-      testWidgets('$kind, $locale: the phone shows the whole status line',
-          (tester) async {
-        tester.view
-          ..physicalSize = _phone
-          ..devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        await pumpScreen(
-            tester,
-            Builder(
-                builder: (context) => Localizations.override(
-                    context: context, locale: Locale(locale), child: screen)),
-            overrides: overrides);
-        final status = tester.renderObject<RenderParagraph>(find.text(line));
-        expect(status.didExceedMaxLines, isFalse);
-      });
+      for (final width in widths) {
+        testWidgets(
+            '$kind, $locale, $width: the phone shows the whole status line',
+            (tester) async {
+          tester.view
+            ..physicalSize = Size(width, 844)
+            ..devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await pumpScreen(
+              tester,
+              Builder(
+                  builder: (context) => Localizations.override(
+                      context: context, locale: Locale(locale), child: screen)),
+              overrides: overrides);
+          final status = tester.renderObject<RenderParagraph>(find.text(line));
+          expect(status.didExceedMaxLines, isFalse);
+        });
+      }
     }
   }
 
@@ -123,7 +139,7 @@ void main() {
       ..physicalSize = _phone
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final (screen, overrides, _) = _cases['private chat over a relay']!;
+    final (screen, overrides, _, _) = _cases['private chat over a relay']!;
     await pumpScreen(tester, screen, overrides: overrides);
     expect(find.byTooltip('Start voice call'), findsOneWidget);
     await tester.tap(find.byTooltip('More chat actions'));

@@ -222,7 +222,7 @@
   "@transportDirect": {
     "description": "How the contact is reached: a direct connection"
   },
-  "transportRelayed": "relayed by the network",
+  "transportRelayed": "relayed",
   "@transportRelayed": {
     "description": "How the contact is reached: through the network's own relay"
   },

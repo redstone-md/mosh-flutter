@@ -102,7 +102,7 @@ void main() {
         tester,
         SessionDiagnostics(session: _session(transport: PeerTransport.relayed)),
       );
-      expect(find.text('relayed by the network'), findsOneWidget);
+      expect(find.text('relayed'), findsOneWidget);
     });
 
     testWidgets('a pending session has no path and no peer id yet',
