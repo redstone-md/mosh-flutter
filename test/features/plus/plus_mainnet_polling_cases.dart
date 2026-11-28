@@ -80,20 +80,21 @@ void main() {
     expect(billing.schedules, 0);
   });
 
-  // A paid order past its period is never issued, so it is no work to poll
-  // for; one still inside its period is resumed on every due tick.
-  for (final (name, period, polled) in [
+  // The flow reads an order's period against its own clock. A paid order
+  // past its period is never issued, so it is no work to poll for; one
+  // inside its period is resumed up to its issuance.
+  for (final (name, period, resumed) in [
     ('past its period', const Duration(days: -1), false),
     ('inside its period', const Duration(days: 1), true),
   ]) {
-    test('a paid order $name ${polled ? 'is' : 'is not'} polled', () async {
+    test('a paid order $name ${resumed ? 'is' : 'is not'} resumed', () async {
       final now = DateTime.utc(2026, 10, 19);
-      final native = _CountingCommands()
+      final native = _IssuingCommands()
         ..reservedUntil = BigInt.from(
             now.add(const Duration(days: 60)).millisecondsSinceEpoch)
         ..pending =
             _paidOrder(BigInt.from(now.add(period).millisecondsSinceEpoch));
-      final billing = BudgetBilling();
+      final billing = _IssuingBilling();
       final flow = PlusMainnetFlow(
           commands: native,
           client: billing,
@@ -102,9 +103,10 @@ void main() {
           update: (_) {},
           now: () => now);
       await flow.refresh(native.current, automatic: true);
-      expect(native.reads > 0, polled);
+      expect(native.reads > 0, resumed);
+      expect(billing.issued, resumed ? ['blind'] : isEmpty);
+      expect(native.signatures, resumed ? ['signed'] : isEmpty);
       expect(billing.checks, 0);
-      expect(billing.schedules, 0);
     });
   }
 
@@ -159,13 +161,45 @@ class BudgetBilling extends MainnetTestBilling {
   }
 }
 
-/// Counts the native reads a refresh makes: none when nothing is polled.
-class _CountingCommands extends MainnetTestCommands {
+/// A device that may issue its pending order. It counts the native reads a
+/// refresh makes, none when nothing is polled, and keeps what it completes.
+class _IssuingCommands extends MainnetTestCommands {
   int reads = 0;
+  final signatures = <String>[];
+  @override
+  PlusSnapshot get current => PlusSnapshot(
+      active: true,
+      visible: true,
+      expiresAtMs: expiry,
+      peerBadges: const [],
+      series: mainnetSeries,
+      seriesRegistered: true,
+      checkoutReady: true,
+      orders: [pending!],
+      reservedUntilMs: reservedUntil,
+      unissuedOrderIds: [pending!.id],
+      issuableOrderIds: [pending!.id]);
   @override
   Future<PlusSnapshot> snapshot() {
     reads++;
     return super.snapshot();
+  }
+
+  @override
+  Future<String> prepareOrder(String id) async => 'blind';
+  @override
+  Future<PlusSnapshot> completeOrder(String id, String signature) async {
+    signatures.add(signature);
+    return current;
+  }
+}
+
+class _IssuingBilling extends BudgetBilling {
+  final issued = <String>[];
+  @override
+  Future<Map<String, dynamic>> issue(PlusOrder order, String blinded) async {
+    issued.add(blinded);
+    return {'blind_signature_b64': 'signed'};
   }
 }
 

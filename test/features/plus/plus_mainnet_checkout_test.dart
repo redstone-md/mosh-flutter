@@ -115,6 +115,15 @@ void main() {
     expect(find.text(_issuing), findsOneWidget);
   });
 
+  testWidgets('a paid order that names no period yet is shown as being issued',
+      (tester) async {
+    final native = MainnetTestCommands()
+      ..pending = _clxaiOrder(PlusPaymentStatus.paid, period: false);
+    await screen(tester, native);
+    expect(find.text(_issuing), findsOneWidget);
+    expect(find.text('2575 CLXAI for 30 days'), findsOneWidget);
+  });
+
   testWidgets('a paid order past its period leaves the card to the offer',
       (tester) async {
     final native = MainnetTestCommands()
@@ -223,10 +232,11 @@ const _issuing = 'Payment verified. Completing Mosh+ issuance…';
 
 /// The order the test billing quotes, as the core holds it at [status]. Once
 /// paid it names the period it bought, which runs to [periodEnd]: a month
-/// ahead unless the test says otherwise.
-PlusOrder _clxaiOrder(PlusPaymentStatus status, {DateTime? periodEnd}) {
+/// ahead unless the test says otherwise. Without [period] it names none yet.
+PlusOrder _clxaiOrder(PlusPaymentStatus status,
+    {DateTime? periodEnd, bool period = true}) {
   final end = periodEnd ?? DateTime.now().add(const Duration(days: 30));
-  final paid = status != PlusPaymentStatus.awaitingPayment;
+  final paid = period && status != PlusPaymentStatus.awaitingPayment;
   return PlusOrder(
       id: mainnetOrder['id'] as String,
       network: mainnetOrder['network'] as String,

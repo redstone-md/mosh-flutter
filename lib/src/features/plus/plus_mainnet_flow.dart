@@ -17,7 +17,8 @@ class PlusMainnetFlow {
       required this.update,
       DateTime Function()? now,
       bool Function()? checkoutVisible})
-      : _poll = PlusBillingPoll(now: now),
+      : _now = now ?? DateTime.now,
+        _poll = PlusBillingPoll(now: now),
         _checkoutVisible = checkoutVisible ?? (() => true);
   final PlusCommands commands;
   final PlusBilling client;
@@ -26,6 +27,9 @@ class PlusMainnetFlow {
   final void Function(PlusSnapshot) update;
   String _after = '';
   final PlusBillingPoll _poll;
+
+  /// The clock the poll and the orders' periods are read against.
+  final DateTime Function() _now;
   final bool Function() _checkoutVisible;
 
   void resumePolling() => _poll.reset();
@@ -149,9 +153,7 @@ class PlusMainnetFlow {
       final snapshot = await record(commands.saveOrder(json));
       order = snapshot.orders.firstWhere((o) => o.id == order.id);
     }
-    if (!alive() ||
-        order.status == PlusPaymentStatus.awaitingPayment ||
-        !plusOrderOpen(order)) {
+    if (!alive() || !plusOrderIssuable(order, now: _now())) {
       return;
     }
     final snapshot = await commands.snapshot();

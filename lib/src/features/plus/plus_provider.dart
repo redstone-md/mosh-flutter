@@ -174,10 +174,7 @@ class PlusController extends AsyncNotifier<PlusState> {
       _update(scope, next);
       order = next.order!;
     }
-    if (order.status == PlusPaymentStatus.awaitingPayment ||
-        !plusOrderOpen(order)) {
-      return;
-    }
+    if (!plusOrderIssuable(order)) return;
     final blinded = await commands.prepare();
     if (!scope.mounted) return;
     final issued = await client.issue(order, blinded);
