@@ -14,5 +14,5 @@
   "fullscreen": "corners-out", "fullscreen_exit": "corners-in", "call_expand": "arrows-out-simple", "call_minimize": "arrows-in-simple",
   "forward": "arrow-right", "wallet": "wallet", "image_broken": "image-broken", "call_missed": "phone-x", "chats": "chats-circle", "connection": "plugs-connected", "folder": "folder-open",
   "network": "network", "lock_open": "lock-simple-open", "more_horizontal": "dots-three", "notifications": "bell-ringing", "open_external": "arrow-square-out", "play_circle": "play-circle-fill", "shield_warning": "shield-warning",
-  "share": "share-network", "chart": "chart-line", "stop": "stop-fill", "text": "text-aa", "plus": "seal-check", "scan": "scan"
+  "share": "share-network", "chart": "chart-line", "stop": "stop-fill", "text": "text-aa", "scan": "scan"
 }
