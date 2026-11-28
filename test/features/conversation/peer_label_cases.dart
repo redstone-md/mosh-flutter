@@ -73,7 +73,7 @@ void main() {
       expect(peerLabel(l, s), 'Invite sent');
     });
 
-    test('empty + not ready + role==bob -> "joining"', () {
+    test('empty + not ready + role==bob -> "Joining"', () {
       final s = _session(
           role: 'bob', state: DmSessionState.pending, messages: [_msg('me')]);
       expect(peerLabel(l, s), 'Joining');

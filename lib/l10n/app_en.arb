@@ -81,8 +81,8 @@
   "@chatEmptyTitle": {
     "description": "Title shown when a chat has no messages"
   },
-  "dmEmptyBody": "Messages in this chat are end-to-end encrypted.",
-  "@dmEmptyBody": {
+  "chatEmptyBody": "Once your contact joins, messages are end-to-end encrypted.",
+  "@chatEmptyBody": {
     "description": "Body shown when a chat has no messages"
   },
   "chatComposerPlaceholder": "Write a message",
@@ -178,7 +178,6 @@
  "@chatMoreActions": {
    "description": "Tooltip/aria-label of the mobile kebab menu button in the chat header (React ChatHeaderMenu aria-label, ActiveChatHeader.tsx)"
  },
- "openMessageSearch": "Open message search",
   "closeMessageSearch": "Close message search",
   "@closeMessageSearch": {
     "description": "Tooltip/semantics for the mobile search toggle when open and the mobile search close button (mirrors React's inline literal)"
@@ -191,9 +190,9 @@
   "@chatSearchEmptyBody": {
     "description": "Body shown when search has no results"
   },
-  "chatFilesEmptyBody": "This chat has no files.",
+  "chatFilesEmptyBody": "This chat has no files",
   "@chatFilesEmptyBody": {
-    "description": "Body shown when no attachments match the filter"
+    "description": "Body shown when the Files filter is on and the chat has no files"
   },
   "stateIdle": "Idle",
   "@stateIdle": {
@@ -358,7 +357,7 @@
   "@groupEmptyTitle": {
     "description": "Title shown when a group has no messages"
   },
-  "groupEmptyBody": "Members you invite read messages sent after they join.",
+  "groupEmptyBody": "New members read only messages sent after they join.",
   "@groupEmptyBody": {
     "description": "Body shown when a group has no messages"
   },
@@ -555,7 +554,7 @@
   },
   "onboardJoinDetectOrg": "Organization invite detected",
   "@onboardJoinDetectOrg": {
-    "description": "Detection message for an organization bundle"
+    "description": "Detection message for an organization invite"
   },
   "onboardJoinDetectNone": "Waiting for a mosh:// link…",
   "@onboardJoinDetectNone": {
@@ -705,11 +704,11 @@
   "@summaryReadyWithPeers": {
     "description": "DM summary description shown when the session is ready and the mesh reports at least one peer"
   },
-  "summaryReadyNoPeers": "MLS is ready, and Moss sees no peers on this mesh yet.",
+  "summaryReadyNoPeers": "MLS is ready. Moss has not reported peers on this mesh yet.",
   "@summaryReadyNoPeers": {
-    "description": "DM summary description shown when the session is ready but the mesh reports zero peers"
+    "description": "DM summary description shown when the session is ready and the mesh reports no peers or has not reported yet"
   },
-  "summaryWaiting": "Invite created. Waiting for Moss to find the peer.",
+  "summaryWaiting": "Waiting for Moss to find the peer.",
   "@summaryWaiting": {
     "description": "DM summary description shown when the session is in the waiting state"
   },
@@ -1422,7 +1421,7 @@
   },
   "callPeerFallback": "Contact",
  "@callPeerFallback": {
-   "description": "Fallback peer label for a call modal/overlay when the session's peerDisplayName is empty (React `peer_display_name || 'Peer'`)"
+   "description": "Fallback peer label for a call modal/overlay when the session's peerDisplayName is empty (React `peer_display_name || 'Contact'`)"
  },
   "deliveryDelivered": "Delivered",
   "@deliveryDelivered": {
@@ -1628,7 +1627,7 @@
   },
   "lockScreenInsecureDeviceMessage": "Mosh requires a screen lock (PIN, pattern, or biometric) to protect your conversations. Set one in the system settings under Security, then reopen Mosh.",
   "@lockScreenInsecureDeviceMessage": {
-    "description": "Body shown on MoshLockScreen in the insecureDevice state; explains the screen-lock requirement and points the user at Settings - Security (no Open Settings button is wired: android_intent_plus / url_launcher are not deps, so the deep-link is a documented follow-up)"
+    "description": "Body shown on MoshLockScreen in the insecureDevice state; explains the screen-lock requirement and points the user at the system settings, Security (no Open Settings button is wired: android_intent_plus / url_launcher are not deps, so the deep-link is a documented follow-up)"
   },
   "typingHint": "{name} is typing",
   "@typingHint": {

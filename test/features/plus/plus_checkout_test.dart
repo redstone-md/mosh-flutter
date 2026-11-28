@@ -103,7 +103,7 @@ void main() {
         container: container);
     await container.read(plusProvider.notifier).purchase();
     await tester.pumpAndSettle();
-    expect(find.text('Скопировать ссылку оплаты'), findsOneWidget);
+    expect(find.text('Копировать ссылку оплаты'), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, variant: plusDesktopAndPhone);
 

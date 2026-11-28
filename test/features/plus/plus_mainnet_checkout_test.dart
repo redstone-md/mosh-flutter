@@ -167,7 +167,7 @@ void main() {
         locale: const Locale('ru'), textScale: 2);
     await container.read(plusProvider.notifier).purchase('CLXAI');
     await tester.pumpAndSettle();
-    expect(find.text('Скопировать ссылку оплаты'), findsOneWidget);
+    expect(find.text('Копировать ссылку оплаты'), findsOneWidget);
     await tester.ensureVisible(find.text('Оплатить по-другому'));
     await tester.tap(find.text('Оплатить по-другому'));
     await tester.pumpAndSettle();
@@ -182,7 +182,7 @@ void main() {
         locale: const Locale('ru'), textScale: 2);
     await container.read(plusProvider.notifier).recover();
     await tester.pumpAndSettle();
-    expect(find.text('Скопировать ссылку восстановления'), findsOneWidget);
+    expect(find.text('Копировать ссылку восстановления'), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, variant: plusDesktopAndPhone);
 

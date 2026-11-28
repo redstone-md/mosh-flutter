@@ -294,7 +294,7 @@ class _ConversationEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (title, body) = switch (kind) {
-      ConversationKind.dm => (l.chatEmptyTitle, l.dmEmptyBody),
+      ConversationKind.dm => (l.chatEmptyTitle, l.chatEmptyBody),
       ConversationKind.channel => (l.channelEmptyTitle, l.channelEmptyBody),
       ConversationKind.group => (l.groupEmptyTitle, l.groupEmptyBody),
     };

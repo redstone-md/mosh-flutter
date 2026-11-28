@@ -55,7 +55,7 @@
   "groupFingerprintHint": "Одинаков у всех участников. Сравните его с создателем группы.",
   "dialogClose": "Закрыть",
   "chatEmptyTitle": "Сообщений пока нет",
-  "dmEmptyBody": "Сообщения в этом чате защищены сквозным шифрованием.",
+  "chatEmptyBody": "Когда собеседник присоединится, сообщения будут защищены сквозным шифрованием.",
   "chatComposerPlaceholder": "Напишите сообщение",
   "chatComposerCharactersLeft": "{count, plural, one{Остался {count} символ} few{Осталось {count} символа} other{Осталось {count} символов}}",
   "chatComposerCharactersOver": "{count, plural, one{На {count} символ больше лимита} few{На {count} символа больше лимита} other{На {count} символов больше лимита}}",
@@ -91,11 +91,10 @@
  "@chatMoreActions": {
    "description": "Tooltip/aria-label кнопки мобильного меню-«кебаб» в заголовке чата (React ChatHeaderMenu aria-label, ActiveChatHeader.tsx)"
  },
- "openMessageSearch": "Открыть поиск сообщений",
   "closeMessageSearch": "Закрыть поиск сообщений",
   "chatSearchEmptyTitle": "Совпадений не найдено",
   "chatSearchEmptyBody": "Поиск идёт по сообщениям на этом устройстве",
-  "chatFilesEmptyBody": "В этом чате нет файлов.",
+  "chatFilesEmptyBody": "В этом чате нет файлов",
   "stateIdle": "Неактивно",
   "stateWaiting": "Ожидание",
   "stateReady": "Подключено",
@@ -140,7 +139,7 @@
   "groupNoticeTitle": "Сквозное шифрование группы",
   "groupNoticeBody": "Сообщения защищены сквозным шифрованием. Новые участники не видят прошлые сообщения.",
   "groupEmptyTitle": "В этой группе пока нет сообщений",
-  "groupEmptyBody": "Приглашённые участники читают сообщения, отправленные после их вступления.",
+  "groupEmptyBody": "Новые участники читают только сообщения, отправленные после их вступления.",
   "groupAdminBadge": "Администратор",
   "groupLeaveLabel": "Покинуть группу",
   "groupCopyInvite": "Копировать приглашение",
@@ -189,8 +188,8 @@
   "onboardJoinDetectChat": "Обнаружено приглашение в личный чат",
   "onboardJoinDetectGroup": "Обнаружено приглашение в группу",
   "onboardJoinDetectOrg": "Обнаружено приглашение в организацию",
-  "onboardJoinDetectNone": "Ожидание mosh:// ссылки…",
-  "onboardJoinDetectBad": "Это не похоже на mosh:// приглашение",
+  "onboardJoinDetectNone": "Ожидание ссылки mosh://…",
+  "onboardJoinDetectBad": "Это не похоже на приглашение mosh://",
   "onboardJoinConnect": "Подключиться",
   "onboardChannelStepBody": "В публичных каналах сквозное шифрование выключено. Любой, кто войдёт в канал, сможет читать его сообщения.",
   "onboardChannelJoin": "Присоединиться к каналу",
@@ -246,11 +245,11 @@
   "@summaryReadyWithPeers": {
     "description": "DM summary description shown when the session is ready and the mesh reports at least one peer"
   },
-  "summaryReadyNoPeers": "MLS готов, но Moss пока не видит пиров в этой сети.",
+  "summaryReadyNoPeers": "MLS готов. Moss пока не сообщил о пирах в этой сети.",
   "@summaryReadyNoPeers": {
     "description": "DM summary description shown when the session is ready but the mesh reports zero peers"
   },
-  "summaryWaiting": "Приглашение создано. Ждём, пока Moss найдёт пир.",
+  "summaryWaiting": "Ждём, пока Moss найдёт пир.",
   "@summaryWaiting": {
     "description": "DM summary description shown when the session is in the waiting state"
   },
@@ -800,7 +799,7 @@
   "vpnConsentCaveat": "Участники сети увидят ваш реальный сетевой адрес, а не адрес VPN. Mosh перезапустится, чтобы применить это. Позже выбор можно изменить в настройках, в разделе «Соединение».",
   "vpnConsentDecline": "Продолжить через VPN",
   "vpnConsentAccept": "Обходить VPN",
-  "vpnConsentAcceptSaving": "Перезапуск…",
+  "vpnConsentAcceptSaving": "Перезапускаем…",
   "vpnConsentErrorFallback": "Не удалось сохранить ответ"
   ,
   "bindAdapterTitle": "Сетевой адаптер",
@@ -811,7 +810,7 @@
   "bindAdapterEnabled": "Включён",
   "bindAdapterDisabled": "Выключен",
   "bindAdapterUnknown": "Состояние неизвестно",
-  "bindAdapterSaving": "Сохранение…",
+  "bindAdapterSaving": "Сохраняем…",
   "bindAdapterHint": "Трафик может идти в обход VPN. Ваш локальный IP может быть виден участникам сети, трекерам и серверам STUN.",
   "bindAdapterReadError": "Не удалось прочитать состояние сети",
   "bindAdapterApplyError": "Не удалось применить выбор адаптера"
@@ -834,7 +833,7 @@
   "lockScreenUnlocking": "Разблокировка Mosh…",
   "lockScreenCanceledMessage": "Биометрическая аутентификация отменена. Нажмите «Повторить», чтобы разблокировать чаты.",
   "lockScreenRetry": "Повторить",
-  "lockScreenFailedMessage": "Не удалось пройти аутентификацию. Нажмите «Повторить» или перезапустите приложение.",
+  "lockScreenFailedMessage": "Аутентификация не удалась несколько раз. Нажмите «Повторить» или перезапустите приложение.",
   "lockScreenInsecureDeviceTitle": "Устройство не защищено",
   "lockScreenInsecureDeviceMessage": "Mosh требует блокировку экрана (PIN, графический ключ или биометрию) для защиты чатов. Установите её в настройках системы, в разделе «Безопасность», затем откройте Mosh снова.",
   "typingHint": "{name} печатает",
@@ -858,7 +857,7 @@
   "deviceLinkTryAgain": "Можно начать новую привязку.",
   "deviceLinkQrLabel": "Одноразовый QR для привязки устройства",
   "deviceLinkExpires": "QR действует пять минут. Не передавайте его посторонним.",
-  "deviceLinkCopy": "Скопировать ссылку",
+  "deviceLinkCopy": "Копировать ссылку",
   "deviceLinkJoin": "Создать QR для привязки",
   "deviceLinkImportImage": "Выбрать картинку с QR",
   "deviceLinkPastePlaceholder": "mosh://device-link/…",
@@ -874,11 +873,11 @@
   "deviceLinkExpired": "Срок привязки истёк. Создайте новый QR на доверенном устройстве.",
   "deviceLinkBusy": "Сначала завершите или отмените текущую привязку.",
   "deviceLinkIneligible": "На этом устройстве уже есть чаты или привязанные устройства. Для привязки к другому пользователю нужна новая установка.",
-  "deviceLinkCodeMismatch": "Код не совпадает. Проверьте код на новом устройстве.",
+  "deviceLinkCodeMismatch": "Код не совпадает. Прочитайте его на новом устройстве и попробуйте ещё раз.",
   "deviceLinkRejected": "Привязка отменена. Новое устройство не получило доступ.",
   "deviceLinkConnectionLost": "Соединение прервано. Оба устройства должны быть в сети. Подтверждённая привязка повторится автоматически.",
   "deviceLinkInvalidRoster": "Не удалось проверить список устройств. Привязка не принята.",
-  "deviceLinkStorageError": "Не удалось сохранить список устройств. Проверьте локальное хранилище.",
+  "deviceLinkStorageError": "Не удалось сохранить список устройств. Проверьте локальное хранилище и попробуйте ещё раз.",
   "deviceLinkUnavailable": "Привязка устройств недоступна. Проверьте соединение и перезапустите Mosh.",
   "dmHistoryWaitingTitle": "Ожидание истории сообщений",
   "dmHistoryWaitingBody": "Сообщения восстановятся, когда участник чата появится в сети.",
@@ -1194,9 +1193,9 @@
   "plusNextPeriod": "Следующий оплаченный период начинается {date} UTC.",
   "plusReservedThrough": "Будущие даты покупок зарезервированы до {date} UTC. Восстановите недостающие периоды через оплативший их кошелёк.",
   "plusOpenRecovery": "Открыть страницу восстановления",
-  "plusCopyRecovery": "Скопировать ссылку восстановления",
+  "plusCopyRecovery": "Копировать ссылку восстановления",
   "plusOpenWallet": "Открыть в кошельке",
-  "plusCopyPayment": "Скопировать ссылку оплаты",
+  "plusCopyPayment": "Копировать ссылку оплаты",
   "plusWalletNotFound": "Кошелёк не открылся. Скопируйте ссылку, чтобы оплатить с другого устройства.",
   "@plusPaidPrice": {
     "placeholders": {

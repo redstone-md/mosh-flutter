@@ -100,7 +100,7 @@ void main() {
 
       expect(sum.tone, DiagnosticSummaryTone.ready);
       expect(sum.description,
-          'MLS is ready, and Moss sees no peers on this mesh yet.');
+          'MLS is ready. Moss has not reported peers on this mesh yet.');
     });
 
     test(
@@ -111,7 +111,7 @@ void main() {
 
       expect(sum.tone, DiagnosticSummaryTone.ready);
       expect(sum.description,
-          'MLS is ready, and Moss sees no peers on this mesh yet.');
+          'MLS is ready. Moss has not reported peers on this mesh yet.');
       expect(sum.facts, [
         _fact('Peers', 'booting'),
         _fact('NAT', 'unknown'),
@@ -126,8 +126,7 @@ void main() {
 
       expect(sum.tone, DiagnosticSummaryTone.waiting);
       expect(sum.state, 'Waiting for your contact');
-      expect(sum.description,
-          'Invite created. Waiting for Moss to find the peer.');
+      expect(sum.description, 'Waiting for Moss to find the peer.');
     });
 
     test('handshaking session -> tone waiting, contact-is-offline copy', () {
