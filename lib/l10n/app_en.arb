@@ -1512,7 +1512,7 @@
     "description": "Label above the input-device dropdown in Sound settings; also names it to a screen reader and titles its sheet on a phone"
   },
   "settingsInputDeviceHint": "Calls and voice messages, from the next one",
-  "settingsInputDeviceHintAndroid": "Voice messages, from the next one; calls follow the audio output",
+  "settingsInputDeviceHintRoute": "Voice messages, from the next one; calls follow the audio output",
   "@settingsInputDeviceHint": {
     "description": "Line under the title of the microphone card: what it is used for, and that a choice applies from the next call or recording, not to one in progress"
   },

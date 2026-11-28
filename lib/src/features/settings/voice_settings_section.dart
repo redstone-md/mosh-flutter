@@ -107,7 +107,9 @@ class _VoiceSettingsSectionState extends ConsumerState<VoiceSettingsSection> {
   }
 
   Widget _microphone(AppLocalizations l, AudioDevicePicks picks) {
-    final pairedRoute = defaultTargetPlatform == TargetPlatform.android &&
+    // A phone's call takes the microphone of its audio route (the receiver,
+    // the speaker or a headset), so the choice here is for recordings.
+    final pairedRoute = MoshControl.touch(defaultTargetPlatform) &&
         ref.watch(nativeCallOwnerProvider) != null;
     final inputs = ref.watch(inputDevicesProvider).whenData((devices) => [
           for (final device in devices) (id: device.id, label: device.label),
@@ -116,7 +118,7 @@ class _VoiceSettingsSectionState extends ConsumerState<VoiceSettingsSection> {
       icon: MoshIcons.mic,
       title: l.settingsInputDeviceLabel,
       hint: pairedRoute
-          ? l.settingsInputDeviceHintAndroid
+          ? l.settingsInputDeviceHintRoute
           : l.settingsInputDeviceHint,
       child: AudioDevicePicker(
         label: l.settingsInputDevicePickerLabel,

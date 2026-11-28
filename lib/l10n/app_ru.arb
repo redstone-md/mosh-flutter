@@ -800,7 +800,7 @@
   "settingsInputDeviceLabel": "Микрофон",
   "settingsInputDevicePickerLabel": "Устройство ввода",
   "settingsInputDeviceHint": "Звонки и голосовые, со следующего раза",
-  "settingsInputDeviceHintAndroid": "Голосовые, со следующего раза; в звонках выбирается с выводом звука",
+  "settingsInputDeviceHintRoute": "Голосовые, со следующего раза; в звонках выбирается с выводом звука",
   "settingsOutputDeviceLabel": "Динамики",
   "settingsOutputDevicePickerLabel": "Устройство вывода",
   "settingsOutputDeviceHint": "Звонки и рингтоны, со следующего звонка",
