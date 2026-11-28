@@ -80,6 +80,34 @@ void main() {
     expect(billing.schedules, 0);
   });
 
+  // A paid order past its period is never issued, so it is no work to poll
+  // for; one still inside its period is resumed on every due tick.
+  for (final (name, period, polled) in [
+    ('past its period', const Duration(days: -1), false),
+    ('inside its period', const Duration(days: 1), true),
+  ]) {
+    test('a paid order $name ${polled ? 'is' : 'is not'} polled', () async {
+      final now = DateTime.utc(2026, 10, 19);
+      final native = _CountingCommands()
+        ..reservedUntil = BigInt.from(
+            now.add(const Duration(days: 60)).millisecondsSinceEpoch)
+        ..pending =
+            _paidOrder(BigInt.from(now.add(period).millisecondsSinceEpoch));
+      final billing = BudgetBilling();
+      final flow = PlusMainnetFlow(
+          commands: native,
+          client: billing,
+          catalog: () async => throw StateError('catalog not needed'),
+          alive: () => true,
+          update: (_) {},
+          now: () => now);
+      await flow.refresh(native.current, automatic: true);
+      expect(native.reads > 0, polled);
+      expect(billing.checks, 0);
+      expect(billing.schedules, 0);
+    });
+  }
+
   for (final cachedTail in [null, BigInt.one]) {
     test(
         'synced issued purchases refresh a missing or outdated reserved tail ($cachedTail)',
@@ -130,6 +158,29 @@ class BudgetBilling extends MainnetTestBilling {
     return {'id': series.id, 'reserved_until_ms': reservedUntil};
   }
 }
+
+/// Counts the native reads a refresh makes: none when nothing is polled.
+class _CountingCommands extends MainnetTestCommands {
+  int reads = 0;
+  @override
+  Future<PlusSnapshot> snapshot() {
+    reads++;
+    return super.snapshot();
+  }
+}
+
+PlusOrder _paidOrder(BigInt periodEnd) => PlusOrder(
+    id: mainnetOrder['id'] as String,
+    network: 'solana-mainnet',
+    product: 'mosh-plus-supporter-30d',
+    mint: mainnetOrder['mint'] as String,
+    recipient: mainnetOrder['recipient'] as String,
+    amountAtomic: mainnetOrder['amount_atomic'] as String,
+    reference: mainnetOrder['reference'] as String,
+    status: PlusPaymentStatus.paid,
+    paymentUri: mainnetOrder['payment_uri'] as String,
+    accessToken: mainnetOrder['access_token'] as String,
+    expiresAtMs: periodEnd);
 
 class SyncedCheckoutCommands extends MainnetTestCommands {
   @override
