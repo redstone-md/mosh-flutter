@@ -1511,10 +1511,10 @@
   "@settingsInputDevicePickerLabel": {
     "description": "Label above the input-device dropdown in Sound settings; also names it to a screen reader and titles its sheet on a phone"
   },
-  "settingsInputDeviceHint": "Used for calls and voice messages",
-  "settingsInputDeviceHintAndroid": "Used for voice messages; in calls it follows the audio output",
+  "settingsInputDeviceHint": "Calls and voice messages, from the next one",
+  "settingsInputDeviceHintAndroid": "Voice messages, from the next one; calls follow the audio output",
   "@settingsInputDeviceHint": {
-    "description": "Line under the title of the microphone card"
+    "description": "Line under the title of the microphone card: what it is used for, and that a choice applies from the next call or recording, not to one in progress"
   },
   "settingsOutputDeviceLabel": "Speakers",
   "@settingsOutputDeviceLabel": {
@@ -1524,13 +1524,13 @@
   "@settingsOutputDevicePickerLabel": {
     "description": "Label above the output-device dropdown in Sound settings; also names it to a screen reader and titles its sheet on a phone"
   },
-  "settingsOutputDeviceHint": "Where calls and ringtones play",
+  "settingsOutputDeviceHint": "Calls and ringtones, from the next call",
   "@settingsOutputDeviceHint": {
-    "description": "Line under the title of the speakers card"
+    "description": "Line under the title of the speakers card: what plays there, and that a choice applies from the next call"
   },
-  "settingsCameraDeviceHint": "Used for video calls",
+  "settingsCameraDeviceHint": "Video calls, from the next call",
   "@settingsCameraDeviceHint": {
-    "description": "Line under the title of the camera card in sound and video settings"
+    "description": "Line under the title of the camera card in sound and video settings: a choice applies from the next call"
   },
   "settingsCameraPickerLabel": "Video device",
   "@settingsCameraPickerLabel": {

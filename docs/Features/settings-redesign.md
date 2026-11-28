@@ -93,9 +93,9 @@ The host-architecture macOS CI lane runs RunnerTests against the compiled menu.
 
 - Microphone, desktop camera and speaker cards consume Riverpod device providers
   and persisted `audio-devices.json` choices. Changing one preserves the others.
-  Choices apply to subsequent recording or playback as before; the cards no
-  longer say so, and the page header says that changes are saved as they are
-  made.
+  Choices apply to subsequent recording or playback as before: each card's
+  line says "from the next call" or "from the next one", since the page
+  header only says that changes are saved as they are made.
 - The desktop camera selector reuses the hardware selector and capture helper's
   bounded inventory without starting a call or capturing frames. Only stable
   platform IDs can be saved across restarts; devices with call-scoped IDs remain
