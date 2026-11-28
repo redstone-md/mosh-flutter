@@ -7,6 +7,7 @@ import 'package:mosh/src/features/onboarding/first_run_provider.dart';
 
 import 'settings_card.dart';
 import 'language_settings_card.dart';
+import 'package:mosh/src/features/plus/plus_provider.dart';
 import 'package:mosh/src/features/plus/plus_settings_card.dart';
 
 class ProfileSettingsSection extends ConsumerWidget {
@@ -17,7 +18,7 @@ class ProfileSettingsSection extends ConsumerWidget {
     final l = AppLocalizations.of(context)!;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const LanguageSettingsCard(),
-      const SizedBox(height: 20),
+      const SizedBox(height: SettingsSurface.gap),
       ref.watch(firstRunProfileProvider).when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, __) => Column(children: [
@@ -37,8 +38,11 @@ class ProfileSettingsSection extends ConsumerWidget {
                     onSave:
                         ref.read(firstRunProfileProvider.notifier).saveName)),
           ),
-      const SizedBox(height: 20),
-      const PlusSettingsCard(),
+      // The card draws nothing where Mosh+ is off, and then takes no gap.
+      if (ref.watch(plusConfigProvider).enabled) ...const [
+        SizedBox(height: SettingsSurface.gap),
+        PlusSettingsCard(),
+      ],
     ]);
   }
 }

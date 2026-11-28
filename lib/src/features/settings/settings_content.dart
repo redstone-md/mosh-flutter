@@ -11,7 +11,10 @@ import 'settings_navigation.dart';
 import 'package:mosh/src/features/shared/page_header.dart';
 import 'voice_settings_section.dart';
 
-/// One bounded scroller per section, under its page header.
+/// One bounded scroller per section, under its page header. The page's
+/// margins are 32 px above and below and 40 px at the sides on the desktop,
+/// and 4 px above and 16 px at the sides and the foot on a phone; header and
+/// cards stand 24 px apart on both.
 class SettingsContent extends StatelessWidget {
   const SettingsContent(
       {super.key, required this.section, required this.wide, this.onBack});
@@ -31,9 +34,10 @@ class SettingsContent extends StatelessWidget {
     return SingleChildScrollView(
       key: PageStorageKey(section),
       padding: wide
-          ? const EdgeInsets.all(MoshSpace.s10)
+          ? const EdgeInsets.symmetric(
+              horizontal: MoshSpace.s10, vertical: MoshSpace.s8)
           : const EdgeInsets.fromLTRB(
-              MoshSpace.s4, MoshSpace.s1, MoshSpace.s4, MoshSpace.s6),
+              MoshSpace.s4, MoshSpace.s1, MoshSpace.s4, MoshSpace.s4),
       child: Align(
         alignment: AlignmentDirectional.topStart,
         child: ConstrainedBox(
@@ -43,9 +47,10 @@ class SettingsContent extends StatelessWidget {
             children: [
               PageHeader(
                   title: section.label(l),
+                  line: section.line(l),
                   onBack: wide ? null : onBack,
                   backTooltip: l.settingsBackToSections),
-              SizedBox(height: wide ? MoshSpace.s6 : MoshSpace.s3),
+              const SizedBox(height: MoshSpace.s6),
               _body(),
             ],
           ),

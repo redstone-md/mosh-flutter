@@ -1,13 +1,16 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/settings/voice_settings_section.dart';
 import 'package:mosh/src/features/settings/audio_device_picker.dart';
 import 'package:mosh/src/state/audio_device_picks_provider.dart';
+import 'package:mosh/src/state/native_call_owner_provider.dart';
 import 'package:record/record.dart' show InputDevice;
 
 import '../../support/pump.dart';
+import '../../support/scriptable_bridge.dart';
 import '../../support/settings.dart';
 
 Finder get _pickers => find.descendant(
@@ -33,6 +36,36 @@ void main() {
     expect(picks.state.outputDeviceId, isNull);
     expect(picks.state.inputDeviceId, 'missing-mic');
   });
+
+  testWidgets('a picker is named above its list and announced once',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpScreen(tester, const Scaffold(body: VoiceSettingsSection()),
+        overrides: settingsAudioOverrides());
+    expect(find.text('Input device'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Input device')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Output device')), findsOneWidget);
+    semantics.dispose();
+  });
+
+  for (final phone in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets(
+        'a ${phone.name} phone says its calls take the microphone of the '
+        'audio output', (tester) async {
+      debugDefaultTargetPlatformOverride = phone;
+      final owner = NativeCallOwner(ScriptableBridge(), () async => true);
+      addTearDown(owner.dispose);
+      await pumpScreen(tester, const Scaffold(body: VoiceSettingsSection()),
+          overrides: [
+            ...settingsAudioOverrides(),
+            nativeCallOwnerProvider.overrideWithValue(owner),
+          ]);
+      expect(
+          find.textContaining('calls follow the audio output'), findsOneWidget);
+      expect(find.textContaining('Calls and voice messages'), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
 
   testWidgets('leaving Sound stops the speaker test immediately',
       (tester) async {
