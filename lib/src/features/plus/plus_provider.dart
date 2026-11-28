@@ -166,7 +166,7 @@ class PlusController extends AsyncNotifier<PlusState> {
 
   Future<void> _resume(Ref scope, PlusCommands commands, PlusBilling client,
       PlusOrder order) async {
-    if (order.status == PlusPaymentStatus.awaitingPayment) {
+    if (plusOrderAwaitsBilling(order)) {
       final json = await client.refresh(order);
       if (!scope.mounted) return;
       final next = await commands.saveOrder(json);

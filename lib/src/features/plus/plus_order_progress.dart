@@ -13,6 +13,13 @@ bool plusOrderOpen(PlusOrder order, {DateTime? now}) {
       end.toInt() > (now ?? DateTime.now()).millisecondsSinceEpoch;
 }
 
+/// Whether billing still owes [order] an answer: its payment is awaited, or
+/// it is paid and billing has not named the end of its period yet. Such an
+/// order is read from billing again before anything else is done with it.
+bool plusOrderAwaitsBilling(PlusOrder order) =>
+    order.status == PlusPaymentStatus.awaitingPayment ||
+    order.expiresAtMs == null;
+
 /// Whether [order] can be issued now: it is paid, it names the end of its
 /// period, which the certificate is made out to, and that end has not come.
 bool plusOrderIssuable(PlusOrder order, {DateTime? now}) =>

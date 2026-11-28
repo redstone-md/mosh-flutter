@@ -110,6 +110,56 @@ void main() {
     });
   }
 
+  // Billing may call an order paid before it knows the period. Such an order
+  // is asked for again on every due tick until the period arrives.
+  test('a paid order is issued once billing names its period', () async {
+    final now = DateTime.utc(2026, 10, 19);
+    final native = _IssuingCommands()
+      ..reservedUntil =
+          BigInt.from(now.add(const Duration(days: 60)).millisecondsSinceEpoch)
+      ..pending = _paidOrder(null);
+    final billing = _IssuingBilling()
+      ..periodEnd = now.add(const Duration(days: 30)).millisecondsSinceEpoch;
+    final flow = PlusMainnetFlow(
+        commands: native,
+        client: billing,
+        catalog: () async => throw StateError('catalog not needed'),
+        alive: () => true,
+        update: (_) {},
+        now: () => now);
+    await flow.refresh(native.current, automatic: true);
+    expect(billing.checks, 1);
+    expect(native.pending!.expiresAtMs, BigInt.from(billing.periodEnd!));
+    expect(billing.issued, ['blind']);
+    expect(native.signatures, ['signed']);
+  });
+
+  test('a paid order whose period billing does not know yet waits its turn',
+      () async {
+    var now = DateTime.utc(2026, 10, 19);
+    final native = _IssuingCommands()
+      ..reservedUntil =
+          BigInt.from(now.add(const Duration(days: 60)).millisecondsSinceEpoch)
+      ..pending = _paidOrder(null);
+    final billing = _IssuingBilling();
+    final flow = PlusMainnetFlow(
+        commands: native,
+        client: billing,
+        catalog: () async => throw StateError('catalog not needed'),
+        alive: () => true,
+        update: (_) {},
+        now: () => now);
+    Future<void> tick() => flow.refresh(native.current, automatic: true);
+    await tick();
+    await tick();
+    expect(billing.checks, 1);
+    now = now.add(const Duration(seconds: 5));
+    await tick();
+    expect(billing.checks, 2);
+    expect(billing.issued, isEmpty);
+    expect(native.pending!.status, PlusPaymentStatus.paid);
+  });
+
   for (final cachedTail in [null, BigInt.one]) {
     test(
         'synced issued purchases refresh a missing or outdated reserved tail ($cachedTail)',
@@ -185,6 +235,14 @@ class _IssuingCommands extends MainnetTestCommands {
     return super.snapshot();
   }
 
+  /// Billing's word on the pending order: paid, with the period it names.
+  @override
+  Future<PlusSnapshot> saveOrder(Map<String, dynamic> order) async {
+    final end = order['expires_at_ms'] as int?;
+    pending = _paidOrder(end == null ? null : BigInt.from(end));
+    return current;
+  }
+
   @override
   Future<String> prepareOrder(String id) async => 'blind';
   @override
@@ -196,6 +254,15 @@ class _IssuingCommands extends MainnetTestCommands {
 
 class _IssuingBilling extends BudgetBilling {
   final issued = <String>[];
+
+  /// The end of the paid period, once billing knows it.
+  int? periodEnd;
+  @override
+  Future<Map<String, dynamic>> refresh(PlusOrder order) async {
+    checks++;
+    return {...mainnetOrder, 'status': 'paid', 'expires_at_ms': periodEnd};
+  }
+
   @override
   Future<Map<String, dynamic>> issue(PlusOrder order, String blinded) async {
     issued.add(blinded);
@@ -203,7 +270,7 @@ class _IssuingBilling extends BudgetBilling {
   }
 }
 
-PlusOrder _paidOrder(BigInt periodEnd) => PlusOrder(
+PlusOrder _paidOrder(BigInt? periodEnd) => PlusOrder(
     id: mainnetOrder['id'] as String,
     network: 'solana-mainnet',
     product: 'mosh-plus-supporter-30d',

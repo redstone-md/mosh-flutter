@@ -146,8 +146,11 @@ class PlusMainnetFlow {
     return failure;
   }
 
+  /// Takes [order] one step on: asks billing about it while billing owes an
+  /// answer, then issues it if it can be issued. A refresh that brings
+  /// nothing new ends here; the next due poll asks again.
   Future<void> resumeOrder(PlusOrder order) async {
-    if (order.status == PlusPaymentStatus.awaitingPayment) {
+    if (plusOrderAwaitsBilling(order)) {
       final json = await client.refresh(order);
       if (!alive()) return;
       final snapshot = await record(commands.saveOrder(json));

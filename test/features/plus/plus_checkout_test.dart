@@ -154,6 +154,23 @@ void main() {
     expect(copied, [payment]);
   });
 
+  test('a paid pilot order is issued once billing names its period', () async {
+    final native = MemoryPlusCommands();
+    await native.saveOrder({...testOrder, 'status': 'paid'});
+    final billing = TestBilling()..paid = true;
+    final container = ProviderContainer(overrides: [
+      plusConfigProvider.overrideWithValue(testPlusConfig),
+      plusCommandsProvider.overrideWithValue(native),
+      plusBillingProvider.overrideWithValue(billing),
+      plusPollIntervalProvider.overrideWithValue(null),
+    ]);
+    addTearDown(container.dispose);
+    await container.read(plusProvider.future);
+    await container.read(plusProvider.notifier).refresh();
+    expect(billing.requests, ['durable-blinded-request']);
+    expect(native.current.active, isTrue);
+  });
+
   testWidgets('a wallet answer after the card closed is ignored',
       (tester) async {
     final answer = Completer<bool>();
