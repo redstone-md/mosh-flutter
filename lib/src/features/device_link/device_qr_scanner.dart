@@ -1,10 +1,17 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/app/mosh_dimensions.dart';
+import 'package:mosh/src/app/mosh_theme.dart';
+import 'package:mosh/src/features/settings/settings_card.dart';
+import 'package:mosh/src/features/shared/page_header.dart';
 
 import 'qr_image.dart';
 
 enum _CameraFailure { denied, unavailable }
+
+/// The side of the finder drawn over the camera's picture.
+const _finder = 240.0;
 
 /// The scanner owns camera lifecycle and permissions. URI validation stays native.
 ///
@@ -123,44 +130,65 @@ class _DeviceQrScannerState extends State<DeviceQrScanner>
     final l = AppLocalizations.of(context)!;
     final camera = _camera;
     return Scaffold(
-      appBar: AppBar(title: Text(l.deviceLinkScan)),
-      body: Column(children: [
-        Expanded(
-            child: switch (_failure) {
-          _CameraFailure.denied => _message(l.deviceLinkCameraDenied),
-          _CameraFailure.unavailable => _message(l.deviceLinkCameraUnavailable),
-          null => camera != null && camera.value.isInitialized
-              ? Center(child: CameraPreview(camera))
-              : const SizedBox.expand(),
-        }),
-        _help(l),
-      ]),
+      body: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(
+            MoshSpace.s4, MoshSpace.s1, MoshSpace.s4, MoshSpace.s4),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          PageHeader(
+              title: l.deviceLinkScanTitle,
+              onBack: () => Navigator.of(context).pop(),
+              backTooltip: MaterialLocalizations.of(context).backButtonTooltip),
+          Expanded(
+              child: switch (_failure) {
+            _CameraFailure.denied => _message(l.deviceLinkCameraDenied),
+            _CameraFailure.unavailable =>
+              _message(l.deviceLinkCameraUnavailable),
+            null => camera != null && camera.value.isInitialized
+                ? _view(camera)
+                : const SizedBox.expand(),
+          }),
+          _foot(l),
+        ]),
+      ),
     );
   }
 
+  /// The camera's picture with the finder over its middle: where to hold
+  /// the QR. The whole picture is read, not only what the finder frames.
+  Widget _view(CameraController camera) =>
+      Stack(alignment: Alignment.center, children: [
+        CameraPreview(camera),
+        IgnorePointer(
+          child: Container(
+            width: _finder,
+            height: _finder,
+            decoration: BoxDecoration(
+              border: Border.all(
+                  color: MoshColors.of(context).onSurface,
+                  width: MoshBorder.thick),
+              borderRadius:
+                  const BorderRadius.all(Radius.circular(MoshRadius.large)),
+            ),
+          ),
+        ),
+      ]);
+
   Widget _message(String text) => Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(MoshSpace.s6),
           child: Text(text, textAlign: TextAlign.center),
         ),
       );
 
-  Widget _help(AppLocalizations l) => Align(
-        alignment: Alignment.bottomCenter,
-        child: SafeArea(
-          minimum: const EdgeInsets.all(16),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(l.deviceLinkScanHint, textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(l.deviceLinkCameraFallback)),
-              ]),
-            ),
-          ),
-        ),
+  /// What to do, and the way out to the other ways of reading the link.
+  Widget _foot(AppLocalizations l) => SettingsSurface(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(l.deviceLinkScanHint, textAlign: TextAlign.center),
+          const SizedBox(height: MoshSpace.s1),
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l.deviceLinkCameraFallback)),
+        ]),
       );
 }
