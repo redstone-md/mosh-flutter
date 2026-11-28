@@ -49,7 +49,7 @@ class _PlusSettingsCardState extends ConsumerState<PlusSettingsCard> {
             spacing: MoshSpace.s4,
             children: [
           SettingsCardHeader(
-              icon: MoshIcons.plus,
+              icon: MoshIcons.plusBadge,
               title: 'Mosh+',
               subtitle: config.mainnet ? l.plusSupportHint : l.plusPilotHint),
           ref.watch(plusProvider).when(
