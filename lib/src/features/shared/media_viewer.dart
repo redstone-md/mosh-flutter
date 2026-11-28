@@ -13,6 +13,7 @@ import 'package:mosh/src/app/mosh_theme.dart'
         moshTonalIconButtonStyle;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:go_router/go_router.dart' show GoRouter;
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:video_player/video_player.dart' show VideoPlayer;
@@ -279,8 +280,8 @@ class _ImageStage extends StatelessWidget {
       );
 }
 
-/// Shows a [MediaViewer] as a fullscreen modal: the close button, a press
-/// beside the media and Esc all pop the route. [sent] says who sent the file
+/// Shows a [MediaViewer] over everything but the desktop window's title
+/// bar: the close button, a press beside the media and Esc all pop the route. [sent] says who sent the file
 /// and when.
 ///
 /// A file that is on this device can be saved as a copy. [localPath] says
@@ -317,9 +318,16 @@ Future<void> showMediaViewer({
     saving = false;
   }
 
-  return showDialog<void>(
+  // The router's navigator: the desktop window frame keeps its title bar,
+  // with the window buttons, on a navigator above it. Outside a router the
+  // viewer takes the root one.
+  final navigator =
+      GoRouter.maybeOf(context)?.routerDelegate.navigatorKey.currentState ??
+          Navigator.of(context, rootNavigator: true);
+  return navigator.push(DialogRoute<void>(
     context: context,
-    barrierDismissible: true,
+    themes: InheritedTheme.capture(from: context, to: navigator.context),
+    barrierColor: MoshColors.of(context).scrim,
     barrierLabel: l.closeViewer,
     builder: (dialogContext) => MediaViewer(
       descriptor: descriptor,
@@ -329,5 +337,5 @@ Future<void> showMediaViewer({
       onSave:
           localPath == null && opened == null ? null : () => unawaited(save()),
     ),
-  );
+  ));
 }
