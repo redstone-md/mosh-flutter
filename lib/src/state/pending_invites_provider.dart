@@ -75,9 +75,15 @@ class PendingInvitesNotifier extends AsyncNotifier<List<InviteCreated>> {
   Future<bool> delete(String sessionId) async {
     final startedUnder = ref;
     try {
-      return await startedUnder
+      final deleted = await startedUnder
           .read(bridgeFacadeProvider)
           .deletePendingInvite(sessionId: sessionId);
+      if (!deleted && startedUnder.mounted) {
+        await startedUnder
+            .read(conversationListProvider(ConversationKind.dm).notifier)
+            .refresh();
+      }
+      return deleted;
     } finally {
       if (startedUnder.mounted) {
         startedUnder.invalidate(activeSessionProvider(sessionId));

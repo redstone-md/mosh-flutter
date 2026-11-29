@@ -126,7 +126,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('already joined'), findsOneWidget);
     expect(find.byType(InviteResult), findsNothing);
-    expect((await bridge.listSessions()).sessions.single.sessionId, 'alice');
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(ChatCreateStep)));
+    final rail = container
+        .read(conversationListProvider(ConversationKind.dm))
+        .value as DmConversationList;
+    expect(rail.snapshot.sessions.single.sessionId, 'alice');
     await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
