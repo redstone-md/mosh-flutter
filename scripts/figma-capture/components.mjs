@@ -40,8 +40,8 @@ export const COMPONENTS = [
   component('rows', 'Search bar', ['MobileConversationSearch', 'MobileConversationFilterNotice']),
   component('rows', 'Selection bar', ['MessageSelectionBar', 'MessageSelectionActions', 'MessageSelectionComposer', 'Checkbox']),
 
-  component('surfaces', 'Window title bar', ['MoshTitleBar', 'DesktopWindowFrame', 'mosh_title_bar._ChatListToggle', 'desktop_caption_buttons._CaptionButton']),
-  component('surfaces', 'Top app bar', ['AppBar', 'ConversationAppBar', 'ConversationHeaderTitle', 'ChatHeaderMenu', 'MobileSearchToggle']),
+  component('surfaces', 'Window title bar', ['MoshTitleBar', 'MoshMark', 'DesktopWindowFrame', 'mosh_title_bar._ChatListToggle', 'desktop_caption_buttons._CaptionButton']),
+  component('surfaces', 'Top app bar', ['AppBar', 'ConversationAppBar', 'ConversationHeaderTitle', 'ChatHeaderMenu']),
   component('surfaces', 'Dialog', ['Dialog', 'VpnConsentModal']),
   component('surfaces', 'Menu', ['ChatRowMenu', 'MoshMenuItem', 'MenuItemButton', 'message_context_menu._MessageMenuPanel']),
   // The Inline note is the same MoshNotice inside a form: it paints here.

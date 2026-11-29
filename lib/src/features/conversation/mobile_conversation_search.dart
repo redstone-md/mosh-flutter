@@ -3,32 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
-import 'package:mosh/src/app/mosh_theme.dart'
-    show MoshColors, moshTonalIconButtonStyle;
 import 'package:mosh/src/features/conversation/conversation_tools.dart';
-
-/// The search button of the Top bar card: opens and closes the search panel
-/// under the bar. While the panel is open the button stands on a plate.
-class MobileSearchToggle extends StatelessWidget {
-  const MobileSearchToggle({
-    super.key,
-    required this.open,
-    required this.onToggle,
-    required this.l,
-  });
-
-  final bool open;
-  final VoidCallback onToggle;
-  final AppLocalizations l;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-        icon: const Icon(MoshIcons.search),
-        style: open ? moshTonalIconButtonStyle(MoshColors.of(context)) : null,
-        tooltip: open ? l.closeMessageSearch : l.chatSearchPlaceholder,
-        onPressed: onToggle,
-      );
-}
 
 /// Mobile search panel: an autofocusing search `TextField` + a close icon
 /// button that clears the query THEN closes.

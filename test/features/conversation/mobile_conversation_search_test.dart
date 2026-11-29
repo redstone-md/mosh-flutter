@@ -1,7 +1,6 @@
-// Widget tests for the mobile conversation search/filter trio:
-// `MobileSearchToggle` / `MobileConversationSearch` /
-// `MobileConversationFilterNotice`. Covers: the toggle's open-state tooltip +
-// onToggle tap; the search panel's autofocus + the close-button
+// Widget tests for the phone's search/filter pair:
+// `MobileConversationSearch` / `MobileConversationFilterNotice`. Covers:
+// the search panel's autofocus + the close-button
 // clear-then-close call order; the filter notice's null-collapse on
 // `all` + its paperclip/label/"All" reset on `attachments` + the reset tap.
 import 'package:flutter/material.dart';
@@ -9,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
-import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 import 'package:mosh/src/features/conversation/conversation_tools.dart';
 import '../../support/pump.dart';
 
@@ -23,52 +21,6 @@ AppLocalizations _l(WidgetTester tester) =>
     AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
 
 void main() {
-  group('MobileSearchToggle', () {
-    testWidgets('closed: tooltip = chatSearchPlaceholder, tap fires onToggle',
-        (tester) async {
-      var tapped = 0;
-      await _pump(
-        tester,
-        Builder(
-            builder: (context) => MobileSearchToggle(
-                  open: false,
-                  onToggle: () => tapped++,
-                  l: AppLocalizations.of(context)!,
-                )),
-      );
-      final l = _l(tester);
-      // Closed -> the search placeholder tooltip.
-      expect(find.byTooltip(l.chatSearchPlaceholder), findsOneWidget);
-      expect(find.byTooltip(l.closeMessageSearch), findsNothing);
-      await tester.tap(find.byType(MobileSearchToggle));
-      expect(tapped, 1);
-    });
-
-    testWidgets('open: tooltip = closeMessageSearch, the button on a plate',
-        (tester) async {
-      await _pump(
-        tester,
-        Builder(
-            builder: (context) => MobileSearchToggle(
-                  open: true,
-                  onToggle: () {},
-                  l: AppLocalizations.of(context)!,
-                )),
-      );
-      final l = _l(tester);
-      // Open -> the dedicated close tooltip.
-      expect(find.byTooltip(l.closeMessageSearch), findsOneWidget);
-      expect(find.byTooltip(l.chatSearchPlaceholder), findsNothing);
-      // While its panel is open the button is the tonal icon button.
-      final plate = tester.widget<Material>(find
-          .descendant(
-              of: find.byType(MobileSearchToggle),
-              matching: find.byType(Material))
-          .first);
-      expect(plate.color, MoshColors.dark.surfaceContainerHighest);
-    });
-  });
-
   group('MobileConversationSearch', () {
     testWidgets('autofocuses its TextField on mount', (tester) async {
       await _pump(

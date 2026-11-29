@@ -1,12 +1,13 @@
-// The desktop titlebar: the Peer status button as keyboard and screen
-// readers meet it, and the bar and its StatePill at narrow widths and large
-// text sizes.
+// The desktop titlebar: the mark in the palette's colours, the Peer status
+// button as keyboard and screen readers meet it, and the bar and its
+// StatePill at narrow widths and large text sizes.
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:mosh/src/app/mosh_theme.dart' show MoshColors, moshThemeData;
+import 'package:mosh/src/app/mosh_mark.dart';
+import 'package:mosh/src/app/mosh_theme.dart' show MoshColors, buildMoshTheme;
 import 'package:mosh/src/features/shared/focus_ring.dart';
 import 'package:mosh/src/features/conversation/active_peer_status_drawer.dart';
 import 'package:mosh/src/routing/mosh_title_bar.dart';
@@ -25,6 +26,7 @@ Future<void> _pumpBar(WidgetTester tester,
     {double width = 1200,
     ScriptableGateway? gateway,
     bool settle = true,
+    MoshColors colors = MoshColors.dark,
     VoidCallback? onOpenPeerStatus}) async {
   tester.view.physicalSize = Size(width, 700);
   tester.view.devicePixelRatio = 1.0;
@@ -35,7 +37,7 @@ Future<void> _pumpBar(WidgetTester tester,
   await pumpScreen(
     tester,
     Theme(
-      data: moshThemeData,
+      data: buildMoshTheme(colors),
       child: Scaffold(
         body: Column(
           children: [MoshTitleBar(onOpenPeerStatus: onOpenPeerStatus ?? () {})],
@@ -64,6 +66,24 @@ Finder _inTitleBar(Finder matching) =>
     find.descendant(of: find.byType(MoshTitleBar), matching: matching);
 
 void main() {
+  for (final (palette, colors) in [
+    ('dark', MoshColors.dark),
+    ('light', MoshColors.light)
+  ]) {
+    testWidgets(
+        'the mark is drawn in the $palette palette\'s primary container',
+        (tester) async {
+      await _pumpBar(tester, colors: colors);
+      expect(
+          find.descendant(
+              of: find.byType(MoshMark), matching: find.byType(CustomPaint)),
+          paints
+            ..rrect(color: colors.primaryContainer)
+            ..path(color: colors.onPrimaryContainer)
+            ..circle(color: colors.onPrimaryContainer));
+    });
+  }
+
   testWidgets('pending selected snapshot reports unknown, then its real state',
       (tester) async {
     final gateway = ScriptableGateway()..hold(GatewayMethod.poll);

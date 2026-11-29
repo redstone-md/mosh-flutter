@@ -10,9 +10,9 @@ class ConversationChrome {
     required this.onSearch,
     required this.filter,
     required this.onFilter,
-    required this.mobileSearchOpen,
-    required this.onToggleMobileSearch,
-    required this.onCloseMobileSearch,
+    required this.searchOpen,
+    required this.onToggleSearch,
+    required this.onCloseSearch,
     required this.showPeerStatus,
     required this.onOpenPeerStatus,
     required this.onClosePeerStatus,
@@ -25,11 +25,12 @@ class ConversationChrome {
   final ConversationFilter filter;
   final ValueChanged<ConversationFilter> onFilter;
 
-  /// Whether the narrow-window search panel is open. The header opens and
-  /// closes it; the body only closes it.
-  final bool mobileSearchOpen;
-  final VoidCallback onToggleMobileSearch;
-  final VoidCallback onCloseMobileSearch;
+  /// Whether search is open: the row under the header in a wide window,
+  /// the panel in a narrow one. The header opens and closes it; the body
+  /// only closes the panel.
+  final bool searchOpen;
+  final VoidCallback onToggleSearch;
+  final VoidCallback onCloseSearch;
 
   /// Whether the peer-status drawer is open. The header opens it; the body
   /// draws it and closes it.

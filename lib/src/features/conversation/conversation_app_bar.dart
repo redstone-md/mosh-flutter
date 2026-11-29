@@ -3,15 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
+import 'package:mosh/src/app/mosh_theme.dart'
+    show MoshColors, moshTonalIconButtonStyle;
 import 'package:mosh/src/features/conversation/chat_header_menu.dart';
 import 'package:mosh/src/features/conversation/conversation_helpers.dart';
 import 'package:mosh/src/features/conversation/conversation_chrome.dart';
 import 'package:mosh/src/features/conversation/conversation_tools.dart'
-    show
-        ConversationFilter,
-        MobileSearchToggle,
-        isMobileBreakpoint,
-        kMobileBreakpoint;
+    show ConversationFilter, isMobileBreakpoint, kMobileBreakpoint;
 import 'package:mosh/src/features/shared/rail_back_button.dart';
 import 'package:mosh/src/features/shared/conversation_kind_style.dart';
 import 'package:mosh/src/gateway/conversation_target.dart';
@@ -140,11 +138,7 @@ class ConversationAppBar extends StatelessWidget
   List<Widget> _actions(AppLocalizations l, bool compact) => [
         if (!compact) ...secondaryActions.map(_button),
         if (primaryAction case final action?) _button(action),
-        if (!compact)
-          MobileSearchToggle(
-              open: chrome.mobileSearchOpen,
-              onToggle: chrome.onToggleMobileSearch,
-              l: l),
+        if (!compact) _button(_searchAction(l)),
         ChatHeaderMenu(l: l, actions: [
           if (compact) ...[_searchAction(l), ...secondaryActions],
           ChatHeaderMenuAction(
@@ -161,17 +155,23 @@ class ConversationAppBar extends StatelessWidget
         ]),
       ];
 
-  Widget _button(ChatHeaderMenuAction action) => IconButton(
-      icon: Icon(action.icon),
-      tooltip: action.label,
-      onPressed: action.disabled ? null : action.onSelect);
+  Widget _button(ChatHeaderMenuAction action) => Builder(
+      builder: (context) => IconButton(
+          icon: Icon(action.icon),
+          style: action.active
+              ? moshTonalIconButtonStyle(MoshColors.of(context))
+              : null,
+          tooltip: action.label,
+          onPressed: action.disabled ? null : action.onSelect));
 
-  /// The search toggle as a menu item; the search panel also closes itself.
+  /// Opens and closes search: a button of a wide bar, a menu item of a
+  /// compact one, whose search panel also closes itself.
   ChatHeaderMenuAction _searchAction(AppLocalizations l) =>
       ChatHeaderMenuAction(
-          label: chrome.mobileSearchOpen
+          label: chrome.searchOpen
               ? l.closeMessageSearch
               : l.chatSearchPlaceholder,
           icon: MoshIcons.search,
-          onSelect: chrome.onToggleMobileSearch);
+          active: chrome.searchOpen,
+          onSelect: chrome.onToggleSearch);
 }

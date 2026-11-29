@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
+import 'package:mosh/src/app/mosh_mark.dart';
 import 'package:mosh/src/features/conversation/dm_state.dart';
 import 'package:mosh/src/features/diagnostics/state_label.dart';
 import 'package:mosh/src/features/shared/focus_ring.dart';
@@ -158,10 +159,7 @@ class MoshTitleBar extends ConsumerWidget {
     final brand = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: height),
       child: Row(children: [
-        Image.asset('assets/branding/mosh-mark.png',
-            width: MoshSpace.s6,
-            height: MoshSpace.s6,
-            excludeFromSemantics: true),
+        const MoshMark(size: MoshSpace.s6),
         if (showName) ...[
           const SizedBox(width: MoshSpace.s2),
           Flexible(

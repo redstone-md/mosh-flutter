@@ -56,7 +56,7 @@ void main() {
       );
       expect(
         dmHeaderLine(ru, DmSessionState.connected, PeerTransport.relayed),
-        'Подключено, через ретранслятор',
+        'Подключено, через реле',
       );
     });
 
