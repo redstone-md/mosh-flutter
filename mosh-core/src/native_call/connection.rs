@@ -15,9 +15,9 @@ pub(crate) struct Connection {
     pub binding: Binding,
     pub engine: Engine,
     local: Description,
-    /// The last answer the caller took, kept to tell a late copy of it
-    /// from the answer to a newer offer.
-    answer: Option<Description>,
+    /// The session version of the newest answer the caller took. An answer
+    /// at or below it is a late copy, which the engine ignores as well.
+    answered: Option<u64>,
     /// The caller's latest offer has no answer yet, so it is repeated,
     /// connected or not. ICE can connect without the answer: after a restart
     /// the caller's checks still reach the candidates the callee had, while
@@ -69,7 +69,7 @@ impl Connection {
             binding,
             engine,
             local,
-            answer: None,
+            answered: None,
             ready: false,
             candidates: Vec::new(),
             pending: Vec::new(),
@@ -93,12 +93,13 @@ impl Connection {
                     .ask(json!({"action":"remote","description":description}))?;
                 self.adopt(local)?;
                 // The caller repeats an offer until it hears back, so the
-                // callee answers every one, a path of its own or not. An
-                // answer that came before is a late copy and settles nothing.
+                // callee answers every one, a path of its own or not. Only
+                // an answer newer than the last one settles the caller's offer.
+                let version = description.session_version();
                 if !self.context.caller {
                     self.announce(state);
-                } else if self.answer.as_ref() != Some(&description) {
-                    self.answer = Some(description);
+                } else if version > self.answered {
+                    self.answered = version;
                     self.unanswered = false;
                 }
                 self.start()?;

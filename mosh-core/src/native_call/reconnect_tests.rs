@@ -1,6 +1,7 @@
 //! Two owners with real engines over a memory network: a call whose path is
 //! cut past ICE's failure timeout comes back by itself once the path returns.
 use super::*;
+use crate::native_call::types::Description;
 use crate::private_dm_runtime::transport::{memory::MemoryNet, PeerTransport};
 
 struct Side {
@@ -181,5 +182,57 @@ fn a_restart_is_answered_while_the_callee_still_has_a_path() {
     assert!(
         run(&mut sides, false, Duration::from_secs(5), answered),
         "the callee never answered the restart"
+    );
+}
+
+/// A description of `side`'s still waiting to be carried, an offer or an answer.
+fn described(side: &Side, offer: bool) -> Option<Description> {
+    let mut signals = side.state.outbound.iter();
+    signals.find_map(|(_, _, signal)| match signal {
+        Signal::Description(description) if description.offer == offer => Some(description.clone()),
+        _ => None,
+    })
+}
+
+#[test]
+// test-policy: skip MOSH-88 -- needs the built engine through MOSH_MEDIA_ENGINE; CI runs it with --include-ignored
+#[ignore = "Requires the real native engine through MOSH_MEDIA_ENGINE"]
+fn a_late_copy_of_an_old_answer_leaves_a_newer_restart_unanswered() {
+    let net = MemoryNet::new();
+    net.link_both("a", "b", PeerTransport::Direct);
+    let mut sides = [
+        Side::new(&net, "a", "b", true),
+        Side::new(&net, "b", "a", false),
+    ];
+    let mut first = None;
+    let connected = |sides: &mut [Side; 2]| {
+        first = described(&sides[1], false).or(first.take());
+        both_ready(sides)
+    };
+    assert!(run(&mut sides, false, Duration::from_secs(10), connected));
+    let first = first.expect("the callee never answered");
+
+    // One restart is answered in full, so the caller holds a second answer.
+    let restart = |side: &mut Side| {
+        let connection = side.owner.connection.as_mut().unwrap();
+        connection.restart_ice(&mut side.state).unwrap();
+    };
+    restart(&mut sides[0]);
+    let mut steps = 0;
+    let answered = |sides: &mut [Side; 2]| {
+        let second = described(&sides[1], false).is_some_and(|answer| answer != first);
+        steps += usize::from(second || steps > 0);
+        steps > 5
+    };
+    assert!(run(&mut sides, false, Duration::from_secs(5), answered));
+
+    // The next restart's offer is lost, and the first answer comes again.
+    restart(&mut sides[0]);
+    sides[0].state.outbound.clear();
+    sides[0].state.inbound.push_back(Signal::Description(first));
+    let repeated = |sides: &mut [Side; 2]| sides[0].ready() && described(&sides[0], true).is_some();
+    assert!(
+        run(&mut sides, true, Duration::from_secs(4), repeated),
+        "the caller stopped repeating its restart offer"
     );
 }
