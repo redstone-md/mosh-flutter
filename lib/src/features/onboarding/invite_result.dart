@@ -5,8 +5,9 @@ import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 
-/// At most two URI lines, with the complete link available to Copy.
+/// The complete link, wrapped so its `mosh://invite/` start stays in view.
 /// An empty note omits repeated status copy in a saved invitation list.
+/// [onDelete] adds the saved invitation's Delete action.
 class InviteResult extends StatelessWidget {
   const InviteResult({
     super.key,
@@ -18,6 +19,7 @@ class InviteResult extends StatelessWidget {
     required this.onOpen,
     this.onReplace,
     this.replaceLabel,
+    this.onDelete,
     this.footer,
     this.busy = false,
   });
@@ -30,6 +32,7 @@ class InviteResult extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback? onReplace;
   final String? replaceLabel;
+  final VoidCallback? onDelete;
   final String? footer;
   final bool busy;
 
@@ -95,6 +98,12 @@ class InviteResult extends StatelessWidget {
               icon: const Icon(MoshIcons.refresh, size: 18),
               label: Text(replaceLabel ?? l.onboardChatRecreate),
               style: secondary),
+          if (onDelete case final delete?)
+            OutlinedButton.icon(
+                onPressed: busy ? null : delete,
+                icon: const Icon(MoshIcons.delete, size: 18),
+                label: Text(l.deleteInvitation),
+                style: secondary),
         ])
       ];
     }
@@ -170,7 +179,6 @@ class _LinkField extends StatelessWidget {
             Expanded(
               child: SelectableText(
                 uri,
-                maxLines: 2,
                 style: Theme.of(context)
                     .textTheme
                     .bodySmall!

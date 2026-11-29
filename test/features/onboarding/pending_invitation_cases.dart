@@ -8,6 +8,7 @@ import 'package:mosh/src/features/conversation/dm_screen.dart';
 import 'package:mosh/src/features/onboarding/chat_create_step.dart';
 import 'package:mosh/src/features/onboarding/start/start_menu.dart';
 import 'package:mosh/src/features/onboarding/invite_result.dart';
+import 'package:mosh/src/features/shared/confirm_dialog.dart';
 import 'package:mosh/src/gateway/conversation_target.dart';
 import 'package:mosh/src/routing/app_router.dart';
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
@@ -28,6 +29,11 @@ Finder _uri(String uri) => find.byWidgetPredicate(
 
 Finder _card(String uri) =>
     find.ancestor(of: _uri(uri), matching: find.byType(InviteResult));
+
+List<String> _shownUris(WidgetTester tester) => tester
+    .widgetList<InviteResult>(find.byType(InviteResult))
+    .map((card) => card.uri)
+    .toList();
 
 void main() {
   testWidgets('Back during Open keeps the start menu after native completion',
@@ -72,6 +78,49 @@ void main() {
     expect(_uri(second.inviteUri), findsOneWidget);
     expect(bridge.countOf(BridgeMethod.createPendingInvite), 0);
     expect((await bridge.listSessions()).sessions, isEmpty);
+  });
+
+  testWidgets('a new invitation is listed first, above the saved ones',
+      (tester) async {
+    final saved = _invite('alice');
+    final bridge = ScriptableBridge()..seedPendingInvites([saved]);
+    await pumpStartStep(tester, 'Start a private chat', bridge: bridge);
+    await tester.tap(find.text('Create new invitation'));
+    await tester.pumpAndSettle();
+    final shown = _shownUris(tester);
+    expect(shown, hasLength(2));
+    expect(shown.last, saved.inviteUri);
+  });
+
+  testWidgets('Delete withdraws only the confirmed invitation', (tester) async {
+    final deleted = _invite('alice');
+    final kept = _invite('bob');
+    final bridge = ScriptableBridge()..seedPendingInvites([deleted, kept]);
+    await pumpStartStep(tester, 'Start a private chat', bridge: bridge);
+    final delete = find.descendant(
+        of: _card(deleted.inviteUri), matching: find.text('Delete'));
+    await tester.ensureVisible(delete);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+        of: find.byType(ConfirmDialog), matching: find.text('Delete')));
+    await tester.pumpAndSettle();
+    expect(bridge.lastCall(BridgeMethod.deletePendingInvite)?.args['sessionId'],
+        'alice');
+    expect(_shownUris(tester), [kept.inviteUri]);
+  });
+
+  testWidgets('cancelling Delete keeps the invitation', (tester) async {
+    final invite = _invite('alice');
+    final bridge = ScriptableBridge()..seedPendingInvites([invite]);
+    await pumpStartStep(tester, 'Start a private chat', bridge: bridge);
+    await tester.ensureVisible(find.text('Delete'));
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(bridge.countOf(BridgeMethod.deletePendingInvite), 0);
+    expect(_shownUris(tester), [invite.inviteUri]);
   });
 
   testWidgets('failed replacement retains the original invitation',
@@ -127,8 +176,7 @@ void main() {
     expect(find.text('Create invite link'), findsOneWidget);
   });
 
-  testWidgets('long URI remains two visible lines and copies in full',
-      (tester) async {
+  testWidgets('long URI copies in full', (tester) async {
     final uri = 'mosh://invite?${List.filled(300, 'abcdef').join()}';
     String? copied;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -152,7 +200,6 @@ void main() {
             listenAddress: invite.listenAddress)
       ]);
     await pumpStartStep(tester, 'Start a private chat', bridge: bridge);
-    expect(tester.widget<SelectableText>(_uri(uri)).maxLines, 2);
     await tester.ensureVisible(find.text('Copy link'));
     await tester.tap(find.text('Copy link'));
     await tester.pumpAndSettle();

@@ -49,6 +49,11 @@ Future<List<InviteCreated>> listPendingInvites() =>
 Future<InviteCreated> replaceInvite({required String sessionId}) =>
     RustLib.instance.api.crateApiPrivateDmReplaceInvite(sessionId: sessionId);
 
+/// Withdraw an unused saved invitation; one already used is refused.
+Future<void> deletePendingInvite({required String sessionId}) =>
+    RustLib.instance.api
+        .crateApiPrivateDmDeletePendingInvite(sessionId: sessionId);
+
 /// Durably add a saved invitation's conversation to the recent-chat list.
 Future<SessionSnapshot> openSession({required String sessionId}) =>
     RustLib.instance.api.crateApiPrivateDmOpenSession(sessionId: sessionId);

@@ -92,6 +92,13 @@ pub fn replace_invite(session_id: String) -> Result<InviteCreated, ConversationB
         .map_err(ConversationBridgeError::from)
 }
 
+/// Withdraw an unused saved invitation; one already used is refused.
+pub fn delete_pending_invite(session_id: String) -> Result<(), ConversationBridgeError> {
+    ensure_runtime()?
+        .delete_pending_invite(&session_id)
+        .map_err(ConversationBridgeError::from)
+}
+
 /// Durably add a saved invitation's conversation to the recent-chat list.
 pub fn open_session(session_id: String) -> Result<SessionSnapshot, ConversationBridgeError> {
     ensure_runtime()?

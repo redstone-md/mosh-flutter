@@ -70,6 +70,22 @@ class PendingInvitesNotifier extends AsyncNotifier<List<InviteCreated>> {
     return invite;
   }
 
+  /// Native refuses an invitation someone used meanwhile; the refresh then
+  /// shows it as the chat it became.
+  Future<void> delete(String sessionId) async {
+    final startedUnder = ref;
+    try {
+      await startedUnder
+          .read(bridgeFacadeProvider)
+          .deletePendingInvite(sessionId: sessionId);
+    } finally {
+      if (startedUnder.mounted) {
+        startedUnder.invalidate(activeSessionProvider(sessionId));
+        await refresh();
+      }
+    }
+  }
+
   /// Native admission must persist before the rail refresh or UI navigation.
   Future<SessionSnapshot> open(String sessionId) async {
     final startedUnder = ref;
