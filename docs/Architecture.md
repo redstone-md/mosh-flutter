@@ -236,6 +236,13 @@ oldest first after local MLS readiness. Moss `NoPeers` leaves DM work queued;
 group/channel sends report retryable failure when no frame left. Delivery means
 the counterpart acknowledged it. Read receipts use their own persisted metadata.
 
+Leaving a group removes it from the device at once. Its leave notice goes out
+in the same step; when Moss reports `NoPeers`, the notice is stored in
+`group_departures` and the group's room stays open without a session. Group
+runtime turns publish it again, after a restart too, until some member is handed
+it; then the room closes. Rejoining the group ends a held notice. A notice is a
+proposal of its MLS epoch, so members that have moved on still drop it.
+
 A DM uses `DmTransport`; production answers with `MossDmTransport`, and focused
 protocol tests use `MemoryNet`. Transport owns room membership, publication,
 reachability and inbox drains. Voice media has a separate inbox/lock.

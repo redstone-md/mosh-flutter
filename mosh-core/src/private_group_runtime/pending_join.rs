@@ -173,6 +173,7 @@ impl PrivateGroupRuntime {
             recovery,
             self.groups.persistence().map(Arc::as_ref),
         )?;
+        self.abandon_departure(&preparation.invite.group_id);
         let session = self.open_joining_session(preparation)?;
         let id = session.group_id.clone();
         self.groups.insert(id.clone(), session);
