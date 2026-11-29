@@ -167,13 +167,13 @@ impl PrivateGroupRuntime {
             Vec::new()
         });
         for (group_id, json) in records {
-            // A group that is open again owns its room; so does nothing at
-            // all when the record cannot be read.
-            let record = serde_json::from_slice::<DepartureRecord>(&json).ok();
-            let Some(record) = record.filter(|_| !self.groups.holds(&group_id)) else {
+            let Ok(record) = serde_json::from_slice::<DepartureRecord>(&json) else {
                 self.drop_departure_record(&group_id);
                 continue;
             };
+            // A rejoin deletes the record, so a group that is still stored
+            // beside it is a leave cut short after the notice was saved.
+            self.discard_local_group(&group_id);
             let room = self.open_group_room(
                 &record.mesh_id,
                 &record.group_id,

@@ -69,37 +69,34 @@ fn a_leave_nobody_heard_is_told_once_the_room_has_someone() {
 }
 
 #[test]
-fn a_restart_resumes_a_leave_nobody_heard_but_not_one_whose_group_is_open() {
+fn a_restart_resumes_a_leave_nobody_heard_and_ends_one_cut_short() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let fixture = Fixture::new("mosh-group-departure-restart");
     let mut runtime = fixture.run();
     let left = leave_unheard(&mut runtime);
-    // What a stop between storing a notice and dropping its group leaves.
-    let open = create(&mut runtime);
-    let stale = serde_json::json!({
-        "group_id": open.group_id, "mesh_id": open.mesh_id,
+    // A leave that stopped between storing its notice and dropping the group.
+    let cut_short = create(&mut runtime);
+    let notice = serde_json::json!({
+        "group_id": cut_short.group_id, "mesh_id": cut_short.mesh_id,
         "listen_port": 0, "static_peer": null, "notices": [[1]],
     });
-    let stale = serde_json::to_vec(&stale).unwrap();
+    let notice = serde_json::to_vec(&notice).unwrap();
     let store = &fixture.store;
-    store.put_group_departure(&open.group_id, &stale).unwrap();
+    store
+        .put_group_departure(&cut_short.group_id, &notice)
+        .unwrap();
     drop(runtime);
 
     let mut restarted = fixture.run();
-    let held = store.list_group_departures().unwrap();
-    assert_eq!(
-        held.into_iter().map(|(id, _)| id).collect::<Vec<_>>(),
-        [left.group_id]
-    );
-    let groups = restarted.list().unwrap().groups;
-    assert_eq!(
-        groups
-            .into_iter()
-            .map(|group| group.group_id)
-            .collect::<Vec<_>>(),
-        [open.group_id]
-    );
+    let mut held = store.list_group_departures().unwrap();
+    held.sort();
+    let mut both = [left.group_id, cut_short.group_id];
+    both.sort();
+    assert_eq!(held.into_iter().map(|(id, _)| id).collect::<Vec<_>>(), both);
+    // Neither group comes back, and that turn hands both notices over.
+    assert!(restarted.list().unwrap().groups.is_empty());
     assert!(store.list_group_departures().unwrap().is_empty());
+    assert!(store.list_groups().unwrap().is_empty());
 }
 
 #[test]
