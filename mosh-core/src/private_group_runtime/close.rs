@@ -16,13 +16,11 @@ impl PrivateGroupRuntime {
     }
 
     /// Leave a group. It is gone from this device at once; the notice to the
-    /// members who stay is held and retried when nobody could be handed it.
+    /// members who stay is held and sent until one of them confirms it.
     pub fn close(&mut self, group_id: &str) -> Result<GroupLeaveResult, PrivateGroupError> {
-        let mut departure = Departure::of(self.group_mut(group_id)?)?;
-        if departure.publish()? {
-            self.discard_local_group(group_id);
-        } else {
-            self.hold_departure(departure)?;
+        match Departure::of(self.group_mut(group_id)?)? {
+            Some(departure) => self.hold_departure(departure)?,
+            None => self.discard_local_group(group_id),
         }
         Ok(GroupLeaveResult {
             group_id: group_id.to_string(),
@@ -33,13 +31,7 @@ impl PrivateGroupRuntime {
     /// Roll back a newly opened local group without a fallible departure publish.
     pub(crate) fn discard_local_group(&mut self, group_id: &str) {
         if let Some(session) = self.forget_local_group(group_id) {
-            runtime::close_room(
-                &self.shared_node,
-                &session.node,
-                &session.mesh_id,
-                &group_channels(group_id),
-                &format!("{KIND} {group_id}"),
-            );
+            self.close_group_room(group_id, &session.node, &session.mesh_id);
         }
     }
 

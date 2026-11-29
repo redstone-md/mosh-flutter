@@ -112,6 +112,10 @@ impl MlsSessionCrypto {
     /// inline, so the commit stands on its own — a member that never saw the
     /// proposal can still process it, which `commit_to_pending_proposals`
     /// (`ProposalRef`-style) would not allow.
+    ///
+    /// The group runtime does not call this any more: it proves a leave by
+    /// its signed statement and removes the leaf by signature key
+    /// (`accept_departure`). Tests still commit a departure this way.
     pub fn commit_departure(&mut self, proposal_bytes: &[u8]) -> Result<Vec<u8>, MlsCryptoError> {
         let leaving = self.staged_self_removal(proposal_bytes)?;
         self.remove_leaves(&[leaving])

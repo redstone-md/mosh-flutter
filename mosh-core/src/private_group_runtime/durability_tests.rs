@@ -151,10 +151,13 @@ impl Fixture {
         fixture.deliver_welcome(&mut admin);
         assert_eq!(fixture.runtime.poll(&fixture.id).unwrap().member_count, 2);
 
+        let leaf = hex::encode(fixture.runtime.group_signer_public(&fixture.id).unwrap());
+        let mesh_id = fixture.runtime.groups[fixture.id.as_str()].mesh_id.clone();
         let refused_close = fixture.store.refuse_record_writes(GROUP_HISTORY);
         assert!(fixture.runtime.close(&fixture.id).unwrap().closed);
         drop(refused_close);
         admin.remove_members_by_identity("Bob").unwrap();
+        confirm_departure(&fixture.id, &mesh_id, &admin, &leaf);
         fixture.join(&invite, "Bob rejoined");
         fixture.deliver_welcome(&mut admin);
         fixture
@@ -295,4 +298,29 @@ fn refused_storage_does_not_publish_and_retains_a_deliberate_retry() {
         .get_outbound_attempt(GROUP_HISTORY.outbound_scope, &fixture.id, &message_id)
         .unwrap()
         .is_none());
+}
+
+/// `by` telling a group's room that its tree has dropped the leaf of
+/// `signer`: what ends the leaver's held notice.
+pub(crate) fn confirm_departure(
+    group_id: &str,
+    mesh_id: &str,
+    by: &MlsSessionCrypto,
+    signer: &str,
+) {
+    let channel = format!("{CONTROL_CHANNEL_PREFIX}{group_id}");
+    let answer = ControlEnvelope::Departed {
+        group_id: group_id.to_string(),
+        signer: signer.to_string(),
+    };
+    let context = OrgContext {
+        org_pubkey: "",
+        mesh_id,
+        channel_kind: &channel,
+    };
+    let identity = SigningKey::from_bytes(&[6; 32]);
+    let payload = serde_json::to_vec(&answer).unwrap();
+    let proof = crate::sender_auth::SenderProof::sign(&identity, by, &context, payload).unwrap();
+    let payload = serde_json::to_vec(&proof).unwrap();
+    inbox::deliver(MossReceivedMessage { channel, payload });
 }

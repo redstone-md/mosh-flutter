@@ -3,7 +3,7 @@ use super::*;
 use crate::sender_auth::{SenderProof, VerifiedSender};
 
 impl GroupSession {
-    fn application_context<'a>(&'a self, channel: &'a str) -> OrgContext<'a> {
+    pub(super) fn application_context<'a>(&'a self, channel: &'a str) -> OrgContext<'a> {
         OrgContext {
             org_pubkey: self.org_pubkey.as_deref().unwrap_or(""),
             mesh_id: &self.mesh_id,
@@ -135,6 +135,8 @@ impl GroupSession {
                 wake_ciphertext_b64,
                 ..
             } => self.accept_wake_address(&wake_ciphertext_b64, sender),
+            // An answer to a leaver; only its held notice reads it.
+            ControlEnvelope::Departed { .. } => Ok(()),
             _ => Err(PrivateGroupError::Codec(
                 "sender proof requires an application frame".into(),
             )),

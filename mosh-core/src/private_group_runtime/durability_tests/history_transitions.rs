@@ -171,6 +171,7 @@ fn an_issuer_removal_is_not_installed_before_its_own_snapshot_and_public_interva
         group_id: fixture.id.clone(),
         from_fingerprint: member.fingerprint(),
         proposal_b64: encode(&proposal),
+        leave_statement_b64: None,
         name_state_proof_b64: None,
     })
     .unwrap();

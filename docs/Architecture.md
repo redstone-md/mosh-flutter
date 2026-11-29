@@ -236,12 +236,21 @@ oldest first after local MLS readiness. Moss `NoPeers` leaves DM work queued;
 group/channel sends report retryable failure when no frame left. Delivery means
 the counterpart acknowledged it. Read receipts use their own persisted metadata.
 
-Leaving a group removes it from the device at once. Its leave notice goes out
-in the same step; when Moss reports `NoPeers`, the notice is stored in
-`group_departures` and the group's room stays open without a session. Group
-runtime turns publish it again, after a restart too, until some member is handed
-it; then the room closes. Rejoining the group ends a held notice. A notice is a
-proposal of its MLS epoch, so members that have moved on still drop it.
+Leaving a group removes it from the device at once. A leaver with anyone to
+tell stores its leave notice in `group_departures` and keeps the group's room
+open without a session. Group runtime turns publish the notice, after a restart
+too, until a member of that time answers `Departed`, signed with its leaf key,
+or the notice is 30 days old; then the room closes. A peer taking the frame does
+not end it, since the member who commits the removal may be away. The notice
+carries the MLS self-removal proposal for older clients and a `LeaveStatement`
+signed with the leaver's leaf key. The statement is not bound to an epoch, so
+the committer removes that leaf by its signature key even after the group moved
+on. A member behind the leaver's epoch does nothing with the notice until it
+has caught up, and answers `Departed` only when its tree is past that epoch and
+no longer holds the leaf. Rejoining opens a session beside the held notice
+of the earlier leaf; the room belongs to both and closes with the last of them.
+At startup a stored group signed by the notice's own leaf is a leave cut short
+and is finished; one signed by another leaf is a rejoin and stays.
 
 A DM uses `DmTransport`; production answers with `MossDmTransport`, and focused
 protocol tests use `MemoryNet`. Transport owns room membership, publication,

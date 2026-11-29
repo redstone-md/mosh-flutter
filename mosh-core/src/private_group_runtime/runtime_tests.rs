@@ -144,6 +144,7 @@ impl MemberView {
             group_id: group_id.to_string(),
             from_fingerprint: leaver.fingerprint(),
             proposal_b64: encode(&leaver.leave_proposal_bytes().unwrap()),
+            leave_statement_b64: None,
             name_state_proof_b64: None,
         }
     }
@@ -248,6 +249,9 @@ mod recovery_authority;
 
 #[path = "runtime_tests/roster_lag.rs"]
 mod roster_lag;
+
+#[path = "runtime_tests/leave.rs"]
+mod leave;
 
 #[path = "runtime_tests/lifecycle.rs"]
 mod lifecycle;

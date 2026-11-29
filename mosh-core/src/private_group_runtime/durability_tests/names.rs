@@ -105,6 +105,7 @@ fn departure_carries_latest_name_to_successor_before_removing_admin() {
         group_id: admin.id.clone(),
         from_fingerprint: session.crypto.fingerprint(),
         proposal_b64: encode(&session.crypto.leave_proposal_bytes().unwrap()),
+        leave_statement_b64: None,
         name_state_proof_b64: proof,
     };
     let channel = member

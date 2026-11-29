@@ -6,6 +6,7 @@ fn departure(admin: &mut Fixture, member: &Fixture) -> MossReceivedMessage {
         group_id: admin.id.clone(),
         from_fingerprint: session.crypto.fingerprint(),
         proposal_b64: encode(&session.crypto.leave_proposal_bytes().unwrap()),
+        leave_statement_b64: None,
         name_state_proof_b64: session.name_handoff_proof().unwrap(),
     };
     MossReceivedMessage {
@@ -62,6 +63,7 @@ fn malformed_optional_handoff_does_not_block_a_valid_departure() {
         group_id: admin.id.clone(),
         from_fingerprint: session.crypto.fingerprint(),
         proposal_b64: encode(&session.crypto.leave_proposal_bytes().unwrap()),
+        leave_statement_b64: None,
         name_state_proof_b64: Some("invalid-base64".into()),
     };
     inbox::deliver(MossReceivedMessage {

@@ -69,7 +69,7 @@ pub(crate) struct StagedApplication {
     pub(crate) signer: Vec<u8>,
 }
 
-fn fingerprint_from_signature_key(bytes: &[u8]) -> String {
+pub(crate) fn fingerprint_from_signature_key(bytes: &[u8]) -> String {
     hex::encode_upper(&bytes[..bytes.len().min(FINGERPRINT_LEN)])
 }
 

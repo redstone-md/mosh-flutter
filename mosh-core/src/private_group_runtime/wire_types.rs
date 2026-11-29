@@ -71,9 +71,16 @@ pub(super) enum ControlEnvelope {
         group_id: String,
         from_fingerprint: String,
         proposal_b64: String,
+        /// The leaver's signed `LeaveStatement`, which outlives the epoch
+        /// the proposal belongs to. Clients before it send none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        leave_statement_b64: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         name_state_proof_b64: Option<String>,
     },
+    /// A member's answer to a leave whose leaf its tree no longer holds,
+    /// named by signature key (hex). The leaver stops sending on it.
+    Departed { group_id: String, signer: String },
     /// AttachmentManifest encrypted as an MLS application message, broadcast
     /// to every member so they can later request the chunks.
     AttachmentManifest {
@@ -136,6 +143,7 @@ impl ControlEnvelope {
                 | Self::TypingIndicator { .. }
                 | Self::NameMetadata { .. }
                 | Self::WakeAddress { .. }
+                | Self::Departed { .. }
         )
     }
     pub(super) fn group_id(&self) -> &str {
@@ -149,6 +157,7 @@ impl ControlEnvelope {
             | Self::Commit { group_id, .. }
             | Self::AdminHandoff { group_id, .. }
             | Self::SelfRemove { group_id, .. }
+            | Self::Departed { group_id, .. }
             | Self::AttachmentManifest { group_id, .. }
             | Self::DmOffer { group_id, .. }
             | Self::ResyncRequest { group_id, .. }
@@ -252,6 +261,6 @@ pub struct PrivateGroupRuntime {
     pub(super) shared_node: Arc<SharedMossNode>,
     pub(super) groups: ConversationRuntime<GroupSession>,
     pub(super) wake: crate::conversation::wake::WakeSetup,
-    /// Groups left while no member could be told; see `departure`.
+    /// Leaves the members who stay have not confirmed yet; see `departure`.
     pub(super) departures: Vec<super::departure::Departure>,
 }

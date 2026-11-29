@@ -102,11 +102,14 @@ impl GroupSession {
             ControlEnvelope::SelfRemove {
                 from_fingerprint,
                 proposal_b64,
+                leave_statement_b64,
                 name_state_proof_b64,
                 ..
-            } if from_fingerprint != own_fp => {
-                self.accept_departure(&from_fingerprint, &proposal_b64, name_state_proof_b64)
-            }
+            } if from_fingerprint != own_fp => self.accept_departure(
+                &proposal_b64,
+                leave_statement_b64.as_deref(),
+                name_state_proof_b64,
+            ),
             ControlEnvelope::ResyncRequest {
                 from_fingerprint,
                 have_epoch,
@@ -229,33 +232,6 @@ impl GroupSession {
             // (ADR 0023).
             self.apply_commit_sequenced(commit_b64)
         }
-    }
-    fn accept_departure(
-        &mut self,
-        from_fingerprint: &str,
-        proposal_b64: &str,
-        name_state_proof_b64: Option<String>,
-    ) -> Result<(), PrivateGroupError> {
-        if let Some(encoded) = name_state_proof_b64 {
-            // A bad optional handoff must not prevent a valid MLS departure.
-            let handoff = decode(&encoded)
-                .map_err(PrivateGroupError::from)
-                .and_then(|bytes| decode_json(&bytes))
-                .and_then(|proof| self.handle_authenticated_control(proof));
-            if let Err(error @ PrivateGroupError::Persistence(_)) = handoff {
-                return Err(error);
-            }
-        }
-        if self.org_pubkey.is_some() {
-            return self.schedule_departure(proposal_b64);
-        }
-        if !self.should_commit_departure(from_fingerprint) {
-            return Ok(());
-        }
-        let proposal = decode(proposal_b64)?;
-        let mut candidate = self.crypto.receive_candidate()?;
-        let commit_bytes = candidate.commit_departure(&proposal)?;
-        self.publish_membership_change(candidate, commit_bytes)
     }
     fn accept_resync_request(
         &mut self,

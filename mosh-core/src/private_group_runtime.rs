@@ -306,24 +306,6 @@ impl PrivateGroupRuntime {
             .ok_or_else(|| PrivateGroupError::MissingGroup(group_id.to_string()))
     }
 
-    /// Take a reference to the shared node and put this group's room on it.
-    fn open_group_room(
-        &mut self,
-        mesh_id: &str,
-        group_id: &str,
-        listen_port: u16,
-        static_peer: Option<String>,
-    ) -> Result<Arc<MossNode>, PrivateGroupError> {
-        runtime::open_room(
-            &self.shared_node,
-            mesh_id,
-            &group_channels(group_id),
-            listen_port,
-            static_peer,
-        )
-        .map_err(PrivateGroupError::Moss)
-    }
-
     pub fn poll(&mut self, group_id: &str) -> Result<GroupSnapshot, PrivateGroupError> {
         self.drain_inbound()?;
         self.groups.persist_tail_logged(KIND);
