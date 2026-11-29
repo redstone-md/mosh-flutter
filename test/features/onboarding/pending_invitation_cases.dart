@@ -110,6 +110,26 @@ void main() {
     expect(_shownUris(tester), [kept.inviteUri]);
   });
 
+  testWidgets('Delete of an invitation someone just used keeps the chat',
+      (tester) async {
+    final invite = _invite('alice');
+    final bridge = ScriptableBridge()..seedPendingInvites([invite]);
+    await pumpStartStep(tester, 'Start a private chat', bridge: bridge);
+    await tester.ensureVisible(find.text('Delete'));
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    // The counterpart joins while the confirmation is open.
+    bridge.conversations.pendingInvites.remove(invite.sessionId);
+    bridge.conversations.hiddenSessions.remove(invite.sessionId);
+    await tester.tap(find.descendant(
+        of: find.byType(ConfirmDialog), matching: find.text('Delete')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('already joined'), findsOneWidget);
+    expect(find.byType(InviteResult), findsNothing);
+    expect((await bridge.listSessions()).sessions.single.sessionId, 'alice');
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
   testWidgets('cancelling Delete keeps the invitation', (tester) async {
     final invite = _invite('alice');
     final bridge = ScriptableBridge()..seedPendingInvites([invite]);

@@ -16,22 +16,15 @@ pub(crate) struct InviteLifecycle {
 }
 
 impl InviteLifecycle {
-    pub(super) fn new(opened: bool) -> Self {
+    pub(super) fn new(opened: bool, created_ms: u64) -> Self {
         Self {
             opened,
             consumed: false,
             admitted_signer: None,
             welcome_payload: None,
             peer_name: None,
-            created_ms: 0,
+            created_ms,
         }
-    }
-
-    fn created_ms(session: &PrivateDmSession) -> u64 {
-        session
-            .invitation
-            .as_ref()
-            .map_or(0, |invite| invite.created_ms)
     }
 }
 
@@ -40,6 +33,12 @@ impl PrivateDmSession {
         self.invitation
             .as_ref()
             .is_none_or(|invite| invite.opened || invite.consumed)
+    }
+
+    fn invitation_created_ms(&self) -> u64 {
+        self.invitation
+            .as_ref()
+            .map_or(0, |invite| invite.created_ms)
     }
 
     /// A saved invitation: hidden from the chat list and still unused.
@@ -134,8 +133,8 @@ impl PrivateDmRuntime {
             .filter(|session| session.is_pending_invite())
             .collect();
         pending.sort_by(|a, b| {
-            InviteLifecycle::created_ms(b)
-                .cmp(&InviteLifecycle::created_ms(a))
+            b.invitation_created_ms()
+                .cmp(&a.invitation_created_ms())
                 .then_with(|| a.session_id.cmp(&b.session_id))
         });
         pending
@@ -150,25 +149,30 @@ impl PrivateDmRuntime {
         let newest = self
             .sessions
             .values()
-            .map(InviteLifecycle::created_ms)
+            .map(PrivateDmSession::invitation_created_ms)
             .max()
             .unwrap_or(0);
         now_ms().max(newest + 1)
     }
 
     /// Withdraw a saved invitation nobody has used: its link admits no one
-    /// and it does not come back after restart. One that was opened as a
-    /// chat or consumed meanwhile is refused, so a live chat is never lost.
-    pub fn delete_pending_invite(&mut self, session_id: &str) -> Result<(), PrivateDmRuntimeError> {
+    /// and it does not come back after restart. Returns false, deleting
+    /// nothing, when it was opened as a chat or used meanwhile, so a live
+    /// chat is never lost.
+    pub fn delete_pending_invite(
+        &mut self,
+        session_id: &str,
+    ) -> Result<bool, PrivateDmRuntimeError> {
         self.drain_inbound();
         let session = self.session_mut(session_id)?;
         if !session.is_pending_invite() {
-            return Err(PrivateDmRuntimeError::NotReady);
+            return Ok(false);
         }
-        if let Some(store) = session.store.clone() {
-            store.delete_session(session_id)?;
+        if let Some(persistence) = self.sessions.persistence() {
+            persistence.delete_session(session_id)?;
         }
-        self.close_session(session_id).map(|_| ())
+        self.tear_down_session(session_id);
+        Ok(true)
     }
 
     pub fn open_session(

@@ -118,7 +118,7 @@ class BridgeFacade with NativeCallBridge {
   Future<InviteCreated> replaceInvite({required String sessionId}) =>
       api.replaceInvite(sessionId: sessionId);
 
-  Future<void> deletePendingInvite({required String sessionId}) =>
+  Future<bool> deletePendingInvite({required String sessionId}) =>
       api.deletePendingInvite(sessionId: sessionId);
 
   Future<SessionSnapshot> openSession({required String sessionId}) =>

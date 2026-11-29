@@ -92,8 +92,9 @@ pub fn replace_invite(session_id: String) -> Result<InviteCreated, ConversationB
         .map_err(ConversationBridgeError::from)
 }
 
-/// Withdraw an unused saved invitation; one already used is refused.
-pub fn delete_pending_invite(session_id: String) -> Result<(), ConversationBridgeError> {
+/// Withdraw an unused saved invitation. False when someone used it
+/// meanwhile: it is a chat now and stays one.
+pub fn delete_pending_invite(session_id: String) -> Result<bool, ConversationBridgeError> {
     ensure_runtime()?
         .delete_pending_invite(&session_id)
         .map_err(ConversationBridgeError::from)

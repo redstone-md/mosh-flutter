@@ -49,8 +49,9 @@ Future<List<InviteCreated>> listPendingInvites() =>
 Future<InviteCreated> replaceInvite({required String sessionId}) =>
     RustLib.instance.api.crateApiPrivateDmReplaceInvite(sessionId: sessionId);
 
-/// Withdraw an unused saved invitation; one already used is refused.
-Future<void> deletePendingInvite({required String sessionId}) =>
+/// Withdraw an unused saved invitation. False when someone used it
+/// meanwhile: it is a chat now and stays one.
+Future<bool> deletePendingInvite({required String sessionId}) =>
     RustLib.instance.api
         .crateApiPrivateDmDeletePendingInvite(sessionId: sessionId);
 

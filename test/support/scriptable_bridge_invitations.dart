@@ -58,15 +58,19 @@ mixin _BridgeInvitations on _ScriptableBridgeState {
       );
 
   @override
-  Future<void> deletePendingInvite({required String sessionId}) => runScripted(
+  Future<bool> deletePendingInvite({required String sessionId}) => runScripted(
         BridgeMethod.deletePendingInvite,
         {'sessionId': sessionId},
         () {
+          if (!conversations.sessions.containsKey(sessionId)) {
+            throw StateError('Unknown conversation');
+          }
           if (conversations.pendingInvites.remove(sessionId) == null) {
-            throw StateError('Invitation is no longer available');
+            return false;
           }
           conversations.hiddenSessions.remove(sessionId);
           conversations.sessions.remove(sessionId);
+          return true;
         },
       );
 

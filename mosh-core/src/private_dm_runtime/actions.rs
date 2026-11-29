@@ -201,32 +201,38 @@ impl PrivateDmRuntime {
         &mut self,
         session_id: &str,
     ) -> Result<CloseSessionResult, PrivateDmRuntimeError> {
-        match self.sessions.remove(session_id) {
-            Some(session) => {
-                self.transport.close_room(
-                    &session.mesh_id,
-                    &session_channels(&session.session_id),
-                    &format!("{KIND} {session_id}"),
-                );
-                // Purge persisted state too, otherwise the conversation
-                // re-appears on the next launch via rehydrate.
-                self.sessions.forget(session_id);
-                if let Some(p) = self.sessions.persistence() {
-                    if let Err(error) = p.delete_session(session_id) {
-                        dlog::write(
-                            LogLevel::Warn,
-                            kinds::PERSIST,
-                            session_id,
-                            &format!("failed to delete persisted session: {error}"),
-                        );
-                    }
-                }
-                Ok(CloseSessionResult {
-                    session_id: session_id.to_string(),
-                    closed: true,
-                })
-            }
-            None => Err(PrivateDmRuntimeError::MissingSession),
+        if !self.tear_down_session(session_id) {
+            return Err(PrivateDmRuntimeError::MissingSession);
         }
+        // Purge persisted state too, otherwise the conversation
+        // re-appears on the next launch via rehydrate.
+        if let Some(p) = self.sessions.persistence() {
+            if let Err(error) = p.delete_session(session_id) {
+                dlog::write(
+                    LogLevel::Warn,
+                    kinds::PERSIST,
+                    session_id,
+                    &format!("failed to delete persisted session: {error}"),
+                );
+            }
+        }
+        Ok(CloseSessionResult {
+            session_id: session_id.to_string(),
+            closed: true,
+        })
+    }
+
+    /// Drop the session from memory and close its room; whether it existed.
+    pub(super) fn tear_down_session(&mut self, session_id: &str) -> bool {
+        let Some(session) = self.sessions.remove(session_id) else {
+            return false;
+        };
+        self.transport.close_room(
+            &session.mesh_id,
+            &session_channels(&session.session_id),
+            &format!("{KIND} {session_id}"),
+        );
+        self.sessions.forget(session_id);
+        true
     }
 }

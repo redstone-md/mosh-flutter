@@ -2027,6 +2027,7 @@
   "createNewInvitation": "Create new invitation",
   "deleteInvitation": "Delete",
   "deleteInvitationTitle": "Delete this invitation?",
+  "invitationAlreadyUsed": "Someone has already joined with this invitation. The chat is in your list.",
   "deleteInvitationBody": "Its link will stop working. You cannot undo this.",
   "deleteChatUnnamedTitle": "Delete this chat?",
   "leaveGroupUnnamedTitle": "Leave this group?",

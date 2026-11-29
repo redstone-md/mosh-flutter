@@ -1118,6 +1118,7 @@
   "createNewInvitation": "Создать новое приглашение",
   "deleteInvitation": "Удалить",
   "deleteInvitationTitle": "Удалить приглашение?",
+  "invitationAlreadyUsed": "По этому приглашению уже вошли. Чат появился в списке.",
   "deleteInvitationBody": "Ссылка перестанет работать. Отменить это нельзя.",
   "deleteChatUnnamedTitle": "Удалить этот чат?",
   "leaveGroupUnnamedTitle": "Покинуть эту группу?",

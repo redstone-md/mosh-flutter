@@ -260,10 +260,10 @@ fn a_deleted_invitation_admits_no_one_and_stays_gone_after_restart() {
     let mut fixture = Fixture::new();
     let deleted = fixture.create();
     let kept = fixture.create();
-    fixture
+    assert!(fixture
         .runtime
         .delete_pending_invite(&deleted.session_id)
-        .unwrap();
+        .unwrap());
     let mut bob = fixture.bob();
     accept(&mut bob, &deleted);
     fixture.runtime.service();
@@ -287,11 +287,9 @@ fn deleting_an_invitation_someone_just_used_keeps_the_chat() {
     let invitation = fixture.create();
     let mut bob = fixture.bob();
     accept(&mut bob, &invitation);
-    assert!(matches!(
-        fixture
-            .runtime
-            .delete_pending_invite(&invitation.session_id),
-        Err(PrivateDmRuntimeError::NotReady)
-    ));
+    assert!(!fixture
+        .runtime
+        .delete_pending_invite(&invitation.session_id)
+        .unwrap());
     assert_eq!(fixture.runtime.list_sessions().unwrap().sessions.len(), 1);
 }

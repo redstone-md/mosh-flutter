@@ -241,7 +241,7 @@ abstract class RustLibApi extends BaseApi {
       required List<String> messageIds,
       required DeleteScope scope});
 
-  Future<void> crateApiPrivateDmDeletePendingInvite(
+  Future<bool> crateApiPrivateDmDeletePendingInvite(
       {required String sessionId});
 
   Future<VpnDetection> crateApiVpnDetectVpn();
@@ -1414,7 +1414,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<void> crateApiPrivateDmDeletePendingInvite(
+  Future<bool> crateApiPrivateDmDeletePendingInvite(
       {required String sessionId}) {
     return handler.executeNormal(NormalTask(
       callFfi: (port_) {
@@ -1424,7 +1424,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             funcId: 33, port: port_);
       },
       codec: SseCodec(
-        decodeSuccessData: sse_decode_unit,
+        decodeSuccessData: sse_decode_bool,
         decodeErrorData: sse_decode_conversation_bridge_error,
       ),
       constMeta: kCrateApiPrivateDmDeletePendingInviteConstMeta,

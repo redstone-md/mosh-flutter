@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/shared/inline_error.dart';
+import 'package:mosh/src/features/shared/toasts/toaster.dart';
 import 'package:mosh/src/features/onboarding/pending_invitation_card.dart';
 import 'package:mosh/src/features/shared/confirm_dialog.dart';
 import 'package:mosh/src/features/shared/conversation_action_error.dart';
@@ -71,6 +72,7 @@ class _ChatCreateStepState extends ConsumerState<ChatCreateStep> {
     if (_busy) return;
     final l = AppLocalizations.of(context)!;
     final invitations = ref.read(pendingInvitesProvider.notifier);
+    final toaster = context.toaster;
     final confirmed = await showConfirmDialog(
       context: context,
       title: l.deleteInvitationTitle,
@@ -79,7 +81,11 @@ class _ChatCreateStepState extends ConsumerState<ChatCreateStep> {
       confirmLabel: l.deleteInvitation,
     );
     if (confirmed && mounted) {
-      await _run(() => invitations.delete(sessionId));
+      await _run(() async {
+        if (!await invitations.delete(sessionId)) {
+          toaster.show(l.invitationAlreadyUsed);
+        }
+      });
     }
   }
 
