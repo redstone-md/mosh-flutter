@@ -95,7 +95,9 @@ fn replay_missing_membership(new_holder: bool) {
         std::thread::sleep(Duration::from_millis(50));
     }
     author.ask(json!({"action":"chat_send","kind":"group","argument":id,"body":"after offline membership transition"}));
-    wait_text(&mut [&mut holder, &mut newcomer], &id);
+    // The author is polled too: it keeps turning as the app's does, and a
+    // failure shows where the text stopped.
+    wait_text(&mut [&mut author, &mut holder, &mut newcomer], &id);
     author.stop();
     let source = if new_holder {
         holder.stop();
