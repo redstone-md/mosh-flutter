@@ -3,24 +3,49 @@
 use super::*;
 use crate::org_runtime::PendingJoinRecovery;
 
+/// When to publish again a control frame that some member has to be handed.
 #[derive(Default)]
-pub(super) struct JoinRetry {
+pub(super) struct PublishRetry {
     next: Option<std::time::Instant>,
     attempts: u8,
     last_attempt: Option<std::time::Instant>,
     peer_revision: u64,
 }
 
-impl GroupSession {
-    pub(super) fn retry_pending_join(&mut self) -> Result<(), PrivateGroupError> {
+impl PublishRetry {
+    /// Whether the wait is over, or the peers changed since the last attempt.
+    pub(super) fn due(&self) -> bool {
         let now = std::time::Instant::now();
-        let route_changed = self.join_retry.peer_revision
-            != crate::moss_ffi::connected_peer_revision()
+        let route_changed = self.peer_revision != crate::moss_ffi::connected_peer_revision()
             && self
-                .join_retry
                 .last_attempt
                 .is_none_or(|last| now.duration_since(last).as_secs() >= 3);
-        if route_changed || self.join_retry.next.is_none_or(|at| now >= at) {
+        route_changed || self.next.is_none_or(|at| now >= at)
+    }
+
+    /// Note an attempt and whether the topic had anyone to `reach`.
+    pub(super) fn attempted(&mut self, reached: bool) {
+        // An empty topic is a discovery wait, not a delivered attempt.
+        // Probe it at most once per three seconds without escalating to a
+        // minute-long retry after the first subscribers finally appear.
+        let delay = if reached {
+            let delay = (3u64 << self.attempts.min(5)).min(60);
+            self.attempts = self.attempts.saturating_add(1);
+            delay
+        } else {
+            self.attempts = 0;
+            3
+        };
+        let now = std::time::Instant::now();
+        self.last_attempt = Some(now);
+        self.peer_revision = crate::moss_ffi::connected_peer_revision();
+        self.next = Some(now + std::time::Duration::from_secs(delay));
+    }
+}
+
+impl GroupSession {
+    pub(super) fn retry_pending_join(&mut self) -> Result<(), PrivateGroupError> {
+        if self.join_retry.due() {
             self.publish_pending_join()?;
         }
         Ok(())
@@ -39,21 +64,7 @@ impl GroupSession {
             &self.crypto,
             self.org_signer.as_ref(),
         );
-        // An empty topic is a discovery wait, not a delivered join attempt.
-        // Probe it at most once per three seconds without escalating to a
-        // minute-long retry after the first subscribers finally appear.
-        let delay = if matches!(result, Ok(false)) {
-            self.join_retry.attempts = 0;
-            3
-        } else {
-            let delay = (3u64 << self.join_retry.attempts.min(5)).min(60);
-            self.join_retry.attempts = self.join_retry.attempts.saturating_add(1);
-            delay
-        };
-        let now = std::time::Instant::now();
-        self.join_retry.last_attempt = Some(now);
-        self.join_retry.peer_revision = crate::moss_ffi::connected_peer_revision();
-        self.join_retry.next = Some(now + std::time::Duration::from_secs(delay));
+        self.join_retry.attempted(!matches!(result, Ok(false)));
         result.map(|_| ())
     }
 }

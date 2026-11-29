@@ -37,23 +37,24 @@ impl GroupSession {
     /// envelope (ADR 0007) — including resync traffic, closing the
     /// unauthenticated-resync residual from the plain-group path.
     pub(super) fn publish_control(&self, value: &ControlEnvelope) -> Result<(), PrivateGroupError> {
+        let payload = self.control_bytes(value)?;
+        self.node
+            .publish_room_best_effort(&self.mesh_id, &self.control_channel, &payload)
+            .map_err(|error| PrivateGroupError::Moss(error.to_string()))
+    }
+
+    /// A control frame as it goes on the wire, for a caller that needs to
+    /// know whether anyone took it and so publishes it itself.
+    pub(super) fn control_bytes(
+        &self,
+        value: &ControlEnvelope,
+    ) -> Result<Vec<u8>, PrivateGroupError> {
+        let org = org_context(self.org_pubkey.as_deref(), self.org_signer.as_ref());
         if value.is_application() {
             let proof = self.sign_application(value, &self.control_channel)?;
-            return publish_control_message(
-                &self.node,
-                &self.control_channel,
-                &self.mesh_id,
-                org_context(self.org_pubkey.as_deref(), self.org_signer.as_ref()),
-                &proof,
-            );
+            return control_payload(&self.control_channel, &self.mesh_id, org, &proof);
         }
-        publish_control_message(
-            &self.node,
-            &self.control_channel,
-            &self.mesh_id,
-            org_context(self.org_pubkey.as_deref(), self.org_signer.as_ref()),
-            value,
-        )
+        control_payload(&self.control_channel, &self.mesh_id, org, value)
     }
 
     /// Publishes a typing hint if the refresh cadence allows one. Same shape
@@ -152,20 +153,8 @@ pub(super) fn org_context<'a>(
     org_pubkey.zip(org_signer)
 }
 
-/// Publish on a group control channel: wrapped in the org signed envelope
-/// when an org binding is present, raw JSON otherwise (ADR 0007).
-pub(super) fn publish_control_message<T: Serialize>(
-    node: &MossNode,
-    control_channel: &str,
-    mesh_id: &str,
-    org: Option<(&str, &SigningKey)>,
-    value: &T,
-) -> Result<(), PrivateGroupError> {
-    let payload = control_payload(control_channel, mesh_id, org, value)?;
-    node.publish_room_best_effort(mesh_id, control_channel, &payload)
-        .map_err(|error| PrivateGroupError::Moss(error.to_string()))
-}
-
+/// A control frame's bytes: wrapped in the org signed envelope when an org
+/// binding is present, raw JSON otherwise (ADR 0007).
 pub(super) fn control_payload<T: Serialize>(
     control_channel: &str,
     mesh_id: &str,
