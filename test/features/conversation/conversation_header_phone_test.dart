@@ -129,6 +129,29 @@ void main() {
     }
   }
 
+  for (final MapEntry(key: locale, value: line) in {
+    'en': 'Admin, 128 members, MLS ready, name change not sent yet',
+    'ru': 'Администратор, 128 участников, MLS готов, '
+        'название ещё не отправлено',
+  }.entries) {
+    testWidgets('$locale, 390: a rename note stays in the line it fits',
+        (tester) async {
+      tester.view
+        ..physicalSize = _phone
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final (screen, overrides, _) =
+          _cases['group whose rename has not been sent']!;
+      await pumpScreen(
+          tester,
+          Builder(
+              builder: (context) => Localizations.override(
+                  context: context, locale: Locale(locale), child: screen)),
+          overrides: overrides);
+      expect(find.text(line), findsOneWidget);
+    });
+  }
+
   testWidgets('enlarged text keeps the status inside the bar', (tester) async {
     tester.view
       ..physicalSize = _phone
