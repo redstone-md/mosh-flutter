@@ -46,12 +46,15 @@ fn an_erased_record_does_not_block_remaining_history_or_restore_deleted_bytes() 
             .unwrap()
             .iter()
             .any(|message| message["body"] == "erase this content"));
-        if snapshot["history_sync"]["state"] == "complete" {
-            assert!(snapshot["messages"]
+        // `complete` alone may be the round finished before going offline,
+        // shown again until the first round of this run replaces it.
+        if snapshot["history_sync"]["state"] == "complete"
+            && snapshot["messages"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|message| message["body"] == "retained content"));
+                .any(|message| message["body"] == "retained content")
+        {
             break;
         }
         assert!(

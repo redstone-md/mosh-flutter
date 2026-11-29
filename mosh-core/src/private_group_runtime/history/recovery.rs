@@ -62,7 +62,7 @@ impl GroupSession {
             self.recovery.probed(now);
             let next = self
                 .recovery
-                .begin_round()
+                .begin_round(now)
                 .map_err(PrivateGroupError::Codec)?;
             self.save_history(next, &[], &[], &[])?;
             self.send_history(None, HistoryMessage::Probe)?;

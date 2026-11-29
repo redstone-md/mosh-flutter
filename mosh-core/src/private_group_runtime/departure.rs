@@ -1,16 +1,23 @@
-//! A leave notice that found no member to take it. The group is gone from
-//! this device, but its room stays open until someone is handed the notice:
-//! with nobody told, the members who stay would keep the leaver for good.
-//!
-//! A notice is a self-removal proposal of the epoch it was made in. Members
-//! that have moved to a later epoch by the time it reaches them drop it.
+//! A leave the members who stay have not confirmed. The group is gone from
+//! this device, but its notice keeps going out in the group's room until a
+//! member of that time answers that its tree has dropped the leaf, or the
+//! notice is `LIFETIME_MS` old. A peer taking the frame proves nothing: only
+//! one member commits a removal (`leave`), and that member may be away.
 
 use super::pending_join::PublishRetry;
 use super::*;
+use crate::sender_auth::SenderProof;
+
+pub(super) mod leave;
+mod room;
 
 #[cfg(test)]
 #[path = "departure_tests.rs"]
 mod tests;
+
+/// How long a leave nobody confirms keeps its room. A group nobody returns to
+/// in that time is taken to be abandoned.
+const LIFETIME_MS: u64 = 30 * 24 * 60 * 60 * 1000;
 
 #[derive(Serialize, Deserialize)]
 struct DepartureRecord {
@@ -18,8 +25,26 @@ struct DepartureRecord {
     mesh_id: String,
     listen_port: u16,
     static_peer: Option<String>,
-    /// Control frames still to hand over, as they go on the wire.
+    org_pubkey: Option<String>,
+    /// The leaf that left, by signature key (hex). A stored group of this
+    /// signer is the leave itself, cut short; of any other, a rejoin.
+    signer: String,
+    /// Who may confirm the removal: the leaves that stayed, the same way.
+    members: Vec<String>,
+    left_at_ms: u64,
+    /// Control frames to hand over, as they go on the wire.
     notices: Vec<Vec<u8>>,
+}
+
+impl DepartureRecord {
+    /// The record's row. A group left more than once holds one per leaf.
+    fn key(&self) -> String {
+        format!("{}/{}", self.group_id, self.signer)
+    }
+
+    fn expired(&self, now: u64) -> bool {
+        now.saturating_sub(self.left_at_ms) >= LIFETIME_MS
+    }
 }
 
 pub(crate) struct Departure {
@@ -29,151 +54,153 @@ pub(crate) struct Departure {
 }
 
 impl Departure {
-    /// What `session` owes the members it leaves; nothing before it joined.
-    pub(super) fn of(session: &mut GroupSession) -> Result<Self, PrivateGroupError> {
-        let notices = match session.joined {
-            true => session.leave_notices()?,
-            false => Vec::new(),
+    /// The leave of `session`, when it owes the members it leaves anything.
+    pub(super) fn of(session: &mut GroupSession) -> Result<Option<Self>, PrivateGroupError> {
+        let Some(leave) = session.leave()? else {
+            return Ok(None);
         };
         let stored = session.to_persisted_record();
-        Ok(Self {
+        Ok(Some(Self {
             record: DepartureRecord {
                 group_id: stored.group_id,
                 mesh_id: stored.mesh_id,
                 listen_port: stored.listen_port,
                 static_peer: stored.static_peer,
-                notices,
+                org_pubkey: stored.org_pubkey,
+                signer: leave.signer,
+                members: leave.members,
+                left_at_ms: now_ms(),
+                notices: leave.notices,
             },
             node: Arc::clone(&session.node),
             retry: PublishRetry::default(),
-        })
+        }))
     }
 
-    /// Hand over what is still owed. False while the room has nobody to take
-    /// the next notice.
-    pub(super) fn publish(&mut self) -> Result<bool, PrivateGroupError> {
-        let channel = format!("{CONTROL_CHANNEL_PREFIX}{}", self.record.group_id);
-        while let Some(notice) = self.record.notices.first() {
+    fn control_channel(&self) -> String {
+        format!("{CONTROL_CHANNEL_PREFIX}{}", self.record.group_id)
+    }
+
+    /// Send the notices. False while the room has nobody to take them.
+    fn publish(&self) -> Result<bool, PrivateGroupError> {
+        let channel = self.control_channel();
+        for notice in &self.record.notices {
             match self
                 .node
                 .publish_room(&self.record.mesh_id, &channel, notice)
             {
-                Ok(()) => self.record.notices.remove(0),
+                Ok(()) => {}
                 Err(error) if error.is_no_peers() => return Ok(false),
                 Err(error) => return Err(PrivateGroupError::Moss(error.to_string())),
-            };
+            }
         }
         Ok(true)
     }
 
-    /// One paced attempt; true once every notice has been handed over.
-    fn retried(&mut self) -> bool {
+    /// One paced attempt.
+    fn retry(&mut self) {
         if !self.retry.due() {
-            return false;
+            return;
         }
         let result = self.publish();
         self.retry.attempted(!matches!(result, Ok(false)));
-        result.unwrap_or_else(|error| {
+        if let Err(error) = result {
             dlog::write_repeating(
                 LogLevel::Warn,
                 kinds::FRAME,
                 &self.record.group_id,
                 &format!("leave notice deferred: {error}"),
             );
-            false
-        })
-    }
-}
-
-impl GroupSession {
-    /// Everyone leaves the same way: MLS forbids committing your own
-    /// removal, so a self-Remove proposal goes out and a member who stays
-    /// commits it. For an ordinary member that is the admin; for the admin it
-    /// is the successor (`should_commit_departure`); in an org group, the
-    /// designated roster admin (`schedule_departure`).
-    fn leave_notices(&mut self) -> Result<Vec<Vec<u8>>, PrivateGroupError> {
-        self.cancel_pending_deletions()?;
-        let own_fp = self.crypto.fingerprint();
-        let name_state_proof_b64 = self.name_handoff_proof()?;
-        let proposal_bytes = self.crypto.leave_proposal_bytes()?;
-        let mut notices = vec![self.control_bytes(&ControlEnvelope::SelfRemove {
-            group_id: self.group_id.clone(),
-            from_fingerprint: own_fp.clone(),
-            proposal_b64: encode(&proposal_bytes),
-            name_state_proof_b64,
-        })?];
-        // Compatibility only. Clients that predate the tree-derived successor
-        // still need to be told who takes over; newer ones ignore this frame
-        // and read the commit instead.
-        let successor = successor_of(self.crypto.member_fingerprints(), &own_fp);
-        if let Some(next_admin) = successor.filter(|_| self.is_admin) {
-            notices.push(self.control_bytes(&ControlEnvelope::AdminHandoff {
-                group_id: self.group_id.clone(),
-                from_fingerprint: own_fp,
-                next_admin_fingerprint: next_admin,
-            })?);
         }
-        Ok(notices)
+    }
+
+    /// Whether `payload`, a control frame of the room, is the word of a
+    /// member of that time that the leaf is gone. With the group's state
+    /// erased, that membership is all this device can still check.
+    fn confirmed_by(&self, payload: &[u8]) -> bool {
+        let unwrapped = serde_json::from_slice::<OrgSigned>(payload).map(|org| org.payload);
+        let proof = unwrapped.as_deref().unwrap_or(payload);
+        let Ok(proof) = serde_json::from_slice::<SenderProof>(proof) else {
+            return false;
+        };
+        let channel = self.control_channel();
+        let context = OrgContext {
+            org_pubkey: self.record.org_pubkey.as_deref().unwrap_or(""),
+            mesh_id: &self.record.mesh_id,
+            channel_kind: &channel,
+        };
+        let Ok(sender) = proof.verify(&context) else {
+            return false;
+        };
+        let answer = serde_json::from_slice::<ControlEnvelope>(&sender.payload);
+        self.record
+            .members
+            .contains(&hex::encode(&sender.mls_signer))
+            && matches!(answer, Ok(ControlEnvelope::Departed { group_id, signer })
+                if group_id == self.record.group_id && signer == self.record.signer)
     }
 }
 
 impl PrivateGroupRuntime {
-    /// Keep `departure` for later turns in place of its group, which leaves
-    /// this device now. The group's room passes to the departure.
-    pub(super) fn hold_departure(&mut self, departure: Departure) -> Result<(), PrivateGroupError> {
+    /// Keep `departure` in place of its group, which leaves this device now.
+    /// The group's room passes to the departure.
+    pub(super) fn hold_departure(
+        &mut self,
+        mut departure: Departure,
+    ) -> Result<(), PrivateGroupError> {
         if let Some(store) = self.groups.persistence() {
             let json = serde_json::to_vec(&departure.record)
                 .map_err(|error| PrivateGroupError::Codec(error.to_string()))?;
-            store.put_group_departure(&departure.record.group_id, &json)?;
+            store.put_group_departure(&departure.record.key(), &json)?;
         }
         self.forget_local_group(&departure.record.group_id);
+        departure.retry();
         self.departures.push(departure);
         Ok(())
     }
 
-    /// Try the held notices again, and close the rooms of those handed over.
+    /// Send the held notices again, and drop those nobody answered in time.
     pub(super) fn pump_departures(&mut self) {
-        let mut held = std::mem::take(&mut self.departures);
-        held.retain_mut(|departure| {
-            let over = departure.retried();
-            if over {
-                self.end_departure(departure);
-            }
-            !over
+        self.departures.iter_mut().for_each(Departure::retry);
+        let now = now_ms();
+        self.end_departures(|held| held.record.expired(now));
+    }
+
+    /// End the held leaves that `message` confirms.
+    pub(super) fn hear_departure_answer(&mut self, message: &MossReceivedMessage) {
+        self.end_departures(|held| {
+            held.control_channel() == message.channel && held.confirmed_by(&message.payload)
         });
-        self.departures = held;
     }
 
-    /// A rejoin takes the group's room: whatever notice is still held gets
-    /// one last attempt, and the room closes for the join to open it anew.
-    pub(super) fn abandon_departure(&mut self, group_id: &str) {
-        let held = self.departures.iter();
-        let at = held
-            .map(|held| &held.record.group_id)
-            .position(|id| id == group_id);
-        if let Some(mut departure) = at.map(|at| self.departures.swap_remove(at)) {
-            let _ = departure.publish();
-            self.end_departure(&departure);
-        }
-        // A departure that could not resume in this run is only in the store.
-        self.drop_departure_record(group_id);
-    }
-
-    /// Pick up the departures a previous run could not finish.
+    /// Pick up the leaves a previous run left unconfirmed.
     pub(super) fn resume_departures(&mut self, store: &Persistence) {
         let records = store.list_group_departures().unwrap_or_else(|error| {
             let message = format!("held leave notices unreadable: {error}");
             dlog::write(LogLevel::Warn, kinds::REHYDRATE, "", &message);
             Vec::new()
         });
-        for (group_id, json) in records {
+        let stored = self.groups.stored_records::<PersistedGroupSession>();
+        let now = now_ms();
+        for (key, json) in records {
             let Ok(record) = serde_json::from_slice::<DepartureRecord>(&json) else {
-                self.drop_departure_record(&group_id);
+                let message = "held leave notice unreadable, dropped";
+                dlog::write(LogLevel::Warn, kinds::REHYDRATE, &key, message);
+                self.drop_departure_record(&key);
                 continue;
             };
-            // A rejoin deletes the record, so a group that is still stored
-            // beside it is a leave cut short after the notice was saved.
-            self.discard_local_group(&group_id);
+            let mut stored = stored.iter();
+            let cut_short = stored.any(|group| {
+                group.group_id == record.group_id
+                    && hex::encode(&group.signer_public) == record.signer
+            });
+            if cut_short {
+                self.discard_local_group(&record.group_id);
+            }
+            if record.expired(now) {
+                self.drop_departure_record(&key);
+                continue;
+            }
             let room = self.open_group_room(
                 &record.mesh_id,
                 &record.group_id,
@@ -191,25 +218,30 @@ impl PrivateGroupRuntime {
         }
     }
 
-    fn end_departure(&self, departure: &Departure) {
-        let group_id = &departure.record.group_id;
-        runtime::close_room(
-            &self.shared_node,
-            &departure.node,
-            &departure.record.mesh_id,
-            &group_channels(group_id),
-            &format!("{KIND} {group_id}"),
-        );
-        self.drop_departure_record(group_id);
+    fn end_departures(&mut self, over: impl Fn(&Departure) -> bool) {
+        let (ended, held) = std::mem::take(&mut self.departures)
+            .into_iter()
+            .partition::<Vec<_>, _>(|held| over(held));
+        self.departures = held;
+        // Leaves of one group share its room: it closes once, with the last.
+        let mut closed = Vec::new();
+        for departure in ended {
+            let record = &departure.record;
+            self.drop_departure_record(&record.key());
+            if !closed.contains(&record.group_id) {
+                self.close_group_room(&record.group_id, &departure.node, &record.mesh_id);
+                closed.push(record.group_id.clone());
+            }
+        }
     }
 
-    fn drop_departure_record(&self, group_id: &str) {
+    fn drop_departure_record(&self, key: &str) {
         let Some(store) = self.groups.persistence() else {
             return;
         };
-        if let Err(error) = store.delete_group_departure(group_id) {
+        if let Err(error) = store.delete_group_departure(key) {
             let message = format!("failed to delete held leave notice: {error}");
-            dlog::write(LogLevel::Warn, kinds::PERSIST, group_id, &message);
+            dlog::write(LogLevel::Warn, kinds::PERSIST, key, &message);
         }
     }
 }

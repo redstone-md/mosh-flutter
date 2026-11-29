@@ -42,8 +42,11 @@ by the admin. The admin's own is committed by the successor — the lowest
 remaining fingerprint — so exactly one member acts, and the tree that results
 names that same member.
 
-**The committer re-issues the removal inline.** The proposal is used as proof
-only: it must be a Remove naming the leaf that signed it, so it can never be
+**The committer re-issues the removal inline.** The leave is used as proof
+only. Its proof is a statement signed with the leaver's leaf key (MOSH-146),
+which holds at any later epoch; a client before the statement sends only the
+proposal, which must be a Remove naming the leaf that signed it. Either way the
+committer removes the leaf of that signature key, so a leave can never be
 turned into "have someone else kicked". The commit then carries its own Remove
 by value rather than a `ProposalRef`, so a member that never received the
 proposal can still merge it. `commit_to_pending_proposals` could not do that,
@@ -87,11 +90,10 @@ fingerprint machinery is not consulted, and `reconcile_admin` returns early.
 - Losing the `AdminHandoff` frame costs nothing. Losing the Commit costs a
   round trip: the next commit is a future epoch, so it buffers, the gap fires a
   resync request, and the replay brings the member to the same admin.
-- A departure still needs one frame to reach one member — the proposal, to
-  whoever must commit it. If it is lost, the leaver keeps a leaf and the admin
-  pointer does not move. That is the same exposure every ordinary member's
-  leave already had, and the group is not frozen: the leaver is gone, so it is
-  the successor who must retry by leaving again. Detecting a departed member
+- A departure still needs one frame to reach one member: the leave, to
+  whoever must commit it. Since MOSH-146 the leaver keeps sending it until a
+  member answers that its tree has dropped the leaf, for up to 30 days, so a
+  committer who was away is told when it returns. Detecting a departed member
   who never announced itself is liveness detection, and no group frame carries
   liveness today.
 - A member of a plain group can now author a membership commit that others
@@ -101,5 +103,6 @@ fingerprint machinery is not consulted, and `reconcile_admin` returns early.
   splits when one does: previously some members applied such a commit and the
   admin never did.
 - `remove_self_commit`, `queue_remote_proposal` and `commit_pending` are gone,
-  replaced by `commit_departure`. There is no other caller: a proposal is
-  stored only to be committed, and only a departure is proposed.
+  replaced by a removal of the leaver's leaf by its signature key
+  (`remove_member_by_signer`). There is no other caller: a proposal is never
+  stored, and only a departure is proposed.

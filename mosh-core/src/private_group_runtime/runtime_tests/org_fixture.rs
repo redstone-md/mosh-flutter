@@ -212,6 +212,7 @@ impl TwoAdmins {
             group_id: self.group_id.clone(),
             from_fingerprint: self.leaver.fingerprint(),
             proposal_b64: encode(&self.leaver.leave_proposal_bytes().unwrap()),
+            leave_statement_b64: None,
             name_state_proof_b64: None,
         };
         let key = self.leaver_key.clone();

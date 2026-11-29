@@ -173,7 +173,6 @@ impl PrivateGroupRuntime {
             recovery,
             self.groups.persistence().map(Arc::as_ref),
         )?;
-        self.abandon_departure(&preparation.invite.group_id);
         let session = self.open_joining_session(preparation)?;
         let id = session.group_id.clone();
         self.groups.insert(id.clone(), session);
@@ -187,13 +186,7 @@ impl PrivateGroupRuntime {
     /// A prepared join has no new durable rows to delete on rollback.
     pub(crate) fn discard_prepared_join(&mut self, id: &str) {
         if let Some(session) = self.groups.remove(id) {
-            runtime::close_room(
-                &self.shared_node,
-                &session.node,
-                &session.mesh_id,
-                &group_channels(id),
-                &format!("{KIND} {id}"),
-            );
+            self.close_group_room(id, &session.node, &session.mesh_id);
         }
         self.groups.forget(id);
     }
@@ -227,13 +220,7 @@ impl PrivateGroupRuntime {
             Ok(session)
         })();
         if result.is_err() {
-            runtime::close_room(
-                &self.shared_node,
-                &node,
-                &mesh,
-                &group_channels(&id),
-                &format!("{KIND} {id}"),
-            );
+            self.close_group_room(&id, &node, &mesh);
         }
         result
     }

@@ -33,7 +33,7 @@ pub(super) const ORG_ROSTERS: TableDefinition<&str, &[u8]> = TableDefinition::ne
 // Key: "<group_id>/<epoch:020>" — zero-padded so lexicographic order == numeric.
 pub(super) const GROUP_COMMIT_LOG: TableDefinition<&str, &[u8]> =
     TableDefinition::new("group_commit_log");
-// Key: group id -> the leave notices no member has been handed yet.
+// Key: "<group_id>/<leaf signer>" -> the leave notices no member has confirmed yet.
 pub(super) const GROUP_DEPARTURES: Rows = TableDefinition::new("group_departures");
 pub(super) const CONVERSATION_RECOVERY: Rows = TableDefinition::new("conversation_recovery");
 pub(super) const CONVERSATION_OCCURRENCES: Rows = TableDefinition::new("conversation_occurrences");

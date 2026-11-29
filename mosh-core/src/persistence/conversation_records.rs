@@ -103,18 +103,19 @@ impl Persistence {
         self.delete_conversation(GROUP_HISTORY, group_id)
     }
 
-    /// A group's leave notices, kept until some member has been handed them.
-    pub fn put_group_departure(&self, group_id: &str, json: &[u8]) -> Result<(), PersistenceError> {
-        self.put(GROUP_DEPARTURES, group_id, json)
+    /// A leave's notices, kept until a member confirms the removal. `key`
+    /// names the group and the leaf that left it.
+    pub fn put_group_departure(&self, key: &str, json: &[u8]) -> Result<(), PersistenceError> {
+        self.put(GROUP_DEPARTURES, key, json)
     }
 
-    /// Each held departure's group id and record.
+    /// Each held departure's key and record.
     pub fn list_group_departures(&self) -> Result<Vec<(String, Vec<u8>)>, PersistenceError> {
         self.list_rows(GROUP_DEPARTURES)
     }
 
-    pub fn delete_group_departure(&self, group_id: &str) -> Result<(), PersistenceError> {
-        self.write(|tx| Self::update_row(tx, GROUP_DEPARTURES, group_id, None))
+    pub fn delete_group_departure(&self, key: &str) -> Result<(), PersistenceError> {
+        self.write(|tx| Self::update_row(tx, GROUP_DEPARTURES, key, None))
     }
 
     pub fn delete_channel(&self, name: &str) -> Result<(), PersistenceError> {

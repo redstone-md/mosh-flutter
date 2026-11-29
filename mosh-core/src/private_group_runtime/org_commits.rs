@@ -93,19 +93,14 @@ pub(super) struct PendingCommit {
 pub(super) type PendingCommits = Vec<PendingCommit>;
 
 impl GroupSession {
-    /// Accept an org member's departure: prove the proposal now, while its
-    /// epoch is current, and commit it when this admin's turn comes.
-    pub(super) fn schedule_departure(
-        &mut self,
-        proposal_b64: &str,
-    ) -> Result<(), PrivateGroupError> {
+    /// Accept an org member's proven departure: commit the removal of the
+    /// leaf signed by `signer` when this admin's turn comes.
+    pub(super) fn schedule_departure(&mut self, signer: String) {
         // A roster that cannot be read now is no answer; the pump asks again.
         if matches!(self.try_acting_admin(), Ok(false)) {
-            return Ok(());
+            return;
         }
-        let signer = self.crypto.self_removal_signer(&decode(proposal_b64)?)?;
         self.schedule_commit(OrgCommit::Remove(RemovalTarget::Leaf(signer)));
-        Ok(())
     }
 
     /// Admit an org joiner: at once when this admin is designated, so a

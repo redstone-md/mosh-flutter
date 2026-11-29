@@ -142,19 +142,20 @@ fn recover(background: bool) {
     );
 }
 
+/// Wait until every one of `peers` shows a message, and return the last
+/// peer's view. Each of them has to: one that is about to be the only source
+/// left must hold the text before its author goes away.
 fn wait_text(peers: &mut [&mut Peer], id: &str) -> Value {
     let deadline = Instant::now() + Duration::from_secs(90);
     loop {
-        let last = peers.iter_mut().map(|peer| poll(peer, id)).last().unwrap();
-        if last["messages"]
-            .as_array()
-            .is_some_and(|rows| !rows.is_empty())
-        {
-            return last;
+        let mut views = Vec::from_iter(peers.iter_mut().map(|peer| poll(peer, id)));
+        let holds_text = |view: &Value| view["messages"].as_array().is_some_and(|m| !m.is_empty());
+        if views.iter().all(holds_text) {
+            return views.pop().unwrap();
         }
         assert!(
             Instant::now() < deadline,
-            "ordinary holder did not recover group text: {last}"
+            "group text did not reach every peer: {views:?}"
         );
         std::thread::sleep(Duration::from_millis(50));
     }

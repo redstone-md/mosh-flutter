@@ -123,7 +123,7 @@ impl ChannelSession {
             self.recovery.permit = None;
             let next = self
                 .recovery
-                .begin_round()
+                .begin_round(now)
                 .map_err(ChannelRuntimeError::Codec)?;
             self.save_checkpoint(next, &[])?;
             self.recovery.probed(now);

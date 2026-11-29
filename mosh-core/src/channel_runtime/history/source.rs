@@ -77,7 +77,10 @@ impl ChannelSession {
         );
         let current = self.history_manifest()?;
         let store = self.deletions.store.as_ref().unwrap();
-        let mut export = store.recovery_state::<Export>(&meta_key)?;
+        // Past its expiry an export is no round to compare with: a reader
+        // numbering below it is served again once it has lapsed.
+        let export = store.recovery_state::<Export>(&meta_key)?;
+        let mut export = export.filter(|e| e.expires_ms > crate::conversation::now_ms());
         if export.as_ref().is_none_or(|e| e.round < frame.round)
             && pull.offset == 0
             && current.digest == pull.manifest
@@ -164,6 +167,5 @@ impl Export {
             && self.manifest.digest == pull.manifest
             && self.deletion_digest == pull.deletion_digest
             && pull.offset <= self.manifest.total
-            && self.expires_ms > crate::conversation::now_ms()
     }
 }

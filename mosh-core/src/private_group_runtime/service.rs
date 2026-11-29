@@ -18,6 +18,7 @@ impl PrivateGroupRuntime {
                 Some(gid) => gid.to_string(),
                 None => continue,
             };
+            self.hear_departure_answer(&message);
             if let Some(session) = self.groups.get_mut(&group_id) {
                 // A single bad inbound frame must never abort the drain — it
                 // would also fail the caller (send/poll/list drain first). After

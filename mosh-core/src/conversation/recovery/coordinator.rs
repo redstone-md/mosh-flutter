@@ -45,9 +45,14 @@ impl Coordinator {
             && self.checkpoint.progress.request_id == frame.request_id
     }
 
-    pub(crate) fn begin_round(&self) -> Result<Checkpoint, String> {
+    /// The next round, numbered from the clock. A source serves a reader's
+    /// rounds in order and turns away one it has passed, so a reader that
+    /// lost its checkpoint (a rejoin, a moved head) must not count from one
+    /// again while a source still holds what it froze for an earlier round.
+    pub(crate) fn begin_round(&self, now: u64) -> Result<Checkpoint, String> {
         let mut next = self.checkpoint.clone();
-        next.round = next.round.checked_add(1).ok_or("history round overflow")?;
+        let after = next.round.checked_add(1).ok_or("history round overflow")?;
+        next.round = after.max(now);
         next.progress = HistoryCursor {
             complete: next.progress.complete,
             request_id: hex::encode(rand::random::<[u8; 16]>()),
@@ -133,7 +138,7 @@ impl Coordinator {
         let Some(permit) = super::slots::ImportPermit::acquire(owner, context) else {
             return Ok(None);
         };
-        let mut next = self.begin_round()?;
+        let mut next = self.begin_round(crate::conversation::now_ms())?;
         next.source = Some(frame.sender_key.clone());
         next.progress.manifest = Some(manifest);
         next.progress.total = Some(total);
