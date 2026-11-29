@@ -42,6 +42,7 @@ impl PrivateGroupRuntime {
             self.groups.mark_record_final(&record.group_id);
             self.groups.insert(record.group_id, session);
         }
+        self.resume_departures(&store);
     }
 
     fn resume_group(

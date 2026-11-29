@@ -14,6 +14,9 @@ fn rejoining_preserves_earlier_entitlement_and_excludes_the_absence_interval() {
         .map(|peer| poll(peer, &id)["member_count"].as_u64().unwrap_or(0))
         .any(|count| count != 2)
     {
+        // The leaver's chat list goes on polling, as the app's does; a leave
+        // notice that nobody took goes out again from there.
+        returning.ask(json!({"action":"chat_list","kind":"group"}));
         assert!(Instant::now() < deadline, "departure did not converge");
         std::thread::sleep(Duration::from_millis(50));
     }

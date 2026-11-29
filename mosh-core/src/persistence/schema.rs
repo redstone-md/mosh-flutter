@@ -33,6 +33,8 @@ pub(super) const ORG_ROSTERS: TableDefinition<&str, &[u8]> = TableDefinition::ne
 // Key: "<group_id>/<epoch:020>" — zero-padded so lexicographic order == numeric.
 pub(super) const GROUP_COMMIT_LOG: TableDefinition<&str, &[u8]> =
     TableDefinition::new("group_commit_log");
+// Key: group id -> the leave notices no member has been handed yet.
+pub(super) const GROUP_DEPARTURES: Rows = TableDefinition::new("group_departures");
 pub(super) const CONVERSATION_RECOVERY: Rows = TableDefinition::new("conversation_recovery");
 pub(super) const CONVERSATION_OCCURRENCES: Rows = TableDefinition::new("conversation_occurrences");
 pub(super) const GROUP_HISTORY_EVIDENCE: Rows = TableDefinition::new("group_history_evidence");
@@ -80,7 +82,7 @@ pub const CHANNEL_HISTORY: HistoryTables = HistoryTables {
     label: "channel",
 };
 
-pub(super) const ALL_TABLES: [Rows; 25] = [
+pub(super) const ALL_TABLES: [Rows; 26] = [
     READ_MARKS,
     CONVERSATION_RECOVERY,
     CONVERSATION_OCCURRENCES,
@@ -105,5 +107,6 @@ pub(super) const ALL_TABLES: [Rows; 25] = [
     CHAT_NAMES,
     ORG_ROSTERS,
     GROUP_COMMIT_LOG,
+    GROUP_DEPARTURES,
     ORG_RECORDS,
 ];

@@ -295,6 +295,7 @@ impl PrivateGroupRuntime {
             shared_node,
             groups: ConversationRuntime::new(attachment_store, persistence, GROUP_HISTORY),
             wake: Default::default(),
+            departures: Vec::new(),
         }
     }
 
@@ -361,6 +362,7 @@ mod commits;
 mod control;
 mod data;
 mod deletion;
+mod departure;
 mod history;
 mod lifecycle;
 mod org_commits;

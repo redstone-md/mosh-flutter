@@ -252,4 +252,6 @@ pub struct PrivateGroupRuntime {
     pub(super) shared_node: Arc<SharedMossNode>,
     pub(super) groups: ConversationRuntime<GroupSession>,
     pub(super) wake: crate::conversation::wake::WakeSetup,
+    /// Groups left while no member could be told; see `departure`.
+    pub(super) departures: Vec<super::departure::Departure>,
 }

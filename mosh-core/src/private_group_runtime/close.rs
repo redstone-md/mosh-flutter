@@ -1,5 +1,6 @@
 //! MLS self-removal and release of the group room.
 
+use super::departure::Departure;
 use super::*;
 
 #[cfg(test)]
@@ -14,44 +15,15 @@ impl PrivateGroupRuntime {
         Ok(self.group_mut(group_id)?.crypto.signer_public())
     }
 
+    /// Leave a group. It is gone from this device at once; the notice to the
+    /// members who stay is held and retried when nobody could be handed it.
     pub fn close(&mut self, group_id: &str) -> Result<GroupLeaveResult, PrivateGroupError> {
-        let session = self.group_mut(group_id)?;
-
-        if session.joined {
-            session.cancel_pending_deletions()?;
-            let own_fp = session.crypto.fingerprint();
-            // Everyone leaves the same way: MLS forbids committing your own
-            // removal, so a self-Remove proposal goes out and a member who
-            // stays commits it. For an ordinary member that is the admin; for
-            // the admin it is the successor (`should_commit_departure`); in an
-            // org group, the designated roster admin (`schedule_departure`).
-            let name_state_proof_b64 = session.name_handoff_proof()?;
-            let proposal_bytes = session.crypto.leave_proposal_bytes()?;
-            let envelope = ControlEnvelope::SelfRemove {
-                group_id: session.group_id.clone(),
-                from_fingerprint: own_fp.clone(),
-                proposal_b64: encode(&proposal_bytes),
-                name_state_proof_b64,
-            };
-            session.publish_control(&envelope)?;
-            if session.is_admin {
-                // Compatibility only. Clients that predate the tree-derived
-                // successor still need to be told who takes over; newer ones
-                // ignore this frame and read the commit instead.
-                if let Some(next_admin) =
-                    successor_of(session.crypto.member_fingerprints(), &own_fp)
-                {
-                    let handoff = ControlEnvelope::AdminHandoff {
-                        group_id: session.group_id.clone(),
-                        from_fingerprint: own_fp,
-                        next_admin_fingerprint: next_admin,
-                    };
-                    session.publish_control(&handoff)?;
-                }
-            }
+        let mut departure = Departure::of(self.group_mut(group_id)?)?;
+        if departure.publish()? {
+            self.discard_local_group(group_id);
+        } else {
+            self.hold_departure(departure)?;
         }
-
-        self.discard_local_group(group_id);
         Ok(GroupLeaveResult {
             group_id: group_id.to_string(),
             closed: true,
@@ -60,7 +32,7 @@ impl PrivateGroupRuntime {
 
     /// Roll back a newly opened local group without a fallible departure publish.
     pub(crate) fn discard_local_group(&mut self, group_id: &str) {
-        if let Some(session) = self.groups.remove(group_id) {
+        if let Some(session) = self.forget_local_group(group_id) {
             runtime::close_room(
                 &self.shared_node,
                 &session.node,
@@ -69,6 +41,11 @@ impl PrivateGroupRuntime {
                 &format!("{KIND} {group_id}"),
             );
         }
+    }
+
+    /// Drop a group's session and stored rows, leaving its room open.
+    pub(super) fn forget_local_group(&mut self, group_id: &str) -> Option<GroupSession> {
+        let session = self.groups.remove(group_id);
         self.groups.forget(group_id);
         if let Some(p) = self.groups.persistence() {
             if let Err(error) = p.delete_group(group_id) {
@@ -80,5 +57,6 @@ impl PrivateGroupRuntime {
                 );
             }
         }
+        session
     }
 }
