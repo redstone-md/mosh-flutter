@@ -28,7 +28,7 @@ class ConversationSearchRow extends StatelessWidget {
           MobileConversationSearch(
             search: chrome.search,
             onSearch: chrome.onSearch,
-            onClose: chrome.onCloseMobileSearch,
+            onClose: chrome.onCloseSearch,
             l: l,
           ),
         MobileConversationFilterNotice(

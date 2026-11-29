@@ -85,9 +85,8 @@ void main() {
     expect(find.byType(ConversationTools), findsNothing);
   });
 
-  testWidgets(
-      'changing sessionId resets _searchOpen to false '
-      '(didUpdateWidget reset)', (tester) async {
+  testWidgets('another chat in the same screen opens with its search closed',
+      (tester) async {
     await _pumpDm(tester, sessionId: 'sess-a', width: 400);
     await _openSearchFromMenu(tester);
     expect(find.byType(MobileConversationSearch), findsOneWidget);

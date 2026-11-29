@@ -12,7 +12,7 @@ class ConversationChrome {
     required this.onFilter,
     required this.searchOpen,
     required this.onToggleSearch,
-    required this.onCloseMobileSearch,
+    required this.onCloseSearch,
     required this.showPeerStatus,
     required this.onOpenPeerStatus,
     required this.onClosePeerStatus,
@@ -30,7 +30,7 @@ class ConversationChrome {
   /// only closes the panel.
   final bool searchOpen;
   final VoidCallback onToggleSearch;
-  final VoidCallback onCloseMobileSearch;
+  final VoidCallback onCloseSearch;
 
   /// Whether the peer-status drawer is open. The header opens it; the body
   /// draws it and closes it.

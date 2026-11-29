@@ -81,8 +81,8 @@ class _ConversationSearchBoxState extends State<ConversationSearchBox> {
       );
 }
 
-/// The search button of the Top bar card: opens and closes the search panel
-/// under the bar. While the panel is open the button stands on a plate.
+/// The search button of a wide Top bar: opens and closes the search row
+/// under the bar. While the row is open the button stands on a plate.
 class ConversationSearchToggle extends StatelessWidget {
   const ConversationSearchToggle({
     super.key,
