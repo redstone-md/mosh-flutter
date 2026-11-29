@@ -56,9 +56,9 @@ fn owner_stalls_longer_than_the_packet_age_lose_no_outgoing_video() {
 // test-policy: skip MOSH-83 -- drives two real engines loaded from MOSH_MEDIA_ENGINE
 #[ignore = "Requires the real native engine through MOSH_MEDIA_ENGINE"]
 fn owner_stalls_do_not_hold_back_inbound_video() {
-    // The field call's jitter buffers grew while the owner step stalled: in
-    // this test, to about 230 ms when inbound packets waited for it and below
-    // 140 ms, as without stalls, once they no longer did.
+    // The field call's jitter buffers grew while the owner step stalled,
+    // because inbound packets waited for it. The packet thread carries them
+    // now, so the callee goes on decoding while its owner does nothing.
     let net = MemoryNet::new();
     let a = net.endpoint("a");
     let b = net.endpoint("b");
@@ -74,47 +74,46 @@ fn owner_stalls_do_not_hold_back_inbound_video() {
     );
     let mut planes = vec![0; 640 * 360 * 3 / 2];
     pattern(&mut planes, 0);
-    let mut warmed = None;
-    for tick in 0..200 {
+    let mut pixels = vec![0; 640 * 360 * 4];
+    let mut latest = 0;
+    // Frames decoded while the callee's owner stalled, and while it ran.
+    let (mut stalled, mut served) = (0, 0);
+    for tick in 0..WARMUP + 8 * STALL {
         motion(&mut planes, tick);
         assert!(caller.push(640, 360, &planes));
-        if tick < 75 {
+        // Every other 480 ms the callee's owner does nothing.
+        let stalls = tick >= WARMUP && ((tick - WARMUP) / STALL).is_multiple_of(2);
+        if tick < WARMUP {
             forward(&mut caller, &mut callee);
             forward(&mut callee, &mut caller);
         } else {
-            warmed.get_or_insert_with(|| buffered(&mut callee));
             serve(&mut caller);
-            // Every other 480 ms the callee's owner does nothing.
-            if tick / 12 % 2 == 0 {
+            if !stalls {
                 serve(&mut callee);
             }
         }
         // test-policy: wait MOSH-83 -- libwebrtc buffers by wall clock, so the owner stalls in real time
         std::thread::sleep(Duration::from_millis(40));
+        // Reading the latest frame takes no owner pass.
+        let before = latest;
+        if let Some(frame) = callee.frame(latest, &mut pixels) {
+            latest = frame.sequence;
+        }
+        if stalls {
+            stalled += latest - before;
+        } else if tick >= WARMUP {
+            served += latest - before;
+        }
     }
-    let (before, frames_before) = warmed.unwrap();
-    // Statistics refresh at most once a second.
-    // test-policy: wait MOSH-83 -- the engine refreshes statistics by wall clock
-    std::thread::sleep(Duration::from_secs(1));
-    callee.ask(json!({"action":"tick"})).unwrap();
-    let (after, frames_after) = buffered(&mut callee);
-    let frames = frames_after - frames_before;
-    let waited = (after * frames_after as f64 - before * frames_before as f64) / frames as f64;
     assert!(
-        frames >= 50 && waited < 200.0,
-        "{frames} frames waited {waited:.0} ms on average in the jitter buffer while the owner stalled"
+        stalled + served >= 40 && stalled * 2 >= served,
+        "{stalled} frames were decoded while the owner stalled and {served} while it ran"
     );
 }
 
-/// The video jitter buffer's average delay and the frames it counts, as of
-/// the engine's latest statistics.
-fn buffered(engine: &mut Engine) -> (f64, u64) {
-    let video = &engine.ask(json!({"action":"snapshot"})).unwrap()["video"];
-    (
-        video["jitter_buffer_ms"].as_f64().unwrap(),
-        video["decoded"].as_u64().unwrap(),
-    )
-}
+/// Ticks of 40 ms: the call's start, and one stall of the owner.
+const WARMUP: usize = 75;
+const STALL: usize = 12;
 
 /// One owner pass that touches no other engine.
 fn serve(engine: &mut Engine) {
