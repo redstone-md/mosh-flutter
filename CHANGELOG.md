@@ -6,18 +6,45 @@ All notable changes to Mosh are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-11-29
+
 ### Added
 
 - iOS: releases are built for iPhone (iOS 15 or later) and uploaded to
   TestFlight, with voice and video calls on the same engine as the other
-  platforms. A call goes on with the screen locked or Mosh in the
-  background; calls ring only while Mosh is open.
+  platforms. A call goes on with the screen locked or Mosh in the background.
+- iOS: a closed or locked iPhone rings for a call through CallKit and shows a
+  notification with the chat's name and text for a new message, in groups too.
+- Android: the GitHub build is woken through Firebase Cloud Messaging for
+  messages and calls while Mosh is closed. The F-Droid build has no Firebase
+  and keeps receiving through background waiting.
+- Calls: a microphone, speaker or camera picked in Settings > Sound and video
+  switches the call that is running.
 
 ### Changed
 
+- A new look across the app: the chat list, messages, the composer, dialogs,
+  calls, settings, setup, device linking and the Mosh+ card are redrawn.
 - macOS: the app is signed with an Apple Developer ID and notarized, so the
   downloaded DMG opens without the "Open Anyway" detour. The first update to
   this signature may ask once more for camera and microphone access.
+- Interface wording is revised and uses one term per thing.
+
+### Fixed
+
+- Calls: a call whose network path came back before its signalling reconnects
+  instead of staying disconnected on one side.
+- Groups: leaving a group reaches its members even when nobody was online at
+  that moment or the group changed in the meantime, and joining again no
+  longer leaves the earlier membership behind.
+- Organization groups: two admins online at once no longer split a group when
+  a member leaves or joins.
+- Groups: catching up on history after joining a group again no longer stalls
+  for a minute or more.
+- Mosh+: a paid order whose period has ended no longer stays on the card as
+  being issued.
+- The media viewer opens under the window title bar, and a phone's chat header
+  shows the whole status line.
 
 ## [0.29.1] - 2026-11-13
 

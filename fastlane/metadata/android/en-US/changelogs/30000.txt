@@ -1,0 +1,5 @@
+• A new look across the app: chats, messages, calls and settings are redrawn.
+• Messages and calls reach a closed Mosh through Firebase in the GitHub build.
+• A microphone, speaker or camera picked in settings switches the running call.
+• A call reconnects when the network returns before its signalling.
+• Leaving a group reaches its members even when nobody was online at that moment.
