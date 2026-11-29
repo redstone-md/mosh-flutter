@@ -4,9 +4,27 @@
 // The app today shows FingerprintLock beside the name. The redesign takes it out of the bar:
 // checking the fingerprint becomes a row of the details panel (cards/details.js).
 card('Title bar and top bar', 'The title bar belongs to the window: the app’s mark, a toggle for the chat list and whether Mosh is connected, on the panel level so it reads as part of the frame and not of the chat. The phone has no window, so it has no title bar. The top bar belongs to the conversation: who it is with, how it is connected, and what can be done with it. Private chats and groups are always end-to-end encrypted, so the bar does not say so beside every name. It names the exception: a public channel says in its line that it is not encrypted. Checking the fingerprint is in the details panel. The phone keeps the call beside the menu and opens search from the menu, so the name and the line under it are read in full; a long line takes a second row there.');
+/** The app's mark as MoshMark paints it: the mesh-node M of docs/assets/mosh-mark.svg, in its 32-unit grid, on a primary tile. */
 function logo() {
-  const m = box('logo', { dir: 'H', wk: 6, hk: 6, r: 'small', fill: 'primary', justify: 'CENTER' });
-  add(m, text('M', 'labelLargeEmphasized', 'onPrimary'));
+  const m = box('logo', { dir: 'H', wk: 6, hk: 6, r: 'small', fill: 'primary' }), k = m.width / 32, half = 1.9 / 2;
+  const mesh = add(m, figma.createFrame(), { abs: [0, 0] });
+  mesh.name = 'mesh'; mesh.fills = []; mesh.clipsContent = false; mesh.resize(m.width, m.height);
+  // Feet, shoulders, middle: the links run foot, shoulder, middle, shoulder, foot.
+  const feet = [[8, 23.2], [24, 23.2]], shoulders = [[8, 9.4], [24, 9.4]], middle = [16, 17.4];
+  const run = [feet[0], shoulders[0], middle, shoulders[1], feet[1]];
+  // A link is a bar as wide as the SVG's stroke; the nodes cover its round ends.
+  const bar = ([ax, ay], [bx, by]) => {
+    const len = Math.hypot(bx - ax, by - ay), nx = (-(by - ay) / len) * half, ny = ((bx - ax) / len) * half;
+    return [[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]].map(([x, y], i) => `${i ? 'L' : 'M'} ${x * k} ${y * k}`).join(' ') + ' Z';
+  };
+  const links = figma.createVector();
+  mesh.appendChild(links);
+  links.name = 'links'; links.vectorPaths = [{ windingRule: 'NONZERO', data: run.slice(1).map((to, i) => bar(run[i], to)).join(' ') }]; links.strokes = []; links.fills = paint('onPrimary');
+  for (const [nodes, r] of [[[...feet, middle], 2], [shoulders, 2.3]]) for (const [x, y] of nodes) {
+    const node = figma.createEllipse();
+    mesh.appendChild(node);
+    node.name = 'node'; node.fills = paint('onPrimary'); node.resize(2 * r * k, 2 * r * k); node.x = (x - r) * k; node.y = (y - r) * k;
+  }
   return m;
 }
 /** The three buttons of a Windows window; they span the bar's height and have square corners, as the system draws them. */

@@ -6,8 +6,13 @@
 `public/favicon.svg`. Its geometry and colors are unchanged. It has a fixed
 lime background so it stays legible in GitHub's light and dark themes.
 
-The app titlebar uses `assets/branding/mosh-mark.png`, a transparent 1024px
-export of this SVG. The outside corners have zero alpha, with no white matte.
+The app titlebar draws the same geometry in code (`MoshMark`), on a tile in
+the palette's primary with the mesh in `onPrimary`, so the mark follows the
+light and the dark theme. The app icons keep the lime file.
+
+`assets/branding/mosh-mark.png` is a transparent 1024px export of this SVG and
+the master of the app icons. The outside corners have zero alpha, with no white
+matte.
 
 Run `dart run scripts/generate_app_icons.dart` after exporting a new master.
 The script uses the existing `image` dependency to generate the Windows ICO,

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
+import 'package:mosh/src/app/mosh_mark.dart';
 import 'package:mosh/src/app/mosh_theme.dart';
 import 'package:mosh/src/features/conversation/peer_status_drawer.dart';
 import 'package:mosh/src/features/onboarding/first_run_profile.dart';
@@ -257,7 +258,7 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     expect(platform.calls.last.method, 'close');
-    final logo = _inBar(find.byType(Image));
+    final logo = _inBar(find.byType(MoshMark));
     await tester.drag(logo, const Offset(80, 0));
     expect(platform.calls.map((c) => c.method), contains('startDragging'));
     await tester.tap(logo, buttons: kSecondaryMouseButton);
@@ -294,10 +295,11 @@ void main() {
     final window = await _window(platform, target: TargetPlatform.macOS);
     await _frame(tester, window);
     expect(find.byTooltip('Close'), findsNothing);
-    expect(tester.getTopLeft(_inBar(find.byType(Image))).dx, greaterThan(78));
-    await tester.tap(_inBar(find.byType(Image)));
+    expect(
+        tester.getTopLeft(_inBar(find.byType(MoshMark))).dx, greaterThan(78));
+    await tester.tap(_inBar(find.byType(MoshMark)));
     await tester.pump(const Duration(milliseconds: 60));
-    await tester.tap(_inBar(find.byType(Image)));
+    await tester.tap(_inBar(find.byType(MoshMark)));
     await tester.pump();
     expect(platform.calls.last.method, 'doubleClick');
     await tester.pump(const Duration(milliseconds: 350));
