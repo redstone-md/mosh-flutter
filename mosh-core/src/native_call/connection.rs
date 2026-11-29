@@ -15,6 +15,13 @@ pub(crate) struct Connection {
     pub binding: Binding,
     pub engine: Engine,
     local: Description,
+    /// The peer's answer to the caller's latest offer, once it has come.
+    /// ICE can connect without it: after a restart the caller's checks still
+    /// reach the candidates the callee had, while the callee cannot check
+    /// back until it hears the offer. So the caller repeats an offer until
+    /// this is its answer, connected or not.
+    answer: Option<Description>,
+    unanswered: bool,
     ready: bool,
     candidates: Vec<String>,
     pending: Vec<String>,
@@ -56,10 +63,12 @@ impl Connection {
             engine.ask(json!({"action":"offer"}))?
         })?;
         Ok(Self {
+            unanswered: context.caller,
             context,
             binding,
             engine,
             local,
+            answer: None,
             ready: false,
             candidates: Vec::new(),
             pending: Vec::new(),
@@ -83,9 +92,13 @@ impl Connection {
                     .ask(json!({"action":"remote","description":description}))?;
                 self.adopt(local)?;
                 // The caller repeats an offer until it hears back, so the
-                // callee answers every one, a path of its own or not.
+                // callee answers every one, a path of its own or not. An
+                // answer that came before is a late copy and settles nothing.
                 if !self.context.caller {
                     self.announce(state);
+                } else if self.answer.as_ref() != Some(&description) {
+                    self.answer = Some(description);
+                    self.unanswered = false;
                 }
                 self.start()?;
             }
@@ -176,7 +189,7 @@ impl Connection {
         state.stalls.present.since(presenting);
         if self.resend.elapsed() >= Duration::from_secs(1) {
             self.resend = Instant::now();
-            if !state.snapshot.ready {
+            if !state.snapshot.ready || self.unanswered {
                 self.announce(state);
             }
             state.emit(Signal::Camera {
@@ -200,6 +213,7 @@ impl Connection {
         );
         let offer = self.engine.ask(json!({"action":"restart"}))?;
         self.adopt(offer)?;
+        self.unanswered = true;
         self.announce(state);
         Ok(())
     }

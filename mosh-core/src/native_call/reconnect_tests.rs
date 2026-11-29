@@ -134,7 +134,16 @@ fn a_call_reconnects_after_its_path_fails_and_returns() {
     );
     assert!(sides.iter().all(|side| side.state.snapshot.reconnecting));
 
+    // The path returns before the signalling does. The caller's checks reach
+    // the candidates the callee had and its ICE connects alone, while the
+    // callee has not heard of the restart and cannot check back.
     cut(&net, false);
+    let caller_ready = |sides: &mut [Side; 2]| sides[0].ready();
+    assert!(
+        run(&mut sides, true, Duration::from_secs(10), caller_ready),
+        "the caller's ICE did not come back; it is {}",
+        sides[0].ice()
+    );
     assert!(
         run(&mut sides, false, Duration::from_secs(10), both_ready),
         "the call did not reconnect; ICE is {} and {}",
