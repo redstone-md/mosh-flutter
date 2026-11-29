@@ -73,6 +73,10 @@ class _GroupScreenHeaderState extends ConsumerState<GroupScreenHeader> {
       title: ConversationHeaderTitle(
         name: group == null ? widget.groupId : group.label ?? l.groupUntitled,
         subtitle: group == null ? '' : _groupSubtitle(group, l),
+        urgentSubtitle: switch (group == null ? null : _renameNote(group, l)) {
+          final note? => note[0].toUpperCase() + note.substring(1),
+          null => null,
+        },
         onOpenDetails: widget.chrome.onOpenPeerStatus,
       ),
       leaveMenuLabel: l.groupLeaveLabel,
@@ -103,8 +107,13 @@ String _groupSubtitle(GroupSnapshot group, AppLocalizations l) => [
       if (group.isAdmin) l.groupAdminBadge,
       l.membersCount(group.memberCount.toInt()),
       l.groupMlsState(group.state),
-      if (group.nameStatus?.error != null)
-        l.chatNameRejectedLine
-      else if (group.nameStatus?.pending == true)
-        l.chatNameWaiting,
+      if (_renameNote(group, l) case final note?) note,
     ].join(', ');
+
+/// What became of a rename that has not landed; null once it has, or when
+/// there was none.
+String? _renameNote(GroupSnapshot group, AppLocalizations l) {
+  if (group.nameStatus?.error != null) return l.chatNameRejectedLine;
+  if (group.nameStatus?.pending == true) return l.chatNameWaiting;
+  return null;
+}

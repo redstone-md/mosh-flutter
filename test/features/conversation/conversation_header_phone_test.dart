@@ -39,11 +39,10 @@ List<Override> _group([GroupNameStatus? nameStatus]) => [
               memberCount: BigInt.from(128))),
     ];
 
-/// Per kind: the screen, what it reads, the phone widths that must show the
-/// line whole, and the kind's longest line. A rename's note is held at the
-/// common width only: a narrower phone may cut that passing state.
-final _cases =
-    <String, (Widget, List<Override>, List<double>, Map<String, String>)>{
+/// Per kind: the screen, what it reads, and what the phone must show whole:
+/// the kind's longest line, or for an unsettled rename its note, which
+/// stands alone where the line does not fit.
+final _cases = <String, (Widget, List<Override>, Map<String, String>)>{
   'private chat over a relay': (
     const DmScreen(sessionId: 'dm'),
     [
@@ -53,7 +52,6 @@ final _cases =
           peerDisplayName: 'Maya Chen',
           transport: PeerTransport.relayed)),
     ],
-    _phones,
     {
       'en': 'Connected, relayed',
       'ru': 'Подключено, ретрансляция',
@@ -62,7 +60,6 @@ final _cases =
   'group of 128 seen by its admin': (
     const GroupScreen(groupId: 'group'),
     _group(),
-    _phones,
     {
       'en': 'Admin, 128 members, MLS ready',
       'ru': 'Администратор, 128 участников, MLS готов',
@@ -71,20 +68,17 @@ final _cases =
   'group whose rename has not been sent': (
     const GroupScreen(groupId: 'group'),
     _group(const GroupNameStatus(pending: true)),
-    [390],
     {
-      'en': 'Admin, 128 members, MLS ready, name change not sent yet',
-      'ru': 'Администратор, 128 участников, MLS готов, '
-          'название ещё не отправлено',
+      'en': 'name change not sent yet',
+      'ru': 'название ещё не отправлено',
     },
   ),
   'group whose rename was rejected': (
     const GroupScreen(groupId: 'group'),
     _group(const GroupNameStatus(pending: false, error: 'permission_changed')),
-    [390],
     {
-      'en': 'Admin, 128 members, MLS ready, name change rejected',
-      'ru': 'Администратор, 128 участников, MLS готов, название не изменено',
+      'en': 'name change rejected',
+      'ru': 'название не изменено',
     },
   ),
   'channel': (
@@ -94,7 +88,6 @@ final _cases =
           TestSnapshots.channel(
               name: 'photography', deviceFingerprint: 'fp-me', messages: [])),
     ],
-    _phones,
     {
       'en': 'Public channel, not encrypted',
       'ru': 'Публичный канал, без шифрования',
@@ -110,10 +103,10 @@ void main() {
         .load();
   });
 
-  for (final MapEntry(key: kind, value: (screen, overrides, widths, lines))
+  for (final MapEntry(key: kind, value: (screen, overrides, lines))
       in _cases.entries) {
     for (final MapEntry(key: locale, value: line) in lines.entries) {
-      for (final width in widths) {
+      for (final width in _phones) {
         testWidgets(
             '$kind, $locale, $width: the phone shows the whole status line',
             (tester) async {
@@ -127,7 +120,9 @@ void main() {
                   builder: (context) => Localizations.override(
                       context: context, locale: Locale(locale), child: screen)),
               overrides: overrides);
-          final status = tester.renderObject<RenderParagraph>(find.text(line));
+          final status = tester.renderObject<RenderParagraph>(
+              find.textContaining(
+                  RegExp(RegExp.escape(line), caseSensitive: false)));
           expect(status.didExceedMaxLines, isFalse);
         });
       }
@@ -141,7 +136,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
-    final (screen, overrides, _, _) =
+    final (screen, overrides, _) =
         _cases['group whose rename has not been sent']!;
     await pumpScreen(tester, screen, overrides: overrides);
     final title = find.byKey(const ValueKey('conversation-header-details'));
@@ -154,7 +149,7 @@ void main() {
       ..physicalSize = _phone
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final (screen, overrides, _, _) = _cases['private chat over a relay']!;
+    final (screen, overrides, _) = _cases['private chat over a relay']!;
     await pumpScreen(tester, screen, overrides: overrides);
     expect(find.byTooltip('Start voice call'), findsOneWidget);
     await tester.tap(find.byTooltip('More chat actions'));
