@@ -152,8 +152,8 @@ impl MemberView {
     /// `cleo` commits the admin's departure, as the successor would.
     /// Returns the commit that drops the admin's leaf.
     fn cleo_commits_departure(&mut self) -> Vec<u8> {
-        let proposal = self.dane.leave_proposal_bytes().unwrap();
-        self.cleo.commit_departure(&proposal).unwrap()
+        let admin = hex::encode(self.dane.signer_public());
+        self.cleo.remove_member_by_signer(&admin).unwrap()
     }
 
     /// Cleo's typing hint, encrypted under cleo's MLS state — exactly

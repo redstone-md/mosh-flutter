@@ -343,13 +343,8 @@ fn departures_are_committed_by_the_admin_then_by_the_successor() {
     // The admin commits it, and we merge the commit like any third party —
     // which needs the removal to ride inside the commit, since we never
     // stored the proposal.
-    let ControlEnvelope::SelfRemove { proposal_b64, .. } = &cleo_departure else {
-        unreachable!("built as a SelfRemove");
-    };
-    let commit = view
-        .dane
-        .commit_departure(&decode(proposal_b64).unwrap())
-        .unwrap();
+    let leaver = hex::encode(view.cleo.signer_public());
+    let commit = view.dane.remove_member_by_signer(&leaver).unwrap();
     view.deliver(&ControlEnvelope::Commit {
         admission_binding: None,
         group_id: group_id.clone(),

@@ -105,22 +105,6 @@ impl MlsSessionCrypto {
         proposal.to_bytes().map_err(MlsCryptoError::codec)
     }
 
-    /// Commit a member's departure, given the self-removal proposal it
-    /// broadcast. The proposal is only used as proof: it must be a Remove
-    /// naming the very leaf that signed it, so this can never be turned into
-    /// "have someone else kicked". The removal is then re-issued as our own,
-    /// inline, so the commit stands on its own — a member that never saw the
-    /// proposal can still process it, which `commit_to_pending_proposals`
-    /// (`ProposalRef`-style) would not allow.
-    ///
-    /// The group runtime does not call this any more: it proves a leave by
-    /// its signed statement and removes the leaf by signature key
-    /// (`accept_departure`). Tests still commit a departure this way.
-    pub fn commit_departure(&mut self, proposal_bytes: &[u8]) -> Result<Vec<u8>, MlsCryptoError> {
-        let leaving = self.staged_self_removal(proposal_bytes)?;
-        self.remove_leaves(&[leaving])
-    }
-
     /// Validate a self-removal proposal at the current epoch without touching
     /// this state, and name the departing leaf by its signature key (hex).
     /// A removal committed later, when the proposal's epoch may have passed,
