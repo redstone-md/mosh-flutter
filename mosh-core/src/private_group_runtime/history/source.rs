@@ -80,7 +80,10 @@ impl GroupSession {
             .persistence
             .as_ref()
             .ok_or(PrivateGroupError::NotReady)?
-            .recovery_state::<Export>(&meta_key)?;
+            .recovery_state::<Export>(&meta_key)?
+            // Past its expiry an export is no round to compare with: a reader
+            // numbering below it is served again once it has lapsed.
+            .filter(|export| export.expires_ms > now_ms());
         if export.as_ref().is_none_or(|e| e.round < frame.round) && pull.offset == 0 {
             let current = self.history_manifest(recipient)?;
             if current.digest == pull.manifest
@@ -204,7 +207,6 @@ impl Export {
             && self.manifest.digest == pull.manifest
             && self.deletion_digest == pull.deletion_digest
             && pull.offset <= self.manifest.total
-            && self.expires_ms > now_ms()
     }
 }
 

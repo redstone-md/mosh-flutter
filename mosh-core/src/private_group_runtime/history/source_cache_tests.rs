@@ -280,3 +280,38 @@ fn a_reader_that_lost_its_checkpoint_is_served_again() {
     let mut again = Coordinator::default();
     assert!(journal(ask(&mut again, 5_000, "63")));
 }
+
+#[test]
+fn an_export_past_its_expiry_does_not_turn_a_lower_round_away() {
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let mut source = Source::new();
+    let (manifest, _, deletion_digest) = source.offer().unwrap();
+    let pull = HistoryPull {
+        manifest,
+        offset: 0,
+        fragment_offset: 0,
+        deletion_digest,
+        journal: true,
+        journal_after: None,
+    };
+    source.frame.round = 9;
+    let journal = |answer| matches!(answer, HistoryMessage::Journal { .. });
+    assert!(journal(source.answer(Some(pull.clone())).unwrap()));
+
+    // The reader's clock was set back and its checkpoint lost: its rounds
+    // are below the frozen one for as long as the export is kept.
+    source.frame.round = 3;
+    source.frame.request_id = "62".repeat(16);
+    assert!(matches!(
+        source.answer(Some(pull.clone())).unwrap(),
+        HistoryMessage::Unavailable
+    ));
+    let session = &source.fixture.runtime.groups[source.fixture.id.as_str()];
+    let context = &session.deletions.context;
+    let meta = format!("{context}\u{1}export-meta\u{1}{}", source.frame.sender_key);
+    let store = &source.fixture.store;
+    let mut export = store.recovery_state::<Export>(&meta).unwrap().unwrap();
+    export.expires_ms = now_ms() - 1;
+    store.save_recovery(&meta, &export).unwrap();
+    assert!(journal(source.answer(Some(pull)).unwrap()));
+}
