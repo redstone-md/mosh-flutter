@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:mosh/src/app/mosh_icons.dart';
+import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 import 'package:mosh/src/features/conversation/conversation_tools.dart';
 import 'package:mosh/src/features/conversation/dm_screen.dart';
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
@@ -60,24 +62,34 @@ Future<void> _openSearchFromMenu(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// The search button of a wide bar, whatever its tooltip says.
+final _searchButton = find.widgetWithIcon(IconButton, MoshIcons.search);
+
 void main() {
   testWidgets('desktop width (600): header search opens the desktop tools',
       (tester) async {
     await _pumpDm(tester, sessionId: 'sess-desktop', width: 600);
     // Search stays behind the header button until opened.
     expect(find.byType(ConversationTools), findsNothing);
-    expect(find.byType(ConversationSearchToggle), findsOneWidget);
-    await tester.tap(find.byType(ConversationSearchToggle));
+    await tester.tap(find.byTooltip('Search messages'));
     await tester.pumpAndSettle();
     expect(find.byType(ConversationTools), findsOneWidget);
     expect(find.byType(MobileConversationSearch), findsNothing);
+    // While the row is open the button stands on a plate and closes it.
+    final plate = tester.widget<Material>(find
+        .descendant(of: _searchButton, matching: find.byType(Material))
+        .first);
+    expect(plate.color, MoshColors.dark.surfaceContainerHighest);
+    await tester.tap(find.byTooltip('Close message search'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ConversationTools), findsNothing);
   });
 
   testWidgets(
       'mobile width (400): the menu opens MobileConversationSearch, '
       'the bar keeps no search button', (tester) async {
     await _pumpDm(tester, sessionId: 'sess-mobile', width: 400);
-    expect(find.byType(ConversationSearchToggle), findsNothing);
+    expect(_searchButton, findsNothing);
     expect(find.byType(MobileConversationSearch), findsNothing);
 
     await _openSearchFromMenu(tester);
@@ -101,16 +113,16 @@ void main() {
   testWidgets('closing message search clears the query before hiding it',
       (tester) async {
     await _pumpDm(tester, sessionId: 'search-close', width: 800);
-    await tester.tap(find.byType(ConversationSearchToggle));
+    await tester.tap(_searchButton);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'needle');
     await tester.pumpAndSettle();
     expect(
         tester.widget<ConversationTools>(find.byType(ConversationTools)).search,
         'needle');
-    await tester.tap(find.byType(ConversationSearchToggle));
+    await tester.tap(_searchButton);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(ConversationSearchToggle));
+    await tester.tap(_searchButton);
     await tester.pumpAndSettle();
     expect(
         tester.widget<ConversationTools>(find.byType(ConversationTools)).search,
@@ -120,11 +132,11 @@ void main() {
   testWidgets('another conversation starts with an empty message search',
       (tester) async {
     await _pumpDm(tester, sessionId: 'search-a', width: 800);
-    await tester.tap(find.byType(ConversationSearchToggle));
+    await tester.tap(_searchButton);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'needle');
     await _pumpDm(tester, sessionId: 'search-b', width: 800);
-    await tester.tap(find.byType(ConversationSearchToggle));
+    await tester.tap(_searchButton);
     await tester.pumpAndSettle();
     expect(
         tester.widget<ConversationTools>(find.byType(ConversationTools)).search,

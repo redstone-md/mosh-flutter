@@ -7,9 +7,11 @@ import 'package:mosh/src/app/mosh_theme.dart'
     show MoshColors, moshTonalIconButtonStyle;
 
 /// One action of the chat header: an immutable value with a `label`, an
-/// `icon`, an `onSelect` callback, and optional `disabled` + `danger` flags.
-/// It is an item of the chat menu, or a button of the bar where the bar has
-/// room for it. `danger` renders a menu item in the theme error color.
+/// `icon`, an `onSelect` callback, and optional `disabled`, `danger` and
+/// `active` flags. It is an item of the chat menu, or a button of the bar
+/// where the bar has room for it. `danger` renders a menu item in the theme
+/// error color; `active` stands the bar's button on a plate while what the
+/// action opened is open.
 @immutable
 class ChatHeaderMenuAction {
   const ChatHeaderMenuAction({
@@ -18,6 +20,7 @@ class ChatHeaderMenuAction {
     required this.onSelect,
     this.disabled = false,
     this.danger = false,
+    this.active = false,
   });
 
   final String label;
@@ -25,6 +28,7 @@ class ChatHeaderMenuAction {
   final VoidCallback onSelect;
   final bool disabled;
   final bool danger;
+  final bool active;
 }
 
 /// Shared action menu on desktop and mobile.

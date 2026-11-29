@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/conversation/conversation_tools.dart';
 import 'package:mosh/src/state/conversation_providers.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
@@ -12,7 +13,7 @@ import '../../support/scriptable_gateway.dart';
 
 Future<void> _changeSearchAndFilter(WidgetTester tester) async {
   if (find.byType(ConversationSearchBox).evaluate().isEmpty) {
-    await tester.tap(find.byType(ConversationSearchToggle));
+    await tester.tap(find.widgetWithIcon(IconButton, MoshIcons.search));
     await tester.pumpAndSettle();
   }
   await tester.enterText(
