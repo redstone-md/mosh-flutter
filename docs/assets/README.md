@@ -7,8 +7,8 @@
 lime background so it stays legible in GitHub's light and dark themes.
 
 The app titlebar draws the same mesh in code (`MoshMark`), on a tile in the
-palette's primary with the controls' corner and the mesh in `onPrimary`, so
-the mark follows the light and the dark theme. The app icons keep the lime file.
+palette's `primaryContainer` with the controls' corner and the mesh in
+`onPrimaryContainer`: saffron with a dark mesh in the light and the dark theme. The app icons keep the lime file.
 
 `assets/branding/mosh-mark.png` is a transparent 1024px export of this SVG and
 the master of the app icons. The outside corners have zero alpha, with no white

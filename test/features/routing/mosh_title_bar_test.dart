@@ -70,16 +70,17 @@ void main() {
     ('dark', MoshColors.dark),
     ('light', MoshColors.light)
   ]) {
-    testWidgets('the mark is drawn in the $palette palette\'s primary',
+    testWidgets(
+        'the mark is drawn in the $palette palette\'s primary container',
         (tester) async {
       await _pumpBar(tester, colors: colors);
       expect(
           find.descendant(
               of: find.byType(MoshMark), matching: find.byType(CustomPaint)),
           paints
-            ..rrect(color: colors.primary)
-            ..path(color: colors.onPrimary)
-            ..circle(color: colors.onPrimary));
+            ..rrect(color: colors.primaryContainer)
+            ..path(color: colors.onPrimaryContainer)
+            ..circle(color: colors.onPrimaryContainer));
     });
   }
 

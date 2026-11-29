@@ -4,9 +4,9 @@ import 'package:mosh/src/app/mosh_shapes.dart';
 import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 
 /// The app's mark inside the interface: the mesh-node M of
-/// `docs/assets/mosh-mark.svg` on a tile in the palette's primary with the
-/// controls' corner, so it changes with the theme. The app icons keep that
-/// file's own colours and corner.
+/// `docs/assets/mosh-mark.svg` on a tile in the palette's primary container
+/// with the controls' corner, saffron in the light and the dark theme. The
+/// app icons keep that file's own colours and corner.
 class MoshMark extends StatelessWidget {
   const MoshMark({super.key, required this.size});
 
@@ -18,7 +18,8 @@ class MoshMark extends StatelessWidget {
     final colors = MoshColors.of(context);
     return CustomPaint(
         size: Size.square(size),
-        painter: _MoshMarkPainter(colors.primary, colors.onPrimary));
+        painter: _MoshMarkPainter(
+            colors.primaryContainer, colors.onPrimaryContainer));
   }
 }
 
