@@ -102,7 +102,7 @@
   "stateOffline": "Собеседник не в сети",
   "stateOfflineSentence": "Собеседник не в сети. Сообщения будут доставлены, когда вы оба будете в сети",
   "transportDirect": "напрямую",
-  "transportRelayed": "ретрансляция",
+  "transportRelayed": "через реле",
   "transportNone": "пути пока нет",
   "transportMesh": "через сеть",
   "backToConversations": "К чатам",

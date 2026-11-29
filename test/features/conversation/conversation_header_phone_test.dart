@@ -54,7 +54,7 @@ final _cases = <String, (Widget, List<Override>, Map<String, String>)>{
     ],
     {
       'en': 'Connected, relayed',
-      'ru': 'Подключено, ретрансляция',
+      'ru': 'Подключено, через реле',
     },
   ),
   'group of 128 seen by its admin': (
