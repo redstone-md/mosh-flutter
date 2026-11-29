@@ -1,5 +1,5 @@
-// Widget tests for the mobile conversation search/filter trio:
-// `MobileSearchToggle` / `MobileConversationSearch` /
+// Widget tests for the header's `ConversationSearchToggle` and the phone's
+// search/filter pair: `MobileConversationSearch` /
 // `MobileConversationFilterNotice`. Covers: the toggle's open-state tooltip +
 // onToggle tap; the search panel's autofocus + the close-button
 // clear-then-close call order; the filter notice's null-collapse on
@@ -23,14 +23,14 @@ AppLocalizations _l(WidgetTester tester) =>
     AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
 
 void main() {
-  group('MobileSearchToggle', () {
+  group('ConversationSearchToggle', () {
     testWidgets('closed: tooltip = chatSearchPlaceholder, tap fires onToggle',
         (tester) async {
       var tapped = 0;
       await _pump(
         tester,
         Builder(
-            builder: (context) => MobileSearchToggle(
+            builder: (context) => ConversationSearchToggle(
                   open: false,
                   onToggle: () => tapped++,
                   l: AppLocalizations.of(context)!,
@@ -40,7 +40,7 @@ void main() {
       // Closed -> the search placeholder tooltip.
       expect(find.byTooltip(l.chatSearchPlaceholder), findsOneWidget);
       expect(find.byTooltip(l.closeMessageSearch), findsNothing);
-      await tester.tap(find.byType(MobileSearchToggle));
+      await tester.tap(find.byType(ConversationSearchToggle));
       expect(tapped, 1);
     });
 
@@ -49,7 +49,7 @@ void main() {
       await _pump(
         tester,
         Builder(
-            builder: (context) => MobileSearchToggle(
+            builder: (context) => ConversationSearchToggle(
                   open: true,
                   onToggle: () {},
                   l: AppLocalizations.of(context)!,
@@ -62,7 +62,7 @@ void main() {
       // While its panel is open the button is the tonal icon button.
       final plate = tester.widget<Material>(find
           .descendant(
-              of: find.byType(MobileSearchToggle),
+              of: find.byType(ConversationSearchToggle),
               matching: find.byType(Material))
           .first);
       expect(plate.color, MoshColors.dark.surfaceContainerHighest);

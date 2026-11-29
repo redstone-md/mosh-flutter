@@ -9,7 +9,7 @@ import 'package:mosh/src/features/conversation/conversation_chrome.dart';
 import 'package:mosh/src/features/conversation/conversation_tools.dart'
     show
         ConversationFilter,
-        MobileSearchToggle,
+        ConversationSearchToggle,
         isMobileBreakpoint,
         kMobileBreakpoint;
 import 'package:mosh/src/features/shared/rail_back_button.dart';
@@ -141,10 +141,8 @@ class ConversationAppBar extends StatelessWidget
         if (!compact) ...secondaryActions.map(_button),
         if (primaryAction case final action?) _button(action),
         if (!compact)
-          MobileSearchToggle(
-              open: chrome.mobileSearchOpen,
-              onToggle: chrome.onToggleMobileSearch,
-              l: l),
+          ConversationSearchToggle(
+              open: chrome.searchOpen, onToggle: chrome.onToggleSearch, l: l),
         ChatHeaderMenu(l: l, actions: [
           if (compact) ...[_searchAction(l), ...secondaryActions],
           ChatHeaderMenuAction(
@@ -169,9 +167,9 @@ class ConversationAppBar extends StatelessWidget
   /// The search toggle as a menu item; the search panel also closes itself.
   ChatHeaderMenuAction _searchAction(AppLocalizations l) =>
       ChatHeaderMenuAction(
-          label: chrome.mobileSearchOpen
+          label: chrome.searchOpen
               ? l.closeMessageSearch
               : l.chatSearchPlaceholder,
           icon: MoshIcons.search,
-          onSelect: chrome.onToggleMobileSearch);
+          onSelect: chrome.onToggleSearch);
 }

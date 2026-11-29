@@ -62,7 +62,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   final Map<String, TextEditingValue> _drafts = {};
   String _search = '';
   ConversationFilter _filter = ConversationFilter.all;
-  bool _mobileSearchOpen = false;
+  bool _searchOpen = false;
   bool? _showPeerStatus;
   bool _markedInitialView = false;
 
@@ -141,7 +141,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       _composer.value =
           _drafts.remove(widget.target.key) ?? TextEditingValue.empty;
       _composerRevision++;
-      _mobileSearchOpen = false;
+      _searchOpen = false;
       _showPeerStatus = null;
       _search = '';
       _filter = ConversationFilter.all;
@@ -263,14 +263,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         onSearch: (value) => setState(() => _search = value),
         filter: _filter,
         onFilter: (value) => setState(() => _filter = value),
-        mobileSearchOpen: _mobileSearchOpen,
-        onToggleMobileSearch: () => setState(() {
-          if (_mobileSearchOpen) _search = '';
-          _mobileSearchOpen = !_mobileSearchOpen;
+        searchOpen: _searchOpen,
+        onToggleSearch: () => setState(() {
+          if (_searchOpen) _search = '';
+          _searchOpen = !_searchOpen;
         }),
         onCloseMobileSearch: () => setState(() {
           _search = '';
-          _mobileSearchOpen = false;
+          _searchOpen = false;
         }),
         showPeerStatus: _detailsOpen,
         onOpenPeerStatus: () => setState(() => _showPeerStatus = !_detailsOpen),

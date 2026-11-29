@@ -12,7 +12,7 @@ import '../../support/scriptable_gateway.dart';
 
 Future<void> _changeSearchAndFilter(WidgetTester tester) async {
   if (find.byType(ConversationSearchBox).evaluate().isEmpty) {
-    await tester.tap(find.byType(MobileSearchToggle));
+    await tester.tap(find.byType(ConversationSearchToggle));
     await tester.pumpAndSettle();
   }
   await tester.enterText(

@@ -12,7 +12,7 @@ class ConversationSearchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
-    if (!isMobileBreakpoint(context) && chrome.mobileSearchOpen) {
+    if (!isMobileBreakpoint(context) && chrome.searchOpen) {
       return ConversationTools(
         search: chrome.search,
         filter: chrome.filter,
@@ -24,7 +24,7 @@ class ConversationSearchRow extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (chrome.mobileSearchOpen)
+        if (chrome.searchOpen)
           MobileConversationSearch(
             search: chrome.search,
             onSearch: chrome.onSearch,

@@ -66,8 +66,8 @@ void main() {
     await _pumpDm(tester, sessionId: 'sess-desktop', width: 600);
     // Search stays behind the header button until opened.
     expect(find.byType(ConversationTools), findsNothing);
-    expect(find.byType(MobileSearchToggle), findsOneWidget);
-    await tester.tap(find.byType(MobileSearchToggle));
+    expect(find.byType(ConversationSearchToggle), findsOneWidget);
+    await tester.tap(find.byType(ConversationSearchToggle));
     await tester.pumpAndSettle();
     expect(find.byType(ConversationTools), findsOneWidget);
     expect(find.byType(MobileConversationSearch), findsNothing);
@@ -77,7 +77,7 @@ void main() {
       'mobile width (400): the menu opens MobileConversationSearch, '
       'the bar keeps no search button', (tester) async {
     await _pumpDm(tester, sessionId: 'sess-mobile', width: 400);
-    expect(find.byType(MobileSearchToggle), findsNothing);
+    expect(find.byType(ConversationSearchToggle), findsNothing);
     expect(find.byType(MobileConversationSearch), findsNothing);
 
     await _openSearchFromMenu(tester);
@@ -86,7 +86,7 @@ void main() {
   });
 
   testWidgets(
-      'changing sessionId resets _mobileSearchOpen to false '
+      'changing sessionId resets _searchOpen to false '
       '(didUpdateWidget reset)', (tester) async {
     await _pumpDm(tester, sessionId: 'sess-a', width: 400);
     await _openSearchFromMenu(tester);
@@ -102,16 +102,16 @@ void main() {
   testWidgets('closing message search clears the query before hiding it',
       (tester) async {
     await _pumpDm(tester, sessionId: 'search-close', width: 800);
-    await tester.tap(find.byType(MobileSearchToggle));
+    await tester.tap(find.byType(ConversationSearchToggle));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'needle');
     await tester.pumpAndSettle();
     expect(
         tester.widget<ConversationTools>(find.byType(ConversationTools)).search,
         'needle');
-    await tester.tap(find.byType(MobileSearchToggle));
+    await tester.tap(find.byType(ConversationSearchToggle));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(MobileSearchToggle));
+    await tester.tap(find.byType(ConversationSearchToggle));
     await tester.pumpAndSettle();
     expect(
         tester.widget<ConversationTools>(find.byType(ConversationTools)).search,
@@ -121,11 +121,11 @@ void main() {
   testWidgets('another conversation starts with an empty message search',
       (tester) async {
     await _pumpDm(tester, sessionId: 'search-a', width: 800);
-    await tester.tap(find.byType(MobileSearchToggle));
+    await tester.tap(find.byType(ConversationSearchToggle));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'needle');
     await _pumpDm(tester, sessionId: 'search-b', width: 800);
-    await tester.tap(find.byType(MobileSearchToggle));
+    await tester.tap(find.byType(ConversationSearchToggle));
     await tester.pumpAndSettle();
     expect(
         tester.widget<ConversationTools>(find.byType(ConversationTools)).search,
