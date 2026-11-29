@@ -96,6 +96,14 @@ fn cut(net: &MemoryNet, lost: bool) {
     }
 }
 
+fn both_ready(sides: &mut [Side; 2]) -> bool {
+    sides.iter().all(Side::ready)
+}
+
+fn caller_ready(sides: &mut [Side; 2]) -> bool {
+    sides[0].ready()
+}
+
 #[test]
 // test-policy: skip MOSH-88 -- needs the built engine through MOSH_MEDIA_ENGINE; CI runs it with --include-ignored
 #[ignore = "Requires the real native engine through MOSH_MEDIA_ENGINE"]
@@ -106,7 +114,6 @@ fn a_call_reconnects_after_its_path_fails_and_returns() {
         Side::new(&net, "a", "b", true),
         Side::new(&net, "b", "a", false),
     ];
-    let both_ready = |sides: &mut [Side; 2]| sides.iter().all(Side::ready);
     assert!(
         run(&mut sides, false, Duration::from_secs(10), both_ready),
         "the call never connected"
@@ -134,11 +141,9 @@ fn a_call_reconnects_after_its_path_fails_and_returns() {
     );
     assert!(sides.iter().all(|side| side.state.snapshot.reconnecting));
 
-    // The path returns before the signalling does. The caller's checks reach
-    // the candidates the callee had and its ICE connects alone, while the
-    // callee has not heard of the restart and cannot check back.
+    // The path returns before the signalling does: the caller's ICE connects
+    // alone, as the callee has not heard of the restart and cannot check back.
     cut(&net, false);
-    let caller_ready = |sides: &mut [Side; 2]| sides[0].ready();
     assert!(
         run(&mut sides, true, Duration::from_secs(10), caller_ready),
         "the caller's ICE did not come back; it is {}",
@@ -162,7 +167,6 @@ fn a_restart_is_answered_while_the_callee_still_has_a_path() {
         Side::new(&net, "a", "b", true),
         Side::new(&net, "b", "a", false),
     ];
-    let both_ready = |sides: &mut [Side; 2]| sides.iter().all(Side::ready);
     assert!(run(&mut sides, false, Duration::from_secs(10), both_ready));
 
     let [caller, _] = &mut sides;

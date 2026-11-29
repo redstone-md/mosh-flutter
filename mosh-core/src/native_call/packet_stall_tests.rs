@@ -11,14 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 #[ignore = "Requires the real native engine through MOSH_MEDIA_ENGINE"]
 fn owner_stalls_longer_than_the_packet_age_lose_no_outgoing_video() {
     // The field call lost ~1000 packets in 77 s while the owner step stalled.
-    let net = MemoryNet::new();
-    let a = net.endpoint("a");
-    let b = net.endpoint("b");
-    net.link_both("a", "b", PeerTransport::Direct);
-    let sending = Sender::new(a.clone());
-    let returning = Sender::new(b.clone());
-    sending.relayed(false);
-    returning.relayed(false);
+    let (_net, sending, returning) = direct_senders();
     let mut planes = vec![0; 1280 * 720 * 3 / 2];
     let emitted = Arc::new(AtomicUsize::new(0));
     let counting = Box::new(Counting {
@@ -59,14 +52,7 @@ fn owner_stalls_do_not_hold_back_inbound_video() {
     // The field call's jitter buffers grew while the owner step stalled,
     // because inbound packets waited for it. The packet thread carries them
     // now, so the callee goes on decoding while its owner does nothing.
-    let net = MemoryNet::new();
-    let a = net.endpoint("a");
-    let b = net.endpoint("b");
-    net.link_both("a", "b", PeerTransport::Direct);
-    let sending = Sender::new(a.clone());
-    let returning = Sender::new(b.clone());
-    sending.relayed(false);
-    returning.relayed(false);
+    let (_net, sending, returning) = direct_senders();
     let (mut caller, mut callee) = pair(
         false,
         sending.link("b", &[9; 16]),
@@ -76,14 +62,15 @@ fn owner_stalls_do_not_hold_back_inbound_video() {
     pattern(&mut planes, 0);
     let mut pixels = vec![0; 640 * 360 * 4];
     let mut latest = 0;
-    // Frames decoded while the callee's owner stalled, and while it ran.
-    let (mut stalled, mut served) = (0, 0);
-    for tick in 0..WARMUP + 8 * STALL {
+    // Frames decoded while the callee's owner sat idle, and while it ran.
+    let (mut idle, mut served) = (0, 0);
+    for tick in 0..WARMUP + PERIODS * PERIOD {
         motion(&mut planes, tick);
         assert!(caller.push(640, 360, &planes));
-        // Every other 480 ms the callee's owner does nothing.
-        let stalls = tick >= WARMUP && ((tick - WARMUP) / STALL).is_multiple_of(2);
-        if tick < WARMUP {
+        // After the warm-up the callee's owner does nothing every other period.
+        let period = tick.checked_sub(WARMUP).map(|since| since / PERIOD);
+        let stalls = period.is_some_and(|period| period.is_multiple_of(2));
+        if period.is_none() {
             forward(&mut caller, &mut callee);
             forward(&mut callee, &mut caller);
         } else {
@@ -99,21 +86,36 @@ fn owner_stalls_do_not_hold_back_inbound_video() {
         if let Some(frame) = callee.frame(latest, &mut pixels) {
             latest = frame.sequence;
         }
-        if stalls {
-            stalled += latest - before;
-        } else if tick >= WARMUP {
-            served += latest - before;
+        match period {
+            Some(_) if stalls => idle += latest - before,
+            Some(_) => served += latest - before,
+            None => {}
         }
     }
+    // A callee that waits for its owner decodes almost nothing while it idles.
     assert!(
-        stalled + served >= 40 && stalled * 2 >= served,
-        "{stalled} frames were decoded while the owner stalled and {served} while it ran"
+        idle + served >= (PERIODS * PERIOD / 2) as u64 && idle * 2 >= served,
+        "{idle} frames were decoded while the owner sat idle and {served} while it ran"
     );
 }
 
-/// Ticks of 40 ms: the call's start, and one stall of the owner.
+/// The call's start, in ticks of 40 ms.
 const WARMUP: usize = 75;
-const STALL: usize = 12;
+/// How long the callee's owner stays idle or runs, in ticks of 40 ms.
+const PERIOD: usize = 12;
+/// Idle and running periods after the warm-up, half of each.
+const PERIODS: usize = 8;
+
+/// Two senders joined by a direct path, and the net that carries it.
+fn direct_senders() -> (Arc<MemoryNet>, Sender, Sender) {
+    let net = MemoryNet::new();
+    let (a, b) = (net.endpoint("a"), net.endpoint("b"));
+    net.link_both("a", "b", PeerTransport::Direct);
+    let (sending, returning) = (Sender::new(a), Sender::new(b));
+    sending.relayed(false);
+    returning.relayed(false);
+    (net, sending, returning)
+}
 
 /// One owner pass that touches no other engine.
 fn serve(engine: &mut Engine) {
