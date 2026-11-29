@@ -11,14 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 #[ignore = "Requires the real native engine through MOSH_MEDIA_ENGINE"]
 fn owner_stalls_longer_than_the_packet_age_lose_no_outgoing_video() {
     // The field call lost ~1000 packets in 77 s while the owner step stalled.
-    let net = MemoryNet::new();
-    let a = net.endpoint("a");
-    let b = net.endpoint("b");
-    net.link_both("a", "b", PeerTransport::Direct);
-    let sending = Sender::new(a.clone());
-    let returning = Sender::new(b.clone());
-    sending.relayed(false);
-    returning.relayed(false);
+    let (_net, sending, returning) = direct_senders();
     let mut planes = vec![0; 1280 * 720 * 3 / 2];
     let emitted = Arc::new(AtomicUsize::new(0));
     let counting = Box::new(Counting {
@@ -56,17 +49,10 @@ fn owner_stalls_longer_than_the_packet_age_lose_no_outgoing_video() {
 // test-policy: skip MOSH-83 -- drives two real engines loaded from MOSH_MEDIA_ENGINE
 #[ignore = "Requires the real native engine through MOSH_MEDIA_ENGINE"]
 fn owner_stalls_do_not_hold_back_inbound_video() {
-    // The field call's jitter buffers grew while the owner step stalled: in
-    // this test, to about 230 ms when inbound packets waited for it and below
-    // 140 ms, as without stalls, once they no longer did.
-    let net = MemoryNet::new();
-    let a = net.endpoint("a");
-    let b = net.endpoint("b");
-    net.link_both("a", "b", PeerTransport::Direct);
-    let sending = Sender::new(a.clone());
-    let returning = Sender::new(b.clone());
-    sending.relayed(false);
-    returning.relayed(false);
+    // The field call's jitter buffers grew while the owner step stalled,
+    // because inbound packets waited for it. The packet thread carries them
+    // now, so the callee goes on decoding while its owner does nothing.
+    let (_net, sending, returning) = direct_senders();
     let (mut caller, mut callee) = pair(
         false,
         sending.link("b", &[9; 16]),
@@ -74,46 +60,61 @@ fn owner_stalls_do_not_hold_back_inbound_video() {
     );
     let mut planes = vec![0; 640 * 360 * 3 / 2];
     pattern(&mut planes, 0);
-    let mut warmed = None;
-    for tick in 0..200 {
+    let mut pixels = vec![0; 640 * 360 * 4];
+    let mut latest = 0;
+    // Frames decoded while the callee's owner sat idle, and while it ran.
+    let (mut idle, mut served) = (0, 0);
+    for tick in 0..WARMUP + PERIODS * PERIOD {
         motion(&mut planes, tick);
         assert!(caller.push(640, 360, &planes));
-        if tick < 75 {
+        // After the warm-up the callee's owner does nothing every other period.
+        let period = tick.checked_sub(WARMUP).map(|since| since / PERIOD);
+        let stalls = period.is_some_and(|period| period.is_multiple_of(2));
+        if period.is_none() {
             forward(&mut caller, &mut callee);
             forward(&mut callee, &mut caller);
         } else {
-            warmed.get_or_insert_with(|| buffered(&mut callee));
             serve(&mut caller);
-            // Every other 480 ms the callee's owner does nothing.
-            if tick / 12 % 2 == 0 {
+            if !stalls {
                 serve(&mut callee);
             }
         }
         // test-policy: wait MOSH-83 -- libwebrtc buffers by wall clock, so the owner stalls in real time
         std::thread::sleep(Duration::from_millis(40));
+        // Reading the latest frame takes no owner pass.
+        let before = latest;
+        if let Some(frame) = callee.frame(latest, &mut pixels) {
+            latest = frame.sequence;
+        }
+        match period {
+            Some(_) if stalls => idle += latest - before,
+            Some(_) => served += latest - before,
+            None => {}
+        }
     }
-    let (before, frames_before) = warmed.unwrap();
-    // Statistics refresh at most once a second.
-    // test-policy: wait MOSH-83 -- the engine refreshes statistics by wall clock
-    std::thread::sleep(Duration::from_secs(1));
-    callee.ask(json!({"action":"tick"})).unwrap();
-    let (after, frames_after) = buffered(&mut callee);
-    let frames = frames_after - frames_before;
-    let waited = (after * frames_after as f64 - before * frames_before as f64) / frames as f64;
+    // A callee that waits for its owner decodes almost nothing while it idles.
     assert!(
-        frames >= 50 && waited < 200.0,
-        "{frames} frames waited {waited:.0} ms on average in the jitter buffer while the owner stalled"
+        idle + served >= (PERIODS * PERIOD / 2) as u64 && idle * 2 >= served,
+        "{idle} frames were decoded while the owner sat idle and {served} while it ran"
     );
 }
 
-/// The video jitter buffer's average delay and the frames it counts, as of
-/// the engine's latest statistics.
-fn buffered(engine: &mut Engine) -> (f64, u64) {
-    let video = &engine.ask(json!({"action":"snapshot"})).unwrap()["video"];
-    (
-        video["jitter_buffer_ms"].as_f64().unwrap(),
-        video["decoded"].as_u64().unwrap(),
-    )
+/// The call's start, in ticks of 40 ms.
+const WARMUP: usize = 75;
+/// How long the callee's owner stays idle or runs, in ticks of 40 ms.
+const PERIOD: usize = 12;
+/// Idle and running periods after the warm-up, half of each.
+const PERIODS: usize = 8;
+
+/// Two senders joined by a direct path, and the net that carries it.
+fn direct_senders() -> (Arc<MemoryNet>, Sender, Sender) {
+    let net = MemoryNet::new();
+    let (a, b) = (net.endpoint("a"), net.endpoint("b"));
+    net.link_both("a", "b", PeerTransport::Direct);
+    let (sending, returning) = (Sender::new(a), Sender::new(b));
+    sending.relayed(false);
+    returning.relayed(false);
+    (net, sending, returning)
 }
 
 /// One owner pass that touches no other engine.

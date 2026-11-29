@@ -40,12 +40,13 @@ impl Drop for TestDekKey {
     }
 }
 
-/// Build a minimal config for a lone node: a random-ish port in a range the
-/// other tests do not use, no static peers. Identity is resolved at init
-/// time, so the node never needs to actually exchange traffic here.
-fn lone_node_config(port: u16) -> MossNodeConfig {
+/// Build a minimal config for a lone node: a port the system picks, since a
+/// fixed one can be in use by any other socket on the host, and no static
+/// peers. Identity is resolved at init time, so the node never needs to
+/// actually exchange traffic here.
+fn lone_node_config() -> MossNodeConfig {
     MossNodeConfig {
-        listen_port: port,
+        listen_port: 0,
         static_peer: None,
         bind_interface: None,
     }
@@ -71,7 +72,6 @@ fn unique_test_dir(label: &str) -> std::path::PathBuf {
 /// minting a fresh one.
 fn load_identity_at(
     dir: &std::path::Path,
-    port: u16,
     mesh_id: &str,
     dek_key: &str,
 ) -> (Arc<MossFfiRuntime>, Arc<Persistence>, String) {
@@ -85,7 +85,7 @@ fn load_identity_at(
     set_moss_keystore(persistence.clone());
     moss.install_keystore().expect("keystore should install");
     let node = moss
-        .init_default_node(mesh_id, &lone_node_config(port))
+        .init_default_node(mesh_id, &lone_node_config())
         .expect("node should init");
     node.start().expect("node should start");
     let key = node
@@ -110,13 +110,12 @@ fn persistence_and_identity_survive_restart() {
     let dir = unique_test_dir("identity");
     std::fs::create_dir_all(&dir).expect("test dir should create");
     let mesh_id = "mosh-m2-identity-test";
-    let port = 43050u16;
     let dek_key = TestDekKey::new();
 
     // --- Load #1: first run, keystore empty -> Moss mints an identity,
     // saves it through the keystore into the encrypted redb store. Also
     // persist a history blob so we can prove it round-trips after reopen.
-    let (_moss1, p1, identity_a) = load_identity_at(&dir, port, mesh_id, dek_key.as_str());
+    let (_moss1, p1, identity_a) = load_identity_at(&dir, mesh_id, dek_key.as_str());
     p1.put_session("m2-session", b"{\"hello\":\"restart\"}")
         .expect("session record should persist");
     // The keystore MUST have saved the identity for load #2 to reuse it.
@@ -139,7 +138,7 @@ fn persistence_and_identity_survive_restart() {
     // existing DB AND the existing DEK in the keychain (it fail-closes if
     // the DEK is missing while the DB exists), then Moss must load -- not
     // mint -- the saved identity.
-    let (moss2, p2, identity_b) = load_identity_at(&dir, port + 1, mesh_id, dek_key.as_str());
+    let (moss2, p2, identity_b) = load_identity_at(&dir, mesh_id, dek_key.as_str());
 
     assert_eq!(
         identity_a, identity_b,

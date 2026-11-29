@@ -17,6 +17,17 @@ pub(crate) struct Description {
     pub parameters: Vec<u8>,
 }
 
+impl Description {
+    /// The session version in the SDP origin line, `o=- <id> <version> ...`.
+    /// It grows with each description a side makes, which tells a late copy
+    /// from the next one; the engine orders remote descriptions the same way.
+    pub(crate) fn session_version(&self) -> Option<u64> {
+        let sdp = std::str::from_utf8(&self.parameters).ok()?;
+        let origin = sdp.lines().find_map(|line| line.strip_prefix("o="))?;
+        origin.split_whitespace().nth(2)?.parse().ok()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Signal {
     Description(Description),

@@ -19,6 +19,7 @@ import '../../support/conversation_cases.dart';
 import '../../support/pump_route.dart';
 import '../../support/scriptable_bridge.dart';
 import '../../support/scriptable_gateway.dart';
+import '../../support/voice_recorder.dart';
 
 Finder _composerField() => find.descendant(
       of: find.byType(ConversationComposer),
@@ -48,6 +49,9 @@ void main() {
       (tester) async {
     final testCase = conversationCases().first;
     final gateway = ScriptableGateway();
+    // The send runs in real time, where the composer's recorder would get
+    // its answer from a platform that has no record plugin.
+    VoiceRecorderProbe(tester);
     await pumpConversation(tester, testCase, gateway: gateway);
     final dir = Directory.systemTemp.createTempSync('mosh-voice-sent');
     addTearDown(() => dir.deleteSync(recursive: true));

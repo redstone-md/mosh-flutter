@@ -15,6 +15,14 @@ pub(crate) struct Connection {
     pub binding: Binding,
     pub engine: Engine,
     local: Description,
+    /// The session version of the newest answer the caller took. An answer
+    /// at or below it is a late copy, which the engine ignores as well.
+    answered: Option<u64>,
+    /// The caller's latest offer has no answer yet, so it is repeated,
+    /// connected or not. ICE can connect without the answer: after a restart
+    /// the caller's checks still reach the candidates the callee had, while
+    /// the callee cannot check back until it hears the offer.
+    unanswered: bool,
     ready: bool,
     candidates: Vec<String>,
     pending: Vec<String>,
@@ -56,10 +64,12 @@ impl Connection {
             engine.ask(json!({"action":"offer"}))?
         })?;
         Ok(Self {
+            unanswered: context.caller,
             context,
             binding,
             engine,
             local,
+            answered: None,
             ready: false,
             candidates: Vec::new(),
             pending: Vec::new(),
@@ -83,9 +93,14 @@ impl Connection {
                     .ask(json!({"action":"remote","description":description}))?;
                 self.adopt(local)?;
                 // The caller repeats an offer until it hears back, so the
-                // callee answers every one, a path of its own or not.
+                // callee answers every one, a path of its own or not. Only
+                // an answer newer than the last one settles the caller's offer.
+                let version = description.session_version();
                 if !self.context.caller {
                     self.announce(state);
+                } else if version > self.answered {
+                    self.answered = version;
+                    self.unanswered = false;
                 }
                 self.start()?;
             }
@@ -176,7 +191,7 @@ impl Connection {
         state.stalls.present.since(presenting);
         if self.resend.elapsed() >= Duration::from_secs(1) {
             self.resend = Instant::now();
-            if !state.snapshot.ready {
+            if !state.snapshot.ready || self.unanswered {
                 self.announce(state);
             }
             state.emit(Signal::Camera {
@@ -200,6 +215,7 @@ impl Connection {
         );
         let offer = self.engine.ask(json!({"action":"restart"}))?;
         self.adopt(offer)?;
+        self.unanswered = true;
         self.announce(state);
         Ok(())
     }

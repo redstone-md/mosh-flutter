@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/device_link/devices_settings_section.dart';
 import 'package:mosh/src/app/mosh_field.dart';
 import 'package:mosh/src/app/mosh_theme.dart';
@@ -14,7 +15,9 @@ import 'package:mosh/src/rust/device_link/types.dart';
 import '../test/support/pump.dart';
 import 'support/native_peer.dart';
 
-const _pasteLabel = 'Paste the link from your trusted device';
+// The screen's own copy, so a wording change cannot fail this test.
+final _l = lookupAppLocalizations(const Locale('en'));
+const _peerName = 'Second desktop';
 
 /// The text field standing under [label].
 Finder _field(String label) => find.descendant(
@@ -59,16 +62,16 @@ void main() {
                   padding: EdgeInsets.all(16), child: DevicesSettingsSection()),
             ))),
         settle: false);
-    await pumpUntil(tester, find.text('Create linking QR'));
+    await pumpUntil(tester, find.text(_l.deviceLinkJoin));
     await tapVisible(
-        tester, find.widgetWithText(OutlinedButton, 'Connect this device'));
-    await tester.enterText(_field(_pasteLabel), 'broken');
-    await tapVisible(tester, find.byTooltip('Connect'));
-    await pumpUntil(tester, find.textContaining('This QR or link is invalid'));
-    await tapVisible(tester, find.text('Cancel link'));
-    await pumpUntil(tester, find.text('Create linking QR'));
-    await tapVisible(tester, find.text('Create linking QR'));
-    await pumpUntil(tester, find.text('Copy link'));
+        tester, find.widgetWithText(OutlinedButton, _l.deviceLinkConnectThis));
+    await tester.enterText(_field(_l.deviceLinkPasteLabel), 'broken');
+    await tapVisible(tester, find.byTooltip(_l.deviceLinkImport));
+    await pumpUntil(tester, find.textContaining(_l.deviceLinkInvalidQr));
+    await tapVisible(tester, find.text(_l.deviceLinkDecline));
+    await pumpUntil(tester, find.text(_l.deviceLinkJoin));
+    await tapVisible(tester, find.text(_l.deviceLinkJoin));
+    await pumpUntil(tester, find.text(_l.deviceLinkCopy));
     final qr = await tester.runAsync(link.snapshot);
     expect(qr!.qrUri, startsWith('mosh://device-link/'));
     expect(qr.role, DeviceLinkRole.authorizing);
@@ -77,33 +80,33 @@ void main() {
     await tester.runAsync(() => peer.ask({
           'action': 'import',
           'argument': qr.qrUri,
-          'name': 'Second desktop',
+          'name': _peerName,
         }));
-    await pumpUntil(tester, find.text('Code from the new device'));
+    await pumpUntil(tester, find.text(_l.deviceLinkCodeLabel));
     final confirmation =
         await tester.runAsync(() => peer.waitPhase('AwaitingConfirmation'));
-    await tester.enterText(_field('Code from the new device'), '000000000000');
-    await tapVisible(tester, find.text('Approve device'));
-    await pumpUntil(tester, find.textContaining('The code does not match'));
+    await tester.enterText(_field(_l.deviceLinkCodeLabel), '000000000000');
+    await tapVisible(tester, find.text(_l.deviceLinkApprove));
+    await pumpUntil(tester, find.textContaining(_l.deviceLinkCodeMismatch));
     expect((await tester.runAsync(link.snapshot))!.devices.length, 1);
-    await tester.enterText(_field('Code from the new device'),
+    await tester.enterText(_field(_l.deviceLinkCodeLabel),
         confirmation!['confirmation_code'] as String);
-    await tapVisible(tester, find.text('Approve device'));
-    await pumpUntil(tester, find.textContaining('Device linked.'));
+    await tapVisible(tester, find.text(_l.deviceLinkApprove));
+    await pumpUntil(tester, find.textContaining(_l.deviceLinkSuccess));
     final linked = await tester.runAsync(link.snapshot);
     final other = await tester.runAsync(() => peer.waitPhase('Linked'));
     expect(linked!.userId, other!['user_id']);
     expect(linked.devices.length, 2);
-    expect(find.text('Second desktop'), findsOneWidget);
+    expect(find.text(_peerName), findsOneWidget);
     expect(linked.devices.map((d) => d.mossPeerId).toSet().length, 2);
-    await tapVisible(tester, find.byTooltip('Remove device'));
-    await pumpUntil(tester, find.text('Remove Second desktop?'));
-    await tapVisible(tester, find.text('Cancel'));
+    await tapVisible(tester, find.byTooltip(_l.deviceLinkRemove));
+    await pumpUntil(tester, find.text(_l.deviceLinkRemoveTitle(_peerName)));
+    await tapVisible(tester, find.text(_l.dialogCancel));
     expect((await tester.runAsync(link.snapshot))!.devices.length, 2);
-    await tapVisible(tester, find.byTooltip('Remove device'));
-    await pumpUntil(tester, find.text('Remove Second desktop?'));
-    await tapVisible(tester, find.text('Remove device'));
-    await pumpUntil(tester, find.text('Removal applied'));
+    await tapVisible(tester, find.byTooltip(_l.deviceLinkRemove));
+    await pumpUntil(tester, find.text(_l.deviceLinkRemoveTitle(_peerName)));
+    await tapVisible(tester, find.text(_l.deviceLinkRemove));
+    await pumpUntil(tester, find.text(_l.deviceLinkRemovalApplied));
     final removed = await tester.runAsync(link.snapshot);
     expect(removed!.devices.length, 1);
     expect(removed.revocations.single.state, DeviceRevocationState.applied);
@@ -129,42 +132,40 @@ void main() {
 }
 
 Future<void> approveFreshPeer(WidgetTester tester, NativePeer peer) async {
-  await tapVisible(tester, find.text('Create linking QR'));
-  await pumpUntil(tester, find.text('Copy link'));
+  await tapVisible(tester, find.text(_l.deviceLinkJoin));
+  await pumpUntil(tester, find.text(_l.deviceLinkCopy));
   final request = await tester.runAsync(link.snapshot);
   await tester.runAsync(() => peer.ask({
         'action': 'import',
         'argument': request!.qrUri,
-        'name': 'Second desktop',
+        'name': _peerName,
       }));
-  await pumpUntil(tester, find.text('Code from the new device'));
+  await pumpUntil(tester, find.text(_l.deviceLinkCodeLabel));
   final ready =
       await tester.runAsync(() => peer.waitPhase('AwaitingConfirmation'));
-  await tester.enterText(_field('Code from the new device'),
-      ready!['confirmation_code'] as String);
-  await tapVisible(tester, find.text('Approve device'));
-  await pumpUntil(tester, find.textContaining('Device linked.'));
+  await tester.enterText(
+      _field(_l.deviceLinkCodeLabel), ready!['confirmation_code'] as String);
+  await tapVisible(tester, find.text(_l.deviceLinkApprove));
+  await pumpUntil(tester, find.textContaining(_l.deviceLinkSuccess));
   await tester.runAsync(() => peer.waitPhase('Linked'));
 }
 
 Future<void> requestFreshAccess(
     WidgetTester tester, NativePeer peer, String userId) async {
-  await pumpUntil(tester, find.text('Request access again'));
-  expect(find.textContaining('This device was removed.'), findsOneWidget);
-  expect(find.byTooltip('Remove device'), findsNothing);
-  expect(find.text('Create linking QR'), findsNothing);
-  await tapVisible(tester, find.text('Request access again'));
+  await pumpUntil(tester, find.text(_l.deviceLinkFreshJoin));
+  expect(find.textContaining(_l.deviceLinkRevokedBody), findsOneWidget);
+  expect(find.byTooltip(_l.deviceLinkRemove), findsNothing);
+  expect(find.text(_l.deviceLinkJoin), findsNothing);
+  await tapVisible(tester, find.text(_l.deviceLinkFreshJoin));
   final request = await tester.runAsync(() => peer.ask({'action': 'qr'}));
-  await tester.enterText(_field(_pasteLabel), request!['qr_uri'] as String);
-  await tapVisible(tester, find.byTooltip('Connect'));
-  await pumpUntil(
-      tester,
-      find.text(
-          'Enter this code on your trusted device to approve this device.'));
+  await tester.enterText(
+      _field(_l.deviceLinkPasteLabel), request!['qr_uri'] as String);
+  await tapVisible(tester, find.byTooltip(_l.deviceLinkImport));
+  await pumpUntil(tester, find.text(_l.deviceLinkConfirmationHelp));
   final ready = await tester.runAsync(link.snapshot);
   await tester.runAsync(() =>
       peer.ask({'action': 'approve', 'argument': ready!.confirmationCode}));
-  await pumpUntil(tester, find.textContaining('Device linked.'));
+  await pumpUntil(tester, find.textContaining(_l.deviceLinkSuccess));
   final joined = await tester.runAsync(link.snapshot);
   expect(joined!.revoked, isFalse);
   expect(joined.userId, userId);
