@@ -24,8 +24,9 @@ import '../../support/pump.dart';
 
 const _phone = Size(390, 844);
 
-/// Widths of the phones in use: the small Android one and the common one.
-const _phones = [360.0, 390.0];
+/// Widths of the phones in use: the narrowest the app lays out, the small
+/// Android one and the common one.
+const _phones = [320.0, 360.0, 390.0];
 
 List<Override> _group([GroupNameStatus? nameStatus]) => [
       groupSnapshotProvider('group').overrideWith((ref) async =>
@@ -55,7 +56,7 @@ final _cases =
     _phones,
     {
       'en': 'Connected, relayed',
-      'ru': 'Подключено, через ретранслятор',
+      'ru': 'Подключено, ретрансляция',
     },
   ),
   'group of 128 seen by its admin': (
