@@ -15,12 +15,13 @@ pub(crate) struct Connection {
     pub binding: Binding,
     pub engine: Engine,
     local: Description,
-    /// The peer's answer to the caller's latest offer, once it has come.
-    /// ICE can connect without it: after a restart the caller's checks still
-    /// reach the candidates the callee had, while the callee cannot check
-    /// back until it hears the offer. So the caller repeats an offer until
-    /// this is its answer, connected or not.
+    /// The last answer the caller took, kept to tell a late copy of it
+    /// from the answer to a newer offer.
     answer: Option<Description>,
+    /// The caller's latest offer has no answer yet, so it is repeated,
+    /// connected or not. ICE can connect without the answer: after a restart
+    /// the caller's checks still reach the candidates the callee had, while
+    /// the callee cannot check back until it hears the offer.
     unanswered: bool,
     ready: bool,
     candidates: Vec<String>,
