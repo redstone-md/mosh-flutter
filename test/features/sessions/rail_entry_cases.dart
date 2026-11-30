@@ -9,7 +9,7 @@ import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
 
 import '../../support/conversation_cases.dart' show testAttachment;
 import '../../support/message_builders.dart';
-import 'rail_activity_cases.dart' show deletedMessage, said;
+import '../../support/sessions_messages.dart';
 
 final _l = lookupAppLocalizations(const Locale('en'));
 

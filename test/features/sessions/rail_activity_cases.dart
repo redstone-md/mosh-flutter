@@ -2,31 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mosh/src/features/sessions/rail_activity.dart';
 import 'package:mosh/src/rust/channel_runtime/types.dart' show ChannelSnapshot;
-import 'package:mosh/src/rust/message_deletion/types.dart';
+import 'package:mosh/src/rust/message_deletion/types.dart' show MessageMetadata;
 import 'package:mosh/src/rust/private_group_runtime.dart' show GroupSnapshot;
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
 
 import '../../support/conversation_cases.dart' show testAttachment;
 import '../../support/message_builders.dart';
-
-/// A DM message [from] someone, sent at [at] when given.
-ChatMessage said(String from, String body, [int? at]) => TestMessages.dm(
-    fromDevice: from,
-    body: body,
-    sentAtMs: at == null ? null : BigInt.from(at));
-
-/// A message removed for everyone, by an [administrator] when one is named.
-ChatMessage deletedMessage(int at, {String? administrator}) => ChatMessage(
-    fromDevice: 'Alice',
-    body: '',
-    sentAtMs: BigInt.from(at),
-    metadata: MessageMetadata(
-        canDeleteForEveryone: false,
-        localOnly: false,
-        deletion: DeletionMarker(
-            scope: DeleteScope.forEveryone,
-            status: DeletionStatus.confirmed,
-            administrator: administrator)));
+import '../../support/sessions_messages.dart';
 
 /// What [RailActivity] picked as the latest message, as one value.
 ({String? text, String? sender, bool own, BigInt? sentAtMs, bool deleted})
@@ -153,6 +135,21 @@ void main() {
           sentAtMs: BigInt.two,
           deleted: true
         ));
+      });
+
+      // Bug: the chat screen trusts the core's `isOwn` before the name, the
+      // list only compares names, so a contact's message under your device
+      // name previews as yours. Pinned as it is today.
+      test("a contact's message under your device name (today: own)", () {
+        final activity = _dmActivity([
+          ChatMessage(
+              fromDevice: 'me',
+              body: 'hi',
+              sentAtMs: BigInt.one,
+              metadata: const MessageMetadata(
+                  canDeleteForEveryone: false, localOnly: false, isOwn: false)),
+        ]);
+        expect(_latest(activity).own, isTrue);
       });
 
       test('every sender once', () {
