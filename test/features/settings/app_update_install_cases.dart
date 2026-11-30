@@ -1,6 +1,9 @@
 // Pure tests for the progress of a running update download
 // (UpdateInstallDownloading in lib/src/features/settings/app_update_install.dart).
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/features/settings/about_update_notice.dart';
 import 'package:mosh/src/features/settings/app_update_install.dart';
 
 void main() {
@@ -43,10 +46,24 @@ void main() {
         expect(download.percent, 67);
       });
 
-      test('no declared size (the bar still reads out 0%)', () {
+      test('no declared size', () {
         const download = UpdateInstallDownloading(received: 512);
         expect(download.percent, 0);
       });
+    });
+  });
+
+  group('updateDownloadingText', () {
+    final l = lookupAppLocalizations(const Locale('en'));
+
+    test('half of a declared size', () {
+      const download = UpdateInstallDownloading(received: 512, total: 1024);
+      expect(updateDownloadingText(l, download), 'Downloading the update… 50%');
+    });
+
+    test('no declared size', () {
+      const download = UpdateInstallDownloading(received: 512);
+      expect(updateDownloadingText(l, download), 'Downloading the update…');
     });
   });
 }
