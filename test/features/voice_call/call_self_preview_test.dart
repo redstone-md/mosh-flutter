@@ -155,6 +155,11 @@ void main() {
         reason: 'an edge resizes; it does not move');
     await tester.pump();
     expect(surfaces(), [most.ceil(), most.ceil()]);
+    // Past the bound the pointer has gone nowhere: the way back resizes at
+    // once.
+    await mouse.moveBy(const Offset(20, 0));
+    await tester.pump();
+    expect(_longer(tester), lessThan(most));
 
     await mouse.moveBy(const Offset(3000, 0));
     await mouse.up();
@@ -162,6 +167,26 @@ void main() {
     expect(_longer(tester), 96);
     expect(surfaces(), [96, 96]);
     expect(store.saved?.share, closeTo(96 / room.height, 0.0001));
+  });
+
+  testWidgets('a trackpad pinch resizes it and its scroll leaves it in place',
+      (tester) async {
+    final store = _Store();
+    await _open(tester, store);
+    final before = tester.getRect(_preview);
+    final pad = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+    await pad.panZoomStart(before.center);
+    for (var step = 1; step <= 4; step++) {
+      await pad.panZoomUpdate(before.center,
+          pan: Offset(-100.0 * step, -60.0 * step), scale: 1 + step / 4);
+      await tester.pump();
+    }
+    await pad.panZoomEnd();
+    await tester.pumpAndSettle();
+    final after = tester.getRect(_preview);
+    expect(after.bottomRight, before.bottomRight);
+    expect(after.longestSide, greaterThan(before.longestSide));
+    expect(store.saved?.corner, CallPreviewCorner.bottomRight);
   });
 
   testWidgets('a pinch resizes it between its bounds', (tester) async {

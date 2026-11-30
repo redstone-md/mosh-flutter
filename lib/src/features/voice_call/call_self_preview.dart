@@ -41,8 +41,8 @@ class _CallSelfPreviewState extends ConsumerState<CallSelfPreview> {
   /// The inner edges a mouse resizes it by, while it does.
   _Grip? _grip;
 
-  /// The share as the gesture began, and how far an edge has grown it since.
-  double _startShare = 0, _grown = 0;
+  /// The share as a pinch began.
+  double _startShare = 0;
 
   /// Whether it is on its way to its corner after a drag or a key.
   bool _settling = false;
@@ -151,30 +151,34 @@ class _CallSelfPreviewState extends ConsumerState<CallSelfPreview> {
 
   void _start(ScaleStartDetails details, Size size, Offset at) {
     _startShare = _room.clampShare(_layout.share);
-    _grown = 0;
     _grip = details.kind == PointerDeviceKind.mouse
         ? _Grip.at(details.localFocalPoint, size, _layout.corner)
         : null;
+    // A trackpad's two fingers scroll or pinch; only its pinch counts.
+    final moves = _grip == null && details.kind != PointerDeviceKind.trackpad;
     setState(() {
       _settling = false;
-      _drag = _grip == null ? at : null;
+      _drag = moves ? at : null;
     });
   }
 
   void _update(ScaleUpdateDetails details, Size size) {
     final grip = _grip;
     if (grip != null) {
-      _grown += grip.growth(details.focalPointDelta, size);
+      // From the size shown, so a pointer past a bound turns back at once.
+      final grown = grip.growth(details.focalPointDelta, size) / _room.side;
       _notifier.preview(_layout.copyWith(
-          share: _room.clampShare(_startShare + _grown / _room.side)));
+          share: _room.clampShare(_room.clampShare(_layout.share) + grown)));
       return;
     }
-    if (details.pointerCount > 1) {
+    final drag = _drag;
+    if (details.pointerCount > 1 || drag == null) {
       _notifier.preview(_layout.copyWith(
           share: _room.clampShare(_startShare * details.scale)));
     }
-    setState(() => _drag =
-        _room.clamp((_drag ?? Offset.zero) + details.focalPointDelta, size));
+    if (drag != null) {
+      setState(() => _drag = _room.clamp(drag + details.focalPointDelta, size));
+    }
   }
 
   void _end(Size size) {
