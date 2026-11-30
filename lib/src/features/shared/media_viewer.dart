@@ -17,13 +17,13 @@ import 'package:go_router/go_router.dart' show GoRouter;
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:video_player/video_player.dart' show VideoPlayer;
-import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/shared/modal_focus_trap.dart';
 import 'package:mosh/src/features/shared/attachment_media_src.dart';
 import 'package:mosh/src/features/shared/attachment_save.dart';
 import 'package:mosh/src/features/shared/media_player.dart';
+import 'package:mosh/src/features/shared/screen_awake.dart';
 import 'package:mosh/src/features/shared/system_player.dart';
 import 'package:mosh/src/features/shared/toasts/toaster.dart';
 import 'package:mosh/src/rust/conversation/attachments.dart';

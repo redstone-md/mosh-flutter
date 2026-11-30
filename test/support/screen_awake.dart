@@ -18,9 +18,6 @@ class FakeScreenAwake extends WakelockPlusPlatformInterface {
     if (refusal case final refusal?) throw refusal;
   }
 
-  @override
-  Future<bool> get enabled async => awake;
-
   static FakeScreenAwake install() {
     final fake = FakeScreenAwake();
     wakelockPlusPlatformInstance = fake;

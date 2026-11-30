@@ -1,17 +1,16 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:mosh/src/features/shared/screen_awake.dart';
 
 import 'call_video_textures.dart';
 
 /// Keeps the display awake, and on the desktop the system too, while the
 /// call's video is on screen: your own camera or the other side's, as
-/// FaceTime and Telegram do. A call with video is open or a tile, and both
-/// draw its pictures, so a live picture is video on screen. The usual
+/// FaceTime and Telegram do. A call that has had video shows open or as a
+/// tile, never as a plate or strip, so a live picture is on screen. The usual
 /// auto-lock returns when the call ends, both cameras go off or the app
-/// leaves the screen; a call without video never touches the display.
+/// leaves the screen; a call without video never touches the display. The
+/// hold is shared with the media viewer's ([ScreenAwake]).
 class CallScreenAwake extends StatefulWidget {
   const CallScreenAwake(
       {super.key,
@@ -73,13 +72,11 @@ class _CallScreenAwakeState extends State<CallScreenAwake> {
         _ => true,
       };
 
-  /// Only the changes reach the platform. A display the platform cannot
-  /// keep awake sleeps as usual and the call goes on.
+  /// The call takes one hold, from the first picture to the last.
   void _hold(bool awake) {
     if (awake == _awake) return;
     _awake = awake;
-    unawaited(WakelockPlus.toggle(enable: awake).catchError((Object error) =>
-        debugPrint('Keeping the display awake failed: ${error.runtimeType}')));
+    awake ? ScreenAwake.hold() : ScreenAwake.release();
   }
 
   @override

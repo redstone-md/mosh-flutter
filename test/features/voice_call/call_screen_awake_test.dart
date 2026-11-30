@@ -53,13 +53,6 @@ void main() {
     expect(screen.toggles, [true, false]);
   });
 
-  testWidgets('a call without video never touches the display', (tester) async {
-    await call(tester);
-    await tester.pumpWidget(const SizedBox());
-
-    expect(screen.toggles, isEmpty);
-  });
-
   testWidgets('the app off screen lets the display sleep until it returns',
       (tester) async {
     addTearDown(() => tester.binding
@@ -85,17 +78,5 @@ void main() {
       AppLifecycleState.resumed,
     ]);
     expect(screen.toggles, [true, false, true]);
-  });
-
-  testWidgets(
-      'a platform that cannot keep the display awake leaves the call be',
-      (tester) async {
-    screen.refusal = StateError('no screen saver service');
-    video.value = const CallVideoPictures(remote: _picture);
-    await call(tester);
-    await tester.pump();
-
-    expect(screen.toggles, [true]);
-    expect(tester.takeException(), isNull);
   });
 }

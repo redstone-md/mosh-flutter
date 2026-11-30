@@ -69,24 +69,55 @@ class _PlayingStageState extends State<_PlayingStage> {
 /// A video's picture with its controls, in the box the stage constrains so
 /// a tall or wide clip never overflows the viewport. libmpv's player brings media_kit's picture and
 /// Material controls; the system's player on Android gets [_SystemVideo].
-Widget _videoPicture(Player player) => ClipRRect(
-      borderRadius: const BorderRadius.all(Radius.circular(MoshRadius.medium)),
-      child: switch (player.platform) {
-        final SystemPlayer system =>
-          _SystemVideo(player: player, system: system),
-        _ => Video(
-            controller: VideoController(player),
-            controls: MaterialVideoControls,
-            fill: Colors.transparent,
-          ),
-      },
+/// The display stays awake while the video is open, through the hold it
+/// shares with a call's video rather than media_kit's own.
+Widget _videoPicture(Player player) => _AwakeWhileOpen(
+      child: ClipRRect(
+        borderRadius:
+            const BorderRadius.all(Radius.circular(MoshRadius.medium)),
+        child: switch (player.platform) {
+          final SystemPlayer system =>
+            _SystemVideo(player: player, system: system),
+          _ => Video(
+              controller: VideoController(player),
+              controls: MaterialVideoControls,
+              fill: Colors.transparent,
+              wakelock: false,
+            ),
+        },
+      ),
     );
+
+/// Holds the display awake while it is shown.
+class _AwakeWhileOpen extends StatefulWidget {
+  const _AwakeWhileOpen({required this.child});
+  final Widget child;
+
+  @override
+  State<_AwakeWhileOpen> createState() => _AwakeWhileOpenState();
+}
+
+class _AwakeWhileOpenState extends State<_AwakeWhileOpen> {
+  @override
+  void initState() {
+    super.initState();
+    ScreenAwake.hold();
+  }
+
+  @override
+  void dispose() {
+    ScreenAwake.release();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
 
 /// A video in the system's player: its picture, which a tap pauses, over
 /// the viewer's own controls, as video_player draws none. A spinner shows
-/// while the video opens or waits for its stream. As media_kit's picture
-/// does, it keeps the display awake while it is open and pauses the video
-/// when the app goes to the background.
+/// while the video opens or waits for its stream. It pauses the video when
+/// the app goes to the background.
 class _SystemVideo extends StatefulWidget {
   const _SystemVideo({required this.player, required this.system});
 
@@ -103,14 +134,12 @@ class _SystemVideoState extends State<_SystemVideo> {
   @override
   void initState() {
     super.initState();
-    unawaited(WakelockPlus.enable());
     _background = AppLifecycleListener(onPause: widget.player.pause);
   }
 
   @override
   void dispose() {
     _background.dispose();
-    unawaited(WakelockPlus.disable());
     super.dispose();
   }
 
