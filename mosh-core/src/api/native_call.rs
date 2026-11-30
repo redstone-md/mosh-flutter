@@ -19,9 +19,7 @@ pub fn default_camera_id() -> Option<String> {
 #[frb(sync)]
 pub fn set_default_camera(camera_id: Option<String>) -> Result<(), String> {
     let directory = super::shared_runtime::resolved_data_dir();
-    let mut settings = crate::audio_devices::load(&directory);
-    settings.camera_device_id = camera_id;
-    crate::audio_devices::save(&directory, &settings)
+    crate::audio_devices::update(&directory, |settings| settings.camera_device_id = camera_id)
         .map_err(|error| format!("camera preference save: {error}"))
 }
 
@@ -35,9 +33,7 @@ pub fn mirror_video() -> bool {
 #[frb(sync)]
 pub fn set_mirror_video(mirrored: bool) -> Result<(), String> {
     let directory = super::shared_runtime::resolved_data_dir();
-    let mut settings = crate::audio_devices::load(&directory);
-    settings.set_mirror_video(mirrored);
-    crate::audio_devices::save(&directory, &settings)
+    crate::audio_devices::update(&directory, |settings| settings.set_mirror_video(mirrored))
         .map_err(|error| format!("mirror preference save: {error}"))?;
     HUB.get().map_or(Ok(()), |hub| hub.mirror(mirrored))
 }

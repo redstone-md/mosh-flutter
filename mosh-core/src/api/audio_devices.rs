@@ -91,11 +91,11 @@ pub fn set_audio_devices(
     input_device_id: Option<String>,
     output_device_id: Option<String>,
 ) -> Result<(), String> {
-    let mut settings = audio_devices::load(&resolved_data_dir());
-    settings.input_device_id = input_device_id;
-    settings.output_device_id = output_device_id;
-    audio_devices::save(&resolved_data_dir(), &settings)
-        .map_err(|error| format!("audio-devices save: {error}"))
+    audio_devices::update(&resolved_data_dir(), |settings| {
+        settings.input_device_id = input_device_id;
+        settings.output_device_id = output_device_id;
+    })
+    .map_err(|error| format!("audio-devices save: {error}"))
 }
 
 #[cfg(test)]

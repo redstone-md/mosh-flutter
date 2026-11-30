@@ -72,6 +72,16 @@ pub fn save(config_dir: &Path, setting: &AudioDevicesSetting) -> std::io::Result
     fs::write(setting_path(config_dir), body)
 }
 
+/// Changes the stored choices in one read and write; the rest stay.
+pub fn update(
+    config_dir: &Path,
+    change: impl FnOnce(&mut AudioDevicesSetting),
+) -> std::io::Result<()> {
+    let mut setting = load(config_dir);
+    change(&mut setting);
+    save(config_dir, &setting)
+}
+
 /// The error callback for every output stream.
 pub fn log_stream_error(context: &str, error: &cpal::Error) {
     let level = stream_error_level(error, cfg!(target_os = "ios"));
@@ -301,12 +311,9 @@ mod tests {
     fn video_is_mirrored_until_turned_off() {
         let dir = scratch("mirror");
         assert!(load(&dir).mirrors_video(), "mirrored before any choice");
-        let mut setting = load(&dir);
-        setting.set_mirror_video(false);
-        save(&dir, &setting).expect("choice should save");
+        update(&dir, |setting| setting.set_mirror_video(false)).expect("choice should save");
         assert!(!load(&dir).mirrors_video());
-        setting.set_mirror_video(true);
-        save(&dir, &setting).expect("choice should save");
+        update(&dir, |setting| setting.set_mirror_video(true)).expect("choice should save");
         assert!(load(&dir).mirrors_video());
         let raw = fs::read_to_string(setting_path(&dir)).expect("file readable");
         assert!(
