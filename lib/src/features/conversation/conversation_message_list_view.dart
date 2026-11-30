@@ -6,6 +6,7 @@ import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/features/conversation/conversation_helpers.dart';
 import 'package:mosh/src/features/conversation/conversation_date_divider.dart';
+import 'package:mosh/src/features/conversation/conversation_message_arrivals.dart';
 import 'package:mosh/src/features/conversation/conversation_message_row.dart';
 import 'package:mosh/src/features/conversation/conversation_snapshot.dart';
 import 'package:mosh/src/features/conversation/conversation_unread_divider.dart';
@@ -143,8 +144,7 @@ class ConversationMessageListView extends StatefulWidget {
 
 class _ConversationMessageListViewState
     extends State<ConversationMessageListView> {
-  final Set<String> _seenMessageIds = <String>{};
-  final Set<String> _newIncomingIds = <String>{};
+  final _arrivals = MessageArrivals();
   final ScrollController _scroll = ScrollController();
   final GlobalKey _unreadDivider = GlobalKey();
   String? _lastTargetId;
@@ -153,9 +153,7 @@ class _ConversationMessageListViewState
   void initState() {
     super.initState();
     _lastTargetId = widget.snapshot.target.id;
-    for (final m in widget.messages) {
-      _seenMessageIds.add(_messageKey(m));
-    }
+    _arrivals.reset(widget.messages);
     _revealUnread();
   }
 
@@ -197,25 +195,10 @@ class _ConversationMessageListViewState
     }
     if (widget.snapshot.target.id != _lastTargetId) {
       _lastTargetId = widget.snapshot.target.id;
-      _seenMessageIds.clear();
-      _newIncomingIds.clear();
-      for (final m in widget.messages) {
-        _seenMessageIds.add(_messageKey(m));
-      }
+      _arrivals.reset(widget.messages);
       return;
     }
-
-    _newIncomingIds.clear();
-    for (final m in widget.messages) {
-      final key = _messageKey(m);
-      if (!_seenMessageIds.contains(key)) {
-        _seenMessageIds.add(key);
-        // Only newly arrived incoming messages animate.
-        if (!m.own) {
-          _newIncomingIds.add(key);
-        }
-      }
-    }
+    _arrivals.update(widget.messages);
   }
 
   @override
@@ -305,17 +288,13 @@ class _ConversationMessageListViewState
       l: l,
     );
 
-    final id = _messageKey(row.message);
+    final id = messageKey(row.message);
     return _AnimatedMessageRow(
       key: ValueKey(id),
-      animate: _newIncomingIds.contains(id),
+      animate: _arrivals.arrived(id),
       child: messageRow,
     );
   }
-
-  String _messageKey(ConversationMessage m) =>
-      m.messageId ??
-      '${m.fromDevice}:${m.sentAtMs}:${m.body}:${identityHashCode(m)}';
 }
 
 /// Telegram-style entrance animation for newly arriving messages: subtle
