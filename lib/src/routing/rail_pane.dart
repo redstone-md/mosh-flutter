@@ -9,36 +9,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 import 'package:mosh/src/features/sessions/rail_compact.dart';
-import 'package:mosh/src/features/sessions/rail_item.dart' show kRailWidth;
+import 'package:mosh/src/routing/rail_width.dart';
 import 'package:mosh/src/state/rail_layout_provider.dart';
-
-/// Narrowest expanded chat list.
-const double kRailMinWidth = 268;
-
-/// Widest expanded chat list.
-const double kRailMaxWidth = 480;
-
-/// Room the conversation keeps beside a widened list.
-const double kChatMinWidth = 320;
-
-/// A drag that leaves the list narrower than this collapses it.
-const double _kCollapseBelow = (kRailMinWidth + kRailCompactWidth) / 2;
 
 /// One arrow-key step of the resize handle.
 const double _kKeyStep = 16;
 
 const Duration _kToggleDuration = Duration(milliseconds: 200);
-
-/// The expanded list's width for a [chosen] width in a [total] wide row:
-/// the window-relative default when nothing was chosen, and never so wide
-/// that the conversation drops below [kChatMinWidth].
-double railWidthFor(double? chosen, double total) {
-  final widest =
-      math.max(kRailMinWidth, math.min(kRailMaxWidth, total - kChatMinWidth));
-  final width =
-      chosen ?? (total * 0.28).roundToDouble().clamp(kRailMinWidth, kRailWidth);
-  return width.clamp(kRailMinWidth, widest);
-}
 
 /// The desktop chat list beside the conversation, split by a handle that
 /// resizes the list and collapses it to its avatar strip.
@@ -142,10 +119,7 @@ class _RailPaneState extends ConsumerState<RailPane> {
     _dragDelta += delta;
     final raw = origin + _dragDelta;
     final current = ref.read(railLayoutProvider);
-    final collapsed = raw < _kCollapseBelow;
-    final next = collapsed
-        ? current.copyWith(collapsed: true)
-        : RailLayout(width: railWidthFor(raw, total), collapsed: false);
+    final next = railLayoutForDrag(current, raw, total);
     if (next == current) return;
     ref.read(railLayoutProvider.notifier).preview(next);
   }
@@ -157,13 +131,13 @@ class _RailPaneState extends ConsumerState<RailPane> {
   }
 
   void _step(RailLayout layout, double width, double step, double total) {
-    final notifier = ref.read(railLayoutProvider.notifier);
-    if (layout.collapsed) {
-      if (step > 0) _toggle();
-      return;
+    switch (railStepFor(layout, width, step, total)) {
+      case RailStepToggle():
+        _toggle();
+      case RailStepResize(:final width):
+        ref.read(railLayoutProvider.notifier).set(RailLayout(width: width));
+      case null:
     }
-    if (step < 0 && width <= kRailMinWidth) return _toggle();
-    notifier.set(RailLayout(width: railWidthFor(width + step, total)));
   }
 
   void _toggle() {
