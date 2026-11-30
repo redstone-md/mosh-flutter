@@ -9,6 +9,7 @@ import 'package:mosh/src/platform/desktop_window_controller.dart';
 import 'package:mosh/src/state/call_presentation_provider.dart';
 import 'package:mosh/src/state/native_call_owner_provider.dart';
 import 'android_call_presentation.dart';
+import 'call_screen_awake.dart';
 import 'call_video_textures.dart';
 import 'call_video_surfaces.dart';
 import 'call_view_state.dart';
@@ -114,13 +115,15 @@ class _MainWindowCallHostState extends ConsumerState<MainWindowCallHost> {
             child: MainWindowCallFrame(
                 key: ValueKey(widget.call?.callId), form: form!, child: layer)),
     ]);
+    final awake = CallScreenAwake(
+        inCall: widget.call != null, video: widget.video, child: content);
     // Android's PiP overlay collects the video surfaces above the whole app.
     return _presentation != null
-        ? content
+        ? awake
         : CallVideoSurfaceScope(
             onSurfaces: (surfaces) =>
                 ref.read(nativeCallOwnerProvider)?.showVideoAt(surfaces),
-            child: content);
+            child: awake);
   }
 
   /// The app, under the phone's [strip] when the call is one.

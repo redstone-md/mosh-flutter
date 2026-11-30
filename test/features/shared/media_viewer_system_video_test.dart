@@ -9,27 +9,19 @@ import 'package:mosh/src/features/shared/system_player.dart';
 import 'package:mosh/src/rust/conversation/attachments.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
 import '../../support/fake_video_platform.dart';
 import '../../support/pump.dart';
-
-class _Screen extends WakelockPlusPlatformInterface {
-  bool awake = false;
-
-  @override
-  Future<void> toggle({required bool enable}) async => awake = enable;
-}
+import '../../support/screen_awake.dart';
 
 void main() {
   late FakeVideoPlatform system;
-  late _Screen screen;
+  late FakeScreenAwake screen;
 
   setUp(() {
     system = FakeVideoPlatform()..size = const Size(640, 360);
     VideoPlayerPlatform.instance = system;
-    wakelockPlusPlatformInstance = screen = _Screen();
+    screen = FakeScreenAwake.install();
   });
 
   Future<void> open(WidgetTester tester,

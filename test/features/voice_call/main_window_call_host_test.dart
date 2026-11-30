@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mosh/src/features/voice_call/voice_call_host.dart';
 import 'package:mosh/src/platform/desktop_window_controller.dart';
 import 'package:mosh/src/routing/mosh_title_bar.dart';
+import 'package:mosh/src/rust/native_call/types.dart' as native;
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
 import 'package:mosh/src/state/native_call_owner_provider.dart';
@@ -16,6 +17,7 @@ import 'package:mosh/src/state/native_call_owner_provider.dart';
 import '../../support/message_builders.dart';
 import '../../support/native_call_fixture.dart';
 import '../../support/pump.dart';
+import '../../support/screen_awake.dart';
 import '../../support/scriptable_bridge.dart';
 import '../../support/scriptable_gateway.dart';
 
@@ -196,6 +198,32 @@ void main() {
 
     expect(bridge.lastCall(BridgeMethod.callDecline)!.arg<String>('callId'),
         'call');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('the display stays awake through a video call until it ends',
+      (tester) async {
+    final screen = FakeScreenAwake.install();
+    final (window: _, :bridge, :gateway) = await _pump(
+        tester,
+        TestSnapshots.dm(
+            sessionId: 'origin',
+            peerDisplayName: 'Alice',
+            activeCall: TestCalls.active(callId: 'call')));
+    expect(screen.toggles, isEmpty, reason: 'no video yet');
+
+    bridge.seedNativeCallSnapshot(nativeCallSnapshot(
+        sessionId: 'origin',
+        remoteVideo: const native.Surface(width: 320, height: 180)));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(screen.awake, isTrue);
+
+    gateway.seedSessions(
+        [TestSnapshots.dm(sessionId: 'origin', peerDisplayName: 'Alice')]);
+    ProviderScope.containerOf(tester.element(find.byType(VoiceCallHost)))
+        .invalidate(conversationListProvider(ConversationKind.dm));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(screen.toggles, [true, false]);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
