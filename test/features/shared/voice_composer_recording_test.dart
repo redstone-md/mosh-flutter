@@ -15,6 +15,8 @@ import 'package:mosh/src/features/shared/voice_composer.dart';
 import 'package:mosh/src/features/shared/voice_waveform.dart';
 
 import '../../support/voice_recorder.dart';
+import 'voice_composer_capture_dir_cases.dart' as voice_composer_capture_dir;
+import 'voice_composer_permission_cases.dart' as voice_composer_permission;
 import 'voice_levels_cases.dart' as voice_levels;
 
 Future<void> _press(WidgetTester tester, String tooltip) async {
@@ -30,7 +32,9 @@ Future<void> _record(WidgetTester tester, Duration length) async {
 }
 
 void main() {
-  voice_levels.main();
+  group('voice_levels', voice_levels.main);
+  group('voice_composer_capture_dir', voice_composer_capture_dir.main);
+  group('voice_composer_permission', voice_composer_permission.main);
 
   testWidgets('the microphone turns the row into the running recording',
       (tester) async {
