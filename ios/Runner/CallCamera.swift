@@ -9,9 +9,11 @@ import UIKit
 final class CallCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private typealias Frame = @convention(c) (UInt64, UInt32, UInt32, UnsafePointer<UInt8>, Int) -> Void
   private typealias Failed = @convention(c) (UInt64) -> Void
+  private typealias Paused = @convention(c) (UInt64, Bool) -> Void
 
   private let frame: Frame? = CallMedia.symbol("mosh_ios_camera_frame")
   private let failed: Failed? = CallMedia.symbol("mosh_ios_camera_failed")
+  private let paused: Paused? = CallMedia.symbol("mosh_ios_camera_paused")
   /// Owns the session; frames arrive on it too.
   private let queue = DispatchQueue(label: "app.mosh.call-camera")
   private var session: AVCaptureSession?
@@ -87,6 +89,15 @@ final class CallCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
       NotificationCenter.default.addObserver(
         forName: .AVCaptureSessionRuntimeError, object: session, queue: nil
       ) { [weak self] _ in self?.failed?(generation) },
+      // Every interruption is a pause, whatever its reason: the app went to
+      // the background, another app took the camera, or several share the
+      // screen. The session resumes by itself when it ends.
+      NotificationCenter.default.addObserver(
+        forName: .AVCaptureSessionWasInterrupted, object: session, queue: nil
+      ) { [weak self] _ in self?.paused?(generation, true) },
+      NotificationCenter.default.addObserver(
+        forName: .AVCaptureSessionInterruptionEnded, object: session, queue: nil
+      ) { [weak self] _ in self?.paused?(generation, false) },
       NotificationCenter.default.addObserver(
         forName: UIDevice.orientationDidChangeNotification, object: nil, queue: nil
       ) { [weak self] _ in self?.turnUpright() },

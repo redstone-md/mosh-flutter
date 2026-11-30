@@ -1,5 +1,5 @@
 use super::{
-    capture::{Capture, Prepared, Query},
+    capture::{Capture, Health, Prepared, Query},
     connection::Connection,
     packets::Sender,
     state::State,
@@ -163,19 +163,41 @@ impl Owner {
             }
             self.start_capture(state);
         }
-        if self.capture.as_mut().is_some_and(Capture::failed) {
-            state.choices.camera = false;
-            state.snapshot.camera_failed = true;
-            self.stop_capture(state)?;
-        }
-        if let Some(prepared) =
-            prepared.filter(|p| self.capture.is_some() && p.generation == self.generation)
-        {
-            self.captured = prepared.frame.sequence;
-            prepared.present(state, self.connection.as_ref().map(|c| &c.engine));
-        }
+        let health = self.capture.as_mut().map(Capture::health);
+        self.follow(state, health, prepared)?;
         state.snapshot.camera_requested = state.choices.camera;
         state.snapshot.camera_starting = state.choices.camera && !state.snapshot.camera;
+        Ok(())
+    }
+
+    /// Reacts to how the running capture fares. A failed camera turns off. A
+    /// paused one stays chosen, but neither shows nor reports video until it
+    /// resumes, so the peer sees no frozen picture. A live one presents its
+    /// newest frame.
+    fn follow(
+        &mut self,
+        state: &mut State,
+        health: Option<Health>,
+        prepared: Option<Prepared>,
+    ) -> Result<(), String> {
+        match health {
+            Some(Health::Failed) => {
+                state.choices.camera = false;
+                state.snapshot.camera_failed = true;
+                self.stop_capture(state)?;
+            }
+            Some(Health::Paused) => {
+                state.clear(true);
+                state.snapshot.camera = false;
+            }
+            Some(Health::Live) => {
+                if let Some(prepared) = prepared.filter(|p| p.generation == self.generation) {
+                    self.captured = prepared.frame.sequence;
+                    prepared.present(state, self.connection.as_ref().map(|c| &c.engine));
+                }
+            }
+            None => {}
+        }
         Ok(())
     }
 

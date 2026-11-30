@@ -1,72 +1,51 @@
 //! Phones capture in the app: the call owner asks the platform code to open
 //! a camera (`crate::mobile_media`) and its callbacks publish one latest
 //! packed I420 frame here, tagged with the generation of the capture that
-//! asked, so a frame or failure from an earlier camera never revives one.
+//! asked, so a frame, failure or pause from an earlier camera never touches
+//! a newer one. The per-capture state lives in `feed.rs`.
 //! Android's Camera2 calls in over JNI (`MoshCallCamera.kt`), iOS's
 //! AVFoundation through C (`ios/Runner/CallCamera.swift`).
-use super::Captured;
+use super::{feed::Feed, Captured, Health};
 use crate::{mobile_media::command, native_call::types::Device};
 use serde_json::json;
 use std::{
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
-        mpsc, Arc, Mutex,
+        mpsc, Arc, Mutex, MutexGuard,
     },
     time::{Duration, Instant},
 };
 
-struct Output {
-    generation: u64,
-    started: Instant,
-    failed: bool,
-    sequence: u64,
-    frame: Option<Arc<Captured>>,
-}
-static OUTPUT: Mutex<Option<Output>> = Mutex::new(None);
+/// The current capture's generation and feed.
+static OUTPUT: Mutex<Option<(u64, Feed)>> = Mutex::new(None);
 static GENERATION: AtomicU64 = AtomicU64::new(0);
+
+fn output() -> MutexGuard<'static, Option<(u64, Feed)>> {
+    OUTPUT.lock().unwrap_or_else(|error| error.into_inner())
+}
 
 pub(crate) struct Capture(u64);
 impl Capture {
     pub fn start(id: Option<&str>) -> Result<Self, String> {
         let generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
-        *OUTPUT.lock().map_err(|_| "camera state poisoned")? = Some(Output {
-            generation,
-            started: Instant::now(),
-            failed: false,
-            sequence: 0,
-            frame: None,
-        });
+        *output() = Some((generation, Feed::new(Instant::now())));
         let capture = Self(generation);
         command(json!({"action":"cameraStart", "id":id, "generation":generation}))?;
         Ok(capture)
     }
-    pub fn failed(&mut self) -> bool {
-        let state = OUTPUT.lock().unwrap_or_else(|error| error.into_inner());
-        let Some(state) = state.as_ref().filter(|state| state.generation == self.0) else {
-            return true;
-        };
-        state.failed
-            || state.frame.as_ref().map_or_else(
-                || state.started.elapsed() > Duration::from_secs(10),
-                |frame| frame.received.elapsed() > Duration::from_secs(4),
-            )
+    pub fn health(&mut self) -> Health {
+        current(self.0, |feed| feed.health(Instant::now())).unwrap_or(Health::Failed)
     }
     pub fn frame(&self, after: u64) -> Option<Arc<Captured>> {
-        let state = OUTPUT.lock().ok()?;
-        state
-            .as_ref()?
-            .frame
-            .as_ref()
-            .filter(|frame| frame.sequence > after)
-            .cloned()
+        current(self.0, |feed| feed.frame(after)).flatten()
     }
 }
 impl Drop for Capture {
     fn drop(&mut self) {
-        let mut state = OUTPUT.lock().unwrap_or_else(|error| error.into_inner());
+        let mut state = output();
         if state
             .as_ref()
-            .is_some_and(|state| state.generation == self.0)
+            .is_some_and(|(current, _)| *current == self.0)
         {
             *state = None; // Fence callbacks before asking the platform to release the camera.
             drop(state);
@@ -101,42 +80,32 @@ impl Query {
     }
 }
 
+/// Runs `change` on the capture of `generation`, if it is still the current one.
+fn current<T>(generation: u64, change: impl FnOnce(&mut Feed) -> T) -> Option<T> {
+    match output().as_mut() {
+        Some((current, feed)) if *current == generation => Some(change(feed)),
+        _ => None,
+    }
+}
+
 /// Whether the capture of `generation` still takes frames.
 fn accepting(generation: u64) -> bool {
-    OUTPUT.lock().is_ok_and(|state| {
-        state
-            .as_ref()
-            .is_some_and(|state| state.generation == generation && !state.failed)
-    })
+    current(generation, |feed| feed.accepting()).unwrap_or(false)
 }
 
 fn fail(generation: u64) {
-    if let Ok(mut state) = OUTPUT.lock() {
-        if let Some(state) = state
-            .as_mut()
-            .filter(|state| state.generation == generation)
-        {
-            state.failed = true;
-        }
-    }
+    current(generation, Feed::fail);
+}
+
+#[cfg(target_os = "ios")]
+fn pause(generation: u64, paused: bool) {
+    current(generation, |feed| feed.pause(paused, Instant::now()));
 }
 
 fn publish(generation: u64, width: u32, height: u32, planes: Vec<u8>) {
-    let mut output = OUTPUT.lock().unwrap_or_else(|error| error.into_inner());
-    if let Some(output) = output
-        .as_mut()
-        .filter(|state| state.generation == generation && !state.failed)
-    {
-        output.sequence += 1;
-        output.frame = Some(Arc::new(Captured {
-            sequence: output.sequence,
-            width,
-            height,
-            planes,
-            received: Instant::now(),
-            source_age_ms: 0,
-        }));
-    }
+    current(generation, |feed| {
+        feed.publish(width, height, planes, Instant::now())
+    });
 }
 
 #[cfg(target_os = "android")]
@@ -191,7 +160,7 @@ mod android {
 
 #[cfg(target_os = "ios")]
 mod ios {
-    use super::{accepting, fail, publish};
+    use super::{accepting, fail, pause, publish};
     use crate::native_call::library;
 
     /// A packed I420 frame of the capture `generation`; `length` bytes at
@@ -222,5 +191,12 @@ mod ios {
     #[no_mangle]
     pub extern "C" fn mosh_ios_camera_failed(generation: u64) {
         fail(generation);
+    }
+
+    /// The system interrupted the camera of capture `generation` (the app
+    /// went to the background, another app took it), or gave it back.
+    #[no_mangle]
+    pub extern "C" fn mosh_ios_camera_paused(generation: u64, paused: bool) {
+        pause(generation, paused);
     }
 }
