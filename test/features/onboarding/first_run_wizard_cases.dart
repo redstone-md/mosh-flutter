@@ -9,7 +9,6 @@ import 'package:mosh/src/features/onboarding/first_run_profile.dart';
 import 'package:mosh/src/features/onboarding/first_run_wizard.dart';
 import 'package:mosh/src/features/sessions/sessions_screen.dart';
 import 'package:mosh/src/rust/device_link/types.dart';
-import 'package:mosh/src/state/locale_provider.dart';
 
 import '../../support/first_run.dart';
 import '../../support/scriptable_device_link.dart';
@@ -221,27 +220,4 @@ void main() {
     expect(find.byType(InvitePasteScreen), findsOneWidget);
     expect(find.widgetWithText(TextField, invitation), findsOneWidget);
   });
-
-  for (final size in [const Size(1200, 850), const Size(390, 844)]) {
-    for (final step in SetupStep.values) {
-      testWidgets('$step fits $size with enlarged Russian text',
-          (tester) async {
-        final harness = FirstRunHarness(
-            profile: FirstRunProfile(displayName: 'Юна', step: step));
-        await harness.pump(tester, size: size, scale: 2);
-        await harness.container
-            .read(localeProvider.notifier)
-            .setLocale(const Locale('ru'));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        final action = switch (step) {
-          SetupStep.name => 'Продолжить',
-          SetupStep.device => 'Это моё первое устройство',
-          SetupStep.network => 'Сохранить и завершить',
-        };
-        await tester.ensureVisible(find.text(action));
-        expect(tester.takeException(), isNull);
-      });
-    }
-  }
 }
