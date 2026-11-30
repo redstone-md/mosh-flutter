@@ -55,8 +55,12 @@ class SessionsRailList extends ConsumerWidget {
     final entries = _entries(ref);
     final compact = RailCompactScope.of(context);
     final visible = recentRailEntries(entries, l, query: query, kind: kind);
-    final empty =
-        status == null && offers.isEmpty && entries.isEmpty && orgs.isEmpty;
+    final notice = railListNotice(l,
+        compact: compact,
+        otherContent: status != null || offers.isNotEmpty || orgs.isNotEmpty,
+        chats: entries.length,
+        shown: visible.length,
+        query: query);
     return RefreshIndicator(
       onRefresh: () async {
         await Future.wait([
@@ -70,13 +74,8 @@ class SessionsRailList extends ConsumerWidget {
             if (status case final status?) status,
             ..._offers(context, ref, offers, l, compact: compact),
             for (final entry in visible) _row(ref, entry),
-            // The collapsed list has no room for words: its New button is
-            // the empty list's only action.
-            if (!compact && empty)
-              RailNotice(
-                  title: l.chatListNoChatsTitle, detail: l.chatListNoChatsBody)
-            else if (!compact && visible.isEmpty && entries.isNotEmpty)
-              _noMatch(l),
+            if (notice case final notice?)
+              RailNotice(title: notice.title, detail: notice.detail),
             if (compact)
               for (final org in orgs) ...[
                 const RailDivider(),
@@ -106,16 +105,6 @@ class SessionsRailList extends ConsumerWidget {
               onSelect: () =>
                   ref.read(activeConversationKeyProvider.notifier).set(key),
             )));
-  }
-
-  /// Nothing passes the search, or with no search the filter by kind.
-  Widget _noMatch(AppLocalizations l) {
-    final search = query.trim();
-    return search.isEmpty
-        ? RailNotice(title: l.chatListEmpty)
-        : RailNotice(
-            title: l.chatListNoResults(search),
-            detail: l.chatListNoResultsBody);
   }
 
   List<RailEntry> _entries(WidgetRef ref) {

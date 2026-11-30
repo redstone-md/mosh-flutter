@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 
@@ -59,4 +60,34 @@ class RailNotice extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A notice's words: its title and, when there is one, the line under it.
+typedef RailNoticeText = ({String title, String? detail});
+
+/// What the full chat list says in place of its rows, or null when it says
+/// nothing. With no chats and nothing else in the list ([otherContent]: a
+/// status, an invitation or an organization) it says what will appear. When
+/// none of its [chats] is [shown], it says that nothing passes the search,
+/// or with no search the filter by kind. The collapsed strip ([compact]) has
+/// no room for words: its New button is the empty list's only action.
+RailNoticeText? railListNotice(
+  AppLocalizations l, {
+  required bool compact,
+  required bool otherContent,
+  required int chats,
+  required int shown,
+  required String query,
+}) {
+  if (compact) return null;
+  if (chats == 0) {
+    return otherContent
+        ? null
+        : (title: l.chatListNoChatsTitle, detail: l.chatListNoChatsBody);
+  }
+  if (shown > 0) return null;
+  final search = query.trim();
+  return search.isEmpty
+      ? (title: l.chatListEmpty, detail: null)
+      : (title: l.chatListNoResults(search), detail: l.chatListNoResultsBody);
 }
