@@ -8,7 +8,6 @@ import 'dart:ui';
 import 'package:flutter/material.dart' show AppBar;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/l10n/app_localizations.dart';
-import 'package:mosh/src/features/conversation/dm_screen.dart';
 import 'package:mosh/src/features/conversation/dm_state.dart';
 import 'package:mosh/src/routing/app_router.dart';
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
@@ -95,20 +94,8 @@ void main() {
   });
 
   group('DM header subtitle', () {
-    testWidgets('waiting for the contact', (tester) async {
-      await _pumpHeader(tester, _snapshot(state: DmSessionState.pending));
-      // Scoped to the AppBar: the rail badge shows the same words for
-      // `pending` (the header line IS the label), so the bare finder
-      // matches both.
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('Waiting for your contact'),
-        ),
-        findsOneWidget,
-      );
-    });
-
+    // The words are dmHeaderLine's; this proves the header reads the state.
+    // The connected line with its transport is in the phone header test.
     testWidgets('contact is offline', (tester) async {
       await _pumpHeader(tester, _snapshot(state: DmSessionState.handshaking));
       // Scoped to the AppBar: the rail badge shows the same words.
@@ -119,24 +106,6 @@ void main() {
         ),
         findsOneWidget,
       );
-    });
-
-    testWidgets('connected over the network relay', (tester) async {
-      await _pumpHeader(
-        tester,
-        _snapshot(
-          state: DmSessionState.connected,
-          transport: PeerTransport.relayed,
-        ),
-      );
-      // The subtitle is the plain status line: the fingerprint
-      // suffix (confirmed/unverified) is gone with the confirm state --
-      // the fingerprint now lives behind the header lock's dialog.
-      expect(
-        find.text('Connected, relayed'),
-        findsOneWidget,
-      );
-      expect(find.byType(DmScreen), findsOneWidget);
     });
   });
 }
