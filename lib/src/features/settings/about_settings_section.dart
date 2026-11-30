@@ -8,6 +8,7 @@ import 'package:mosh/src/features/diagnostics/field_log_button.dart';
 
 import 'about_update_notice.dart';
 import 'app_package_info_provider.dart';
+import 'installed_version.dart';
 import 'settings_card.dart';
 
 /// Build identity and protection limits, rather than runtime security status.
@@ -30,7 +31,7 @@ class AboutSettingsSection extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _identity(context, l, info),
-          if (selfUpdates && _hasVersion(info)) ...[
+          if (selfUpdates && hasInstalledVersion(info)) ...[
             const SizedBox(height: 12),
             const AboutUpdateNotice(),
           ],
@@ -62,23 +63,8 @@ class AboutSettingsSection extends ConsumerWidget {
   Widget _identity(
       BuildContext context, AppLocalizations l, AsyncValue<PackageInfo> info) {
     return SettingsCardHeader(
-        icon: MoshIcons.shield, title: 'Mosh', subtitle: _version(l, info));
+        icon: MoshIcons.shield,
+        title: 'Mosh',
+        subtitle: installedVersionLabel(l, info));
   }
-
-  /// The update notice compares against the installed version, so it waits
-  /// for a successful package read instead of guessing.
-  bool _hasVersion(AsyncValue<PackageInfo> info) =>
-      info.value?.version.isNotEmpty ?? false;
-
-  String _version(AppLocalizations l, AsyncValue<PackageInfo> info) =>
-      info.when(
-        data: (package) => package.version.isEmpty
-            ? l.settingsAboutVersionUnavailable
-            : package.buildNumber.isEmpty
-                ? l.settingsAboutVersion(package.version)
-                : l.settingsAboutVersionBuild(
-                    package.version, package.buildNumber),
-        loading: () => l.settingsAboutVersionLoading,
-        error: (error, stack) => l.settingsAboutVersionUnavailable,
-      );
 }
