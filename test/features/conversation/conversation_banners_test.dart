@@ -1,87 +1,23 @@
-// The notice above a channel or a group says what the conversation is. It
-// comes from the target, not from a read, so it is on screen from the first
-// frame, before anything has been read.
-import 'dart:async';
-
-import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/misc.dart' show Override;
+// Notices and banners above a conversation share one test process;
+// each case library keeps its own fixtures and setup.
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:mosh/src/features/conversation/channel_screen.dart';
-import 'package:mosh/src/features/conversation/conversation_banners.dart';
-import 'package:mosh/src/features/conversation/dm_screen.dart';
-import 'package:mosh/src/features/conversation/group_screen.dart';
-import 'package:mosh/src/rust/channel_runtime/types.dart';
-import 'package:mosh/src/rust/channel_runtime/types.dart' show ChannelSnapshot;
-import 'package:mosh/src/rust/private_dm_runtime/contracts.dart'
-    show SessionSnapshot;
-import 'package:mosh/src/rust/private_group_runtime.dart' show GroupSnapshot;
-import 'package:mosh/src/state/channel_group_providers.dart';
-import 'package:mosh/src/state/gateway_provider.dart';
-import 'package:mosh/src/state/session_providers.dart';
-
-import '../../support/pump.dart';
-import '../../support/scriptable_gateway.dart';
-
-const String _dmId = 'dm-banner';
-const String _channelName = 'chan-banner';
-const String _groupId = 'group-banner';
-
-/// Mounts [screen] with a read that never finishes, and draws one frame.
-/// Settling is not an option: the loading spinner never stops animating.
-Future<void> _pumpStillLoading(
-  WidgetTester tester,
-  Widget screen,
-  Override neverResolves,
-) =>
-    pumpScreen(
-      tester,
-      screen,
-      overrides: [
-        gatewayProvider.overrideWithValue(ScriptableGateway()),
-        neverResolves,
-      ],
-      settle: false,
-    );
+import 'conversation_banners_cases.dart' as conversation_banners;
+import 'channel_screen_notice_cases.dart' as channel_screen_notice;
+import 'group_screen_notice_cases.dart' as group_screen_notice;
+import 'group_screen_rejoin_cases.dart' as group_screen_rejoin;
+import 'dm_history_banner_cases.dart' as dm_history_banner;
+import 'dm_revoked_screen_cases.dart' as dm_revoked_screen;
+import 'conversation_notice_cases.dart' as conversation_notice;
+import 'group_org_add_cases.dart' as group_org_add;
 
 void main() {
-  testWidgets('the channel notice is there before the first read lands',
-      (tester) async {
-    await _pumpStillLoading(
-      tester,
-      const ChannelScreen(name: _channelName),
-      channelSnapshotProvider(_channelName)
-          .overrideWith((ref) => Completer<ChannelSnapshot>().future),
-    );
-
-    expect(
-        find.descendant(
-            of: find.byType(ConversationBanners),
-            matching: find.text('Public channel')),
-        findsOneWidget);
-  });
-
-  testWidgets('the group notice is there before the first read lands',
-      (tester) async {
-    await _pumpStillLoading(
-      tester,
-      const GroupScreen(groupId: _groupId),
-      groupSnapshotProvider(_groupId)
-          .overrideWith((ref) => Completer<GroupSnapshot>().future),
-    );
-
-    expect(find.text('End-to-end encrypted group'), findsOneWidget);
-  });
-
-  testWidgets('a DM has no notice', (tester) async {
-    await _pumpStillLoading(
-      tester,
-      const DmScreen(sessionId: _dmId),
-      activeSessionProvider(_dmId)
-          .overrideWith((ref) => Completer<SessionSnapshot>().future),
-    );
-
-    expect(find.text('Public channel'), findsNothing);
-    expect(find.text('End-to-end encrypted group'), findsNothing);
-  });
+  group('conversation_banners', conversation_banners.main);
+  group('channel_screen_notice', channel_screen_notice.main);
+  group('group_screen_notice', group_screen_notice.main);
+  group('group_screen_rejoin', group_screen_rejoin.main);
+  group('dm_history_banner', dm_history_banner.main);
+  group('dm_revoked_screen', dm_revoked_screen.main);
+  group('conversation_notice', conversation_notice.main);
+  group('group_org_add', group_org_add.main);
 }

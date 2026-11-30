@@ -3,7 +3,7 @@
 // ConversationTools. Asserts the inline-error renders with the localized
 // title (with the appended period) + body when `needsRejoin` is true, and
 // does NOT render when false. Mirrors the seed/override idiom of
-// `group_screen_notice_test.dart` (override `groupSnapshotProvider` so the
+// `group_screen_notice_cases.dart` (override `groupSnapshotProvider` so the
 // native cdylib is not involved). Does NOT test the deferred
 // `orgAddPrompt` fragment (separate atomic).
 import 'package:flutter_test/flutter_test.dart';
