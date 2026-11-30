@@ -15,8 +15,12 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 import '../../support/fake_video_platform.dart';
 import '../../support/pump.dart';
 import '../../support/screen_awake.dart';
+import 'system_player_cases.dart' as system_player;
+import 'screen_awake_cases.dart' as screen_awake;
 
 void main() {
+  group('system_player', system_player.main);
+  group('screen_awake', screen_awake.main);
   late FakeVideoPlatform system;
   late FakeScreenAwake screen;
 
