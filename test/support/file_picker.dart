@@ -1,11 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart'
+    show XFile;
 
 /// Supplies native picker results without opening a desktop dialog.
 class TestFilePicker extends FilePickerPlatform {
-  TestFilePicker(this.bytes, {this.size});
+  TestFilePicker(this.bytes, {this.size, this.name = 'screenshot.png'});
   final Uint8List bytes;
+  final String name;
 
   /// The size the picker reports before the read; the bytes' own by default.
   final int? size;
@@ -26,8 +29,16 @@ class TestFilePicker extends FilePickerPlatform {
     bool cancelUploadOnWindowBlur = true,
     AndroidSAFOptions? androidSafOptions,
   }) async =>
-      FilePickerResult([
-        PlatformFile(
-            name: 'screenshot.png', size: size ?? bytes.length, bytes: bytes)
-      ]);
+      FilePickerResult(
+          [_PickedFile(bytes, name: name, size: size ?? bytes.length)]);
+}
+
+/// A picked file as the app reads it, held in memory: a real pick's [xFile]
+/// reads its path, which the test has no file behind.
+class _PickedFile extends PlatformFile {
+  _PickedFile(this.data, {required super.name, required super.size});
+  final Uint8List data;
+
+  @override
+  XFile get xFile => XFile.fromData(data, path: '/picked/$name', length: size);
 }

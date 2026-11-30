@@ -5,7 +5,7 @@ import 'package:mosh/src/app/mosh_icons.dart';
 
 import 'mosh_dimensions.dart';
 import 'mosh_menu_item.dart';
-import 'mosh_shapes.dart';
+import 'mosh_sheet.dart';
 import 'mosh_theme.dart';
 
 @immutable
@@ -161,52 +161,12 @@ class _MoshSelectState<T> extends State<MoshSelect<T>> {
 
   Future<void> _openSheet() async {
     setState(() => _sheetOpen = true);
-    final choice = await showModalBottomSheet<MoshSelectOption<T>>(
-      context: context,
-      routeSettings: RouteSettings(name: ModalRoute.of(context)?.settings.name),
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (context) => ConstrainedBox(
-        constraints:
-            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.75),
-        // The Sheet card: the handle, the title with the way out, then the
-        // choices, a step wider apart than a menu's.
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-              MoshSpace.s3, MoshSpace.s3, MoshSpace.s3, MoshSpace.s6),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: MoshSpace.s8,
-              height: MoshSpace.s1,
-              margin: const EdgeInsets.only(bottom: MoshSpace.s2),
-              decoration: ShapeDecoration(
-                  color: MoshColors.of(context).outline,
-                  shape: MoshShapes.pill),
-            ),
-            Row(children: [
-              Expanded(
-                  child: Padding(
-                      padding:
-                          const EdgeInsetsDirectional.only(start: MoshSpace.s3),
-                      child: Text(widget.label,
-                          style: Theme.of(context).textTheme.titleMedium))),
-              IconButton(
-                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(MoshIcons.close)),
-            ]),
-            const SizedBox(height: MoshSpace.s2),
-            Flexible(
-                child: ListView(
-                    shrinkWrap: true,
-                    children: MoshMenuItem.rows([
-                      for (final option in widget.options)
-                        _item(option, () => Navigator.of(context).pop(option)),
-                    ], gap: MoshSpace.s2))),
-          ]),
-        ),
-      ),
-    );
+    final choice = await showMoshSheet<MoshSelectOption<T>>(context,
+        title: widget.label,
+        items: (choose) => [
+              for (final option in widget.options)
+                _item(option, () => choose(option)),
+            ]);
     if (!mounted) return;
     setState(() => _sheetOpen = false);
     if (choice != null) widget.onChanged?.call(choice.value);

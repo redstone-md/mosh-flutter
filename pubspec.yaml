@@ -90,6 +90,12 @@ dependencies:
   # F-Droid-format repositories (IVO-158).
   camera: ^0.12.2
   share_plus: ^13.3.1
+  # The phone paperclip's "Photo or video": PHPicker on iOS (HEIC arrives as
+  # JPEG, no library permission) and the system Photo Picker on Android, which
+  # needs the Android implementation's flag below API 36 (MOSH-152).
+  image_picker: ^1.2.4
+  image_picker_android: ^0.8.13+25
+  image_picker_platform_interface: ^2.11.2
 # record_macos 2.1.1 with one patch (InputHelper.swift, getInputSampleRates):
 # a virtual audio driver that reports the sample-rate range 0...DBL_MAX made
 # Int(DBL_MAX) trap and crash the app whenever Settings listed the inputs.

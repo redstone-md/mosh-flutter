@@ -1,11 +1,12 @@
 import 'dart:async' show Completer;
 import 'dart:io'
-    show File, FileSystemEntity, FileSystemEntityType, FileSystemException;
-import 'dart:typed_data' show BytesBuilder, Uint8List;
+    show FileSystemEntity, FileSystemEntityType, FileSystemException;
+import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/foundation.dart'
     show ErrorDescription, FlutterError, FlutterErrorDetails;
 import 'package:flutter/widgets.dart' show Action, Intent, PasteTextIntent;
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:super_clipboard/super_clipboard.dart';
 
 import 'package:mosh/src/features/shared/attachment_picker.dart';
@@ -91,60 +92,26 @@ Future<Uri?> readCopiedFile(ClipboardDataReader reader) async {
   return uri != null && uri.isScheme('file') ? uri : null;
 }
 
-/// Attaches the copied file at [uri] through the shared ingest, or reports
-/// why it cannot: a directory, a missing or unreadable file, or one over
-/// [maxBytes]. The file is read whole before anything is attached.
+/// Attaches the copied file at [uri] through [attachFile], or reports why it
+/// cannot: a directory, a missing or unreadable file, or one over [maxBytes].
 Future<void> attachCopiedFile(
   Uri uri, {
   required AttachmentPickedCallback onAttach,
   required AttachmentPickErrorCallback onAttachmentPickError,
   required int maxBytes,
 }) async {
-  final file = File.fromUri(uri);
-  final Uint8List bytes;
+  final path = uri.toFilePath();
   try {
-    final type = await FileSystemEntity.type(file.path);
+    final type = await FileSystemEntity.type(path);
     if (type != FileSystemEntityType.file) {
       return onAttachmentPickError(type == FileSystemEntityType.directory
           ? AttachmentPickError.notAFile
           : AttachmentPickError.unreadable);
     }
-    // Streamed with a running limit: a file that grows while being read is
-    // refused without loading more than [maxBytes] plus one chunk.
-    final read = BytesBuilder(copy: false);
-    await for (final chunk in file.openRead()) {
-      read.add(chunk);
-      if (read.length > maxBytes) {
-        return onAttachmentPickError(AttachmentPickError.tooLarge);
-      }
-    }
-    bytes = read.takeBytes();
+    await attachFile(XFile(path),
+        maxBytes: maxBytes, onAttach: onAttach, onError: onAttachmentPickError);
   } on FileSystemException {
     return onAttachmentPickError(AttachmentPickError.unreadable);
-  }
-  await _ingest(bytes, uri.pathSegments.last,
-      onAttach: onAttach,
-      onAttachmentPickError: onAttachmentPickError,
-      maxBytes: maxBytes);
-}
-
-Future<void> _ingest(
-  Uint8List bytes,
-  String fileName, {
-  required AttachmentPickedCallback onAttach,
-  required AttachmentPickErrorCallback onAttachmentPickError,
-  required int maxBytes,
-}) async {
-  try {
-    final picked = await ingestAttachment(
-        bytes: bytes, fileName: fileName, maxBytes: maxBytes);
-    if (picked == null) {
-      onAttachmentPickError(AttachmentPickError.tooLarge);
-    } else {
-      onAttach(picked);
-    }
-  } on AttachmentPreviewException {
-    onAttachmentPickError(AttachmentPickError.previewUnavailable);
   }
 }
 
@@ -153,7 +120,7 @@ Future<void> _ingest(
 /// insertion must NOT also run, and false when the clipboard holds neither
 /// (the caller lets the text paste proceed).
 ///
-/// [maxBytes] mirrors the shared `AttachmentPicker.maxBytes` ceiling (50 MB).
+/// [maxBytes] defaults to the shared [kAttachmentMaxBytes] ceiling.
 /// On overflow [onAttachmentPickError] fires with
 /// [AttachmentPickError.tooLarge] and the paste is swallowed (same as the
 /// paperclip path).
@@ -161,7 +128,7 @@ Future<bool> pasteAttachment(
   ClipboardDataReader reader, {
   required AttachmentPickedCallback onAttach,
   required AttachmentPickErrorCallback onAttachmentPickError,
-  int maxBytes = 50 * 1024 * 1024,
+  int maxBytes = kAttachmentMaxBytes,
 }) async {
   final file = await readCopiedFile(reader);
   if (file != null) {
@@ -177,10 +144,8 @@ Future<bool> pasteAttachment(
   if (bytes == null) return false; // clipboard reported an image but read empty
   final ext = extensionForFormat(format);
   final fileName = 'clipboard-${DateTime.now().millisecondsSinceEpoch}.$ext';
-  await _ingest(bytes, fileName,
-      onAttach: onAttach,
-      onAttachmentPickError: onAttachmentPickError,
-      maxBytes: maxBytes);
+  await attachBytes(bytes, fileName,
+      maxBytes: maxBytes, onAttach: onAttach, onError: onAttachmentPickError);
   return true;
 }
 
