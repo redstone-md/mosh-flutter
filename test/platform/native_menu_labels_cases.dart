@@ -23,6 +23,7 @@ void main() {
       expect(ids.length, 51);
       expect(labels.keys.toSet(), {...ids, 'nativeMenuExitFullScreen'});
       expect(labels.values.where((label) => label.isEmpty), isEmpty);
+      expect(labels['nativeMenuCopy'], 'Скопировать');
       expect(labels['nativeMenuQuitMosh'], 'Завершить Mosh');
     });
   });

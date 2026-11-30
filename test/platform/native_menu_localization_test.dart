@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/platform/native_menu_labels.dart';
 import 'package:mosh/src/platform/native_menu_localization.dart';
 import 'package:mosh/src/state/locale_preference_store.dart';
 import 'package:mosh/src/state/locale_provider.dart';
@@ -57,7 +58,8 @@ void main() {
     await container.read(localeProvider.notifier).setLocale(const Locale('ru'));
     await tester.pumpAndSettle();
     expect(calls.length, 2);
-    expect((calls.last.arguments as Map)['nativeMenuCopy'], 'Скопировать');
+    expect(calls.last.arguments,
+        nativeMenuLabels(lookupAppLocalizations(const Locale('ru'))));
   });
 
   testWidgets('a refused native update does not prevent Flutter localization',
