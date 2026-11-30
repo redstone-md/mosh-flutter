@@ -209,6 +209,33 @@ void main() {
     expect(copied.single, isNot(contains('report.pdf')));
   }, variant: TargetPlatformVariant.desktop());
 
+  testWidgets('edge placement stays inside the viewport with enlarged text',
+      (tester) async {
+    await _pump(tester, textScale: 2, rows: [
+      Expanded(
+        child: Align(
+          alignment: Alignment.bottomRight,
+          child: CopyableMessage(
+            body: 'edge',
+            onSelect: () {},
+            onDelete: () {},
+            child: const SizedBox(width: 60, height: 60, child: Text('edge')),
+          ),
+        ),
+      ),
+    ]);
+    final point = tester.getBottomRight(find.text('edge')) - const Offset(5, 5);
+    await clickMessage(tester, point, buttons: kSecondaryMouseButton);
+    await tester.pumpAndSettle();
+    final menu =
+        tester.getRect(find.byKey(const ValueKey('message-context-menu')));
+    expect(menu.left, greaterThanOrEqualTo(8));
+    expect(menu.top, greaterThanOrEqualTo(8));
+    expect(menu.right, lessThanOrEqualTo(792));
+    expect(menu.bottom, lessThanOrEqualTo(592));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('long-press uses Mosh menus for text and files on mobile',
       (tester) async {
     await _pump(tester);
