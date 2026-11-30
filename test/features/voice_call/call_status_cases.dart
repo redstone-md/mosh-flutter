@@ -8,7 +8,6 @@ import 'package:mosh/src/features/shared/mosh_notice.dart';
 import 'package:mosh/src/features/voice_call/call_media_view.dart';
 import 'package:mosh/src/features/voice_call/call_status.dart';
 import 'package:mosh/src/features/voice_call/call_view_state.dart';
-import 'package:mosh/src/features/voice_call/call_who_line.dart';
 
 final _l = lookupAppLocalizations(const Locale('en'));
 

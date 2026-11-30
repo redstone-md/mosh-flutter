@@ -14,6 +14,7 @@ final _l = lookupAppLocalizations(const Locale('en'));
 CallMediaView _media(
         {bool cameraRequested = false,
         bool cameraStarting = false,
+        bool microphoneAvailable = true,
         List<CallDeviceView> inputs = const [
           CallDeviceView('mic', 'Microphone')
         ]}) =>
@@ -23,7 +24,7 @@ CallMediaView _media(
         cameraStarting: cameraStarting,
         cameraFailed: false,
         remoteCamera: false,
-        microphoneAvailable: true,
+        microphoneAvailable: microphoneAvailable,
         reconnecting: false,
         inputs: inputs,
         outputs: const [],
@@ -135,6 +136,13 @@ void main() {
             ('Unmute', CallTone.lit, false, true));
       });
 
+      test('a muted microphone the system refused', () {
+        final (controls, _) = _controls(_call(CallViewPhase.active,
+            media: _media(microphoneAvailable: false), muted: true));
+        expect(_shown(controls.microphone!),
+            ('Unmute', CallTone.lit, false, true));
+      });
+
       test('a muted device without a microphone', () {
         final (controls, _) = _controls(_call(CallViewPhase.active,
             media: _media(inputs: const []), muted: true));
@@ -224,6 +232,13 @@ void main() {
       test('a press on a busy incoming call', () {
         final (controls, actions) =
             _controls(_call(CallViewPhase.incoming, busy: true));
+        controls.end.onPressed!();
+        expect(_shown(controls.end), ('Cancel call', CallTone.end, null, true));
+        expect(actions, [CallViewAction.end]);
+      });
+
+      test('a press on an answer waiting for confirmation', () {
+        final (controls, actions) = _controls(_call(CallViewPhase.confirming));
         controls.end.onPressed!();
         expect(_shown(controls.end), ('Cancel call', CallTone.end, null, true));
         expect(actions, [CallViewAction.end]);
