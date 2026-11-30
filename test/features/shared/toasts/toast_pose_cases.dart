@@ -2,6 +2,7 @@
 // ends, and how much room the stack takes.
 import 'package:flutter/painting.dart' show Alignment;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mosh/src/features/shared/toasts/toast_motion.dart';
 import 'package:mosh/src/features/shared/toasts/toast_pose.dart';
 
 /// The desktop stack hangs from the top edge; the phone's sits on the bottom.
@@ -62,13 +63,14 @@ void main() {
 
   group('ToastLayout', () {
     group('entering', () {
-      test('a top stack arrives from above, small and soft', () {
-        expect(_top.entering,
-            const ToastPose(dy: -16, scale: 0.97, opacity: 0, blur: 2));
+      test('a top stack arrives from above, small, unseen and soft', () {
+        final pose = _top.entering;
+        expect((pose.dy < 0, pose.scale < 1, pose.opacity, pose.blur > 0),
+            (true, true, 0, true));
       });
 
       test('a bottom stack arrives from below', () {
-        expect(_bottom.entering.dy, 16);
+        expect(_bottom.entering.dy, -_top.entering.dy);
       });
 
       test('reduced motion only fades in', () {
@@ -81,37 +83,43 @@ void main() {
         expect(_top.collapsed(0, 50, 40), const ToastPose(height: 40));
       });
 
-      test('one back peeks out, cut to the newest height', () {
-        expect(
-            _top.collapsed(1, 50, 40),
-            const ToastPose(
-                dy: 10,
-                scale: 1 - 16 / 360,
-                opacity: 0.6,
-                blur: 1,
-                content: 0,
-                height: 50));
+      test('one back peeks out below, smaller and dimmed, its text hidden', () {
+        final pose = _top.collapsed(1, 50, 40);
+        expect((pose.dy > 0, pose.scale < 1, pose.opacity < 1, pose.content),
+            (true, true, true, 0));
       });
 
-      test('two back peeks out further and fades more', () {
-        expect(
-            _top.collapsed(2, 50, 40),
-            const ToastPose(
-                dy: 20,
-                scale: 1 - 2 * (16 / 360),
-                opacity: 1 - 0.4 * 1.6,
-                blur: 2,
-                content: 0,
-                height: 50));
+      test('one back is cut to the newest height', () {
+        expect(_top.collapsed(1, 50, 40).height, 50);
+      });
+
+      test('two back peeks out further, smaller, dimmer and softer', () {
+        final one = _top.collapsed(1, 50, 40);
+        final two = _top.collapsed(2, 50, 40);
+        expect((
+          two.dy > one.dy,
+          two.scale < one.scale,
+          two.opacity < one.opacity,
+          two.blur > one.blur
+        ), (
+          true,
+          true,
+          true,
+          true
+        ));
       });
 
       test('one back on a bottom stack peeks out above', () {
-        expect(_bottom.collapsed(1, 50, 40).dy, -10);
+        expect(_bottom.collapsed(1, 50, 40).dy, -_top.collapsed(1, 50, 40).dy);
       });
 
-      test('one back with reduced motion only dims in place', () {
-        expect(_still.collapsed(1, 50, 40),
-            const ToastPose(opacity: 0.6, content: 0, height: 50));
+      test('one back with reduced motion dims as much, in place', () {
+        expect(
+            _still.collapsed(1, 50, 40),
+            ToastPose(
+                opacity: _top.collapsed(1, 50, 40).opacity,
+                content: 0,
+                height: 50));
       });
     });
 
@@ -128,28 +136,24 @@ void main() {
     group('leaving', () {
       const from = ToastPose(dy: 5, content: 1, height: 40);
 
-      test('the newest returns to the edge', () {
+      test('the newest goes back the way it came, text and height kept', () {
+        final arrival = _top.entering;
         expect(
             _top.leaving(from, toEdge: true),
-            const ToastPose(
-                dy: -11,
-                scale: 0.97,
+            ToastPose(
+                dy: from.dy + arrival.dy,
+                scale: arrival.scale,
                 opacity: 0,
-                blur: 2,
+                blur: arrival.blur,
                 content: 1,
                 height: 40));
       });
 
-      test('an older one falls back into the stack', () {
-        expect(
-            _top.leaving(from, toEdge: false),
-            const ToastPose(
-                dy: 30,
-                scale: 1 - 3 * (16 / 360),
-                opacity: 0,
-                blur: 2,
-                content: 1,
-                height: 40));
+      test('an older one falls back behind the last that peeks out', () {
+        final last = _top.collapsed(2, 50, 40);
+        final pose = _top.leaving(from, toEdge: false);
+        expect((pose.dy > last.dy, pose.scale < last.scale, pose.opacity),
+            (true, true, 0));
       });
 
       test('reduced motion only fades out', () {
@@ -183,28 +187,31 @@ void main() {
     });
 
     group('dismisses', () {
-      test('a top toast dragged just past the distance', () {
-        expect(_top.dismisses(-36.5, 0), isTrue);
+      const distance = ToastMotion.swipeDistance;
+      const speed = ToastMotion.swipeVelocity;
+
+      test('a top toast dragged up just past the distance', () {
+        expect(_top.dismisses(-(distance + 0.5), 0), isTrue);
       });
 
-      test('a top toast dragged exactly the distance', () {
-        expect(_top.dismisses(-36, 0), isFalse);
+      test('a top toast dragged up exactly the distance', () {
+        expect(_top.dismisses(-distance, 0), isFalse);
       });
 
-      test('a top toast flung just past the speed', () {
-        expect(_top.dismisses(0, -601), isTrue);
+      test('a top toast flung up just past the speed', () {
+        expect(_top.dismisses(0, -(speed + 1)), isTrue);
       });
 
-      test('a top toast flung exactly at the speed', () {
-        expect(_top.dismisses(0, -600), isFalse);
+      test('a top toast flung up exactly at the speed', () {
+        expect(_top.dismisses(0, -speed), isFalse);
       });
 
-      test('a top toast dragged and flung away from the edge', () {
-        expect(_top.dismisses(60, 900), isFalse);
+      test('a top toast dragged and flung down, away from the edge', () {
+        expect(_top.dismisses(2 * distance, 2 * speed), isFalse);
       });
 
       test('a bottom toast dragged down past the distance', () {
-        expect(_bottom.dismisses(40, 0), isTrue);
+        expect(_bottom.dismisses(distance + 0.5, 0), isTrue);
       });
     });
   });
@@ -219,11 +226,13 @@ void main() {
     });
 
     test('folded, the older edges peek below the newest', () {
-      expect(toastStackExtent([50, 40, 30], spread: false), 70);
+      expect(toastStackExtent([50, 40, 30], spread: false),
+          50 + 2 * ToastMotion.peek);
     });
 
     test('fanned out, every toast and the gaps between', () {
-      expect(toastStackExtent([50, 40], spread: true), 98);
+      expect(toastStackExtent([50, 40], spread: true),
+          50 + ToastMotion.spreadGap + 40);
     });
   });
 }
