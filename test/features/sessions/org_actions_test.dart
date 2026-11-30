@@ -236,7 +236,8 @@ void main() {
     expect(find.text('/group/fake-org-group-accept'), findsOneWidget);
   });
 
-  testWidgets('a jump re-reads nothing', (tester) async {
+  testWidgets('a member with a linked DM is a jump: no offer, no re-read',
+      (tester) async {
     final bridge = ScriptableBridge();
     final harness = await mountActionHarness(tester, bridge: bridge);
     final org = _org(dmLinks: const [
@@ -246,6 +247,7 @@ void main() {
     await openMemberDmAction(harness.context, harness.ref, org, _kPeer);
     await tester.pumpAndSettle();
 
+    expect(bridge.countOf(BridgeMethod.sendOrgDmOffer), 0);
     // Nothing changed, so nothing is re-read -- and a failing re-read
     // cannot stand between the tap and the conversation.
     expect(bridge.countOf(BridgeMethod.listOrgs), 0);
