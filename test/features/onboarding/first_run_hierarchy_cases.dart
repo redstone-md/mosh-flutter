@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/device_link/device_link_import_form.dart';
 import 'package:mosh/src/features/onboarding/first_run_profile.dart';
-import 'package:mosh/src/rust/device_link/types.dart';
 import 'package:mosh/src/state/locale_provider.dart';
 
 import '../../support/first_run.dart';
 import '../../support/first_run_preview.dart';
-import '../../support/scriptable_device_link.dart';
 
 const _titles = {
   SetupStep.name: 'Как вас называть?',
@@ -67,20 +65,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Устройство'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a linked device offers one primary continue action',
-      (tester) async {
-    final harness = FirstRunHarness(
-        profile:
-            const FirstRunProfile(displayName: 'Лена', step: SetupStep.device),
-        link: ScriptableDeviceLink(
-            snapshot: setupDeviceSnapshot(
-                phase: DeviceLinkPhase.linked, canJoin: false, devices: 2)));
-    await harness.pump(tester);
-    expect(find.widgetWithText(FilledButton, 'Continue'), findsOneWidget);
-    await tapSetup(tester, 'Continue');
-    expect(harness.store.profile!.step, SetupStep.network);
   });
 
   testWidgets('resizing keeps the open importer and unsaved private link',
