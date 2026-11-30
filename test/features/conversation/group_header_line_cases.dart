@@ -61,39 +61,23 @@ void main() {
           'Admin, 2 members, MLS ready, name change rejected');
     });
 
-    test('an admin of 128 in Russian', () {
-      expect(groupHeaderLine(ru, _group(admin: true, members: 128)),
-          'Администратор, 128 участников, MLS готов');
-    });
-  });
-
-  group('groupRenameNote', () {
-    test('no rename', () {
-      expect(groupRenameNote(en, _group()), isNull);
-    });
-
     test('a rename that has landed', () {
       expect(
-          groupRenameNote(
+          groupHeaderLine(
               en, _group(nameStatus: const GroupNameStatus(pending: false))),
-          isNull);
-    });
-
-    test('a rename not sent yet', () {
-      expect(groupRenameNote(en, _group(nameStatus: _pending)),
-          'name change not sent yet');
-    });
-
-    test('a rejected rename', () {
-      expect(groupRenameNote(en, _group(nameStatus: _rejected)),
-          'name change rejected');
+          '2 members, MLS ready');
     });
 
     test('a rejection still marked pending', () {
       const status =
           GroupNameStatus(pending: true, error: 'permission_changed');
-      expect(groupRenameNote(en, _group(nameStatus: status)),
-          'name change rejected');
+      expect(groupHeaderLine(en, _group(nameStatus: status)),
+          '2 members, MLS ready, name change rejected');
+    });
+
+    test('an admin of 128 in Russian', () {
+      expect(groupHeaderLine(ru, _group(admin: true, members: 128)),
+          'Администратор, 128 участников, MLS готов');
     });
   });
 
