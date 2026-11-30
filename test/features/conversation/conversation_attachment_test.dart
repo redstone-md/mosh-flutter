@@ -1,5 +1,6 @@
-// The attachment card inside a message, over all three conversation kinds:
-// Transfer controls and opening a local file from the card itself.
+// The attachment card inside a message: transfer controls and opening a
+// local file from the card itself. The screen is shared, so its states run
+// on the DM; every kind downloads against its own conversation.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,83 +23,156 @@ bool _actionEnabled(WidgetTester tester) =>
     tester.widget<InkWell>(_action().first).onTap != null;
 
 void main() {
+  final dm = conversationCases().first;
+
+  testWidgets('DM: a downloading file shows progress', (tester) async {
+    final file = testAttachment(
+      attachmentId: 'att-2',
+      fileName: 'video.mp4',
+      mime: 'video/mp4',
+      totalSize: 10485760,
+    );
+    await pumpConversation(
+      tester,
+      dm,
+      messages: [TestMessage(body: 'big clip', attachment: file)],
+      attachments: [
+        testAttachmentView(
+          attachmentId: 'att-2',
+          state: AttachmentState.downloading,
+          completedChunks: 5,
+          chunkCount: 10,
+        ),
+      ],
+    );
+
+    expect(find.text('video.mp4'), findsOneWidget);
+    expect(find.textContaining('50% of'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('DM: a paused transfer offers explicit Resume', (tester) async {
+    final gateway = ScriptableGateway();
+    await pumpConversation(tester, dm, gateway: gateway, messages: [
+      TestMessage(
+          body: 'paused file',
+          attachment: testAttachment(attachmentId: 'paused'))
+    ], attachments: [
+      testAttachmentView(
+          attachmentId: 'paused',
+          state: AttachmentState.paused,
+          completedChunks: 1,
+          chunkCount: 3)
+    ]);
+    expect(find.textContaining('Paused'), findsOneWidget);
+    expect(find.byTooltip('Resume download'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tester.tap(_action().first);
+    await tester.pump();
+    expect(
+        gateway
+            .lastCall(GatewayMethod.downloadAttachment)
+            ?.arg<String>('attachmentId'),
+        'paused');
+  });
+
+  testWidgets('DM: a failed transfer says so', (tester) async {
+    final file = testAttachment(
+      attachmentId: 'att-3',
+      fileName: 'archive.zip',
+      mime: 'application/zip',
+    );
+    await pumpConversation(
+      tester,
+      dm,
+      messages: [TestMessage(body: 'this one broke', attachment: file)],
+      attachments: [
+        testAttachmentView(
+          attachmentId: 'att-3',
+          state: AttachmentState.failed,
+        ),
+      ],
+    );
+
+    expect(find.textContaining('Transfer failed'), findsOneWidget);
+    expect(find.byTooltip('Retry'), findsOneWidget);
+    expect(find.byIcon(MoshIcons.file), findsNothing);
+  });
+
+  testWidgets('DM: a downloaded file opens in the system app', (tester) async {
+    final launcher = RecordingAttachmentLauncher();
+    final file = testAttachment(attachmentId: 'att-external');
+    await pumpConversation(
+      tester,
+      dm,
+      launcher: launcher,
+      messages: [
+        TestMessage.own(body: 'local report', attachment: file),
+      ],
+      attachments: [
+        testAttachmentView(
+          attachmentId: 'att-external',
+          direction: 'outgoing',
+          state: AttachmentState.available,
+          localPath: '/tmp/report.pdf',
+        ),
+      ],
+    );
+
+    await tester.tap(find.text('report.pdf'));
+    await tester.pump();
+
+    expect(launcher.paths, ['/tmp/report.pdf']);
+  });
+
+  testWidgets('DM: a failure to open is surfaced', (tester) async {
+    final file = testAttachment(attachmentId: 'att-failure');
+    await pumpConversation(
+      tester,
+      dm,
+      launcher:
+          RecordingAttachmentLauncher(error: StateError('launcher failed')),
+      messages: [
+        TestMessage.own(body: 'local report', attachment: file),
+      ],
+      attachments: [
+        testAttachmentView(
+          attachmentId: 'att-failure',
+          direction: 'outgoing',
+          state: AttachmentState.available,
+          localPath: '/tmp/report.pdf',
+        ),
+      ],
+    );
+
+    await tester.tap(find.text('report.pdf'));
+    await tester.pump();
+
+    expect(find.text('launcher failed'), findsOneWidget);
+  });
+
+  testWidgets('DM: a file with no path on disk cannot be opened',
+      (tester) async {
+    final file = testAttachment(attachmentId: 'att-empty');
+    await pumpConversation(
+      tester,
+      dm,
+      messages: [TestMessage.own(body: 'not local', attachment: file)],
+      attachments: [
+        testAttachmentView(
+          attachmentId: 'att-empty',
+          direction: 'outgoing',
+          state: AttachmentState.available,
+          localPath: '',
+        ),
+      ],
+    );
+
+    expect(_action(), findsNothing);
+  });
+
   for (final testCase in conversationCases()) {
     final label = testCase.label;
-
-    testWidgets('$label: a downloading file shows progress', (tester) async {
-      final file = testAttachment(
-        attachmentId: 'att-2',
-        fileName: 'video.mp4',
-        mime: 'video/mp4',
-        totalSize: 10485760,
-      );
-      await pumpConversation(
-        tester,
-        testCase,
-        messages: [TestMessage(body: 'big clip', attachment: file)],
-        attachments: [
-          testAttachmentView(
-            attachmentId: 'att-2',
-            state: AttachmentState.downloading,
-            completedChunks: 5,
-            chunkCount: 10,
-          ),
-        ],
-      );
-
-      expect(find.text('video.mp4'), findsOneWidget);
-      expect(find.textContaining('50% of'), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    });
-
-    testWidgets('$label: a paused transfer offers explicit Resume',
-        (tester) async {
-      final gateway = ScriptableGateway();
-      await pumpConversation(tester, testCase, gateway: gateway, messages: [
-        TestMessage(
-            body: 'paused file',
-            attachment: testAttachment(attachmentId: 'paused'))
-      ], attachments: [
-        testAttachmentView(
-            attachmentId: 'paused',
-            state: AttachmentState.paused,
-            completedChunks: 1,
-            chunkCount: 3)
-      ]);
-      expect(find.textContaining('Paused'), findsOneWidget);
-      expect(find.byTooltip('Resume download'), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
-      await tester.tap(_action().first);
-      await tester.pump();
-      expect(
-          gateway
-              .lastCall(GatewayMethod.downloadAttachment)
-              ?.arg<String>('attachmentId'),
-          'paused');
-    });
-
-    testWidgets('$label: a failed transfer says so', (tester) async {
-      final file = testAttachment(
-        attachmentId: 'att-3',
-        fileName: 'archive.zip',
-        mime: 'application/zip',
-      );
-      await pumpConversation(
-        tester,
-        testCase,
-        messages: [TestMessage(body: 'this one broke', attachment: file)],
-        attachments: [
-          testAttachmentView(
-            attachmentId: 'att-3',
-            state: AttachmentState.failed,
-          ),
-        ],
-      );
-
-      expect(find.textContaining('Transfer failed'), findsOneWidget);
-      expect(find.byTooltip('Retry'), findsOneWidget);
-      expect(find.byIcon(MoshIcons.file), findsNothing);
-    });
 
     testWidgets(
         '$label: Download runs against this conversation and locks '
@@ -135,79 +209,6 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(_actionEnabled(tester), isTrue);
-    });
-
-    testWidgets('$label: a downloaded file opens in the system app',
-        (tester) async {
-      final launcher = RecordingAttachmentLauncher();
-      final file = testAttachment(attachmentId: 'att-external');
-      await pumpConversation(
-        tester,
-        testCase,
-        launcher: launcher,
-        messages: [
-          TestMessage.own(body: 'local report', attachment: file),
-        ],
-        attachments: [
-          testAttachmentView(
-            attachmentId: 'att-external',
-            direction: 'outgoing',
-            state: AttachmentState.available,
-            localPath: '/tmp/report.pdf',
-          ),
-        ],
-      );
-
-      await tester.tap(find.text('report.pdf'));
-      await tester.pump();
-
-      expect(launcher.paths, ['/tmp/report.pdf']);
-    });
-
-    testWidgets('$label: a failure to open is surfaced', (tester) async {
-      final file = testAttachment(attachmentId: 'att-failure');
-      await pumpConversation(
-        tester,
-        testCase,
-        launcher:
-            RecordingAttachmentLauncher(error: StateError('launcher failed')),
-        messages: [
-          TestMessage.own(body: 'local report', attachment: file),
-        ],
-        attachments: [
-          testAttachmentView(
-            attachmentId: 'att-failure',
-            direction: 'outgoing',
-            state: AttachmentState.available,
-            localPath: '/tmp/report.pdf',
-          ),
-        ],
-      );
-
-      await tester.tap(find.text('report.pdf'));
-      await tester.pump();
-
-      expect(find.text('launcher failed'), findsOneWidget);
-    });
-
-    testWidgets('$label: a file with no path on disk cannot be opened',
-        (tester) async {
-      final file = testAttachment(attachmentId: 'att-empty');
-      await pumpConversation(
-        tester,
-        testCase,
-        messages: [TestMessage.own(body: 'not local', attachment: file)],
-        attachments: [
-          testAttachmentView(
-            attachmentId: 'att-empty',
-            direction: 'outgoing',
-            state: AttachmentState.available,
-            localPath: '',
-          ),
-        ],
-      );
-
-      expect(_action(), findsNothing);
     });
   }
 }

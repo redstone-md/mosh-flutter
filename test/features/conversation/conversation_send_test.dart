@@ -1,4 +1,5 @@
-// Sending, failing, and retrying, over all three conversation kinds.
+// Sending, failing, and retrying. Every kind sends and retries against its
+// own conversation; the composer they share runs on the DM.
 //
 // A send that throws keeps the text in the composer and shows an error
 // banner with a Retry button. Submission clears immediately; completion
@@ -99,6 +100,43 @@ void main() {
     expect(_composer(tester).text, 'for a only');
   });
 
+  final dm = conversationCases().first;
+
+  testWidgets('DM: a successful send clears the composer', (tester) async {
+    final gateway = ScriptableGateway()..hold(GatewayMethod.send);
+    await pumpConversation(tester, dm, gateway: gateway);
+
+    await _type(tester, 'hello there');
+    // Do not settle: the send is still in flight.
+    await tester.tap(find.byKey(kComposerSendButtonKey));
+    await tester.pump();
+
+    expect(_composer(tester).text, '');
+
+    gateway.release(GatewayMethod.send);
+    await tester.pumpAndSettle();
+
+    expect(_composer(tester).text, '');
+  });
+
+  testWidgets('DM: text typed during a send is not overwritten',
+      (tester) async {
+    final gateway = ScriptableGateway()..hold(GatewayMethod.send);
+    await pumpConversation(tester, dm, gateway: gateway);
+
+    await _type(tester, 'hello there');
+    await tester.tap(find.byKey(kComposerSendButtonKey));
+    await tester.pump();
+
+    await tester.enterText(_composerField(), 'hello there and more');
+    await tester.pump();
+
+    gateway.release(GatewayMethod.send);
+    await tester.pumpAndSettle();
+
+    expect(_composer(tester).text, 'hello there and more');
+  });
+
   for (final testCase in conversationCases()) {
     final label = testCase.label;
 
@@ -132,42 +170,6 @@ void main() {
       expect(find.textContaining('send boom'), findsNothing);
       expect(find.text(retry), findsNothing);
       expect(_composer(tester).text, '');
-    });
-
-    testWidgets('$label: a successful send clears the composer',
-        (tester) async {
-      final gateway = ScriptableGateway()..hold(GatewayMethod.send);
-      await pumpConversation(tester, testCase, gateway: gateway);
-
-      await _type(tester, 'hello there');
-      // Do not settle: the send is still in flight.
-      await tester.tap(find.byKey(kComposerSendButtonKey));
-      await tester.pump();
-
-      expect(_composer(tester).text, '');
-
-      gateway.release(GatewayMethod.send);
-      await tester.pumpAndSettle();
-
-      expect(_composer(tester).text, '');
-    });
-
-    testWidgets('$label: text typed during a send is not overwritten',
-        (tester) async {
-      final gateway = ScriptableGateway()..hold(GatewayMethod.send);
-      await pumpConversation(tester, testCase, gateway: gateway);
-
-      await _type(tester, 'hello there');
-      await tester.tap(find.byKey(kComposerSendButtonKey));
-      await tester.pump();
-
-      await tester.enterText(_composerField(), 'hello there and more');
-      await tester.pump();
-
-      gateway.release(GatewayMethod.send);
-      await tester.pumpAndSettle();
-
-      expect(_composer(tester).text, 'hello there and more');
     });
   }
 }

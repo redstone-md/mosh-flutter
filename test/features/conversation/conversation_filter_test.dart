@@ -142,32 +142,31 @@ void main() {
     });
   });
 
-  for (final testCase in conversationCases()) {
-    testWidgets('${testCase.label}: typing a search hides the other messages',
-        (tester) async {
-      await pumpConversation(
-        tester,
-        testCase,
-        messages: [
-          const TestMessage(body: 'hello'),
-          TestMessage(body: 'see this', attachment: report),
-        ],
-      );
+  final dm = conversationCases().first;
 
-      expect(find.text('hello'), findsOneWidget);
-      expect(find.text('see this'), findsOneWidget);
+  testWidgets('DM: typing a search hides the other messages', (tester) async {
+    await pumpConversation(
+      tester,
+      dm,
+      messages: [
+        const TestMessage(body: 'hello'),
+        TestMessage(body: 'see this', attachment: report),
+      ],
+    );
 
-      await tester.tap(find.byTooltip('Search messages'));
-      await tester.pumpAndSettle();
-      // The opened search precedes the composer.
-      await tester.enterText(find.byType(TextField).first, 'report');
-      await tester.pumpAndSettle();
+    expect(find.text('hello'), findsOneWidget);
+    expect(find.text('see this'), findsOneWidget);
 
-      expect(find.text('hello'), findsNothing);
-      expect(find.text('see this'), findsOneWidget);
-      expect(find.text('report.pdf'), findsOneWidget);
-    });
-  }
+    await tester.tap(find.byTooltip('Search messages'));
+    await tester.pumpAndSettle();
+    // The opened search precedes the composer.
+    await tester.enterText(find.byType(TextField).first, 'report');
+    await tester.pumpAndSettle();
+
+    expect(find.text('hello'), findsNothing);
+    expect(find.text('see this'), findsOneWidget);
+    expect(find.text('report.pdf'), findsOneWidget);
+  });
 
   group('isMobileBreakpoint', () {
     Future<bool?> resultAtWidth(WidgetTester tester, double width) async {

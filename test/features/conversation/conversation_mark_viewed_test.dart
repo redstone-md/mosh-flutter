@@ -1,3 +1,5 @@
+// Viewing a conversation marks it once, not on every rebuild. The screen is
+// the one every kind shares, so it runs on the DM.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,49 +31,43 @@ Future<void> _changeSearchAndFilter(WidgetTester tester) async {
 }
 
 void main() {
-  for (final testCase in conversationCases()) {
-    testWidgets('${testCase.label}: UI changes do not repeat a view mark',
-        (tester) async {
-      final gateway = ScriptableGateway();
-      await pumpConversation(tester, testCase,
-          gateway: gateway, messages: const [TestMessage(body: 'hello')]);
+  final dm = conversationCases().first;
 
-      expect(gateway.callsTo(GatewayMethod.markViewed).single.target,
-          testCase.target);
-      await _changeSearchAndFilter(tester);
-      expect(gateway.countOf(GatewayMethod.markViewed), 1);
+  testWidgets('DM: UI changes do not repeat a view mark', (tester) async {
+    final gateway = ScriptableGateway();
+    await pumpConversation(tester, dm,
+        gateway: gateway, messages: const [TestMessage(body: 'hello')]);
 
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(ConversationTools)),
-      );
-      container.invalidate(conversationSnapshotProvider(testCase.target));
-      await container
-          .read(conversationSnapshotProvider(testCase.target).future);
-      await tester.pumpAndSettle();
-      expect(gateway.countOf(GatewayMethod.markViewed), greaterThan(1));
-      final afterRefresh = gateway.countOf(GatewayMethod.markViewed);
-      await _changeSearchAndFilter(tester);
-      expect(gateway.countOf(GatewayMethod.markViewed), afterRefresh);
-    });
+    expect(gateway.callsTo(GatewayMethod.markViewed).single.target, dm.target);
+    await _changeSearchAndFilter(tester);
+    expect(gateway.countOf(GatewayMethod.markViewed), 1);
 
-    testWidgets('${testCase.label}: a cached snapshot is marked only once',
-        (tester) async {
-      final gateway = ScriptableGateway();
-      final container = ProviderContainer(overrides: [
-        gatewayProvider.overrideWithValue(gateway),
-        testCase.snapshotOverride(messages: const [TestMessage(body: 'hello')]),
-      ]);
-      addTearDown(container.dispose);
-      await container
-          .read(conversationSnapshotProvider(testCase.target).future);
-      await pumpScreen(tester, testCase.screen, container: container);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ConversationTools)),
+    );
+    container.invalidate(conversationSnapshotProvider(dm.target));
+    await container.read(conversationSnapshotProvider(dm.target).future);
+    await tester.pumpAndSettle();
+    expect(gateway.countOf(GatewayMethod.markViewed), greaterThan(1));
+    final afterRefresh = gateway.countOf(GatewayMethod.markViewed);
+    await _changeSearchAndFilter(tester);
+    expect(gateway.countOf(GatewayMethod.markViewed), afterRefresh);
+  });
 
-      expect(gateway.callsTo(GatewayMethod.markViewed).single.target,
-          testCase.target);
-      await _changeSearchAndFilter(tester);
-      expect(gateway.countOf(GatewayMethod.markViewed), 1);
-    });
-  }
+  testWidgets('DM: a cached snapshot is marked only once', (tester) async {
+    final gateway = ScriptableGateway();
+    final container = ProviderContainer(overrides: [
+      gatewayProvider.overrideWithValue(gateway),
+      dm.snapshotOverride(messages: const [TestMessage(body: 'hello')]),
+    ]);
+    addTearDown(container.dispose);
+    await container.read(conversationSnapshotProvider(dm.target).future);
+    await pumpScreen(tester, dm.screen, container: container);
+
+    expect(gateway.callsTo(GatewayMethod.markViewed).single.target, dm.target);
+    await _changeSearchAndFilter(tester);
+    expect(gateway.countOf(GatewayMethod.markViewed), 1);
+  });
 
   testWidgets('a reused screen marks the new cached conversation',
       (tester) async {
