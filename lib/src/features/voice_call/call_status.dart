@@ -7,6 +7,14 @@ import 'call_notice.dart';
 import 'call_view_state.dart';
 import 'call_who_line.dart';
 
+/// What a screen reader calls a call in [phase].
+String callLabel(CallViewPhase phase, AppLocalizations l) => switch (phase) {
+      CallViewPhase.incoming => l.callIncomingAriaLabel,
+      CallViewPhase.confirming => l.callAnswerPending,
+      CallViewPhase.outgoing => l.callOutgoingAriaLabel,
+      CallViewPhase.active => l.callActiveAriaLabel,
+    };
+
 /// How [call] is going at [now], in milliseconds since the epoch. A
 /// minimized call names a [muted] microphone after the time, before what
 /// is still under way, so the line ends with that ellipsis.

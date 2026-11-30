@@ -64,6 +64,25 @@ CallViewState _call(
 }
 
 void main() {
+  group('callLabel', () {
+    test('an incoming call', () {
+      expect(callLabel(CallViewPhase.incoming, _l), 'Incoming call');
+    });
+
+    test('an answer waiting for confirmation', () {
+      expect(
+          callLabel(CallViewPhase.confirming, _l), 'Waiting for confirmation…');
+    });
+
+    test('an outgoing call', () {
+      expect(callLabel(CallViewPhase.outgoing, _l), 'Outgoing call');
+    });
+
+    test('an active call', () {
+      expect(callLabel(CallViewPhase.active, _l), 'Active call');
+    });
+  });
+
   group('callStatus', () {
     test('an incoming call', () {
       expect(callStatus(_call(phase: CallViewPhase.incoming), _l, _now),

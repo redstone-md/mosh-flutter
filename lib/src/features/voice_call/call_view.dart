@@ -73,12 +73,7 @@ class _CallViewState extends State<CallView> {
     final l = AppLocalizations.of(context)!;
     final call = widget.call;
     final active = call.phase == CallViewPhase.active;
-    final label = switch (call.phase) {
-      CallViewPhase.incoming => l.callIncomingAriaLabel,
-      CallViewPhase.confirming => l.callAnswerPending,
-      CallViewPhase.outgoing => l.callOutgoingAriaLabel,
-      CallViewPhase.active => l.callActiveAriaLabel,
-    };
+    final label = callLabel(call.phase, l);
     final figures = active ? const [FontFeature.tabularFigures()] : null;
     void openConversation() => widget.onAction(CallViewAction.openConversation);
     if (widget.form != CallForm.open) {

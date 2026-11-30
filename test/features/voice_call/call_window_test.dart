@@ -111,6 +111,12 @@ void main() {
     expect(_controls, findsOneWidget, reason: 'key');
   });
 
+  testWidgets('a screen reader names the window by how far the call has come',
+      (tester) async {
+    await _open(tester, _call(phase: CallViewPhase.outgoing));
+    expect(find.bySemanticsLabel('Outgoing call'), findsOneWidget);
+  });
+
   testWidgets('a muted microphone keeps its mark when the controls are gone',
       (tester) async {
     await _open(tester, _call(muted: true), pictures: _video);
