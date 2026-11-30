@@ -36,7 +36,7 @@ class RailActivity {
         deletion: (m) => m.metadata?.deletion,
         time: (m) => m.sentAtMs,
         sender: (m) => m.fromDevice,
-        own: (m) => m.fromDevice == snapshot.displayName,
+        own: (m) => m.metadata?.isOwn ?? (m.fromDevice == snapshot.displayName),
       );
 
   factory RailActivity.channel(ChannelSnapshot snapshot) => _read(

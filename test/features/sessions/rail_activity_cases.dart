@@ -133,10 +133,7 @@ void main() {
         ));
       });
 
-      // Bug: the chat screen trusts the core's `isOwn` before the name, the
-      // list only compares names, so a contact's message under your device
-      // name previews as yours. Pinned as it is today.
-      test("a contact's message under your device name (today: own)", () {
+      test("a contact's message under your device name", () {
         final activity = _dmActivity([
           ChatMessage(
               fromDevice: 'me',
@@ -145,7 +142,7 @@ void main() {
               metadata: const MessageMetadata(
                   canDeleteForEveryone: false, localOnly: false, isOwn: false)),
         ]);
-        expect(_latest(activity).own, isTrue);
+        expect(_latest(activity).own, isFalse);
       });
 
       test('every sender once', () {
