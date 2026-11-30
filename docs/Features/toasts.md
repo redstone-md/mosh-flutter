@@ -59,10 +59,10 @@ without touching a disposed context. `actionErrorReporter` does the same for
 - `toast_host_cases.dart` covers rendering, announcements, the close button,
   swipes, hovering, taps around the stack, phones, reduced motion and
   disposal.
-- `app_toasts_test.dart` covers the desktop copy and a deletion failing after
+- `app_toasts_cases.dart` covers the desktop copy and a deletion failing after
   its chat closed.
 
-`flutter test test/features/shared/toasts/toast_contract_test.dart` runs both
-toast case libraries; either case file can also be run directly.
+`flutter test test/features/shared/toasts/toast_contract_test.dart` runs the
+three toast case libraries; each case file can also be run directly.
 
 Real-device motion and screen reader output remain runtime checks.

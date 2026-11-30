@@ -71,7 +71,8 @@ rail widgets whether to render the strip. `CompactRailItem` renders a
   failed loads, the empty state and Settings.
 - `rail_item_test.dart` covers the row's contrast in both palettes, its
   selected and menu-open states, large text and the truncation tooltip;
-  `search_field_test.dart` the field's clear button and its quiet inks;
+  `search_field_cases.dart` (in `shared_hit_targets_test.dart`) the field's
+  clear button and its quiet inks;
   `recent_chats_test.dart` the search, message text included.
 - `preferences_test.dart` (group `rail_layout`) covers storage.
 - `rail_insets_test.dart` covers insets.
