@@ -279,7 +279,7 @@ void main() {
           ),
           kind: kind,
         );
-        expect(find.textContaining('delivered'), findsNothing);
+        expect(find.byTooltip('Delivered'), findsNothing);
       }
     });
   });
