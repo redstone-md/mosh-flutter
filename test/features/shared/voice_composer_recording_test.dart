@@ -15,6 +15,7 @@ import 'package:mosh/src/features/shared/voice_composer.dart';
 import 'package:mosh/src/features/shared/voice_waveform.dart';
 
 import '../../support/voice_recorder.dart';
+import 'voice_levels_cases.dart' as voice_levels;
 
 Future<void> _press(WidgetTester tester, String tooltip) async {
   await tester.tap(find.byTooltip(tooltip));
@@ -29,6 +30,8 @@ Future<void> _record(WidgetTester tester, Duration length) async {
 }
 
 void main() {
+  voice_levels.main();
+
   testWidgets('the microphone turns the row into the running recording',
       (tester) async {
     final recorder = VoiceRecorderProbe(tester);
