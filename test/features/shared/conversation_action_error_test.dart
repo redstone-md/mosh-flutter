@@ -24,6 +24,7 @@ import 'package:mosh/src/rust/outbound_delivery.dart'
 
 import '../../support/conversation_cases.dart';
 import '../../support/scriptable_gateway.dart';
+import 'conversation_action_error_cases.dart' as conversation_action_error;
 
 const _bridgeDetail = 'runtime diagnostic text';
 
@@ -60,96 +61,50 @@ ConversationController _controller(
     ProviderScope.containerOf(tester.element(find.byType(ConversationComposer)))
         .read(conversationControllerProvider(testCase.target).notifier);
 
-/// What each kind says, from the spec of the taxonomy: the sentence the
-/// kind names, with the detail only where the kind alone says nothing.
-Map<ConversationBridgeErrorKind, String> _wordingByKind(AppLocalizations l) => {
-      ConversationBridgeErrorKind.invalidInput:
-          l.chatActionErrorInvalidInput(_bridgeDetail),
-      ConversationBridgeErrorKind.unavailable: l.chatActionErrorUnavailable,
-      ConversationBridgeErrorKind.payloadTooLarge:
-          l.chatActionErrorPayloadTooLarge,
-      ConversationBridgeErrorKind.notReady: l.chatActionErrorNotReady,
-      ConversationBridgeErrorKind.missingConversation:
-          l.chatActionErrorMissingConversation,
-      ConversationBridgeErrorKind.missingMessage:
-          l.chatActionErrorMissingMessage,
-      ConversationBridgeErrorKind.missingAttachment:
-          l.chatActionErrorMissingAttachment,
-      ConversationBridgeErrorKind.transfer: l.chatActionErrorTransfer,
-      ConversationBridgeErrorKind.persistence: l.chatActionErrorPersistence,
-      ConversationBridgeErrorKind.needsRejoin: l.chatActionErrorNeedsRejoin,
-      ConversationBridgeErrorKind.revoked: l.chatActionErrorRevoked,
-      ConversationBridgeErrorKind.permissionDenied: l.chatNamePermissionDenied,
-      ConversationBridgeErrorKind.internal:
-          l.chatActionErrorInternal(_bridgeDetail),
-    };
-
 void main() {
-  for (final testCase in conversationCases()) {
-    testWidgets(
-        '${testCase.label}: a persistence failure on send says so by kind',
-        (tester) async {
-      final gateway = ScriptableGateway()
-        ..failNext(
-          GatewayMethod.send,
-          error: _bridgeError(ConversationBridgeErrorKind.persistence),
-        );
-      await pumpConversation(tester, testCase, gateway: gateway);
-
-      await _sendText(tester, 'hello');
-
-      expect(_bannerText(tester), _l(tester).chatActionErrorPersistence);
-      expect(find.textContaining(_bridgeDetail), findsNothing);
-      expect(find.textContaining('Instance of'), findsNothing);
-    });
-
-    testWidgets(
-        '${testCase.label}: unrelated errors keep refused text retryable',
-        (tester) async {
-      final gateway = ScriptableGateway()
-        ..failNext(GatewayMethod.send,
-            error: _bridgeError(ConversationBridgeErrorKind.persistence));
-      await pumpConversation(tester, testCase, gateway: gateway);
-      await _sendText(tester, 'hello');
-      _controller(tester, testCase).showError('Microphone unavailable');
-      await tester.pumpAndSettle();
-      final banners =
-          tester.widgetList<ChatErrorBanner>(find.byType(ChatErrorBanner));
-      expect(
-          banners.map((banner) => banner.message),
-          containsAll([
-            'Microphone unavailable',
-            _l(tester).chatActionErrorPersistence,
-          ]));
-      expect(banners.where((banner) => banner.onRetry != null), hasLength(1));
-
-      await tester.tap(find.text(_l(tester).chatErrorRetry));
-      await tester.pumpAndSettle();
-      expect(gateway.argValues<String>(GatewayMethod.send, 'body'),
-          ['hello', 'hello']);
-      expect(_bannerText(tester), 'Microphone unavailable');
-      expect(_banner(tester).onRetry, isNull);
-    });
-  }
+  conversation_action_error.main();
 
   final dm = conversationCases().first;
 
-  testWidgets(
-      'every kind has its own wording on send, and text only where '
-      'the kind says nothing', (tester) async {
-    final gateway = ScriptableGateway();
+  testWidgets('a persistence failure on send says so by kind', (tester) async {
+    final gateway = ScriptableGateway()
+      ..failNext(
+        GatewayMethod.send,
+        error: _bridgeError(ConversationBridgeErrorKind.persistence),
+      );
     await pumpConversation(tester, dm, gateway: gateway);
-    final wording = _wordingByKind(_l(tester));
-    expect(wording.keys, containsAll(ConversationBridgeErrorKind.values));
 
-    for (final kind in ConversationBridgeErrorKind.values) {
-      gateway.failNext(GatewayMethod.send, error: _bridgeError(kind));
-      await _sendText(tester, 'hello $kind');
-      expect(_bannerText(tester), wording[kind], reason: '$kind');
-      await _controller(tester, dm).retryFailedSend();
-      await tester.pumpAndSettle();
-      expect(find.byType(ChatErrorBanner), findsNothing);
-    }
+    await _sendText(tester, 'hello');
+
+    expect(_bannerText(tester), _l(tester).chatActionErrorPersistence);
+    expect(find.textContaining(_bridgeDetail), findsNothing);
+    expect(find.textContaining('Instance of'), findsNothing);
+  });
+
+  testWidgets('unrelated errors keep refused text retryable', (tester) async {
+    final gateway = ScriptableGateway()
+      ..failNext(GatewayMethod.send,
+          error: _bridgeError(ConversationBridgeErrorKind.persistence));
+    await pumpConversation(tester, dm, gateway: gateway);
+    await _sendText(tester, 'hello');
+    _controller(tester, dm).showError('Microphone unavailable');
+    await tester.pumpAndSettle();
+    final banners =
+        tester.widgetList<ChatErrorBanner>(find.byType(ChatErrorBanner));
+    expect(
+        banners.map((banner) => banner.message),
+        containsAll([
+          'Microphone unavailable',
+          _l(tester).chatActionErrorPersistence,
+        ]));
+    expect(banners.where((banner) => banner.onRetry != null), hasLength(1));
+
+    await tester.tap(find.text(_l(tester).chatErrorRetry));
+    await tester.pumpAndSettle();
+    expect(gateway.argValues<String>(GatewayMethod.send, 'body'),
+        ['hello', 'hello']);
+    expect(_bannerText(tester), 'Microphone unavailable');
+    expect(_banner(tester).onRetry, isNull);
   });
 
   testWidgets('a failed file send says so by kind and offers no Retry',
