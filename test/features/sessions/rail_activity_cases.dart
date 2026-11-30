@@ -6,7 +6,6 @@ import 'package:mosh/src/rust/message_deletion/types.dart' show MessageMetadata;
 import 'package:mosh/src/rust/private_group_runtime.dart' show GroupSnapshot;
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
 
-import '../../support/conversation_cases.dart' show testAttachment;
 import '../../support/message_builders.dart';
 import '../../support/sessions_messages.dart';
 
@@ -117,10 +116,7 @@ void main() {
 
       test('an attachment without text', () {
         final activity = _dmActivity([
-          TestMessages.dm(
-              fromDevice: 'me',
-              body: '',
-              attachment: testAttachment(attachmentId: 'attachment')),
+          sentReport(),
         ]);
         expect(_latest(activity).text, 'report.pdf');
       });

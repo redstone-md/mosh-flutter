@@ -7,7 +7,6 @@ import 'package:mosh/src/gateway/conversation_target.dart'
     show ConversationKind;
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
 
-import '../../support/conversation_cases.dart' show testAttachment;
 import '../../support/message_builders.dart';
 import '../../support/sessions_messages.dart';
 
@@ -142,10 +141,7 @@ void main() {
     final dated = _dm('b', [said('Alice', 'dated', 1)]);
     final empty = _dm('a', const []);
     final attached = _dm('z', [
-      TestMessages.dm(
-          fromDevice: 'me',
-          body: '',
-          attachment: testAttachment(attachmentId: 'attachment')),
+      sentReport(),
     ]);
 
     test('an undated chat listed before a dated one', () {
@@ -202,10 +198,7 @@ void main() {
 
     test('a search by an attachment name', () {
       final attached = _dm('z', [
-        TestMessages.dm(
-            fromDevice: 'me',
-            body: '',
-            attachment: testAttachment(attachmentId: 'attachment')),
+        sentReport(),
       ]);
       expect(recentRailEntries([attached], _l, query: 'report'), isEmpty);
     });
