@@ -70,13 +70,11 @@ class _VpnConsentModalState extends ConsumerState<VpnConsentModal> {
       final (saved, vpnOwnsDefaultRoute) = await ref
           .read(networkChoiceProvider(widget.bridge).notifier)
           .readPrompt();
-      // Only ask when the tunnel actually carries Mosh's traffic.
-      if (saved.adapter != null || !vpnOwnsDefaultRoute) {
-        adapter = '';
-      } else {
-        final pick = defaultBypassAdapter(saved.interfaces);
-        adapter = pick.isEmpty ? '' : pick;
-      }
+      adapter = consentPromptAdapter(
+        savedAdapter: saved.adapter,
+        interfaces: saved.interfaces,
+        vpnOwnsDefaultRoute: vpnOwnsDefaultRoute,
+      );
     } catch (_) {
       // A network inventory we cannot read is not grounds for a blocking
       // modal; the app opens and advanced settings still work.

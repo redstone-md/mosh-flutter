@@ -32,6 +32,18 @@ String defaultBypassAdapter(List<NetworkInterfaceInfo> list) {
   return candidates.isEmpty ? '' : candidates.first.name;
 }
 
+/// The adapter the VPN consent prompt suggests, or an empty string when it
+/// should not ask: someone already chose ([savedAdapter] is set), the tunnel
+/// does not carry Mosh's traffic, or no adapter can leave the tunnel.
+String consentPromptAdapter({
+  required String? savedAdapter,
+  required List<NetworkInterfaceInfo> interfaces,
+  required bool vpnOwnsDefaultRoute,
+}) {
+  if (savedAdapter != null || !vpnOwnsDefaultRoute) return '';
+  return defaultBypassAdapter(interfaces);
+}
+
 /// Human label for an interface in pickers/the modal: `name - ipv4` when
 /// an IPv4 is set, else just `name`.
 String adapterLabel(NetworkInterfaceInfo iface) {
