@@ -1,19 +1,13 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/material.dart' hide LockState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/platform/mobile_dek.dart' show initMobileDek;
 
-/// Visual state of [MoshLockScreen]: `authenticating` is the spinner while
-/// a retry is in flight; `canceled` is the rest state after a biometric
-/// cancel; `failed` is the belt-and-braces state for a
-/// authentication or DEK error that slipped past `main()`'s gate
-/// (rare -- such errors would normally crash `main()`); `insecureDevice`
-/// is the NOT-recoverable `BIOMETRIC_UNAVAILABLE` state (no enrolled
-/// device credential) -- see `MoshLockScreen.initialState`.
-enum LockState { authenticating, canceled, failed, insecureDevice }
+import 'lock_state.dart';
+
+export 'lock_state.dart';
 
 /// Fail-closed retry UI shown when Android biometric auth is canceled at
 /// startup. The `retry` callback defaults to the real [initMobileDek] so
@@ -116,30 +110,8 @@ class _MoshLockScreenState extends ConsumerState<MoshLockScreen> {
       // (and we deliberately do not setState after the swap -- this widget
       // is about to be unmounted).
       widget.swapTo(widget.nextApp);
-    } on PlatformException catch (error) {
-      // Cancellation remains retryable; unavailable auth or persistence
-      // shows the existing failure UI without opening protected content.
-      if (mounted) {
-        final insecure = error.code == 'BIOMETRIC_UNAVAILABLE' ||
-            (error.message?.contains('BIOMETRIC_UNAVAILABLE') ?? false);
-        const cancellations = {
-          'cancel',
-          'canceled',
-          'cancelled',
-          'AUTHENTICATION_CANCELED',
-          'AUTHENTICATION_CANCELLED',
-        };
-        setState(() => _state = insecure
-            ? LockState.insecureDevice
-            : cancellations.contains(error.code)
-                ? LockState.canceled
-                : LockState.failed);
-      }
-    } catch (_) {
-      // Defensive: a non-PlatformException DEK error should NOT have reached
-      // here from main() (those propagate), but a future caller or a flaky
-      // Keystore could surface one. Show it rather than blanking.
-      if (mounted) setState(() => _state = LockState.failed);
+    } catch (error) {
+      if (mounted) setState(() => _state = LockState.afterFailure(error));
     }
   }
 
