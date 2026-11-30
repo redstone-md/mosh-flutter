@@ -200,4 +200,18 @@ void main() {
     expect(result.picked, isEmpty);
     expect(result.errors, isEmpty);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('on Android the gallery is the system Photo Picker',
+      (tester) async {
+    final gallery = TestAndroidImagePicker();
+    await _pumpPaperclip(tester, gallery: gallery);
+
+    await tester.tap(find.byIcon(MoshIcons.attach));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Photo or video'));
+    await tester.pumpAndSettle();
+
+    // Below API 36 the plugin otherwise opens the documents picker.
+    expect(gallery.usedPhotoPicker, isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }
