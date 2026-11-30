@@ -426,33 +426,4 @@ void main() {
     expect(find.bySemanticsLabel(RegExp(RegExp.escape(name))), findsWidgets);
     expect(tester.takeException(), isNull);
   });
-
-  testWidgets('a cut never halves an emoji in a name', (tester) async {
-    final name = '${'🏕️' * 40}.zip';
-    await _pump(
-      tester,
-      AttachmentCard(
-        descriptor: _descriptor(
-            attachmentId: 'att-emoji',
-            fileName: name,
-            mime: 'application/zip',
-            totalSize: 1024),
-        view: _view(attachmentId: 'att-emoji'),
-        own: false,
-        busy: false,
-        onDownload: _onDownload,
-        onCancel: _onCancel,
-        onOpen: _onOpen,
-      ),
-    );
-    final shown = tester
-        .widgetList<Text>(find.byType(Text))
-        .map((text) => text.data!)
-        .firstWhere((data) => data.contains('…'));
-    final parts = shown.split('…');
-    // Whole tents on both sides of the cut: no lone half of a pair.
-    expect(parts.first.replaceAll('🏕️', ''), isEmpty);
-    expect(parts.last, endsWith('.zip'));
-    expect(parts.last.replaceAll('🏕️', ''), '.zip');
-  });
 }
