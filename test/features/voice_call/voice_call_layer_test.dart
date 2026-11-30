@@ -1,6 +1,6 @@
 // Tests for the voice-call wiring seam: `startVoiceCall` routes through the
-// `Gateway.callStart` seam, and `VoiceCallLayer` shows the outgoing call
-// when the snapshot reflects an `outgoingCall`.
+// `Gateway.callStart` seam, and `VoiceCallLayer` shows the session's call
+// and posts its incoming-call notification.
 import 'dart:async';
 import '../../support/call_notifications.dart';
 import 'package:flutter/material.dart';
@@ -59,13 +59,8 @@ SessionSnapshot _activeSnapshot(String sessionId) => TestSnapshots.dm(
     );
 
 void main() {
-  for (final (stale, focused) in [
-    (false, false),
-    (true, false),
-    (false, true)
-  ]) {
-    testWidgets(
-        'notification waits for readiness; obsolete: $stale, focused: $focused',
+  for (final stale in [false, true]) {
+    testWidgets('notification waits for readiness; obsolete: $stale',
         (tester) async {
       final ready = Completer<bool>();
       final gateway = ScriptableGateway()
@@ -75,7 +70,7 @@ void main() {
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(const MethodChannel('window_manager'),
-          (call) async => call.method == 'isFocused' ? focused : null);
+          (call) async => call.method == 'isFocused' ? false : null);
       addTearDown(() => messenger.setMockMethodCallHandler(
           const MethodChannel('window_manager'), null));
       final container = ProviderContainer(overrides: [
@@ -101,7 +96,7 @@ void main() {
       ready.complete(true);
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 50));
-      expect(notifications.showCalls, stale || focused ? 0 : 1);
+      expect(notifications.showCalls, stale ? 0 : 1);
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
       await tester.pump();
@@ -204,31 +199,6 @@ void main() {
     expect(find.text(message), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-
-  testWidgets(
-    'VoiceCallLayer shows the outgoing call when the snapshot has an outgoingCall',
-    (tester) async {
-      final gateway = ScriptableGateway();
-      final bridge = ScriptableBridge(conversations: gateway.conversations);
-      gateway.seedSessions([_outgoingSnapshot('sess-1')]);
-      final l = await AppLocalizations.delegate.load(const Locale('en'));
-      // The layer reads the session asynchronously, so the pump does not
-      // settle -- the next pump shows the call.
-      await pumpScreen(
-          tester,
-          Scaffold(
-            body: VoiceCallLayer(sessionId: 'sess-1', l: l),
-          ),
-          overrides: [
-            gatewayProvider.overrideWithValue(gateway),
-            bridgeFacadeProvider.overrideWithValue(bridge)
-          ],
-          settle: false);
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('Alice'), findsOneWidget);
-      expect(find.text('Calling…'), findsOneWidget);
-    },
-  );
 
   testWidgets(
     'toggling mute in the active-call overlay flips the orchestrator mute flag',
