@@ -196,6 +196,12 @@ impl State {
         *self.snapshot.video(local) = Surface::default();
     }
 
+    /// Stops showing the local camera and reporting it to the peer.
+    pub fn hide_camera(&mut self) {
+        self.clear(true);
+        self.snapshot.camera = false;
+    }
+
     /// Reports no video for a lane whose picture has outlived its frame.
     pub fn expire(&mut self, now: Instant) {
         for local in [true, false] {

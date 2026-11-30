@@ -74,9 +74,13 @@ microphone pick either. During a call the proximity sensor darkens the screen
 against the ear, and the `audio` background mode keeps the call going with the
 screen locked or Mosh in the background. `CallCamera.swift` captures
 AVFoundation's 720p video-range 4:2:0 frames, turned upright for how the phone
-is held, and repacks them as I420 for mosh-core. iOS stops the camera in the
-background, so the camera switches off there and audio continues. Camera
-access is asked before the camera opens.
+is held, and repacks them as I420 for mosh-core. iOS interrupts the camera
+in the background, when another app takes it or when several apps share the
+screen; mosh-core treats every interruption as a pause, not a failure
+(MOSH-149). The camera stays on, the other side sees no video until the
+interruption ends, and the camera then resumes by itself. A camera that sends
+no frame within ten seconds of resuming fails as at startup. Camera access is
+asked before the camera opens.
 
 Every iPhone call goes through the system call screen (CallKit,
 `ios/Runner/SystemCalls.swift`), kept out of the Phone app's recents: Dart

@@ -1,6 +1,6 @@
 use super::{
     helper::{Exit, Helper},
-    wall_ms, Captured,
+    wall_ms, Captured, Health,
 };
 // The owner can kill and reap a blocked driver without blocking audio.
 use super::super::{
@@ -66,7 +66,7 @@ impl Capture {
         })
     }
 
-    pub fn failed(&mut self) -> bool {
+    pub fn health(&mut self) -> Health {
         let status = self.helper.try_wait();
         let output = self
             .output
@@ -103,7 +103,11 @@ impl Capture {
         } else {
             None
         };
-        self.failure.is_some()
+        if self.failure.is_some() {
+            Health::Failed
+        } else {
+            Health::Live
+        }
     }
 
     pub fn frame(&self, after: u64) -> Option<Arc<Captured>> {

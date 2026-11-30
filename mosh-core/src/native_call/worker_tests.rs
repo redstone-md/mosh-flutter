@@ -1,5 +1,9 @@
 use super::*;
-use crate::native_call::{capture::Captured, library::MAX_PACKET, texture::tests::Recording};
+use crate::native_call::{
+    capture::{Captured, Health},
+    library::MAX_PACKET,
+    texture::tests::Recording,
+};
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 
 #[test]
@@ -53,6 +57,47 @@ fn a_frame_prepared_before_the_camera_stops_is_not_presented() {
     owner.capture(&mut state, Some(prepared)).unwrap();
     assert!(!state.snapshot.camera);
     assert_eq!(owner.captured, 0);
+}
+
+#[test]
+fn a_paused_camera_stays_chosen_and_sends_again_once_it_resumes() {
+    let mut owner = Owner::new(MemoryNet::new().endpoint("local"));
+    let mut state = State {
+        context: Some(outgoing("call")),
+        ..Default::default()
+    };
+    state.choices.camera = true;
+    let generation = owner.generation;
+    let fresh = |sequence| {
+        let frame = Captured {
+            sequence,
+            width: 2,
+            height: 2,
+            planes: vec![0; 6],
+            received: Instant::now(),
+            source_age_ms: 0,
+        };
+        Prepared::new(generation, Arc::new(frame), Surface::default())
+    };
+    owner
+        .follow(&mut state, Some(Health::Live), Some(fresh(1)))
+        .unwrap();
+    assert!(state.snapshot.camera);
+    // Prepared just before the interruption; the peer stops seeing video.
+    owner
+        .follow(&mut state, Some(Health::Paused), Some(fresh(2)))
+        .unwrap();
+    assert!(state.choices.camera);
+    assert!(!state.snapshot.camera_failed);
+    assert!(!state.snapshot.camera);
+    // On, though not starting: it comes back by itself.
+    assert!(state.snapshot.camera_requested);
+    assert!(!state.snapshot.camera_starting);
+    owner
+        .follow(&mut state, Some(Health::Live), Some(fresh(3)))
+        .unwrap();
+    assert!(state.snapshot.camera);
+    assert_eq!(owner.captured, 3);
 }
 
 fn outgoing(call_id: &str) -> Context {

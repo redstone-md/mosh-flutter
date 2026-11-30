@@ -12,6 +12,9 @@ use std::{
 };
 
 // Desktops run the camera in a helper process; phones in the app itself.
+#[cfg(any(test, target_os = "android", target_os = "ios"))]
+#[path = "capture/feed.rs"]
+mod feed;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[path = "capture/helper.rs"]
 mod helper;
@@ -22,6 +25,20 @@ mod platform;
 #[path = "capture/desktop.rs"]
 mod platform;
 pub(crate) use platform::{Capture, Query};
+
+/// How a running capture fares. A paused one was interrupted by the system
+/// and is expected back; only a failed one turns the camera off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Health {
+    Live,
+    // Desktop cameras run in a helper that is never interrupted.
+    #[cfg_attr(
+        not(any(test, target_os = "android", target_os = "ios")),
+        allow(dead_code)
+    )]
+    Paused,
+    Failed,
+}
 
 pub(crate) struct Captured {
     pub sequence: u64,
