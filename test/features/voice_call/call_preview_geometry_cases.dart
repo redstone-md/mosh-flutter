@@ -253,4 +253,30 @@ void main() {
       });
     });
   });
+
+  group('callStagePreviewPlace', () {
+    test('the Call video stage card\'s 480 px stage', () {
+      expect(callStagePreviewPlace(const Size(480, 270)),
+          (inset: 8.0, room: const Size(120, 254)));
+    });
+
+    test('a stage a pixel higher than both insets', () {
+      expect(callStagePreviewPlace(const Size(600, 21)),
+          (inset: 10.0, room: const Size(150, 1)));
+    });
+
+    test('a stage exactly as high as both insets', () {
+      expect(callStagePreviewPlace(const Size(600, 20)),
+          (inset: 10.0, room: const Size(150, 0)));
+    });
+
+    test('a stage too flat for both insets', () {
+      expect(callStagePreviewPlace(const Size(600, 16)),
+          (inset: 10.0, room: const Size(150, 0)));
+    });
+
+    test('an empty stage', () {
+      expect(callStagePreviewPlace(Size.zero), (inset: 0.0, room: Size.zero));
+    });
+  });
 }

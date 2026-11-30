@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
@@ -8,6 +6,7 @@ import 'package:mosh/src/app/mosh_theme.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/shared/avatar.dart';
 
+import 'call_preview_geometry.dart';
 import 'call_video_textures.dart';
 import 'call_video_surfaces.dart';
 
@@ -125,27 +124,14 @@ class CallVideoStage extends StatelessWidget {
         ? CallVideoSurfaces.of(context, stage)
         : previewElsewhere
             ? CallVideoSurfaces.unshown
-            : CallVideoSurfaces.of(context, _previewPlace(stage).room);
+            : CallVideoSurfaces.of(context, callStagePreviewPlace(stage).room);
     return CallVideoSurfaces(
         local: local, remote: CallVideoSurfaces.of(context, stage));
   }
 
-  /// Where your own camera stands over the other side's video: how far from
-  /// the edges of the [stage], and the room it has there, a share of the
-  /// stage's width and the height its inset leaves. Both grow with the
-  /// stage. A stage too flat for the inset leaves no height, never less.
-  static ({double inset, Size room}) _previewPlace(Size stage) {
-    final inset = stage.width * _previewInsetShare;
-    return (
-      inset: inset,
-      room: Size(
-          stage.width * _previewShare, math.max(0, stage.height - inset * 2)),
-    );
-  }
-
   /// Your own camera in the lower right corner of the [stage].
   Widget _preview(CallVideoPicture picture, String label, Size stage) {
-    final place = _previewPlace(stage);
+    final place = callStagePreviewPlace(stage);
     return Align(
       alignment: Alignment.bottomRight,
       child: Padding(
@@ -200,10 +186,4 @@ Widget _picture(CallVideoPicture picture, String label) => Semantics(
             aspectRatio: picture.aspectRatio,
             child: Texture(textureId: picture.id))));
 
-/// Your own camera's share of the stage's width.
-const _previewShare = 1 / 4;
-
-/// Its distance from the stage's edges, as a share of that width: 8 px on
-/// the Call video stage card's 480 px.
-const _previewInsetShare = 1 / 60;
 const _previewCorners = BorderRadius.all(Radius.circular(MoshRadius.small));

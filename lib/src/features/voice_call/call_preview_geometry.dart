@@ -99,3 +99,24 @@ class CallPreviewGrip {
     return grown.reduce((a, b) => a.abs() >= b.abs() ? a : b);
   }
 }
+
+/// Where your own camera stands over the other side's video on a video
+/// stage: how far from the edges of the [stage], and the room it has there,
+/// a share of the stage's width and the height its inset leaves. Both grow
+/// with the stage. A stage too flat for the inset leaves no height, never
+/// less.
+({double inset, Size room}) callStagePreviewPlace(Size stage) {
+  final inset = stage.width * _stagePreviewInsetShare;
+  return (
+    inset: inset,
+    room: Size(stage.width * _stagePreviewShare,
+        math.max(0, stage.height - inset * 2)),
+  );
+}
+
+/// Your own camera's share of the stage's width.
+const _stagePreviewShare = 1 / 4;
+
+/// Its distance from the stage's edges, as a share of that width: 8 px on
+/// the Call video stage card's 480 px.
+const _stagePreviewInsetShare = 1 / 60;
