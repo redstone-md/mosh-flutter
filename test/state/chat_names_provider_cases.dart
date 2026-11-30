@@ -58,6 +58,17 @@ void main() {
       expect(container.read(personalChatRenameAvailableProvider), isFalse);
     });
 
+    test('names the core lets you rename while its own read is pending',
+        () async {
+      final container = _setup(ScriptableBridge()
+        ..respondNext(
+            BridgeMethod.personalNames,
+            Future.value(const ChatNameSnapshot(
+                entries: [], pending: true, canRename: true))));
+      await container.read(chatNamesProvider.future);
+      expect(container.read(personalChatRenameAvailableProvider), isTrue);
+    });
+
     test('names still loading', () {
       final container = _setup(ScriptableBridge()
         ..respondNext(
