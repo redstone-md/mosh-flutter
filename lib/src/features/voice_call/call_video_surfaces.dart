@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:mosh/src/rust/native_call/types.dart' as native;
 
@@ -5,8 +7,22 @@ import 'package:mosh/src/rust/native_call/types.dart' as native;
 /// these sizes, so every lane arrives no larger than it is shown.
 @immutable
 class CallVideoSurfaces {
-  const CallVideoSurfaces({required this.local, required this.remote});
+  const CallVideoSurfaces({this.local = unshown, this.remote = unshown});
   final native.Surface local, remote;
+
+  /// A lane a stage does not show. The engine reads it as a surface not yet
+  /// reported, the lane another stage covers.
+  static const unshown = native.Surface(width: 0, height: 0);
+
+  /// The device pixels of a box of [size]. The engine reads a side of zero
+  /// as a surface not yet reported and then converts whole frames, so a
+  /// shown box is a pixel at least.
+  static native.Surface of(BuildContext context, Size size) {
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    return native.Surface(
+        width: math.max(1, (size.width * ratio).ceil()),
+        height: math.max(1, (size.height * ratio).ceil()));
+  }
 
   /// Per lane, the larger of both: enough pixels for either stage.
   CallVideoSurfaces cover(CallVideoSurfaces other) => CallVideoSurfaces(

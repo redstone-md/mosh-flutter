@@ -7,7 +7,6 @@ import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/app/mosh_theme.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/shared/avatar.dart';
-import 'package:mosh/src/rust/native_call/types.dart' as native;
 
 import 'call_video_textures.dart';
 import 'call_video_surfaces.dart';
@@ -24,15 +23,27 @@ class CallVideoStage extends StatelessWidget {
       required this.video,
       required this.peer,
       this.alwaysVisible = false,
-      this.remoteCamera = false});
+      this.remoteCamera = false,
+      this.previewElsewhere = false});
   final ValueListenable<CallVideoPictures> video;
   final String peer;
   final bool remoteCamera;
   final bool alwaysVisible;
 
+  /// Whether what holds the stage shows your own camera over the other
+  /// side's video itself, as the open call does; the stage then leaves it
+  /// out and reports no surface for it.
+  final bool previewElsewhere;
+
   /// Whether a stage over [pictures] has anything to show.
   static bool shows(CallVideoPictures pictures, {required bool remoteCamera}) =>
       remoteCamera || pictures.remote != null || pictures.local != null;
+
+  /// Whether a stage over [pictures] is the other side's, with your own
+  /// camera, if any, over it rather than alone on the stage.
+  static bool remote(CallVideoPictures pictures,
+          {required bool remoteCamera}) =>
+      remoteCamera || pictures.remote != null;
 
   @override
   Widget build(BuildContext context) =>
@@ -51,7 +62,7 @@ class CallVideoStage extends StatelessWidget {
       );
 
   Widget _stage(BuildContext context, CallVideoPictures pictures) {
-    final remoteStage = remoteCamera || pictures.remote != null;
+    final remoteStage = remote(pictures, remoteCamera: remoteCamera);
     final filling = pictures.remote ?? (remoteStage ? null : pictures.local);
     return AspectRatio(
       key: const ValueKey(true),
@@ -86,8 +97,8 @@ class CallVideoStage extends StatelessWidget {
         Center(
             child: Semantics(
                 label: peer, child: const Icon(MoshIcons.person, size: 32))),
-      if (remoteStage && preview != null)
-        _preview(context, preview, l.callLocalPreview, stage),
+      if (remoteStage && preview != null && !previewElsewhere)
+        _preview(preview, l.callLocalPreview, stage),
     ];
   }
 
@@ -108,17 +119,15 @@ class CallVideoStage extends StatelessWidget {
                   ]))));
 
   /// The preview is the inset over remote video, else the whole stage.
-  static CallVideoSurfaces _surfaces(
+  CallVideoSurfaces _surfaces(
       BuildContext context, Size stage, bool remoteStage) {
-    final ratio = MediaQuery.devicePixelRatioOf(context);
-    // The engine reads a side of zero as a surface not yet reported and
-    // then converts whole frames, so what is reported is a pixel at least.
-    native.Surface surface(Size size) => native.Surface(
-        width: math.max(1, (size.width * ratio).ceil()),
-        height: math.max(1, (size.height * ratio).ceil()));
+    final local = !remoteStage
+        ? CallVideoSurfaces.of(context, stage)
+        : previewElsewhere
+            ? CallVideoSurfaces.unshown
+            : CallVideoSurfaces.of(context, _previewPlace(stage).room);
     return CallVideoSurfaces(
-        local: surface(remoteStage ? _previewPlace(stage).room : stage),
-        remote: surface(stage));
+        local: local, remote: CallVideoSurfaces.of(context, stage));
   }
 
   /// Where your own camera stands over the other side's video: how far from
@@ -135,47 +144,61 @@ class CallVideoStage extends StatelessWidget {
   }
 
   /// Your own camera in the lower right corner of the [stage].
-  Widget _preview(BuildContext context, CallVideoPicture picture, String label,
-      Size stage) {
+  Widget _preview(CallVideoPicture picture, String label, Size stage) {
     final place = _previewPlace(stage);
     return Align(
       alignment: Alignment.bottomRight,
       child: Padding(
           padding: EdgeInsets.all(place.inset),
-          child: _previewFrame(context, picture, label, place.room.width)),
+          child: SizedBox(
+              width: place.room.width,
+              child: AspectRatio(
+                  aspectRatio: picture.aspectRatio,
+                  child: CallPreviewFrame(picture: picture, label: label)))),
     );
   }
-
-  Widget _previewFrame(BuildContext context, CallVideoPicture picture,
-          String label, double width) =>
-      SizedBox(
-          width: width,
-          child: AspectRatio(
-              aspectRatio: picture.aspectRatio,
-              child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: BoxDecoration(
-                      borderRadius: _previewCorners,
-                      border: Border.all(
-                          color: MoshColors.of(context).outlineVariant)),
-                  child: ClipRRect(
-                      borderRadius: _previewCorners,
-                      child: _picture(picture, label)))));
-
-  /// A lane's frames as the core sends them; your own camera comes
-  /// mirrored already when the setting asks, just as the peer gets it.
-  Widget _picture(CallVideoPicture picture, String label) => Semantics(
-      // A node of its own: alone on the stage it would merge into the
-      // window's.
-      container: true,
-      label: label,
-      image: true,
-      // A texture fills its box, so the frame's shape is kept here.
-      child: Center(
-          child: AspectRatio(
-              aspectRatio: picture.aspectRatio,
-              child: Texture(textureId: picture.id))));
 }
+
+/// Your own camera framed over the other side's video, filling its box;
+/// a [focused] one shows the focus ring for its edge.
+class CallPreviewFrame extends StatelessWidget {
+  const CallPreviewFrame(
+      {super.key,
+      required this.picture,
+      required this.label,
+      this.focused = false});
+  final CallVideoPicture picture;
+  final String label;
+  final bool focused;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = MoshColors.of(context);
+    return DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+            borderRadius: _previewCorners,
+            border: focused
+                ? Border.all(color: colors.focusRing, width: MoshBorder.thick)
+                : Border.all(color: colors.outlineVariant)),
+        child: ClipRRect(
+            borderRadius: _previewCorners, child: _picture(picture, label)));
+  }
+}
+
+/// A lane's frames as the core sends them; your own camera comes mirrored
+/// already when the setting asks, just as the peer gets it.
+Widget _picture(CallVideoPicture picture, String label) => Semantics(
+    // A node of its own: alone on the stage it would merge into the
+    // window's.
+    container: true,
+    label: label,
+    image: true,
+    // A texture fills its box, so the frame's shape is kept here.
+    child: Center(
+        child: AspectRatio(
+            aspectRatio: picture.aspectRatio,
+            child: Texture(textureId: picture.id))));
 
 /// Your own camera's share of the stage's width.
 const _previewShare = 1 / 4;

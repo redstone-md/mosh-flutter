@@ -201,6 +201,18 @@ The video stage fits narrow windows, preserves image aspect ratio, mirrors local
 preview, and fades only its presence for 150 ms. New frames do not animate;
 reduced motion removes the fade. The compact controls remain usable independently.
 
+In the open call your own camera stands in a corner of the room between the
+top row and the dock, 12 px in from them and from the window's sides, not on
+the stage: beside a picture narrower or flatter than the window it takes the
+free field (MOSH-150). A drag moves it and it settles in the nearest corner; a
+pinch, a mouse on its inner edge, the + and - keys or a screen reader's
+increase and decrease resize it, and the arrow keys or custom actions send it
+to another corner. Its longer side is a share of the room's shorter side, at
+least 96 px where the room has them and at most three fifths, so it keeps its
+size to the window. The corner and the size are saved in `call-preview-layout`
+in the app's data directory. Reduced motion removes the settling animation.
+The floating view and Android's PiP keep the quarter-width inset on the stage.
+
 On Windows a second `mosh.exe` started by a `mosh://` link hands the link to
 the running instance, which app_links finds by the runner's
 `FLUTTER_RUNNER_WIN32_WINDOW` class.
