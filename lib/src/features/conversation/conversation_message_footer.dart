@@ -5,11 +5,11 @@ import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/conversation/conversation_helpers.dart';
+import 'package:mosh/src/features/conversation/conversation_message_mark.dart';
 import 'package:mosh/src/features/conversation/conversation_snapshot.dart';
 import 'package:mosh/src/features/conversation/conversation_text_metrics.dart';
 import 'package:mosh/src/features/conversation/message_tone.dart';
 import 'package:mosh/src/gateway/conversation_target.dart';
-import 'package:mosh/src/rust/outbound_delivery.dart';
 
 /// The time of a message and, on one the user sent, what became of it: the
 /// delivery ticks, or the mark of a failure in their place. Kept outside
@@ -27,18 +27,7 @@ class ConversationMessageFooter extends StatelessWidget {
   /// Gap between the time and the mark beside it.
   static const double _gap = MoshSpace.s1;
 
-  // An authenticated read receipt also proves delivery, including files
-  // whose offer does not use the text outbox's delivery acknowledgements.
-  MessageDeliveryStatus? get _status => message.read == true
-      ? MessageDeliveryStatus.delivered
-      : message.deliveryStatus;
-
-  bool get _failed => message.own && _status == MessageDeliveryStatus.failed;
-
-  bool get _hasTicks =>
-      message.own && kind == ConversationKind.dm && _status != null && !_failed;
-
-  bool get _hasMark => _hasTicks || _failed;
+  DeliveryMark get _mark => DeliveryMark(message, kind);
 
   String? _clock(BuildContext context) => formatClock(message.sentAtMs,
       locale: AppLocalizations.of(context)!.localeName);
@@ -55,9 +44,9 @@ class ConversationMessageFooter extends StatelessWidget {
           ..layout();
     final size = Size(
       (clock == null ? 0 : painter.width) +
-          (_hasMark ? kDeliveryMarkSize + (clock == null ? 0 : _gap) : 0),
-      math.max(
-          clock == null ? 0 : painter.height, _hasMark ? kDeliveryMarkSize : 0),
+          (_mark.shown ? kDeliveryMarkSize + (clock == null ? 0 : _gap) : 0),
+      math.max(clock == null ? 0 : painter.height,
+          _mark.shown ? kDeliveryMarkSize : 0),
     );
     painter.dispose();
     return size;
@@ -66,6 +55,7 @@ class ConversationMessageFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = MessageTone.of(context, own: message.own);
+    final mark = _mark;
     final clock = _clock(context);
     final full = formatClockFull(message.sentAtMs,
         locale: AppLocalizations.of(context)!.localeName);
@@ -76,13 +66,13 @@ class ConversationMessageFooter extends StatelessWidget {
           if (clock != null && full != null)
             Tooltip(
                 message: full, child: Text(clock, style: _timeStyle(context))),
-          if (_hasMark && clock != null) const SizedBox(width: _gap),
-          if (_hasTicks)
+          if (mark.shown && clock != null) const SizedBox(width: _gap),
+          if (mark.ticks)
             DeliveryTicks(
-                status: _status, read: message.read == true, tone: tone),
+                status: mark.status, read: message.read == true, tone: tone),
           // The bubble keeps its colour and marks the failure where the
           // ticks would be; the row under the bubble says it in words.
-          if (_failed)
+          if (mark.failed)
             ExcludeSemantics(
                 child: Icon(MoshIcons.errorFill,
                     size: kDeliveryMarkSize, color: tone.error)),
