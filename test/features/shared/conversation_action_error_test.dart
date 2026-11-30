@@ -62,7 +62,7 @@ ConversationController _controller(
         .read(conversationControllerProvider(testCase.target).notifier);
 
 void main() {
-  conversation_action_error.main();
+  group('ConversationActionError', conversation_action_error.main);
 
   final dm = conversationCases().first;
 
