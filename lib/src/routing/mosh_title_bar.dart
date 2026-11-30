@@ -6,8 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/app/mosh_mark.dart';
-import 'package:mosh/src/features/conversation/dm_state.dart';
-import 'package:mosh/src/features/diagnostics/state_label.dart';
 import 'package:mosh/src/features/shared/focus_ring.dart';
 import 'package:mosh/src/features/voice_call/call_plate.dart' show TitleBarCall;
 import 'package:mosh/src/features/voice_call/call_view_state.dart'
@@ -18,7 +16,10 @@ import 'package:mosh/src/gateway/conversation_target.dart'
     show ConversationKind;
 import 'package:mosh/src/state/active_conversation_key_provider.dart';
 import 'package:mosh/src/state/channel_group_providers.dart';
+import 'package:mosh/src/routing/state_pill_content.dart';
 import 'package:mosh/src/routing/title_bar_fit.dart';
+import 'package:mosh/src/rust/private_dm_runtime/contracts.dart'
+    show DmSessionState;
 import 'package:mosh/src/state/rail_layout_provider.dart';
 import 'package:mosh/src/state/session_providers.dart';
 import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
@@ -205,10 +206,13 @@ class _StatePillSlot extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
-    final (state, label) = switch (activeKey.kind) {
-      ConversationKind.dm => _dm(ref, l),
-      ConversationKind.channel => ('idle', l.channelBroadcastBadge),
-      ConversationKind.group => _group(ref, l),
+    final (:state, :label) = switch (activeKey.kind) {
+      ConversationKind.dm => dmStatePill(l, _dmState(ref)),
+      ConversationKind.channel => (
+          state: 'idle',
+          label: l.channelBroadcastBadge
+        ),
+      ConversationKind.group => groupStatePill(l, _groupState(ref)),
     };
     return ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
@@ -242,20 +246,16 @@ class _StatePillSlot extends ConsumerWidget {
         ));
   }
 
-  (String, String) _dm(WidgetRef ref, AppLocalizations l) {
+  /// The open DM's state, or null while it loads or once reading it failed.
+  DmSessionState? _dmState(WidgetRef ref) {
     final snapshot = ref.watch(activeSessionProvider(activeKey.arg));
-    final state = snapshot.hasError ? null : snapshot.value?.state;
-    return state == null
-        ? ('unknown', l.diagPeerUnknown)
-        : (dmPillState(state), dmStateLabel(l, state));
+    return snapshot.hasError ? null : snapshot.value?.state;
   }
 
-  (String, String) _group(WidgetRef ref, AppLocalizations l) {
+  /// The open group's state, or null while it loads or once reading it failed.
+  String? _groupState(WidgetRef ref) {
     final snapshot = ref.watch(groupSnapshotProvider(activeKey.arg));
-    final state = snapshot.hasError ? null : snapshot.value?.state;
-    return state == null
-        ? ('unknown', l.diagPeerUnknown)
-        : (state, stateLabel(l, state));
+    return snapshot.hasError ? null : snapshot.value?.state;
   }
 }
 
@@ -307,11 +307,7 @@ class StatePill extends StatelessWidget {
               width: MoshSpace.s2,
               height: MoshSpace.s2,
               decoration: BoxDecoration(
-                color: switch (state) {
-                  'ready' => colors.success,
-                  'waiting' => colors.warning,
-                  _ => colors.outline,
-                },
+                color: statePillDot(colors, state),
                 shape: BoxShape.circle,
               ),
             ),

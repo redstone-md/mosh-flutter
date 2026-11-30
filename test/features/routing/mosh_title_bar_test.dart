@@ -18,6 +18,7 @@ import '../../support/pump.dart';
 import '../../support/scriptable_gateway.dart';
 import '../../support/scriptable_bridge.dart';
 import 'shell_harness.dart';
+import 'state_pill_content_cases.dart' as state_pill_content;
 import 'title_bar_fit_cases.dart' as title_bar_fit;
 
 /// Pumps the titlebar alone, [width] wide, with a DM with Alice open so the
@@ -67,6 +68,7 @@ Finder _inTitleBar(Finder matching) =>
     find.descendant(of: find.byType(MoshTitleBar), matching: matching);
 
 void main() {
+  group('state_pill_content', state_pill_content.main);
   group('title_bar_fit', title_bar_fit.main);
 
   for (final (palette, colors) in [
@@ -172,6 +174,17 @@ void main() {
     // state it is exactly that target: the centering must not widen it.
     expect(targetRect.width, moreOrLessEquals(40, epsilon: 0.01));
     expect(targetRect.height, moreOrLessEquals(40, epsilon: 0.01));
+  });
+
+  testWidgets('a connected DM lights the pill dot in the success colour',
+      (tester) async {
+    await _pumpBar(tester);
+
+    final dot = tester.widget<Container>(find.descendant(
+        of: find.byType(StatePill),
+        matching: find.byWidgetPredicate((widget) =>
+            widget is Container && widget.decoration is BoxDecoration)));
+    expect((dot.decoration! as BoxDecoration).color, MoshColors.dark.success);
   });
 
   testWidgets('Peer status is announced once and opens via a semantic action',
