@@ -48,19 +48,25 @@ internal class MoshWake(private val context: Context, messenger: BinaryMessenger
         }
     }
 
-    /** Keystore and file work off the main thread; a failure reaches Dart without its detail. */
+    /** Keystore and file work off the main thread, answered on it with [reply]. */
     private fun stored(result: MethodChannel.Result, work: () -> Any?) {
         storage.execute {
             val outcome = runCatching(work)
-            main.post {
-                outcome.fold(result::success) { result.error("WAKE_STORAGE", "Wake storage unavailable", null) }
-            }
+            main.post { reply(result, outcome) }
         }
     }
 
     companion object {
         private const val REGISTRATION = "registration"
         private const val PREVIEWS = "previews"
+
+        /**
+         * Answers Dart with a storage [outcome]: a write's Unit as null, which
+         * Flutter's codec can carry, and a failure without its detail.
+         */
+        internal fun reply(result: MethodChannel.Result, outcome: Result<Any?>) = outcome.fold(
+            { result.success(it.takeUnless { value -> value is Unit }) },
+        ) { result.error("WAKE_STORAGE", "Wake storage unavailable", null) }
 
         /** The chats a preview may come from, as Dart last saved them; null when none are. */
         fun previews(context: Context): String? = MoshWakeVault(context).read(PREVIEWS)
