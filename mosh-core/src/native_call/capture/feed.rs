@@ -9,8 +9,9 @@ use std::{
 };
 
 /// How long a capture may run before its first frame after starting or
-/// resuming, and how long a frame may stay the newest.
+/// resuming.
 const FIRST_FRAME: Duration = Duration::from_secs(10);
+/// How long a frame may stay the newest.
 const NEXT_FRAME: Duration = Duration::from_secs(4);
 
 pub(super) struct Feed {
@@ -58,14 +59,16 @@ impl Feed {
         self.failed = true;
     }
 
-    /// The system interrupted the camera or gave it back. A resumed capture
-    /// gets the startup allowance again; its last frame is from before.
+    /// The system interrupted the camera or gave it back. The last frame
+    /// goes with the interruption, and a resumed capture gets the startup
+    /// allowance again.
     /// Only iOS reports interruptions.
     #[cfg(any(test, target_os = "ios"))]
     pub fn pause(&mut self, paused: bool, now: Instant) {
-        if self.paused && !paused {
-            self.since = now;
+        if paused {
             self.frame = None;
+        } else if self.paused {
+            self.since = now;
         }
         self.paused = paused;
     }
@@ -114,22 +117,36 @@ mod tests {
     }
 
     #[test]
-    fn a_resumed_capture_waits_for_its_next_frame_and_then_sends_it() {
+    fn a_paused_capture_offers_no_frame_and_drops_late_ones() {
         let start = Instant::now();
         let mut feed = Feed::new(start);
         feed.publish(2, 2, vec![0; 6], start);
         feed.pause(true, at(start, 1));
-        feed.publish(2, 2, vec![0; 6], at(start, 2)); // Late from before the pause.
+        feed.publish(2, 2, vec![0; 6], at(start, 2));
+        assert!(feed.frame(0).is_none());
+    }
+
+    #[test]
+    fn a_resumed_capture_sends_its_next_frame() {
+        let start = Instant::now();
+        let mut feed = Feed::new(start);
+        feed.publish(2, 2, vec![0; 6], start);
+        feed.pause(true, at(start, 1));
         feed.pause(false, at(start, 60));
         assert_eq!(feed.health(at(start, 61)), Health::Live);
-        assert!(feed.frame(0).is_none());
         feed.publish(2, 2, vec![0; 6], at(start, 62));
         assert_eq!(feed.frame(1).map(|frame| frame.sequence), Some(2));
         assert_eq!(feed.health(at(start, 63)), Health::Live);
-        // A camera that never came back fails once the startup allowance runs out.
-        feed.pause(true, at(start, 64));
-        feed.pause(false, at(start, 65));
-        assert_eq!(feed.health(at(start, 76)), Health::Failed);
+    }
+
+    #[test]
+    fn a_resumed_capture_that_sends_nothing_fails_as_at_startup() {
+        let start = Instant::now();
+        let mut feed = Feed::new(start);
+        feed.pause(true, at(start, 1));
+        feed.pause(false, at(start, 60));
+        assert_eq!(feed.health(at(start, 70)), Health::Live);
+        assert_eq!(feed.health(at(start, 71)), Health::Failed);
     }
 
     #[test]
