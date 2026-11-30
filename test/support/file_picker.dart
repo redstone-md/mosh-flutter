@@ -4,8 +4,9 @@ import 'package:file_picker/file_picker.dart';
 
 /// Supplies native picker results without opening a desktop dialog.
 class TestFilePicker extends FilePickerPlatform {
-  TestFilePicker(this.bytes, {this.size});
+  TestFilePicker(this.bytes, {this.size, this.name = 'screenshot.png'});
   final Uint8List bytes;
+  final String name;
 
   /// The size the picker reports before the read; the bytes' own by default.
   final int? size;
@@ -26,8 +27,6 @@ class TestFilePicker extends FilePickerPlatform {
     bool cancelUploadOnWindowBlur = true,
     AndroidSAFOptions? androidSafOptions,
   }) async =>
-      FilePickerResult([
-        PlatformFile(
-            name: 'screenshot.png', size: size ?? bytes.length, bytes: bytes)
-      ]);
+      FilePickerResult(
+          [PlatformFile(name: name, size: size ?? bytes.length, bytes: bytes)]);
 }

@@ -2,10 +2,19 @@ import 'dart:convert' show base64Encode;
 import 'dart:typed_data' show Uint8List;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:image_picker_android/image_picker_android.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart'
+    show ImagePickerPlatform;
 import 'package:mime/mime.dart' show lookupMimeType;
 
+import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/app/mosh_dimensions.dart' show MoshControl;
 import 'package:mosh/src/app/mosh_icons.dart';
+import 'package:mosh/src/app/mosh_menu_item.dart';
+import 'package:mosh/src/app/mosh_sheet.dart';
 import 'package:mosh/src/features/shared/thumbnail.dart'
     show createAttachmentPreviews;
 
@@ -62,8 +71,22 @@ Future<PickedAttachment?> ingestAttachment({
   );
 }
 
-/// Paperclip button that opens the native file picker and produces a
-/// [PickedAttachment] (or rejects with [AttachmentPickError]).
+/// Where the paperclip takes a file from: a phone asks, a desktop has only
+/// [file].
+enum _Source { media, file }
+
+/// A file a native picker handed back, before its bytes are read, so a file
+/// over the limit is rejected without loading it into RAM.
+typedef _PendingFile = ({
+  String name,
+  int size,
+  Future<Uint8List> Function() read
+});
+
+/// Paperclip button that opens a native picker and produces a
+/// [PickedAttachment] (or rejects with [AttachmentPickError]). On a phone it
+/// first asks for a photo or video from the gallery or a file; on a desktop it
+/// opens the file dialog at once.
 ///
 /// Stateless because the picker state is transient (open -> read -> hand off);
 /// the screen owns the `sending` flag + the post-send invalidate. The
@@ -84,24 +107,65 @@ class AttachmentPicker extends StatelessWidget {
   final AttachmentPickErrorCallback onError;
   final int maxBytes;
 
-  Future<void> _pick() async {
-    final result = await FilePicker.pickFile(
-      type: FileType.any,
-      dialogTitle: ariaLabel,
-    );
-    if (result == null) return; // cancelled
+  Future<void> _attach(BuildContext context) async {
+    final source = MoshControl.touch(defaultTargetPlatform)
+        ? await _askSource(context)
+        : _Source.file;
+    final pending = switch (source) {
+      _Source.media => await _chooseMedia(),
+      _Source.file => await _chooseFile(),
+      null => null, // the sheet was closed
+    };
+    if (pending != null) await _ingest(pending);
+  }
+
+  Future<_Source?> _askSource(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return showMoshSheet<_Source>(context,
+        title: l.attachmentSourceTitle,
+        items: (choose) => [
+              MoshMenuItem(
+                  label: l.attachmentSourceMedia,
+                  icon: MoshIcons.image,
+                  onPressed: () => choose(_Source.media)),
+              MoshMenuItem(
+                  label: l.attachmentSourceFile,
+                  icon: MoshIcons.file,
+                  onPressed: () => choose(_Source.file)),
+            ]);
+  }
+
+  /// The system gallery: PHPicker on iOS, which asks for no library access
+  /// without full metadata and hands HEIC over as JPEG, and the Android Photo
+  /// Picker, which the plugin uses below API 36 only when told to.
+  static Future<_PendingFile?> _chooseMedia() async {
+    final platform = ImagePickerPlatform.instance;
+    if (platform is ImagePickerAndroid) platform.useAndroidPhotoPicker = true;
+    final file = await ImagePicker().pickMedia(requestFullMetadata: false);
+    if (file == null) return null; // cancelled
+    return (name: file.name, size: await file.length(), read: file.readAsBytes);
+  }
+
+  Future<_PendingFile?> _chooseFile() async {
+    final file =
+        await FilePicker.pickFile(type: FileType.any, dialogTitle: ariaLabel);
+    if (file == null) return null; // cancelled
+    return (name: file.name, size: file.size, read: file.readAsBytes);
+  }
+
+  Future<void> _ingest(_PendingFile file) async {
     // Reject before reading bytes -- a 500 MB file is rejected without
-    // loading it into RAM (file_picker exposes `result.size` pre-read).
-    if (result.size > maxBytes) {
+    // loading it into RAM; both pickers report the size pre-read.
+    if (file.size > maxBytes) {
       onError(AttachmentPickError.tooLarge);
       return;
     }
-    final bytes = await result.readAsBytes();
+    final bytes = await file.read();
     final PickedAttachment? picked;
     try {
       picked = await ingestAttachment(
         bytes: bytes,
-        fileName: result.name,
+        fileName: file.name,
         maxBytes: maxBytes,
       );
     } on AttachmentPreviewException {
@@ -121,7 +185,7 @@ class AttachmentPicker extends StatelessWidget {
     return IconButton(
       icon: const Icon(MoshIcons.attach),
       tooltip: ariaLabel,
-      onPressed: disabled ? null : _pick,
+      onPressed: disabled ? null : () => _attach(context),
     );
   }
 }

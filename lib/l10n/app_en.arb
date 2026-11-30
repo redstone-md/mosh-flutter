@@ -131,6 +131,18 @@
   "@chatAttachLabel": {
     "description": "Label for the attach-file button"
   },
+  "attachmentSourceTitle": "Attach",
+  "@attachmentSourceTitle": {
+    "description": "Title of the phone sheet the paperclip opens to choose what to attach"
+  },
+  "attachmentSourceMedia": "Photo or video",
+  "@attachmentSourceMedia": {
+    "description": "Paperclip sheet option that opens the system photo gallery"
+  },
+  "attachmentSourceFile": "File",
+  "@attachmentSourceFile": {
+    "description": "Paperclip sheet option that opens the system file picker"
+  },
   "chatDropHint": "Drop a file to share it",
   "@chatDropHint": {
     "description": "Hint shown when dragging a file over the message list"
