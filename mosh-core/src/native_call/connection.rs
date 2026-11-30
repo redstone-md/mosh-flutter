@@ -27,6 +27,7 @@ pub(crate) struct Connection {
     candidates: Vec<String>,
     pending: Vec<String>,
     resend: Instant,
+    camera_notice: CameraNotice,
     reporter: super::telemetry::Reporter,
     last_decoded: u64,
     pixels: Vec<u8>,
@@ -74,6 +75,7 @@ impl Connection {
             candidates: Vec::new(),
             pending: Vec::new(),
             resend: Instant::now() - Duration::from_secs(2),
+            camera_notice: CameraNotice::default(),
             reporter: super::telemetry::Reporter::new(),
             last_decoded: 0,
             pixels: vec![0; MAX_RGBA],
@@ -194,6 +196,11 @@ impl Connection {
             if !state.snapshot.ready || self.unanswered {
                 self.announce(state);
             }
+        }
+        if self
+            .camera_notice
+            .due(state.snapshot.camera, Instant::now())
+        {
             state.emit(Signal::Camera {
                 nonce: self.binding.media_session.clone(),
                 enabled: state.snapshot.camera,
@@ -284,6 +291,26 @@ impl Connection {
     }
 }
 
+/// When to tell the peer whether the camera sends: at once when that
+/// changes, so a paused or stopped camera leaves no frozen frame there, and
+/// every second in case a notice was lost.
+#[derive(Default)]
+struct CameraNotice {
+    told: Option<(bool, Instant)>,
+}
+
+impl CameraNotice {
+    fn due(&mut self, camera: bool, now: Instant) -> bool {
+        let due = self.told.is_none_or(|(told, at)| {
+            told != camera || now.saturating_duration_since(at) >= Duration::from_secs(1)
+        });
+        if due {
+            self.told = Some((camera, now));
+        }
+        due
+    }
+}
+
 fn parse_local(value: Value) -> Result<Description, String> {
     serde_json::from_value(value).map_err(|error| error.to_string())
 }
@@ -291,4 +318,22 @@ fn parse_local(value: Value) -> Result<Description, String> {
 /// Asks the engine to select the audio devices of `choices`.
 fn select(engine: &mut Engine, choices: &Choices) -> Result<Value, String> {
     engine.ask(json!({"action":"select","input":choices.input,"output":choices.output}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CameraNotice;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn the_peer_hears_of_a_camera_change_at_once_and_of_its_state_every_second() {
+        let start = Instant::now();
+        let after = |millis| start + Duration::from_millis(millis);
+        let mut notice = CameraNotice::default();
+        assert!(notice.due(true, start));
+        assert!(!notice.due(true, after(500)));
+        assert!(notice.due(false, after(510)));
+        assert!(!notice.due(false, after(1000)));
+        assert!(notice.due(false, after(1510)));
+    }
 }
