@@ -41,7 +41,7 @@ class CallVideoStage extends StatelessWidget {
 
   /// Whether a stage over [pictures] is the other side's, with your own
   /// camera, if any, over it rather than alone on the stage.
-  static bool remote(CallVideoPictures pictures,
+  static bool showsRemote(CallVideoPictures pictures,
           {required bool remoteCamera}) =>
       remoteCamera || pictures.remote != null;
 
@@ -62,7 +62,7 @@ class CallVideoStage extends StatelessWidget {
       );
 
   Widget _stage(BuildContext context, CallVideoPictures pictures) {
-    final remoteStage = remote(pictures, remoteCamera: remoteCamera);
+    final remoteStage = showsRemote(pictures, remoteCamera: remoteCamera);
     final filling = pictures.remote ?? (remoteStage ? null : pictures.local);
     return AspectRatio(
       key: const ValueKey(true),

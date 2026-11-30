@@ -202,8 +202,8 @@ preview, and fades only its presence for 150 ms. New frames do not animate;
 reduced motion removes the fade. The compact controls remain usable independently.
 
 In the open call your own camera stands in a corner of the room between the
-top row and the dock, 12 px in from them and from the window's sides, not on
-the stage: beside a picture narrower or flatter than the window it takes the
+top row and the dock, above the dock's notice and 12 px in from them and from
+the window's sides, not on the stage: beside a picture narrower or flatter than the window it takes the
 free field (MOSH-150). A drag moves it and it settles in the nearest corner; a
 pinch, a mouse on its inner edge, the + and - keys or a screen reader's
 increase and decrease resize it, and the arrow keys or custom actions send it

@@ -20,28 +20,29 @@ enum CallPreviewCorner {
       values.firstWhere((corner) => corner.left == left && corner.top == top);
 }
 
-/// Where your own camera stands in the open call and how large it is: its
-/// longer side as a share of the shorter side of the room it has there, so
+/// Where your own camera stands in the open call and how large it is: the
+/// [share] its longer side is of the shorter side of the room it has there, so
 /// it keeps its size to the window as the window changes.
 @immutable
 class CallPreviewLayout {
   const CallPreviewLayout(
-      {this.corner = CallPreviewCorner.bottomRight, this.size = 0.4});
+      {this.corner = CallPreviewCorner.bottomRight, this.share = 0.4});
 
   final CallPreviewCorner corner;
-  final double size;
+  final double share;
 
-  CallPreviewLayout copyWith({CallPreviewCorner? corner, double? size}) =>
-      CallPreviewLayout(corner: corner ?? this.corner, size: size ?? this.size);
+  CallPreviewLayout copyWith({CallPreviewCorner? corner, double? share}) =>
+      CallPreviewLayout(
+          corner: corner ?? this.corner, share: share ?? this.share);
 
   @override
   bool operator ==(Object other) =>
       other is CallPreviewLayout &&
       other.corner == corner &&
-      other.size == size;
+      other.share == share;
 
   @override
-  int get hashCode => Object.hash(corner, size);
+  int get hashCode => Object.hash(corner, share);
 }
 
 final callPreviewLayoutStoreProvider = Provider<CallPreviewLayoutStore>((ref) {
@@ -59,13 +60,13 @@ class CallPreviewLayoutStore {
     try {
       final json = jsonDecode(_file.read() ?? '{}');
       if (json is! Map) return const CallPreviewLayout();
-      final size = json['size'];
+      final share = json['share'];
       return CallPreviewLayout(
         corner: CallPreviewCorner.values.asNameMap()[json['corner']] ??
             CallPreviewCorner.bottomRight,
-        size: size is num && size.isFinite && size > 0
-            ? size.toDouble()
-            : const CallPreviewLayout().size,
+        share: share is num && share.isFinite && share > 0
+            ? share.toDouble()
+            : const CallPreviewLayout().share,
       );
     } on FileSystemException {
       return const CallPreviewLayout();
@@ -75,7 +76,7 @@ class CallPreviewLayoutStore {
   }
 
   Future<void> write(CallPreviewLayout layout) => _file
-      .write(jsonEncode({'corner': layout.corner.name, 'size': layout.size}));
+      .write(jsonEncode({'corner': layout.corner.name, 'share': layout.share}));
 }
 
 final callPreviewLayoutProvider =

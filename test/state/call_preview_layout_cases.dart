@@ -9,13 +9,13 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('mosh-call-preview-');
     addTearDown(() => dir.delete(recursive: true));
     final file = File('${dir.path}/call-preview-layout');
-    for (final junk in ['[1]', '{"corner": "middle", "size": -1}', 'nope']) {
+    for (final junk in ['[1]', '{"corner": "middle", "share": -1}', 'nope']) {
       await file.writeAsString(junk);
       expect(CallPreviewLayoutStore(dir).read(), const CallPreviewLayout(),
           reason: junk);
     }
     const chosen =
-        CallPreviewLayout(corner: CallPreviewCorner.topLeft, size: 0.25);
+        CallPreviewLayout(corner: CallPreviewCorner.topLeft, share: 0.25);
     await CallPreviewLayoutStore(dir).write(chosen);
     expect(CallPreviewLayoutStore(dir).read(), chosen);
   });

@@ -41,8 +41,8 @@ class _CallSelfPreviewState extends ConsumerState<CallSelfPreview> {
   /// The inner edges a mouse resizes it by, while it does.
   _Grip? _grip;
 
-  /// The size as the gesture began, and how far an edge has grown it since.
-  double _startSize = 0, _grown = 0;
+  /// The share as the gesture began, and how far an edge has grown it since.
+  double _startShare = 0, _grown = 0;
 
   /// Whether it is on its way to its corner after a drag or a key.
   bool _settling = false;
@@ -61,8 +61,15 @@ class _CallSelfPreviewState extends ConsumerState<CallSelfPreview> {
       padding: const EdgeInsets.all(MoshSpace.s3),
       child: LayoutBuilder(builder: (context, box) {
         final room = _room = CallPreviewRoom(box.biggest);
-        if (!room.fits) return const SizedBox.shrink();
-        final square = Size.square(room.box(layout.size, 1).width);
+        // Without room for it, the core still makes the preview it does
+        // not show, so it makes it as small as it gets.
+        if (!room.fits) {
+          return CallVideoSurfaceReport(
+              CallVideoSurfaces(
+                  local: CallVideoSurfaces.of(context, Size.zero)),
+              child: const SizedBox.shrink());
+        }
+        final square = Size.square(room.box(layout.share, 1).width);
         return CallVideoSurfaceReport(
             CallVideoSurfaces(local: CallVideoSurfaces.of(context, square)),
             child: Stack(children: [
@@ -77,7 +84,7 @@ class _CallSelfPreviewState extends ConsumerState<CallSelfPreview> {
   Widget _placed(
       BuildContext context, CallVideoPicture picture, CallPreviewLayout layout,
       {required bool settle}) {
-    final size = _room.box(layout.size, picture.aspectRatio);
+    final size = _room.box(layout.share, picture.aspectRatio);
     final drag = _drag;
     final at = drag == null
         ? _room.corner(layout.corner, size)
@@ -96,7 +103,7 @@ class _CallSelfPreviewState extends ConsumerState<CallSelfPreview> {
   Widget _handled(BuildContext context, CallVideoPicture picture,
       CallPreviewLayout layout, Size size, Offset at) {
     final l = AppLocalizations.of(context)!;
-    final shown = _room.clampShare(layout.size);
+    final shown = _room.clampShare(layout.share);
     String percent(double share) =>
         '${(_room.clampShare(share) / CallPreviewRoom.mostShare * 100).round()}%';
     return Semantics(
@@ -121,8 +128,7 @@ class _CallSelfPreviewState extends ConsumerState<CallSelfPreview> {
         child: MouseRegion(
           cursor: _cursor,
           onHover: (event) => _hover(
-              _Grip.at(event.localPosition, size, layout.corner)
-                  ?.cursor(layout.corner)),
+              _Grip.at(event.localPosition, size, layout.corner)?.cursor),
           onExit: (_) => _hover(null),
           child: GestureDetector(
             // A drag follows the pointer from the press, slop included.
@@ -144,7 +150,7 @@ class _CallSelfPreviewState extends ConsumerState<CallSelfPreview> {
   }
 
   void _start(ScaleStartDetails details, Size size, Offset at) {
-    _startSize = _room.clampShare(_layout.size);
+    _startShare = _room.clampShare(_layout.share);
     _grown = 0;
     _grip = details.kind == PointerDeviceKind.mouse
         ? _Grip.at(details.localFocalPoint, size, _layout.corner)
@@ -158,14 +164,14 @@ class _CallSelfPreviewState extends ConsumerState<CallSelfPreview> {
   void _update(ScaleUpdateDetails details, Size size) {
     final grip = _grip;
     if (grip != null) {
-      _grown += grip.growth(details.focalPointDelta, size, _layout.corner);
+      _grown += grip.growth(details.focalPointDelta, size);
       _notifier.preview(_layout.copyWith(
-          size: _room.clampShare(_startSize + _grown / _room.side)));
+          share: _room.clampShare(_startShare + _grown / _room.side)));
       return;
     }
     if (details.pointerCount > 1) {
-      _notifier.preview(
-          _layout.copyWith(size: _room.clampShare(_startSize * details.scale)));
+      _notifier.preview(_layout.copyWith(
+          share: _room.clampShare(_startShare * details.scale)));
     }
     setState(() => _drag =
         _room.clamp((_drag ?? Offset.zero) + details.focalPointDelta, size));
@@ -191,7 +197,7 @@ class _CallSelfPreviewState extends ConsumerState<CallSelfPreview> {
   }
 
   void _resize(double share) =>
-      _notifier.set(_layout.copyWith(size: _room.clampShare(share)));
+      _notifier.set(_layout.copyWith(share: _room.clampShare(share)));
 
   KeyEventResult _key(KeyEvent event, CallPreviewLayout layout) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
@@ -220,7 +226,7 @@ class _CallSelfPreviewState extends ConsumerState<CallSelfPreview> {
       _ => null,
     };
     if (step == null) return KeyEventResult.ignored;
-    _resize(_room.clampShare(layout.size) + step);
+    _resize(_room.clampShare(layout.share) + step);
     return KeyEventResult.handled;
   }
 
@@ -238,13 +244,13 @@ const _keyStep = 0.05;
 
 /// The room your own camera has in the open call, inside its margin, and
 /// its box there. Its longer side is a share of the room's shorter [side],
-/// at least [leastSide] px where the room has them and at most [mostShare].
+/// at least [_leastSide] px where the room has them and at most [mostShare].
 @immutable
 class CallPreviewRoom {
   const CallPreviewRoom(this.size);
   final Size size;
 
-  static const leastSide = 96.0;
+  static const _leastSide = 96.0;
   static const mostShare = 0.6;
 
   /// Below this longer side a preview is too small to be worth showing.
@@ -252,7 +258,7 @@ class CallPreviewRoom {
 
   double get side => size.shortestSide;
   double get _most => side * mostShare;
-  double get _least => math.min(leastSide, _most);
+  double get _least => math.min(_leastSide, _most);
 
   bool get fits => _most >= _floor;
 
@@ -291,7 +297,8 @@ class CallPreviewRoom {
 /// room, as its corner holds the other two.
 @immutable
 class _Grip {
-  const _Grip({required this.vertical, required this.horizontal});
+  const _Grip(this.corner, {required this.vertical, required this.horizontal});
+  final CallPreviewCorner corner;
 
   /// Whether it holds the inner vertical edge and the inner horizontal one.
   final bool vertical, horizontal;
@@ -304,12 +311,11 @@ class _Grip {
     final horizontal =
         corner.top ? point.dy >= size.height - _width : point.dy <= _width;
     return vertical || horizontal
-        ? _Grip(vertical: vertical, horizontal: horizontal)
+        ? _Grip(corner, vertical: vertical, horizontal: horizontal)
         : null;
   }
 
-  /// The cursor over the grip of a preview in [corner].
-  MouseCursor cursor(CallPreviewCorner corner) => vertical && horizontal
+  MouseCursor get cursor => vertical && horizontal
       ? corner.left == corner.top
           ? SystemMouseCursors.resizeUpLeftDownRight
           : SystemMouseCursors.resizeUpRightDownLeft
@@ -318,8 +324,8 @@ class _Grip {
           : SystemMouseCursors.resizeUpDown;
 
   /// How far a pointer move of [delta] grows the longer side of a [size]
-  /// box in [corner]: away from the corner grows it.
-  double growth(Offset delta, Size size, CallPreviewCorner corner) {
+  /// box: away from its corner grows it.
+  double growth(Offset delta, Size size) {
     final x = vertical ? delta.dx * (corner.left ? 1 : -1) : 0.0;
     final y = horizontal ? delta.dy * (corner.top ? 1 : -1) : 0.0;
     final scale = size.longestSide;

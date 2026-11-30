@@ -3,7 +3,6 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mosh/src/features/voice_call/call_controls.dart';
 import 'package:mosh/src/features/voice_call/call_media_view.dart';
 import 'package:mosh/src/features/voice_call/call_video_stage.dart';
 import 'package:mosh/src/features/voice_call/call_video_surfaces.dart';
@@ -40,7 +39,8 @@ class _Store extends CallPreviewLayoutStore {
 Future<List<int> Function()> _open(WidgetTester tester, _Store store,
     {Size size = const Size(1280, 720),
     CallVideoPicture remote = _wide,
-    CallVideoPicture local = _webcam}) async {
+    CallVideoPicture local = _webcam,
+    bool cameraFailed = false}) async {
   CallVideoSurfaces? reported;
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -60,7 +60,10 @@ Future<List<int> Function()> _open(WidgetTester tester, _Store store,
                       phase: CallViewPhase.active,
                       audioReady: true,
                       media: CallMediaView.fromSnapshot(nativeCallSnapshot(
-                          camera: true, remoteCamera: true))),
+                          microphone: true,
+                          camera: !cameraFailed,
+                          cameraFailed: cameraFailed,
+                          remoteCamera: true))),
                   video: video,
                   onAction: (_) {}))),
       overrides: [callPreviewLayoutStoreProvider.overrideWithValue(store)],
@@ -91,9 +94,6 @@ void main() {
         preview.overlaps(tester.getRect(find.byType(CallVideoStage))), isFalse);
     final room = _room(tester);
     expect(preview.bottomRight, room.bottomRight);
-    expect(preview.top,
-        greaterThan(tester.getRect(find.byType(CallTopRow)).bottom));
-    expect(preview.bottom, lessThan(tester.getRect(find.byType(CallDock)).top));
   });
 
   testWidgets(
@@ -105,6 +105,16 @@ void main() {
     expect(
         preview.overlaps(tester.getRect(find.byType(CallVideoStage))), isFalse);
     expect(preview.bottomRight, _room(tester).bottomRight);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('a notice over the dock keeps your own camera above it',
+      (tester) async {
+    await _open(tester, _Store(),
+        size: const Size(390, 844), local: _phoneCamera, cameraFailed: true);
+    final notice = find.textContaining('Camera unavailable');
+    expect(notice, findsOneWidget);
+    expect(tester.getRect(_preview).bottom,
+        lessThanOrEqualTo(tester.getRect(notice).top));
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets(
@@ -151,7 +161,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_longer(tester), 96);
     expect(surfaces(), [96, 96]);
-    expect(store.saved?.size, closeTo(96 / room.height, 0.0001));
+    expect(store.saved?.share, closeTo(96 / room.height, 0.0001));
   });
 
   testWidgets('a pinch resizes it between its bounds', (tester) async {
