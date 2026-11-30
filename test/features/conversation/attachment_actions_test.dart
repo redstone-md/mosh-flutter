@@ -89,9 +89,14 @@ void main() {
     expect(action.onPressed, isNull);
   });
 
-  test('media that can play before it has arrived opens straight away', () {
-    final calls = <String>[];
-    _action(AttachmentState.offered, calls, mime: 'audio/mpeg')!.onPressed!();
-    expect(calls, ['open']);
-  });
+  for (final mime in ['audio/mpeg', 'video/mp4']) {
+    test('$mime that has not arrived opens straight away', () {
+      final calls = <String>[];
+      final action = _action(AttachmentState.offered, calls, mime: mime)!;
+      expect((action.opens, action.glyph, action.label),
+          (true, MoshIcons.download, 'Open report.pdf'));
+      action.onPressed!();
+      expect(calls, ['open']);
+    });
+  }
 }
