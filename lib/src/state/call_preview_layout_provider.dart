@@ -27,8 +27,23 @@ class CallPreviewLayout {
   const CallPreviewLayout(
       {this.corner = CallPreviewCorner.bottomRight, this.share = 0.4});
 
+  /// The layout stored as [json]; a missing or invalid field takes its
+  /// default.
+  factory CallPreviewLayout.fromJson(Map<String, Object?> json) {
+    final share = json['share'];
+    return CallPreviewLayout(
+      corner: CallPreviewCorner.values.asNameMap()[json['corner']] ??
+          CallPreviewCorner.bottomRight,
+      share: share is num && share.isFinite && share > 0
+          ? share.toDouble()
+          : const CallPreviewLayout().share,
+    );
+  }
+
   final CallPreviewCorner corner;
   final double share;
+
+  Map<String, Object?> toJson() => {'corner': corner.name, 'share': share};
 
   CallPreviewLayout copyWith({CallPreviewCorner? corner, double? share}) =>
       CallPreviewLayout(
@@ -55,20 +70,10 @@ class CallPreviewLayoutStore {
       : _file = PreferenceFile(directory, 'call-preview-layout');
   final PreferenceFile _file;
 
-  CallPreviewLayout read() {
-    final json = _file.readJson();
-    final share = json['share'];
-    return CallPreviewLayout(
-      corner: CallPreviewCorner.values.asNameMap()[json['corner']] ??
-          CallPreviewCorner.bottomRight,
-      share: share is num && share.isFinite && share > 0
-          ? share.toDouble()
-          : const CallPreviewLayout().share,
-    );
-  }
+  CallPreviewLayout read() => CallPreviewLayout.fromJson(_file.readJson());
 
   Future<void> write(CallPreviewLayout layout) =>
-      _file.writeJson({'corner': layout.corner.name, 'share': layout.share});
+      _file.writeJson(layout.toJson());
 }
 
 final callPreviewLayoutProvider =
