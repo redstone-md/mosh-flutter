@@ -153,6 +153,13 @@ void main() {
         .first;
     expect(tester.getRect(card('one')).top - tester.getRect(card('two')).bottom,
         moreOrLessEquals(8));
+    // The hover area grows with the fan, so the pointer can reach the
+    // older toast without folding the stack.
+    final hoverArea = find
+        .ancestor(of: cards.first, matching: find.byType(MouseRegion))
+        .first;
+    expect(tester.getRect(hoverArea).bottom,
+        moreOrLessEquals(tester.getRect(card('one')).bottom));
     await tester.pump(const Duration(seconds: 10));
     expect(toaster.toasts, hasLength(2));
     await mouse.moveTo(const Offset(5, 790));
