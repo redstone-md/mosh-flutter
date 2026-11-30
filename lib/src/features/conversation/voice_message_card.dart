@@ -2,19 +2,17 @@ import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_theme.dart' show kLiveNumberFontFeatures;
 
 import 'package:media_kit/media_kit.dart';
 
 import 'package:mosh/src/features/shared/media_player.dart';
-import 'package:mosh/src/features/shared/voice_composer.dart'
-    show formatVoiceClock;
 import 'package:mosh/src/features/shared/contextual_icon_switcher.dart';
 import 'package:mosh/src/features/shared/press_scale.dart';
 import 'conversation_attachment.dart';
 import 'message_tone.dart';
+import 'voice_message_face.dart';
 import 'package:mosh/src/features/shared/voice_waveform.dart';
 import 'conversation_state.dart' show ConversationPendingDropped;
 
@@ -166,52 +164,26 @@ class _VoiceMessageCardState extends State<VoiceMessageCard> {
     player.seek(Duration(milliseconds: ms));
   }
 
-  /// A transfer that failed or was stopped has no audio to play: the
-  /// button tries again.
-  bool get _failed =>
-      _attachment.failed || _attachment.state == AttachmentState.cancelled;
-
-  /// The audio is still arriving: the button spins.
-  bool get _loading => _attachment.progress != null;
-
   int get _durationMs => widget.descriptor.voice?.durationMs ?? 0;
-
-  /// How long the message is, how far it has played, or why it cannot.
-  String _detail(AppLocalizations l) {
-    if (_failed) return l.attachmentMediaFailed;
-    if (_loading) return l.voiceMessageLoading;
-    final length = formatVoiceClock(_durationMs);
-    return _playing || _position.inMilliseconds > 0
-        ? '${formatVoiceClock(_position.inMilliseconds)} / $length'
-        : length;
-  }
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
     final tone = MessageTone.of(context, own: widget.own);
-    final (glyph, label) = _failed
-        ? (MoshIcons.refresh, l.attachmentRetry)
-        : _playing
-            ? (MoshIcons.pause, l.voiceMessagePauseLabel)
-            : (MoshIcons.play, l.voiceMessagePlayLabel);
+    final face = voiceMessageFace(_attachment, AppLocalizations.of(context)!,
+        playing: _playing,
+        position: _position,
+        busy: widget.busy,
+        hasPlayer: _player != null);
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: MoshSpace.s3,
       children: [
         _VoiceButton(
           tone: tone,
-          glyph: glyph,
-          label: label,
-          loading: _loading,
-          // A note that is here needs a player; one that is not, a free
-          // transfer to fetch it.
-          onPressed: !_loading &&
-                  (_attachment.localPath != null
-                      ? _player != null
-                      : !(widget.busy || _attachment.outgoing))
-              ? _toggle
-              : null,
+          glyph: face.glyph,
+          label: face.label,
+          loading: face.loading,
+          onPressed: face.enabled ? _toggle : null,
         ),
         Flexible(
           child: Column(
@@ -236,8 +208,8 @@ class _VoiceMessageCardState extends State<VoiceMessageCard> {
                 child: Row(spacing: MoshSpace.s2, children: [
                   Expanded(
                     child: VoiceCardTimeLabel(
-                        label: _detail(l),
-                        color: _failed ? tone.error : tone.quiet),
+                        label: face.detail,
+                        color: face.failed ? tone.error : tone.quiet),
                   ),
                   if (widget.messageFooter case final footer?) footer,
                 ]),

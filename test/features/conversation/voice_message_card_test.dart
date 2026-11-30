@@ -158,6 +158,7 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     // While the audio arrives the button spins and says so.
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.text('Loading'), findsOneWidget);
     await tester.tap(find.byType(CircularProgressIndicator),
         warnIfMissed: false);
