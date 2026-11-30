@@ -67,12 +67,10 @@ Future<void> _keyboardFocus(WidgetTester tester) async {
   expect(copied, [_body, _body]);
 }
 
-Future<void> _menuSelection(
-  WidgetTester tester,
-  ConversationCase conversation,
-) async {
+Future<void> _menuSelection(WidgetTester tester) async {
   final copied = captureClipboard(tester);
-  await pumpConversation(tester, conversation, messages: _messages);
+  await pumpConversation(tester, conversationCases().first,
+      messages: _messages);
   final normalColor = messageBand(tester, _body);
   final focus = messageRowFocus(tester, _body);
   await tester.tap(
@@ -113,13 +111,12 @@ void main() {
         TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}),
   );
 
-  for (final conversation in conversationCases()) {
-    testWidgets(
-      '${conversation.label}: selecting through the menu restores focus '
-      'with only the selection tint',
-      (tester) => _menuSelection(tester, conversation),
-      variant:
-          TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}),
-    );
-  }
+  // Focus and the selection tint are the shared screen's, so they run on
+  // the DM.
+  testWidgets(
+    'selecting through the menu restores focus with only the selection tint',
+    _menuSelection,
+    variant:
+        TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}),
+  );
 }
