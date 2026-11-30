@@ -114,15 +114,16 @@ Old incorrectly attributed rows lack reliable origin data and are not rewritten.
 
 ## The display during video
 
-While a call's video is on screen, your own camera or the other side's, the
-display does not dim or lock, and the desktop does not sleep
-(`CallScreenAwake` in `MainWindowCallHost`). A call that has had video shows
-open or as a tile, so its pictures are on screen. The hold goes through
-`ScreenAwake`, the one counted switch the media viewer's videos share, so
-closing a video during the call keeps the display on. The usual auto-lock returns
-when the call ends, both cameras go off or the app leaves the screen; an
-unfocused window and Android's picture-in-picture still count as on screen.
-A voice call leaves the display alone.
+While a call's video is on screen, your own camera or the other side's, Mosh
+asks the system to keep the display on, and the desktop awake
+(`CallScreenAwake` in `MainWindowCallHost`). A platform may refuse, as Linux
+does without a screen saver service, and then sleeps as usual. A call that
+has had video shows open or as a tile, so its pictures are on screen. The
+hold goes through `ScreenAwake`, the one counted switch the media viewer's
+videos share, so closing a video during the call keeps the display on. The
+usual auto-lock returns when the call ends, both cameras go off or the app
+leaves the screen; an unfocused window and Android's picture-in-picture still
+count as on screen. A voice call leaves the display alone.
 
 ## Selected-device coordination (#46)
 

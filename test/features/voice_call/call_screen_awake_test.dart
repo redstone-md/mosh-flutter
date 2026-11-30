@@ -52,31 +52,4 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     expect(screen.toggles, [true, false]);
   });
-
-  testWidgets('the app off screen lets the display sleep until it returns',
-      (tester) async {
-    addTearDown(() => tester.binding
-        .handleAppLifecycleStateChanged(AppLifecycleState.resumed));
-    Future<void> pass(List<AppLifecycleState> states) async {
-      states.forEach(tester.binding.handleAppLifecycleStateChanged);
-      await tester.pump();
-    }
-
-    video.value = const CallVideoPictures(remote: _picture);
-    await call(tester);
-
-    await pass(const [AppLifecycleState.inactive]);
-    expect(screen.awake, isTrue,
-        reason: 'picture-in-picture and an unfocused window still show it');
-
-    await pass(const [AppLifecycleState.hidden, AppLifecycleState.paused]);
-    expect(screen.awake, isFalse);
-
-    await pass(const [
-      AppLifecycleState.hidden,
-      AppLifecycleState.inactive,
-      AppLifecycleState.resumed,
-    ]);
-    expect(screen.toggles, [true, false, true]);
-  });
 }

@@ -8,9 +8,9 @@ import 'call_video_textures.dart';
 /// call's video is on screen: your own camera or the other side's, as
 /// FaceTime and Telegram do. A call that has had video shows open or as a
 /// tile, never as a plate or strip, so a live picture is on screen. The usual
-/// auto-lock returns when the call ends, both cameras go off or the app
-/// leaves the screen; a call without video never touches the display. The
-/// hold is shared with the media viewer's ([ScreenAwake]).
+/// auto-lock returns when the call ends or both cameras go off; a call
+/// without video never touches the display. [ScreenAwake] shares the hold
+/// with the media viewer and lets go while the app is off screen.
 class CallScreenAwake extends StatefulWidget {
   const CallScreenAwake(
       {super.key,
@@ -26,13 +26,11 @@ class CallScreenAwake extends StatefulWidget {
 }
 
 class _CallScreenAwakeState extends State<CallScreenAwake> {
-  late final AppLifecycleListener _lifecycle;
   bool _awake = false;
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onStateChange: (_) => _update());
     widget.video.addListener(_update);
     _update();
   }
@@ -50,27 +48,14 @@ class _CallScreenAwakeState extends State<CallScreenAwake> {
   @override
   void dispose() {
     widget.video.removeListener(_update);
-    _lifecycle.dispose();
     _hold(false);
     super.dispose();
   }
 
   void _update() {
     final pictures = widget.video.value;
-    _hold(widget.inCall &&
-        (pictures.local != null || pictures.remote != null) &&
-        _onScreen);
+    _hold(widget.inCall && (pictures.local != null || pictures.remote != null));
   }
-
-  /// A window out of focus, Android's picture-in-picture and iOS's Control
-  /// Center are inactive and still show the call.
-  static bool get _onScreen => switch (WidgetsBinding.instance.lifecycleState) {
-        AppLifecycleState.hidden ||
-        AppLifecycleState.paused ||
-        AppLifecycleState.detached =>
-          false,
-        _ => true,
-      };
 
   /// The call takes one hold, from the first picture to the last.
   void _hold(bool awake) {
