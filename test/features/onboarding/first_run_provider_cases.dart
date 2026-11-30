@@ -1,5 +1,4 @@
 import 'dart:async' show TimeoutException;
-import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
 
@@ -19,8 +18,7 @@ import '../../support/scriptable_device_link.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late Directory directory;
-  late FirstRunStore store;
+  late MemoryFirstRunStore store;
   late ScriptableBridge bridge;
   late ScriptableDeviceLink link;
   late ProviderContainer container;
@@ -32,17 +30,13 @@ void main() {
         deviceLinkPollIntervalProvider.overrideWithValue(null),
       ]);
 
-  setUp(() async {
-    directory = await Directory.systemTemp.createTemp('mosh-setup-provider-');
-    store = FirstRunStore(directory);
+  setUp(() {
+    store = MemoryFirstRunStore();
     bridge = ScriptableBridge();
     link = ScriptableDeviceLink();
     container = containerWith(store);
   });
-  tearDown(() async {
-    container.dispose();
-    await directory.delete(recursive: true);
-  });
+  tearDown(() => container.dispose());
 
   test('fresh installation requires setup and seeds the saved name on reload',
       () async {
@@ -120,12 +114,9 @@ void main() {
   test('a setup read that never answers fails the launch after the timeout',
       () {
     fakeAsync((async) {
-      // File reads never finish under a fake clock; the store stays in memory.
-      final memory = containerWith(MemoryFirstRunStore());
-      addTearDown(memory.dispose);
       bridge.hold(BridgeMethod.listGroups);
       Object? failure;
-      memory
+      container
           .read(firstRunProfileProvider.future)
           .then<void>((_) {}, onError: (Object error) => failure = error);
       async.elapse(firstRunCheckTimeout - const Duration(seconds: 1));
