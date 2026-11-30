@@ -56,11 +56,15 @@ void main() {
           throwsFormatException);
     });
 
-    // A bug: saveName accepts 64 code points, but decode counts UTF-16 units,
-    // so a saved name of 64 emoji makes the next launch's read fail.
-    test('a name of 64 emoji (today: rejected)', () {
-      final record = _record('😀' * 64, 'device', false);
-      expect(() => FirstRunProfile.decode(record), throwsFormatException);
+    test('a name of 64 emoji', () {
+      final profile =
+          FirstRunProfile.decode(_record('😀' * 64, 'device', false));
+      expect(_fields(profile), ('😀' * 64, SetupStep.device, false));
+    });
+
+    test('a name of 65 emoji', () {
+      expect(() => FirstRunProfile.decode(_record('😀' * 65, 'device', false)),
+          throwsFormatException);
     });
 
     test('an unknown step', () {

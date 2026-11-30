@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'display_name_limit.dart';
+
 enum SetupStep { name, device, network }
 
 /// Local preferences only. Invitations, pairing secrets and keys stay out.
@@ -44,7 +46,7 @@ class FirstRunProfile {
         }) {
       final steps = SetupStep.values.where((s) => s.name == step);
       if (steps.isNotEmpty &&
-          name.length <= 64 &&
+          name.runes.length <= kDisplayNameMaxRunes &&
           (completed || step == 'name' || name.trim().isNotEmpty)) {
         return FirstRunProfile(
             displayName: name.trim(), step: steps.single, completed: completed);
