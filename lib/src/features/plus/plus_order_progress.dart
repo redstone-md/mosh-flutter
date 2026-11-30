@@ -26,3 +26,20 @@ bool plusOrderIssuable(PlusOrder order, {DateTime? now}) =>
     order.status != PlusPaymentStatus.awaitingPayment &&
     order.expiresAtMs != null &&
     plusOrderOpen(order, now: now);
+
+/// The orders the card shows as payments under way: each is not issued yet,
+/// carries the access token it is read with, is not part of a recovery
+/// (which shows its own), and is still open. [now] is for a caller that
+/// keeps its own clock.
+List<PlusOrder> plusPendingOrders(PlusSnapshot snapshot, {DateTime? now}) {
+  final recoveryIds =
+      snapshot.recovery?.orders.map((order) => order.id).toSet() ?? <String>{};
+  return [
+    for (final order in snapshot.orders)
+      if (snapshot.unissuedOrderIds.contains(order.id) &&
+          order.accessToken != null &&
+          !recoveryIds.contains(order.id) &&
+          plusOrderOpen(order, now: now))
+        order
+  ];
+}

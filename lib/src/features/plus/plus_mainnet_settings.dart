@@ -70,15 +70,7 @@ class _PlusMainnetSettingsState extends ConsumerState<PlusMainnetSettings> {
     final snapshot = _value.snapshot;
     final controller = ref.read(plusProvider.notifier);
     final recovery = snapshot.recovery;
-    final recoveryIds = recovery?.orders.map((order) => order.id).toSet() ?? {};
-    final pending = [
-      for (final order in snapshot.orders)
-        if (snapshot.unissuedOrderIds.contains(order.id) &&
-            order.accessToken != null &&
-            !recoveryIds.contains(order.id) &&
-            plusOrderOpen(order))
-          order
-    ];
+    final pending = plusPendingOrders(snapshot);
     final awaiting = pending
         .any((order) => order.status == PlusPaymentStatus.awaitingPayment);
     final checkout = !canPurchase
