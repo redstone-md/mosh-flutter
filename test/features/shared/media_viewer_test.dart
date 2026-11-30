@@ -22,6 +22,7 @@ import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/shared/media_viewer.dart';
 import 'package:mosh/src/rust/conversation/attachments.dart';
 import '../../support/pump.dart';
+import 'media_viewer_window_cases.dart' as media_viewer_window;
 
 /// An `HttpOverrides` whose `createHttpClient` throws, so an image fetched
 /// over the network fails fast and renders the broken-image fallback.
@@ -127,6 +128,7 @@ Future<void> _pumpViewer(
             onClose: onClose));
 
 void main() {
+  group('media_viewer_window', media_viewer_window.main);
   testWidgets('the bar names the file and who sent it, and offers the way out',
       (tester) async {
     await _pumpViewer(
