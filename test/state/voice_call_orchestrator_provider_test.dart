@@ -132,7 +132,7 @@ void main() {
       );
     });
 
-    test('clearError clears the surfaced error and is idempotent', () async {
+    test('clearError clears the surfaced error', () async {
       final gateway = ScriptableBridge()
         ..failNext(BridgeMethod.nativeCallPrepare);
       final owner = NativeCallOwner(gateway, () async => false);
@@ -160,12 +160,20 @@ void main() {
         container.read(voiceCallOrchestratorProvider('sess-1')).error,
         isNull,
       );
+    });
 
-      // Clearing again with no error is a no-op (no throw, no new error).
+    test('clearError with no error leaves none', () {
+      final controller = _SessionController(_session('sess-1'));
+      final container =
+          _container(controller: controller, gateway: ScriptableBridge());
+      addTearDown(container.dispose);
+      final sub = _subscribe(container);
+      addTearDown(sub.close);
+
       container
           .read(voiceCallOrchestratorProvider('sess-1').notifier)
           .clearError();
-      await Future<void>.delayed(const Duration(milliseconds: 5));
+
       expect(
         container.read(voiceCallOrchestratorProvider('sess-1')).error,
         isNull,
