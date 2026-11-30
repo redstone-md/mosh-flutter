@@ -75,6 +75,13 @@ final _ringing = TestSnapshots.dm(
     pendingCall: const PendingCall(
         callId: 'call', fromDevice: 'Alice', answerPending: false));
 
+/// The app reads the conversations the gateway now holds.
+Future<void> _refresh(WidgetTester tester) async {
+  ProviderScope.containerOf(tester.element(find.byType(VoiceCallHost)))
+      .invalidate(conversationListProvider(ConversationKind.dm));
+  await tester.pump(const Duration(milliseconds: 100));
+}
+
 Finder _inTitleBar(Finder finder) =>
     find.descendant(of: find.byType(MoshTitleBar), matching: finder);
 final _chats = find.byType(TextField).hitTestable();
@@ -181,9 +188,7 @@ void main() {
           peerDisplayName: 'Alice',
           activeCall: TestCalls.active(callId: 'call'))
     ]);
-    ProviderScope.containerOf(tester.element(find.byType(VoiceCallHost)))
-        .invalidate(conversationListProvider(ConversationKind.dm));
-    await tester.pump(const Duration(milliseconds: 100));
+    await _refresh(tester);
     expect(find.text('Accept'), findsNothing);
     expect(_inTitleBar(find.byTooltip('Hang up')), findsOneWidget);
     expect(_chats, findsOneWidget);
@@ -220,9 +225,7 @@ void main() {
 
     gateway.seedSessions(
         [TestSnapshots.dm(sessionId: 'origin', peerDisplayName: 'Alice')]);
-    ProviderScope.containerOf(tester.element(find.byType(VoiceCallHost)))
-        .invalidate(conversationListProvider(ConversationKind.dm));
-    await tester.pump(const Duration(milliseconds: 100));
+    await _refresh(tester);
     expect(screen.toggles, [true, false]);
     await tester.pumpWidget(const SizedBox.shrink());
   });
