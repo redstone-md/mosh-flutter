@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_theme.dart';
 import 'package:mosh/src/features/shared/modal_focus_trap.dart';
 import 'call_notice.dart';
+import 'call_self_preview.dart';
 import 'call_video_stage.dart';
 import 'call_video_textures.dart';
 import 'call_button.dart' show CallControl;
@@ -19,7 +19,9 @@ const kCallControlsRest = Duration(seconds: 3);
 /// The Call window card: an open call takes the whole window, on the lowest
 /// tone. A voice call puts the person in the middle; with video the picture
 /// takes that place, as large as the window lets it be without cutting it,
-/// and the name moves to a plate in the corner. The buttons stay on their
+/// and the name moves to a plate in the corner. Your own camera stands in
+/// a corner of the room above the dock and its notice, whichever corner the
+/// user moved it to ([CallSelfPreview]). The buttons stay on their
 /// dock at the bottom, with a [notice] just above them; a window too low
 /// for both cuts the notice short and keeps the buttons at their size.
 ///
@@ -194,48 +196,39 @@ class _CallWindowState extends State<CallWindow> {
     final staged = video != null &&
         CallVideoStage.shows(pictures, remoteCamera: widget.remoteCamera);
     final hidden = _hidden(context);
-    final fade = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : MoshMotion.effectsDefault.duration;
     return Stack(fit: StackFit.expand, children: [
       if (video != null)
         Center(
             child: CallVideoStage(
                 video: video,
                 peer: widget.peer,
-                remoteCamera: widget.remoteCamera)),
+                remoteCamera: widget.remoteCamera,
+                previewElsewhere: true)),
       // Always in its place, so muting does not move the controls after it.
-      AnimatedOpacity(
-          opacity: widget.muted && hidden ? 1 : 0,
-          duration: fade,
-          curve: MoshMotion.effectsDefault.curve,
-          child: const CallMutedMark()),
-      AnimatedOpacity(
-        opacity: hidden ? 0 : 1,
-        duration: fade,
-        // A screen reader still finds the buttons of a call left alone.
-        alwaysIncludeSemantics: true,
-        curve: MoshMotion.effectsDefault.curve,
-        child: IgnorePointer(
-          ignoring: hidden,
-          child: ExcludeFocus(
-            excluding: hidden,
-            child: Focus(
-                focusNode: _controls,
-                onFocusChange: (_) => setState(() {}),
-                child: _controlsOver(context, staged: staged)),
-          ),
-        ),
-      ),
+      CallFade(shown: widget.muted && hidden, child: const CallMutedMark()),
+      Focus(
+          focusNode: _controls,
+          onFocusChange: (_) => setState(() {}),
+          child: _over(context,
+              staged: staged,
+              hidden: hidden,
+              preview: video != null &&
+                      CallVideoStage.showsRemote(pictures,
+                          remoteCamera: widget.remoteCamera)
+                  ? CallSelfPreview(picture: pictures.local)
+                  : null)),
     ]);
   }
 
   /// Everything laid over the stage: the top row, the person of a voice
-  /// call and the foot with the notice and the dock.
-  Widget _controlsOver(BuildContext context, {required bool staged}) {
+  /// call and the foot with the notice and the dock, which leave while
+  /// [hidden], and your own camera between them, which stays.
+  Widget _over(BuildContext context,
+      {required bool staged, required bool hidden, Widget? preview}) {
     final form = CallWindowForm.of(context);
+    Widget faded(Widget child) => CallFade(shown: !hidden, child: child);
     return Column(children: [
-      CallTopRow(
+      faded(CallTopRow(
           form: form,
           who: staged
               ? CallWhoPlate(
@@ -245,10 +238,12 @@ class _CallWindowState extends State<CallWindow> {
                   onTap: widget.onOpenConversation)
               : null,
           onMinimize: widget.onMinimize,
-          fullScreen: widget.fullScreen),
+          fullScreen: widget.fullScreen)),
       Expanded(
           child: CallMiddle(
+              shown: !hidden,
               notice: widget.notice,
+              preview: preview,
               who: staged
                   ? null
                   : CallWho(
@@ -258,7 +253,8 @@ class _CallWindowState extends State<CallWindow> {
                       statusFontFeatures: widget.statusFontFeatures,
                       failed: widget.failed,
                       onTap: widget.onOpenConversation))),
-      CallFoot(form: form, onDockHover: _dock, controls: widget.controls),
+      faded(
+          CallFoot(form: form, onDockHover: _dock, controls: widget.controls)),
     ]);
   }
 }

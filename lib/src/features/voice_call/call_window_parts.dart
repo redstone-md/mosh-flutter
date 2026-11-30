@@ -201,14 +201,18 @@ class CallWho extends StatelessWidget {
 
 /// What the open call has between its top row and its dock: the person of
 /// a voice call ([who]) and under it, just above the button it is about,
-/// the [notice]. The buttons never give up their size, so in a window too
-/// low for the whole notice it keeps the lines there is room for, and
-/// without room for one line it is left out.
+/// the [notice]; both leave while not [shown]. Your own camera ([preview])
+/// stays, in the room above the notice, so the notice is never under it.
+/// The buttons never give up their size, so in a window too low for the
+/// whole notice it keeps the lines there is room for, and without room for
+/// one line it is left out.
 class CallMiddle extends StatelessWidget {
-  const CallMiddle({super.key, this.who, this.notice});
+  const CallMiddle(
+      {super.key, this.who, this.notice, this.preview, this.shown = true});
 
-  final Widget? who;
+  final Widget? who, preview;
   final CallNotice? notice;
+  final bool shown;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
@@ -217,8 +221,13 @@ class CallMiddle extends StatelessWidget {
             ? 0
             : MoshNotice.linesIn(context, box.maxHeight - _noticeGap);
         return Column(children: [
-          Expanded(child: who ?? const SizedBox.shrink()),
-          if (notice != null && lines > 0) _notice(notice, lines),
+          Expanded(
+              child: Stack(fit: StackFit.expand, children: [
+            CallFade(shown: shown, child: who ?? const SizedBox.shrink()),
+            if (preview != null) preview!,
+          ])),
+          if (notice != null && lines > 0)
+            CallFade(shown: shown, child: _notice(notice, lines)),
         ]);
       });
 
@@ -240,6 +249,27 @@ class CallMiddle extends StatelessWidget {
 
   /// Between the notice and the dock under it.
   static const _noticeGap = MoshSpace.s3;
+}
+
+/// [child], faded out while not [shown]: a hidden control takes no pointer
+/// and no focus, though a screen reader still finds it.
+class CallFade extends StatelessWidget {
+  const CallFade({super.key, required this.shown, required this.child});
+  final bool shown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedOpacity(
+        opacity: shown ? 1 : 0,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : MoshMotion.effectsDefault.duration,
+        alwaysIncludeSemantics: true,
+        curve: MoshMotion.effectsDefault.curve,
+        child: IgnorePointer(
+            ignoring: !shown,
+            child: ExcludeFocus(excluding: !shown, child: child)),
+      );
 }
 
 /// The foot of the open call: its buttons on their dock.

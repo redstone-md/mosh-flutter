@@ -191,11 +191,12 @@ Future<void> _nativeEvent(
   await reply.future;
 }
 
-/// The open call's 400x225 stage, as wide as the phone's screen, and the
-/// floating view's 196x111 one, each with a quarter-width preview a sixtieth
-/// of the stage's width from its edges, at a device pixel ratio of one.
+/// At a device pixel ratio of one: the open call's 400x225 stage, as wide
+/// as the phone's screen, with your own camera's square of 151 px, two
+/// fifths of the 376 px its room is wide; and the floating view's 196x111
+/// stage with a quarter-width preview a sixtieth of its width from its edges.
 const _full = {
-  'local': [100, 212],
+  'local': [151, 151],
   'remote': [400, 225],
 };
 const _minimized = {

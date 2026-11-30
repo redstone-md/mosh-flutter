@@ -281,8 +281,11 @@ through it: Rust presents them into the main window's textures.
 
 Frames leave Rust at the size they are shown, not at the camera's. The
 video stage dispatches `CallVideoSurfaces` whenever its layout changes: the
-device pixels of the remote stage and of the preview (a quarter-width inset
-over remote video, else the whole stage). The main window collects them in one
+device pixels of the remote stage and of the preview. Alone on the stage the
+preview takes the whole stage. Over remote video the floating view reports its
+quarter-width inset, and the open call a square as large as its movable
+preview's longer side, from before the first camera frame, so either shape of
+frame fits it. The main window collects them in one
 scope (Android's PiP overlay, which also holds the PiP stage, else the call
 host), and the native call owner passes them to `show_video_at`. The engine scales decoded
 I420 down with libyuv before its RGBA conversion (the `surface` command), and
