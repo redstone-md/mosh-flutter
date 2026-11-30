@@ -218,4 +218,34 @@ void main() {
     expect(actions, hasLength(2));
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('a conflict keeps call controls usable at a narrow desktop width',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final actions = <CallViewAction>[];
+    const call = CallViewState(
+        sessionId: 'dm',
+        callId: 'active',
+        peer: 'A contact with a long name',
+        phase: CallViewPhase.active,
+        audioReady: true,
+        occupancyConflict: true);
+    await pumpScreen(
+        tester,
+        Theme(
+            data: buildMoshTheme(),
+            child: Scaffold(
+                body: CallView(
+                    form: CallForm.strip, call: call, onAction: actions.add))));
+    expect(
+        find.text(
+            'Calls are active on different devices. New calls are unavailable until they end.'),
+        findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Mute'));
+    await tester.tap(find.byTooltip('Hang up'));
+    expect(actions, [CallViewAction.mute, CallViewAction.end]);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
