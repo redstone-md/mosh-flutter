@@ -12,6 +12,7 @@ import 'package:mosh/src/features/voice_call/call_view_state.dart';
 import 'package:mosh/src/features/voice_call/call_window_parts.dart';
 import 'package:mosh/src/state/call_preview_layout_provider.dart';
 
+import '../../support/call_preview.dart';
 import '../../support/native_call_fixture.dart';
 import '../../support/pump.dart';
 
@@ -22,21 +23,10 @@ const _phoneCamera = CallVideoPicture(7, 180, 320);
 
 final _preview = find.bySemanticsLabel('Your camera preview');
 
-/// The layout kept in memory instead of the app data directory.
-class _Store extends CallPreviewLayoutStore {
-  _Store([this.saved]) : super(null);
-  CallPreviewLayout? saved;
-
-  @override
-  CallPreviewLayout read() => saved ?? const CallPreviewLayout();
-
-  @override
-  Future<void> write(CallPreviewLayout layout) async => saved = layout;
-}
-
 /// The open call in a window of [size] over [remote] and your [local]
 /// camera, shown; reads the local surface it last reported.
-Future<List<int> Function()> _open(WidgetTester tester, _Store store,
+Future<List<int> Function()> _open(
+    WidgetTester tester, MemoryCallPreviewLayoutStore store,
     {Size size = const Size(1280, 720),
     CallVideoPicture remote = _wide,
     CallVideoPicture local = _webcam,
@@ -88,7 +78,7 @@ void main() {
   testWidgets(
       'your own camera takes the free field beside an upright picture, '
       'clear of the top row and the dock', (tester) async {
-    await _open(tester, _Store(), remote: _upright);
+    await _open(tester, MemoryCallPreviewLayoutStore(), remote: _upright);
     final preview = tester.getRect(_preview);
     expect(
         preview.overlaps(tester.getRect(find.byType(CallVideoStage))), isFalse);
@@ -99,7 +89,7 @@ void main() {
   testWidgets(
       'on a phone held upright it takes the free field under a wide picture',
       (tester) async {
-    await _open(tester, _Store(),
+    await _open(tester, MemoryCallPreviewLayoutStore(),
         size: const Size(390, 844), local: _phoneCamera);
     final preview = tester.getRect(_preview);
     expect(
@@ -109,7 +99,7 @@ void main() {
 
   testWidgets('a notice over the dock keeps your own camera above it',
       (tester) async {
-    await _open(tester, _Store(),
+    await _open(tester, MemoryCallPreviewLayoutStore(),
         size: const Size(390, 844), local: _phoneCamera, cameraFailed: true);
     final notice = find.textContaining('Camera unavailable');
     expect(notice, findsOneWidget);
@@ -120,7 +110,7 @@ void main() {
   testWidgets(
       'a dragged preview settles in the nearest corner, where the next call '
       'opens it', (tester) async {
-    final store = _Store();
+    final store = MemoryCallPreviewLayoutStore();
     await _open(tester, store);
     final finger = await tester.startGesture(tester.getCenter(_preview));
     for (var step = 0; step < 10; step++) {
@@ -140,7 +130,7 @@ void main() {
   testWidgets(
       'its inner edge resizes it between its bounds in place, and the core '
       'hears of each size', (tester) async {
-    final store = _Store();
+    final store = MemoryCallPreviewLayoutStore();
     final surfaces = await _open(tester, store);
     final room = _room(tester);
     // The room is lower than it is wide: sizes are shares of its height.
@@ -171,7 +161,7 @@ void main() {
 
   testWidgets('a trackpad pinch resizes it and its scroll leaves it in place',
       (tester) async {
-    final store = _Store();
+    final store = MemoryCallPreviewLayoutStore();
     await _open(tester, store);
     final before = tester.getRect(_preview);
     final pad = await tester.createGesture(kind: PointerDeviceKind.trackpad);
@@ -190,15 +180,14 @@ void main() {
   });
 
   testWidgets('a pinch resizes it between its bounds', (tester) async {
-    await _open(tester, _Store());
+    await _open(tester, MemoryCallPreviewLayoutStore());
     final most = _room(tester).height * 0.6;
 
     /// Two fingers [from] px apart on the preview end [to] px apart.
     Future<void> pinch(double from, double to) async {
       final middle = tester.getCenter(_preview);
       final a = await tester.startGesture(middle - Offset(from / 2, 0));
-      final b =
-          await tester.startGesture(middle + Offset(from / 2, 0), pointer: 2);
+      final b = await tester.startGesture(middle + Offset(from / 2, 0));
       await tester.pump();
       final step = Offset((to - from) / 8, 0);
       for (var i = 0; i < 4; i++) {
@@ -223,7 +212,7 @@ void main() {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    final store = _Store();
+    final store = MemoryCallPreviewLayoutStore();
     await _open(tester, store);
     Focus.of(tester.element(find.descendant(
             of: _preview, matching: find.byType(GestureDetector))))

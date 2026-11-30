@@ -1,5 +1,4 @@
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show SystemMouseCursors;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/voice_call/call_preview_geometry.dart';
 import 'package:mosh/src/state/call_preview_layout_provider.dart';

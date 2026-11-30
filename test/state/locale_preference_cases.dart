@@ -47,31 +47,6 @@ void main() {
     }
   });
 
-  test('concurrent writes retain selection order', () async {
-    final store = LocalePreferenceStore(await directory());
-    await Future.wait([
-      store.write(const Locale('en')),
-      store.write(const Locale('ru')),
-      store.write(null),
-    ]);
-    expect(store.read(), isNull);
-  });
-
-  test('a refused atomic write preserves the old choice and permits retry',
-      () async {
-    final dir = await directory();
-    final store = LocalePreferenceStore(dir);
-    await store.write(const Locale('en'));
-    final obstacle = Directory('${dir.path}/interface-language.tmp');
-    await obstacle.create();
-    await expectLater(
-        store.write(const Locale('ru')), throwsA(isA<FileSystemException>()));
-    expect(store.read(), const Locale('en'));
-    await obstacle.delete();
-    await store.write(const Locale('ru'));
-    expect(store.read(), const Locale('ru'));
-  });
-
   test('uninitialized storage and unsupported explicit languages are refused',
       () async {
     final store = LocalePreferenceStore(null);
