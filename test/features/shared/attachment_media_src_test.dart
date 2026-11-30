@@ -7,6 +7,8 @@ import 'package:mosh/src/features/shared/attachment_open.dart';
 import 'package:mosh/src/features/shared/media_stream_server.dart';
 import 'package:mosh/src/gateway/conversation_target.dart';
 import '../../support/conversation_cases.dart';
+import 'attachment_save_cases.dart' as attachment_save;
+import 'attachment_launcher_cases.dart' as attachment_launcher;
 
 final _testMediaBaseUri = Uri(
   scheme: 'http',
@@ -15,6 +17,8 @@ final _testMediaBaseUri = Uri(
 );
 
 void main() {
+  group('attachment_save', attachment_save.main);
+  group('attachment_launcher', attachment_launcher.main);
   group('isStreamableMedia', () {
     test('true for video/* and audio/*', () {
       expect(isStreamableMedia('video/mp4'), isTrue);
