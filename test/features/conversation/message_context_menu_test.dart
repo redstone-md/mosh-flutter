@@ -7,6 +7,7 @@ import 'package:mosh/src/features/conversation/message_copy.dart';
 
 import '../../support/pump.dart';
 import '../../support/message_selection.dart';
+import 'message_menu_placement_cases.dart' as message_menu_placement;
 
 Future<void> _pump(WidgetTester tester,
         {List<Widget>? rows,
@@ -63,6 +64,8 @@ Offset _firstWord(WidgetTester tester) =>
     const Offset(10, 8);
 
 void main() {
+  group('message_menu_placement', message_menu_placement.main);
+
   testWidgets('text and file menus share styled rows and pointer placement',
       (tester) async {
     await _pump(tester);
@@ -205,33 +208,6 @@ void main() {
     expect(copied.single, endsWith('ot'));
     expect(copied.single, isNot(contains('report.pdf')));
   }, variant: TargetPlatformVariant.desktop());
-
-  testWidgets('edge placement stays inside the viewport with enlarged text',
-      (tester) async {
-    await _pump(tester, textScale: 2, rows: [
-      Expanded(
-        child: Align(
-          alignment: Alignment.bottomRight,
-          child: CopyableMessage(
-            body: 'edge',
-            onSelect: () {},
-            onDelete: () {},
-            child: const SizedBox(width: 60, height: 60, child: Text('edge')),
-          ),
-        ),
-      ),
-    ]);
-    final point = tester.getBottomRight(find.text('edge')) - const Offset(5, 5);
-    await clickMessage(tester, point, buttons: kSecondaryMouseButton);
-    await tester.pumpAndSettle();
-    final menu =
-        tester.getRect(find.byKey(const ValueKey('message-context-menu')));
-    expect(menu.left, greaterThanOrEqualTo(8));
-    expect(menu.top, greaterThanOrEqualTo(8));
-    expect(menu.right, lessThanOrEqualTo(792));
-    expect(menu.bottom, lessThanOrEqualTo(592));
-    expect(tester.takeException(), isNull);
-  });
 
   testWidgets('long-press uses Mosh menus for text and files on mobile',
       (tester) async {
