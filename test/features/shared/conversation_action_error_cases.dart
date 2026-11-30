@@ -71,6 +71,14 @@ void main() {
       ConversationBridgeErrorKind.revoked: _l.chatActionErrorRevoked,
       ConversationBridgeErrorKind.permissionDenied: _l.chatNamePermissionDenied,
     };
+    test('every kind has a wording', () {
+      expect({
+        ConversationBridgeErrorKind.invalidInput,
+        ConversationBridgeErrorKind.internal,
+        ...ownWording.keys,
+      }, ConversationBridgeErrorKind.values.toSet());
+    });
+
     for (final MapEntry(key: kind, value: wording) in ownWording.entries) {
       test('${kind.name}, in its own words', () {
         expect(_describe(kind), wording);
