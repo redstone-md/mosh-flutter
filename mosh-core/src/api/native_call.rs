@@ -44,7 +44,8 @@ pub fn prepare(
     microphone: bool,
     camera: bool,
 ) -> Result<(), String> {
-    let settings = crate::audio_devices::load(&super::shared_runtime::resolved_data_dir());
+    let directory = super::shared_runtime::resolved_data_dir();
+    let settings = crate::audio_devices::load(&directory);
     let mirror = settings.mirrors_video();
     let choices = Choices {
         microphone,
@@ -57,8 +58,10 @@ pub fn prepare(
     let hub = super::private_dm::ensure_runtime()
         .map_err(|error| error.to_string())?
         .prepare_native_call(&session_id, &call_id, choices, mirror)?;
-    HUB.get_or_init(|| hub);
-    Ok(())
+    // A switch toggled while the first call was prepared found no hub to
+    // tell, so the hub takes the saved setting again once it is published.
+    HUB.get_or_init(|| hub)
+        .mirror(crate::audio_devices::load(&directory).mirrors_video())
 }
 
 // Bridge fields stay explicit; the native owner receives one Choices value.
