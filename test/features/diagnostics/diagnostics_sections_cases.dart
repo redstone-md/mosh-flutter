@@ -15,40 +15,28 @@ import '../../support/pump.dart';
 const String _peerId =
     'cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd';
 
-/// A minimal `SessionSnapshot` builder for the Conversation-details tests.
-/// Only the fields the group reads are parameterized; the rest are the
-/// frb-required defaults (empty lists, null optionals).
-SessionSnapshot _session({
-  String sessionId = 'sess-1234567890abcdef',
-  String peerDisplayName = 'alice',
-  String displayName = 'me',
-  DmSessionState state = DmSessionState.connected,
-  PeerTransport transport = PeerTransport.direct,
-  String? peerMossId = _peerId,
-  ConnectOutcome? lastConnectOutcome = ConnectOutcome.requested,
-  String role = 'initiator',
-}) =>
-    SessionSnapshot(
-      inviteAvailable: false,
-      sessionId: sessionId,
-      meshId: 'mesh-1',
-      role: role,
-      displayName: displayName,
-      peerDisplayName: peerDisplayName,
-      state: state,
-      transport: transport,
-      peerMossId: peerMossId,
-      lastConnectOutcome: lastConnectOutcome,
-      inviteUri: null,
-      fingerprint: 'AABB',
-      messages: const [],
-      attachments: const [],
-      mesh: null,
-      events: const [],
-      pendingCall: null,
-      outgoingCall: null,
-      activeCall: null,
-    );
+/// A connected direct session with every field the group reads set.
+const _session = SessionSnapshot(
+  inviteAvailable: false,
+  sessionId: 'sess-1234567890abcdef',
+  meshId: 'mesh-1',
+  role: 'initiator',
+  displayName: 'me',
+  peerDisplayName: 'alice',
+  state: DmSessionState.connected,
+  transport: PeerTransport.direct,
+  peerMossId: _peerId,
+  lastConnectOutcome: ConnectOutcome.requested,
+  inviteUri: null,
+  fingerprint: 'AABB',
+  messages: [],
+  attachments: [],
+  mesh: null,
+  events: [],
+  pendingCall: null,
+  outgoingCall: null,
+  activeCall: null,
+);
 
 Future<void> _pump(WidgetTester tester, Widget child) => pumpScreen(
     tester, Scaffold(body: SingleChildScrollView(child: Center(child: child))));
@@ -75,7 +63,7 @@ void main() {
   group('SessionDiagnostics - Conversation details', () {
     testWidgets('a connected direct session renders all 8 rows',
         (tester) async {
-      await _pump(tester, SessionDiagnostics(session: _session()));
+      await _pump(tester, const SessionDiagnostics(session: _session));
 
       expect(find.text('Conversation details'), findsOneWidget);
       expect(find.text('Peer'), findsOneWidget);

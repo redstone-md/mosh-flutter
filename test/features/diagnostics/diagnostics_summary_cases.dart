@@ -280,13 +280,15 @@ void main() {
     test('relayStatus: all zero -> "none"', () {
       expect(relayStatus(_mesh()), 'none');
     });
+  });
 
-    test('supernodeStatus: a promoted supernode', () {
+  group('supernodeStatus', () {
+    test('a promoted supernode', () {
       expect(supernodeStatus(_mesh(supernodeReady: true)),
           (value: 'ready', detail: 'can assist peers'));
     });
 
-    test('supernodeStatus: a node not promoted', () {
+    test('a node not promoted', () {
       expect(supernodeStatus(_mesh(supernodeReady: false)),
           (value: 'standby', detail: 'not promoted'));
     });

@@ -10,41 +10,24 @@ import 'package:mosh/src/rust/api/diagnostics.dart' show MossLibraryInfo;
 import 'package:mosh/src/rust/conversation/mesh.dart';
 import '../../support/pump.dart';
 
-/// A full `MeshInfo` builder for the widget tests. Only the fields the
-/// group reads are parameterized; the rest are sensible defaults.
-MeshInfo _mesh({
-  String meshId = 'mesh-0123456789abcdef',
-  int listenPort = 4242,
-  String advertisedAddr = '203.0.113.7:4242',
-  int peerCount = 5,
-  int directPeerCount = 2,
-  int relayedPeerCount = 3,
-  int relayCapablePeerCount = 1,
-  int relaySessionCount = 0,
-  int relayRouteCount = 4,
-  int knownPeerCount = 9,
-  List<String> channels = const ['mosh-dev', 'mosh-ops'],
-  String natType = 'full-cone',
-  bool supernodeReady = true,
-  String publicKey = 'pk-0123456789abcdef',
-}) =>
-    MeshInfo(
-      meshId: meshId,
-      listenPort: listenPort,
-      advertisedAddr: advertisedAddr,
-      peerCount: peerCount,
-      directPeerCount: directPeerCount,
-      relayedPeerCount: relayedPeerCount,
-      relayCapablePeerCount: relayCapablePeerCount,
-      relaySessionCount: relaySessionCount,
-      relayRouteCount: relayRouteCount,
-      knownPeerCount: knownPeerCount,
-      channels: channels,
-      natType: natType,
-      supernodeReady: supernodeReady,
-      publicKey: publicKey,
-      peerDetails: const [],
-    );
+/// A booted mesh with every field the group reads set.
+const _mesh = MeshInfo(
+  meshId: 'mesh-0123456789abcdef',
+  listenPort: 4242,
+  advertisedAddr: '203.0.113.7:4242',
+  peerCount: 5,
+  directPeerCount: 2,
+  relayedPeerCount: 3,
+  relayCapablePeerCount: 1,
+  relaySessionCount: 0,
+  relayRouteCount: 4,
+  knownPeerCount: 9,
+  channels: ['mosh-dev', 'mosh-ops'],
+  natType: 'full-cone',
+  supernodeReady: true,
+  publicKey: 'pk-0123456789abcdef',
+  peerDetails: [],
+);
 
 Future<void> _pump(WidgetTester tester, Widget child) => pumpScreen(
     tester,
@@ -76,8 +59,7 @@ void main() {
   group('MeshDiagnostics - full mesh', () {
     testWidgets('renders the group label, the 4 metrics, and the 7 rows',
         (tester) async {
-      final m = _mesh();
-      await _pump(tester, MeshDiagnostics(mesh: m));
+      await _pump(tester, const MeshDiagnostics(mesh: _mesh));
 
       // Group label.
       expect(find.text('Moss network'), findsOneWidget);
@@ -140,7 +122,7 @@ void main() {
         await _pump(
           tester,
           MeshDiagnostics(
-            mesh: _mesh(),
+            mesh: _mesh,
             libraryInfo: info,
             peerMossId: 'peer-cdcd',
           ),
