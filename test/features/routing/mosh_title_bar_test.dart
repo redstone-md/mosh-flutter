@@ -18,6 +18,7 @@ import '../../support/pump.dart';
 import '../../support/scriptable_gateway.dart';
 import '../../support/scriptable_bridge.dart';
 import 'shell_harness.dart';
+import 'title_bar_fit_cases.dart' as title_bar_fit;
 
 /// Pumps the titlebar alone, [width] wide, with a DM with Alice open so the
 /// bar carries its StatePill. The rest of the shell is left out: this file
@@ -66,6 +67,8 @@ Finder _inTitleBar(Finder matching) =>
     find.descendant(of: find.byType(MoshTitleBar), matching: matching);
 
 void main() {
+  group('title_bar_fit', title_bar_fit.main);
+
   for (final (palette, colors) in [
     ('dark', MoshColors.dark),
     ('light', MoshColors.light)

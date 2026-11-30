@@ -18,15 +18,10 @@ import 'package:mosh/src/gateway/conversation_target.dart'
     show ConversationKind;
 import 'package:mosh/src/state/active_conversation_key_provider.dart';
 import 'package:mosh/src/state/channel_group_providers.dart';
+import 'package:mosh/src/routing/title_bar_fit.dart';
 import 'package:mosh/src/state/rail_layout_provider.dart';
 import 'package:mosh/src/state/session_providers.dart';
 import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
-
-/// Below this width at normal text scale, Peer status shows only its icon.
-const double _kCompactWidth = 640;
-
-/// The same while a minimized call's plate stands beside it.
-const double _kCompactWidthWithCall = 960;
 
 /// Widest the live state pill grows before its label ellipsizes.
 const double _kStatePillMaxWidth = 240;
@@ -111,7 +106,8 @@ class MoshTitleBar extends ConsumerWidget {
             Expanded(
                 child: _branding(context,
                     showName: showName &&
-                        constraints.maxWidth >= 480 * _textScale(context))),
+                        titleBarShowsName(
+                            constraints.maxWidth, _textScale(context)))),
             ..._callAndState(context, active, constraints.maxWidth, call: call),
             if (trailing case final buttons?) ...[
               const SizedBox(width: MoshSpace.s2),
@@ -146,9 +142,8 @@ class MoshTitleBar extends ConsumerWidget {
                     const BoxConstraints(maxWidth: _kStatePillMaxWidth),
                 child: _StatePillSlot(
                     activeKey: active,
-                    compact: width <
-                        (call ? _kCompactWidthWithCall : _kCompactWidth) *
-                            _textScale(context),
+                    compact: titleBarPillCompact(width, _textScale(context),
+                        call: call),
                     onTap: onOpenPeerStatus!),
               )),
       ];
