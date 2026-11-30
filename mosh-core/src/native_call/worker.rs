@@ -164,15 +164,13 @@ impl Owner {
             self.start_capture(state);
         }
         let health = self.capture.as_mut().map(Capture::health);
-        self.follow(state, health, prepared)?;
-        state.snapshot.camera_requested = state.choices.camera;
-        state.snapshot.camera_starting = state.choices.camera && !state.snapshot.camera;
-        Ok(())
+        self.follow(state, health, prepared)
     }
 
-    /// Reacts to how the running capture fares. A failed camera turns off. A
-    /// paused one stays chosen, but neither shows nor reports video until it
-    /// resumes, so the peer sees no frozen picture. A live one presents its
+    /// Reacts to how the running capture fares, and reports the camera as
+    /// requested and starting. A failed camera turns off. A paused one stays
+    /// chosen but is not starting; it neither shows nor reports video until
+    /// it resumes, so the peer sees no frozen picture. A live one presents its
     /// newest frame.
     fn follow(
         &mut self,
@@ -195,6 +193,9 @@ impl Owner {
             }
             None => {}
         }
+        state.snapshot.camera_requested = state.choices.camera;
+        state.snapshot.camera_starting =
+            state.choices.camera && !state.snapshot.camera && health != Some(Health::Paused);
         Ok(())
     }
 

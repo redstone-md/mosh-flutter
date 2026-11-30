@@ -90,6 +90,9 @@ fn a_paused_camera_stays_chosen_and_sends_again_once_it_resumes() {
     assert!(state.choices.camera);
     assert!(!state.snapshot.camera_failed);
     assert!(!state.snapshot.camera);
+    // On, though not starting: it comes back by itself.
+    assert!(state.snapshot.camera_requested);
+    assert!(!state.snapshot.camera_starting);
     owner
         .follow(&mut state, Some(Health::Live), Some(fresh(3)))
         .unwrap();
