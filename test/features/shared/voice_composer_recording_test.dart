@@ -4,7 +4,6 @@
 //
 // Driven through the real `record` plugin seam (VoiceRecorderProbe). No
 // `pumpAndSettle` while a recording is live: its clock is periodic.
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -15,9 +14,9 @@ import 'package:mosh/src/features/shared/voice_composer.dart';
 import 'package:mosh/src/features/shared/voice_waveform.dart';
 
 import '../../support/voice_recorder.dart';
-import 'voice_composer_capture_dir_cases.dart' as voice_composer_capture_dir;
 import 'voice_composer_permission_cases.dart' as voice_composer_permission;
 import 'voice_levels_cases.dart' as voice_levels;
+import 'voice_recording_cases.dart' as voice_recording;
 
 Future<void> _press(WidgetTester tester, String tooltip) async {
   await tester.tap(find.byTooltip(tooltip));
@@ -33,8 +32,8 @@ Future<void> _record(WidgetTester tester, Duration length) async {
 
 void main() {
   group('voice_levels', voice_levels.main);
-  group('voice_composer_capture_dir', voice_composer_capture_dir.main);
   group('voice_composer_permission', voice_composer_permission.main);
+  group('voice_recording', voice_recording.main);
 
   testWidgets('the microphone turns the row into the running recording',
       (tester) async {
@@ -71,37 +70,6 @@ void main() {
     expect(sent, isEmpty);
   });
 
-  testWidgets('send hands over what was recorded so far', (tester) async {
-    final recorder = VoiceRecorderProbe(tester);
-    final sent = <VoiceSend>[];
-    await pumpVoiceComposer(tester, sent: sent);
-    await _record(tester, const Duration(seconds: 3));
-
-    await tester.tap(find.byTooltip('Send voice'));
-    await tester.pumpAndSettle();
-
-    expect(sent.single.path, recorder.started.single);
-    expect(sent.single.mime, 'audio/mp4');
-    expect(sent.single.durationMs, 3000);
-    expect(File(sent.single.path).existsSync(), isTrue);
-    expect(find.byTooltip('Record'), findsOneWidget);
-  });
-
-  testWidgets('a press on Send in the first second sends nothing',
-      (tester) async {
-    final recorder = VoiceRecorderProbe(tester);
-    final sent = <VoiceSend>[];
-    await pumpVoiceComposer(tester, sent: sent);
-    await _record(tester, const Duration(milliseconds: 400));
-
-    await tester.tap(find.byTooltip('Send voice'));
-    await tester.pumpAndSettle();
-
-    expect(sent, isEmpty);
-    expect(find.byTooltip('Record'), findsOneWidget);
-    expect(File(recorder.started.single).existsSync(), isFalse);
-  });
-
   testWidgets('a microphone that cannot start is told and the row stays',
       (tester) async {
     VoiceRecorderProbe(tester).failStart = true;
@@ -113,24 +81,6 @@ void main() {
 
     expect(errors.single, contains('busy'));
     expect(find.byTooltip('Record'), findsOneWidget);
-  });
-
-  testWidgets('a recording that cannot go on keeps what was paused',
-      (tester) async {
-    final recorder = VoiceRecorderProbe(tester);
-    final errors = <String>[];
-    await pumpVoiceComposer(tester, errors: errors);
-    await _record(tester, const Duration(seconds: 2));
-    await _press(tester, 'Pause');
-
-    recorder.failStart = true;
-    await tester.tap(find.byTooltip('Resume'));
-    await tester.pumpAndSettle();
-
-    expect(errors.single, contains('busy'));
-    expect(find.byTooltip('Play'), findsOneWidget);
-    expect(find.text('0:02'), findsOneWidget);
-    expect(File(recorder.started.first).existsSync(), isTrue);
   });
 
   testWidgets('pause stops the clock and offers the recording to listen to',
@@ -210,60 +160,6 @@ void main() {
         reason: 'the pieces are gone once they are one clip');
   });
 
-  testWidgets('a piece that cannot be joined is told and what was paused stays',
-      (tester) async {
-    final recorder = VoiceRecorderProbe(tester);
-    final errors = <String>[];
-    final sent = <VoiceSend>[];
-    await pumpVoiceComposer(tester,
-        errors: errors,
-        sent: sent,
-        join: ({required segments, required output}) =>
-            throw StateError('no muxer'));
-    await _record(tester, const Duration(seconds: 2));
-    await _press(tester, 'Pause');
-    await tester.tap(find.byTooltip('Resume'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-
-    await tester.tap(find.byTooltip('Pause'));
-    await tester.pumpAndSettle();
-
-    expect(errors.single, contains('no muxer'));
-    expect(find.text('0:02'), findsOneWidget);
-    expect(File(recorder.started.last).existsSync(), isFalse);
-
-    await tester.tap(find.byTooltip('Send voice'));
-    await tester.pumpAndSettle();
-    expect(sent.single.path, recorder.started.first);
-    expect(sent.single.durationMs, 2000);
-  });
-
-  testWidgets('Send does not send a recording short of its last piece',
-      (tester) async {
-    VoiceRecorderProbe(tester);
-    final errors = <String>[];
-    final sent = <VoiceSend>[];
-    await pumpVoiceComposer(tester,
-        errors: errors,
-        sent: sent,
-        join: ({required segments, required output}) =>
-            throw StateError('no muxer'));
-    await _record(tester, const Duration(seconds: 2));
-    await _press(tester, 'Pause');
-    await tester.tap(find.byTooltip('Resume'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-
-    await tester.tap(find.byTooltip('Send voice'));
-    await tester.pumpAndSettle();
-
-    expect(errors.single, contains('no muxer'));
-    expect(sent, isEmpty);
-    expect(find.byTooltip('Play'), findsOneWidget);
-    expect(find.text('0:02'), findsOneWidget);
-  });
-
   testWidgets('the longest recording pauses itself', (tester) async {
     final recorder = VoiceRecorderProbe(tester);
     await pumpVoiceComposer(tester);
@@ -282,23 +178,6 @@ void main() {
             .onPressed,
         isNull,
         reason: 'the limit leaves no room to go on');
-  });
-
-  // Regression: the peaks were bucketed against the five-minute maximum, so
-  // a short message drew its whole waveform as one bar.
-  testWidgets('the waveform of a short recording covers its whole length',
-      (tester) async {
-    VoiceRecorderProbe(tester).level = -6;
-    final sent = <VoiceSend>[];
-    await pumpVoiceComposer(tester, sent: sent);
-    await _record(tester, const Duration(seconds: 4));
-
-    await tester.tap(find.byTooltip('Send voice'));
-    await tester.pumpAndSettle();
-
-    final peaks = base64Decode(sent.single.peaksBase64);
-    expect(peaks, hasLength(waveformBuckets));
-    expect(peaks, everyElement(greaterThan(0)));
   });
 
   testWidgets('a press on a paused recording plays it, another pauses it',
