@@ -1,5 +1,6 @@
 import 'dart:async' show Timer;
 import 'package:mosh/src/app/mosh_icons.dart';
+import 'package:mosh/src/features/conversation/chat_rename_rules.dart';
 import 'package:mosh/src/features/conversation/rename_chat_dialog.dart';
 
 import 'package:flutter/material.dart';
@@ -79,7 +80,7 @@ class _GroupScreenHeaderState extends ConsumerState<GroupScreenHeader> {
       leaveMenuLabel: l.groupLeaveLabel,
       leaveMenuIcon: MoshIcons.leave,
       menuActions: [
-        if (group != null && group.isAdmin && group.state == 'ready')
+        if (group != null && groupOffersRename(group))
           ChatHeaderMenuAction(
               label: l.chatRename,
               icon: MoshIcons.edit,

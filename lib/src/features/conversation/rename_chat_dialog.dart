@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mosh/src/app/mosh_field.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/features/conversation/chat_rename_rules.dart';
 import 'package:mosh/src/features/shared/mosh_dialog.dart';
 import 'package:mosh/src/features/shared/mosh_dialog_route.dart';
 import 'package:mosh/src/features/shared/conversation_action_error.dart';
@@ -63,7 +64,7 @@ class _RenameChatDialogState extends ConsumerState<RenameChatDialog> {
   Future<void> _save({bool reset = false}) async {
     if (_busy) return;
     final name = _text.text.trim();
-    if (!reset && !_validName(name)) {
+    if (!reset && !isValidChatName(name)) {
       setState(() => _invalid = true);
       return;
     }
@@ -103,7 +104,8 @@ class _RenameChatDialogState extends ConsumerState<RenameChatDialog> {
       canCancel: !_busy,
       content: _content(context, l, shared),
       actions: [
-        if (!shared && widget.hasPersonalName)
+        if (offersNameReset(widget.target,
+            hasPersonalName: widget.hasPersonalName))
           TextButton(
             onPressed: _busy ? null : () => _save(reset: true),
             child: Text(l.chatNameReset),
@@ -156,11 +158,3 @@ class _RenameChatDialogState extends ConsumerState<RenameChatDialog> {
         ],
       );
 }
-
-bool _validName(String name) =>
-    name.isNotEmpty &&
-    name.runes.length <= 64 &&
-    !name.runes.any(
-      (r) =>
-          r <= 0x1f || (r >= 0x7f && r <= 0x9f) || r == 0x2028 || r == 0x2029,
-    );
