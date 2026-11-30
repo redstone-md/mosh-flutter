@@ -20,3 +20,18 @@ class DefaultCameraNotifier extends Notifier<String?> {
     state = id;
   }
 }
+
+/// Whether the call camera is shown and sent mirrored, so the other side
+/// sees what the preview shows. A running call follows a change at once.
+final mirrorVideoProvider =
+    NotifierProvider<MirrorVideoNotifier, bool>(MirrorVideoNotifier.new);
+
+class MirrorVideoNotifier extends Notifier<bool> {
+  @override
+  bool build() => api.mirrorVideo();
+
+  void set(bool mirrored) {
+    api.setMirrorVideo(mirrored: mirrored);
+    state = mirrored;
+  }
+}
