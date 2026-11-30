@@ -30,7 +30,7 @@ Future<void> pumpScreen(
     pumpScopedApp(
       tester,
       MaterialApp(
-        theme: moshThemeData,
+        theme: buildMoshTheme(),
         navigatorObservers: observers,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,

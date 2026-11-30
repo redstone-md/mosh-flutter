@@ -1,12 +1,9 @@
-import 'package:flutter/foundation.dart'
-    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
-import 'package:mosh/src/app/mosh_theme.dart' show moshThemeData;
 import 'package:mosh/src/gateway/conversation_target.dart' show DmTarget;
 
 import '../../support/conversation_cases.dart';
@@ -14,16 +11,6 @@ import '../../support/message_selection.dart';
 import '../../support/scriptable_gateway.dart';
 
 void main() {
-  // The app theme is built once per test process, on the platform of the
-  // first test that pumps it. The handle tests below need a phone's
-  // selection gestures, as they get when the file runs in declared order, so
-  // the theme is built on Android before any test, whatever the order.
-  setUpAll(() {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    expect(moshThemeData.platform, TargetPlatform.android);
-    debugDefaultTargetPlatformOverride = null;
-  });
-
   // Rows hold their files the same way in every kind, so the file menu
   // journeys run on the DM; copying runs per kind, whose rows differ.
   final dm = conversationCases().first;
