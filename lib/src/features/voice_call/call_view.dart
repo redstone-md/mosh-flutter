@@ -3,16 +3,12 @@ import 'package:flutter/foundation.dart';
 
 import 'package:flutter/material.dart';
 import 'package:mosh/l10n/app_localizations.dart';
-import 'package:mosh/src/features/shared/mosh_notice.dart' show MoshNoticeTone;
 import 'call_controls.dart';
-import 'call_notice.dart';
 import 'call_plate.dart';
+import 'call_status.dart';
 import 'call_strip.dart';
-import 'call_who_line.dart';
 import 'incoming_call_card.dart';
 import 'call_window_parts.dart' show CallFullScreen;
-import 'package:mosh/src/features/voice_call/call_clock.dart'
-    show formatCallClock;
 import 'package:mosh/src/features/voice_call/call_view_state.dart';
 import 'call_video_textures.dart';
 import 'call_window.dart';
@@ -91,11 +87,11 @@ class _CallViewState extends State<CallView> {
     return CallWindow(
         label: label,
         peer: call.peer,
-        status: _status(l),
+        status: callStatus(call, l, widget.now()),
         statusFontFeatures: figures,
         failed: call.audioFailed || call.error != null,
         muted: call.muted,
-        notice: _notice(l),
+        notice: callNotice(call, l),
         video: widget.video,
         remoteCamera: active && call.media?.remoteCamera == true,
         onOpenConversation: openConversation,
@@ -126,12 +122,12 @@ class _CallViewState extends State<CallView> {
       return IncomingCallCard(
           label: label,
           peer: call.peer,
-          status: _status(l),
+          status: callStatus(call, l, widget.now()),
           decline: controls.end,
           accept: controls.accept,
           onOpen: widget.onOpen);
     }
-    final line = _line(l, figures);
+    final line = callLine(call, l, widget.now(), figures);
     return widget.form == CallForm.plate
         ? CallPlate(
             label: label,
@@ -146,54 +142,6 @@ class _CallViewState extends State<CallView> {
             controls: controls.minimized,
             onOpen: widget.onOpen ?? openConversation,
             openTooltip: widget.onOpen == null ? null : l.callExpand);
-  }
-
-  /// What a minimized call says beside the name: a warning or an error in
-  /// place of how the call is going, since it has one line for both.
-  CallLine _line(AppLocalizations l, List<FontFeature>? figures) {
-    if (_notice(l) case final notice?) {
-      return CallLine(notice.text, tone: notice.tone);
-    }
-    // Failed audio is the status itself, in the tone the open call gives it.
-    if (widget.call.audioFailed) {
-      return CallLine(_status(l), tone: MoshNoticeTone.error);
-    }
-    return CallLine(_status(l, muted: widget.call.muted),
-        fontFeatures: figures);
-  }
-
-  /// How the call is going. A minimized call names a [muted] microphone
-  /// after the time, before what is still under way, so the line ends with
-  /// that ellipsis.
-  String _status(AppLocalizations l, {bool muted = false}) {
-    final call = widget.call;
-    if (call.audioFailed) return l.callAudioFailed;
-    if (call.phase == CallViewPhase.confirming) return l.callAnswerPending;
-    if (call.phase != CallViewPhase.active) {
-      return call.phase == CallViewPhase.incoming
-          ? l.callIncomingStatus
-          : l.callOutgoingStatus;
-    }
-    final clock = formatCallClock(BigInt.from(widget.now() - call.startedAtMs));
-    final time = muted ? l.callMuted(clock) : clock;
-    if (call.media?.reconnecting == true) return l.callReconnecting(time);
-    return call.audioReady ? time : l.callAudioConnecting(time);
-  }
-
-  CallNotice? _notice(AppLocalizations l) {
-    final call = widget.call;
-    if (call.error case final error?) return CallNotice.error(error);
-    if (call.occupancyConflict) {
-      return CallNotice.warning(l.callOccupancyConflict);
-    }
-    if (call.media?.cameraFailed == true) {
-      return CallNotice.warning(l.callCameraUnavailable);
-    }
-    if (call.phase == CallViewPhase.active &&
-        call.media?.microphoneAvailable == false) {
-      return CallNotice.warning(l.callMicrophoneUnavailable);
-    }
-    return null;
   }
 
   Future<void> _devices() async {

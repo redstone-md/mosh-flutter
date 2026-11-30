@@ -1,0 +1,57 @@
+import 'dart:ui' show FontFeature;
+
+import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/features/shared/mosh_notice.dart' show MoshNoticeTone;
+import 'call_clock.dart';
+import 'call_notice.dart';
+import 'call_view_state.dart';
+import 'call_who_line.dart';
+
+/// How [call] is going at [now], in milliseconds since the epoch. A
+/// minimized call names a [muted] microphone after the time, before what
+/// is still under way, so the line ends with that ellipsis.
+String callStatus(CallViewState call, AppLocalizations l, int now,
+    {bool muted = false}) {
+  if (call.audioFailed) return l.callAudioFailed;
+  if (call.phase == CallViewPhase.confirming) return l.callAnswerPending;
+  if (call.phase != CallViewPhase.active) {
+    return call.phase == CallViewPhase.incoming
+        ? l.callIncomingStatus
+        : l.callOutgoingStatus;
+  }
+  final clock = formatCallClock(BigInt.from(now - call.startedAtMs));
+  final time = muted ? l.callMuted(clock) : clock;
+  if (call.media?.reconnecting == true) return l.callReconnecting(time);
+  return call.audioReady ? time : l.callAudioConnecting(time);
+}
+
+/// The warning [call] goes on with, or the error that stopped a part of it.
+CallNotice? callNotice(CallViewState call, AppLocalizations l) {
+  if (call.error case final error?) return CallNotice.error(error);
+  if (call.occupancyConflict) {
+    return CallNotice.warning(l.callOccupancyConflict);
+  }
+  if (call.media?.cameraFailed == true) {
+    return CallNotice.warning(l.callCameraUnavailable);
+  }
+  if (call.phase == CallViewPhase.active &&
+      call.media?.microphoneAvailable == false) {
+    return CallNotice.warning(l.callMicrophoneUnavailable);
+  }
+  return null;
+}
+
+/// What a minimized call says beside the name: a warning or an error in
+/// place of how the call is going, since it has one line for both.
+CallLine callLine(CallViewState call, AppLocalizations l, int now,
+    List<FontFeature>? figures) {
+  if (callNotice(call, l) case final notice?) {
+    return CallLine(notice.text, tone: notice.tone);
+  }
+  // Failed audio is the status itself, in the tone the open call gives it.
+  if (call.audioFailed) {
+    return CallLine(callStatus(call, l, now), tone: MoshNoticeTone.error);
+  }
+  return CallLine(callStatus(call, l, now, muted: call.muted),
+      fontFeatures: figures);
+}
