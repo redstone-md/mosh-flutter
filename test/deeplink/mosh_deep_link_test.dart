@@ -18,9 +18,11 @@
 //   2. cold-start replay: a `mosh://` URI arrives BEFORE the first frame
 //      (router not ready) -> it is buffered and replayed on the first frame;
 //      after pumping, the app is on /join with the field pre-filled.
-// Which links count and when one is held are JoinLinkGate's cases.
+// Which links count and when one is held are JoinLinkGate's cases; the
+// scheme check runs once more through the intake, without the app.
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -53,7 +55,7 @@ void main() {
   }
 
   setUp(() {
-    // The intake's router-ready flag and pending-URI buffer are process-global
+    // The intake's gate (router-ready flag and held link) is process-global
     // (intentionally: the cold-start replay must survive across the gap
     // between startMoshDeepLinkIntake() and the first frame). Reset them so
     // each test starts from a known state.
@@ -89,6 +91,23 @@ void main() {
     expect(find.text('Private chat invite detected'), findsOneWidget);
   });
 
+  // The intake alone, without the app: a link the gate turns away does not
+  // reach the router.
+  testWidgets('non-mosh scheme is ignored (ADR 0015 single scheme)',
+      (tester) async {
+    final controller = StreamController<Uri>();
+    addTearDown(controller.close);
+    final intake = startMoshDeepLinkIntake(linkStream: controller.stream);
+    addTearDown(intake.dispose);
+    await tester.pumpWidget(const SizedBox());
+
+    controller.add(Uri.parse('https://example.com/invite'));
+    await tester.pump();
+
+    expect(
+        appRouter.routeInformationProvider.value.uri.path, AppRoutes.sessions);
+  });
+
   testWidgets('cold-start mosh:// link is replayed on the first frame',
       (tester) async {
     final controller = StreamController<Uri>();
@@ -97,13 +116,13 @@ void main() {
     addTearDown(intake.dispose);
 
     // Emit the cold-start link BEFORE pumping the app: the router is not yet
-    // mounted (_routerReady == false), so the intake buffers it in the
-    // pending-URI slot. (The post-frame callback that flips _routerReady is
-    // registered on this same intake, but only fires once a frame is pumped.)
+    // mounted, so the intake's JoinLinkGate holds it. (The post-frame
+    // callback that marks the router ready is registered on this same
+    // intake, but only fires once a frame is pumped.)
     controller.add(Uri.parse(_inviteUri));
 
-    // Pump the app: the first frame runs the post-frame callback, which flips
-    // _routerReady and replays the buffered URI via appRouter.go(/join).
+    // Pump the app: the first frame runs the post-frame callback, which marks
+    // the router ready and replays the held URI via appRouter.go(/join).
     final container = ProviderContainer();
     addTearDown(container.dispose);
     await tester.pumpWidget(
