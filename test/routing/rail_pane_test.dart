@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/sessions/rail_compact.dart';
 import 'package:mosh/src/features/sessions/sessions_list_controls.dart';
+import 'package:mosh/src/routing/rail_width.dart' show kRailMinWidth;
 import 'package:mosh/src/state/rail_layout_provider.dart';
 
 import '../support/rail.dart';
@@ -47,6 +48,19 @@ void main() {
     expect(_railWidth(tester), 416);
     expect(store.writes, 1);
     expect(store.saved, const RailLayout(width: 416));
+  });
+
+  testWidgets('dragging past the narrowest width snaps to the strip and back',
+      (tester) async {
+    final store = MemoryRailLayoutStore(const RailLayout(width: 300));
+    await pumpRail(tester, store: store);
+    await _drag(tester, -200);
+    expect(_railWidth(tester), kRailCompactWidth);
+    expect(find.byType(CompactRailItem), findsOneWidget);
+    expect(store.saved?.collapsed, isTrue);
+    await _drag(tester, 120);
+    expect(_railWidth(tester), greaterThanOrEqualTo(kRailMinWidth));
+    expect(find.byType(CompactRailItem), findsNothing);
   });
 
   testWidgets('the titlebar button collapses and restores the chosen width',
