@@ -11,6 +11,7 @@ impl PrivateDmRuntime {
         session: &str,
         call: &str,
         choices: Choices,
+        mirror: bool,
     ) -> Result<Arc<Hub>, String> {
         self.drain_inbound();
         let context = self
@@ -27,6 +28,7 @@ impl PrivateDmRuntime {
                 hub
             }
         };
+        hub.mirror(mirror)?;
         hub.prepare(context, choices)?;
         self.sync_native_media();
         Ok(hub)

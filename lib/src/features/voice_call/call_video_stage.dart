@@ -77,11 +77,11 @@ class CallVideoStage extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     return [
       if (remote != null)
-        _picture(remote, l.callRemoteVideo(peer), mirrored: false)
+        _picture(remote, l.callRemoteVideo(peer))
       else if (remoteStage)
         _waiting(context, l.callWaitingForVideo)
       else if (preview != null)
-        _picture(preview, l.callLocalPreview, mirrored: true)
+        _picture(preview, l.callLocalPreview)
       else
         Center(
             child: Semantics(
@@ -160,23 +160,21 @@ class CallVideoStage extends StatelessWidget {
                           color: MoshColors.of(context).outlineVariant)),
                   child: ClipRRect(
                       borderRadius: _previewCorners,
-                      child: _picture(picture, label, mirrored: true)))));
+                      child: _picture(picture, label)))));
 
-  Widget _picture(CallVideoPicture picture, String label,
-          {required bool mirrored}) =>
-      Semantics(
-          // A node of its own: alone on the stage it would merge into the
-          // window's.
-          container: true,
-          label: label,
-          image: true,
-          child: Transform.flip(
-              flipX: mirrored,
-              // A texture fills its box, so the frame's shape is kept here.
-              child: Center(
-                  child: AspectRatio(
-                      aspectRatio: picture.aspectRatio,
-                      child: Texture(textureId: picture.id)))));
+  /// A lane's frames as the core sends them; your own camera comes
+  /// mirrored already when the setting asks, just as the peer gets it.
+  Widget _picture(CallVideoPicture picture, String label) => Semantics(
+      // A node of its own: alone on the stage it would merge into the
+      // window's.
+      container: true,
+      label: label,
+      image: true,
+      // A texture fills its box, so the frame's shape is kept here.
+      child: Center(
+          child: AspectRatio(
+              aspectRatio: picture.aspectRatio,
+              child: Texture(textureId: picture.id))));
 }
 
 /// Your own camera's share of the stage's width.

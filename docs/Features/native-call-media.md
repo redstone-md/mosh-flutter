@@ -342,8 +342,13 @@ A pause in delivery freezes the last frame in its texture, as Meet and Zoom
 do; the lane stops being shown only after five seconds without a fresh one
 (`SHOWN_LIFETIME_MS` in `state.rs`). The log's `stalled` state keeps its
 one-second meaning, so short pauses still show in field logs. Camera off, call
-end and a call change hide the lane with the next snapshot. Rendering preserves aspect ratio, mirrors
-local preview and uses a small secondary preview over remote video. While the
+end and a call change hide the lane with the next snapshot. Rendering preserves aspect ratio
+and uses a small secondary preview over remote video. Mirroring happens before
+the encoder, not in rendering: with Mirror my video on (the default), the owner
+flips each camera frame left to right (`Captured::mirrored`) before it is
+encoded and its preview is made, so the peer sees exactly the preview on any
+version of the app. The setting reaches a running call through `Hub::mirror`
+and applies from the next frame without restarting the camera (MOSH-151). While the
 peer's camera remains enabled, an expired or not-yet-received remote frame shows
 "Waiting for video…" in the same stage and keeps local preview small. A
 camera-state change permits switching back to a local-only stage;

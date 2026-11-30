@@ -32,6 +32,21 @@ pub struct AudioDevicesSetting {
     pub output_device_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub camera_device_id: Option<String>,
+    /// Whether the call camera is shown and sent mirrored; `None` is the
+    /// default, mirrored ([`Self::mirrors_video`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirror_video: Option<bool>,
+}
+
+impl AudioDevicesSetting {
+    pub fn mirrors_video(&self) -> bool {
+        self.mirror_video.unwrap_or(true)
+    }
+
+    /// Only turning mirroring off persists; on is the default.
+    pub fn set_mirror_video(&mut self, mirrored: bool) {
+        self.mirror_video = (!mirrored).then_some(false);
+    }
 }
 
 pub fn setting_path(config_dir: &Path) -> PathBuf {
@@ -279,6 +294,25 @@ mod tests {
             "a reset pick must not persist as a null key"
         );
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn video_is_mirrored_until_turned_off() {
+        let dir = scratch("mirror");
+        assert!(load(&dir).mirrors_video(), "mirrored before any choice");
+        let mut setting = load(&dir);
+        setting.set_mirror_video(false);
+        save(&dir, &setting).expect("choice should save");
+        assert!(!load(&dir).mirrors_video());
+        setting.set_mirror_video(true);
+        save(&dir, &setting).expect("choice should save");
+        assert!(load(&dir).mirrors_video());
+        let raw = fs::read_to_string(setting_path(&dir)).expect("file readable");
+        assert!(
+            !raw.contains("mirror_video"),
+            "the default does not persist"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 

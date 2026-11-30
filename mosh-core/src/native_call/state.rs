@@ -43,6 +43,8 @@ pub(crate) struct State {
     pub shown: [Option<Shown>; 2],
     /// The window's local and remote video surfaces; they outlive calls.
     pub surfaces: [Surface; 2],
+    /// Whether the camera is shown and sent mirrored, the app's setting.
+    pub mirror: bool,
     pub shutdown: bool,
     pub revision: u64,
     pub applied: u64,
@@ -92,6 +94,7 @@ impl State {
         self.pending_camera_default
             .clone_from(&shared.pending_camera_default);
         self.surfaces = shared.surfaces;
+        self.mirror = shared.mirror;
         self.textures = shared.textures;
         Some(shared.revision)
     }

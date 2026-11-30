@@ -186,6 +186,16 @@ impl Hub {
             .then(|| state.snapshot.clone())
     }
 
+    /// Later camera frames of every call are mirrored, or not, for the peer
+    /// and the preview alike; the camera keeps running.
+    pub fn mirror(&self, mirrored: bool) -> Result<(), String> {
+        self.state
+            .lock()
+            .map_err(|_| "native call state poisoned")?
+            .mirror = mirrored;
+        Ok(())
+    }
+
     /// Later frames of every call leave at most at these window surfaces.
     pub fn show_at(&self, local: Surface, remote: Surface) -> Result<(), String> {
         self.state

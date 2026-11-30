@@ -25,6 +25,23 @@ pub fn set_default_camera(camera_id: Option<String>) -> Result<(), String> {
         .map_err(|error| format!("camera preference save: {error}"))
 }
 
+/// Whether the call camera is shown and sent mirrored.
+#[frb(sync)]
+pub fn mirror_video() -> bool {
+    crate::audio_devices::load(&super::shared_runtime::resolved_data_dir()).mirrors_video()
+}
+
+/// Saves whether the camera is mirrored; a running call follows at once.
+#[frb(sync)]
+pub fn set_mirror_video(mirrored: bool) -> Result<(), String> {
+    let directory = super::shared_runtime::resolved_data_dir();
+    let mut settings = crate::audio_devices::load(&directory);
+    settings.set_mirror_video(mirrored);
+    crate::audio_devices::save(&directory, &settings)
+        .map_err(|error| format!("mirror preference save: {error}"))?;
+    HUB.get().map_or(Ok(()), |hub| hub.mirror(mirrored))
+}
+
 pub fn prepare(
     session_id: String,
     call_id: String,
@@ -32,6 +49,7 @@ pub fn prepare(
     camera: bool,
 ) -> Result<(), String> {
     let settings = crate::audio_devices::load(&super::shared_runtime::resolved_data_dir());
+    let mirror = settings.mirrors_video();
     let choices = Choices {
         microphone,
         microphone_allowed: false,
@@ -42,7 +60,7 @@ pub fn prepare(
     };
     let hub = super::private_dm::ensure_runtime()
         .map_err(|error| error.to_string())?
-        .prepare_native_call(&session_id, &call_id, choices)?;
+        .prepare_native_call(&session_id, &call_id, choices, mirror)?;
     HUB.get_or_init(|| hub);
     Ok(())
 }
