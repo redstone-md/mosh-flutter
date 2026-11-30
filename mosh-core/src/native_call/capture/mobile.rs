@@ -45,7 +45,7 @@ impl Drop for Capture {
         let mut state = output();
         if state
             .as_ref()
-            .is_some_and(|(current, _)| *current == self.0)
+            .is_some_and(|(running, _)| *running == self.0)
         {
             *state = None; // Fence callbacks before asking the platform to release the camera.
             drop(state);
@@ -80,10 +80,11 @@ impl Query {
     }
 }
 
-/// Runs `change` on the capture of `generation`, if it is still the current one.
-fn current<T>(generation: u64, change: impl FnOnce(&mut Feed) -> T) -> Option<T> {
+/// Runs `access` on the feed of capture `generation`, if it is still the
+/// current one.
+fn current<T>(generation: u64, access: impl FnOnce(&mut Feed) -> T) -> Option<T> {
     match output().as_mut() {
-        Some((current, feed)) if *current == generation => Some(change(feed)),
+        Some((running, feed)) if *running == generation => Some(access(feed)),
         _ => None,
     }
 }
@@ -193,8 +194,8 @@ mod ios {
         fail(generation);
     }
 
-    /// The system interrupted the camera of capture `generation` (the app
-    /// went to the background, another app took it), or gave it back.
+    /// The system interrupted the camera of capture `generation`, or gave it
+    /// back.
     #[no_mangle]
     pub extern "C" fn mosh_ios_camera_paused(generation: u64, paused: bool) {
         pause(generation, paused);

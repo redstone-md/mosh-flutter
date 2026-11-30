@@ -186,10 +186,7 @@ impl Owner {
                 state.snapshot.camera_failed = true;
                 self.stop_capture(state)?;
             }
-            Some(Health::Paused) => {
-                state.clear(true);
-                state.snapshot.camera = false;
-            }
+            Some(Health::Paused) => state.hide_camera(),
             Some(Health::Live) => {
                 if let Some(prepared) = prepared.filter(|p| p.generation == self.generation) {
                     self.captured = prepared.frame.sequence;
@@ -269,8 +266,7 @@ impl Owner {
         self.capture = None;
         self.captured = 0;
         self.generation += 1;
-        state.clear(true);
-        state.snapshot.camera = false;
+        state.hide_camera();
         disabled
     }
 

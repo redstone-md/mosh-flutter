@@ -67,6 +67,7 @@ fn a_paused_camera_stays_chosen_and_sends_again_once_it_resumes() {
         ..Default::default()
     };
     state.choices.camera = true;
+    let generation = owner.generation;
     let fresh = |sequence| {
         let frame = Captured {
             sequence,
@@ -76,7 +77,7 @@ fn a_paused_camera_stays_chosen_and_sends_again_once_it_resumes() {
             received: Instant::now(),
             source_age_ms: 0,
         };
-        Prepared::new(0, Arc::new(frame), Surface::default())
+        Prepared::new(generation, Arc::new(frame), Surface::default())
     };
     owner
         .follow(&mut state, Some(Health::Live), Some(fresh(1)))
