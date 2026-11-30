@@ -1,4 +1,5 @@
-import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter/material.dart'
+    show DefaultMaterialLocalizations, Locale;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
@@ -11,6 +12,7 @@ import '../../support/message_builders.dart';
 import '../../support/sessions_messages.dart';
 
 final _l = lookupAppLocalizations(const Locale('en'));
+const _m = DefaultMaterialLocalizations();
 
 DmRailEntry _dm(String id, List<ChatMessage> messages,
         {String peer = 'Alice',
@@ -125,6 +127,38 @@ void main() {
 
       test('a group with a message', () {
         expect(_group('group', body: 'news').subtitle(_l), 'Charlie: news');
+      });
+    });
+
+    group('timestamp', () {
+      // Local times, like the row's own clock.
+      final now = DateTime(2026, 11, 30, 18, 45);
+      String? at(DateTime sent) =>
+          _dm('dm', [said('Alice', 'hi', sent.millisecondsSinceEpoch)])
+              .timestamp(_m, now: now);
+
+      test('no messages', () {
+        expect(_dm('dm', const []).timestamp(_m, now: now), isNull);
+      });
+
+      test('earlier today', () {
+        expect(at(DateTime(2026, 11, 30, 9, 5)), '9:05 AM');
+      });
+
+      test('the first minute of today', () {
+        expect(at(DateTime(2026, 11, 30)), '12:00 AM');
+      });
+
+      test('the last minute of yesterday', () {
+        expect(at(DateTime(2026, 11, 29, 23, 59)), 'Nov 29, 2026');
+      });
+
+      test('the same day of another month', () {
+        expect(at(DateTime(2026, 10, 30, 9, 5)), 'Oct 30, 2026');
+      });
+
+      test('the same date of another year', () {
+        expect(at(DateTime(2025, 11, 30, 9, 5)), 'Nov 30, 2025');
       });
     });
   });

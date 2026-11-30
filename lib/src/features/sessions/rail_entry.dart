@@ -72,18 +72,17 @@ sealed class RailEntry {
   /// about a conversation with none.
   String subtitle(AppLocalizations l);
 
-  String? timestamp(BuildContext context) {
+  /// When the last message was sent, as the row shows it: the time of day
+  /// for a message sent on [now]'s day, the short date for an older one.
+  String? timestamp(MaterialLocalizations m, {required DateTime now}) {
     final at = activity.sentAtMs;
     if (at == null) return null;
     final date = DateTime.fromMillisecondsSinceEpoch(at.toInt()).toLocal();
-    final now = DateTime.now();
     final sameDay =
         date.year == now.year && date.month == now.month && date.day == now.day;
     return sameDay
-        ? MaterialLocalizations.of(
-            context,
-          ).formatTimeOfDay(TimeOfDay.fromDateTime(date))
-        : MaterialLocalizations.of(context).formatShortDate(date);
+        ? m.formatTimeOfDay(TimeOfDay.fromDateTime(date))
+        : m.formatShortDate(date);
   }
 
   /// This row's widget. [chrome] is what the rail knows about the row; the
@@ -171,7 +170,8 @@ final class DmRailEntry extends RailEntry {
           plusIdentity: ref.key,
           online: session.state == DmSessionState.connected),
       title: label,
-      timestamp: timestamp(context),
+      timestamp:
+          timestamp(MaterialLocalizations.of(context), now: DateTime.now()),
       subtitle: subtitle(l),
       unreadCount: chrome.unreadCount,
       menuOpen: chrome.menuOpen,
@@ -218,7 +218,8 @@ final class ChannelRailEntry extends RailEntry {
       leading: ConversationKindAvatar(
           kind: ref.kind, name: displayName(AppLocalizations.of(context)!)),
       title: displayName(AppLocalizations.of(context)!),
-      timestamp: timestamp(context),
+      timestamp:
+          timestamp(MaterialLocalizations.of(context), now: DateTime.now()),
       subtitle: subtitle(AppLocalizations.of(context)!),
       unreadCount: chrome.unreadCount,
       menuOpen: chrome.menuOpen,
@@ -264,7 +265,8 @@ final class GroupRailEntry extends RailEntry {
       kind: ref.kind,
       leading: ConversationKindAvatar(kind: ref.kind, name: label),
       title: label,
-      timestamp: timestamp(context),
+      timestamp:
+          timestamp(MaterialLocalizations.of(context), now: DateTime.now()),
       subtitle: subtitle(l),
       unreadCount: chrome.unreadCount,
       menuOpen: chrome.menuOpen,
