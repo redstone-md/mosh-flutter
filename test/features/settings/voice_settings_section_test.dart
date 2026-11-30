@@ -15,6 +15,7 @@ import 'package:record/record.dart' show InputDevice;
 import '../../support/pump.dart';
 import '../../support/scriptable_bridge.dart';
 import '../../support/settings.dart';
+import 'audio_device_options_cases.dart' as audio_device_options;
 
 /// The section scrolls in Settings, as here.
 const _section =
@@ -24,6 +25,8 @@ Finder get _pickers => find.descendant(
     of: find.byType(AudioDevicePicker), matching: find.byType(OutlinedButton));
 
 void main() {
+  group('audio_device_options', audio_device_options.main);
+
   testWidgets('unplugged saved devices leave the system default usable',
       (tester) async {
     final picks = MemoryAudioPicks(const AudioDevicePicks(
@@ -34,6 +37,8 @@ void main() {
         overrides: settingsAudioOverrides(picks: picks));
     expect(tester.takeException(), isNull);
     expect(find.text('Device unavailable'), findsWidgets);
+    expect(find.text('Reconnect this device or choose another one.'),
+        findsNWidgets(2));
     expect(picks.state.inputDeviceId, 'missing-mic');
     expect(picks.state.outputDeviceId, 'missing-speaker');
     await tester.tap(_pickers.last);
