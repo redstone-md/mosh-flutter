@@ -9,6 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../support/scriptable_bridge.dart';
+import 'package:mosh/src/rust/private_dm_runtime/contracts.dart'
+    show InviteCreated;
+import 'package:mosh/src/state/pending_invites_provider.dart';
 import 'package:mosh/src/state/session_providers.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
 
@@ -25,5 +28,26 @@ void main() {
     expect(invite.sessionId, isNotEmpty);
     expect(container.read(inviteFlowProvider).lastInvite?.sessionId,
         invite.sessionId);
+  });
+
+  test('inviteFlowProvider.create() adds the invitation to the saved list',
+      () async {
+    const saved = InviteCreated(
+        inviteUri: 'mosh://invite?session=alice',
+        sessionId: 'alice',
+        meshId: 'mesh',
+        fingerprint: 'aabbccdd',
+        listenAddress: '127.0.0.1:8765');
+    final container = ProviderContainer(overrides: [
+      bridgeFacadeProvider
+          .overrideWithValue(ScriptableBridge()..seedPendingInvites([saved])),
+    ]);
+    addTearDown(container.dispose);
+    container.listen(pendingInvitesProvider, (_, __) {});
+    await container.read(pendingInvitesProvider.future);
+
+    final invite = await container.read(inviteFlowProvider.notifier).create();
+
+    expect(container.read(pendingInvitesProvider).value, [invite, saved]);
   });
 }
