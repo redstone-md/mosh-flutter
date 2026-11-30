@@ -18,6 +18,7 @@ import 'package:mosh/src/rust/outbound_delivery.dart'
 import 'package:mosh/src/rust/conversation/attachments.dart';
 
 import '../../support/pump.dart';
+import 'delivery_mark_cases.dart' as delivery_mark;
 
 final BigInt _sentAt = BigInt.from(1700000000000);
 final AppLocalizations _l = lookupAppLocalizations(const Locale('en'));
@@ -65,6 +66,8 @@ Future<void> _pumpRow(
 void main() {
   setUpAll(() => initializeDateFormatting());
 
+  group('delivery_mark', delivery_mark.main);
+
   testWidgets('delivered ticks take the quiet ink of the outgoing bubble',
       (tester) async {
     await _pumpRow(tester, message: _ownMessage(read: null));
@@ -83,22 +86,5 @@ void main() {
     expect(find.byIcon(MoshIcons.doneAll), findsNothing);
     final icon = tester.widget<Icon>(find.byIcon(MoshIcons.doneAllRead));
     expect(icon.color, MoshColors.dark.onOutgoing);
-  });
-
-  testWidgets('the ticks render nothing on a counterpart message',
-      (tester) async {
-    await _pumpRow(
-      tester,
-      message: ConversationMessage(
-        fromDevice: 'bob',
-        fromFingerprint: null,
-        body: 'hi back',
-        own: false,
-        sentAtMs: _sentAt,
-        deliveryStatus: MessageDeliveryStatus.delivered,
-        read: true,
-      ),
-    );
-    expect(find.text(_l.deliveryDelivered), findsNothing);
   });
 }
