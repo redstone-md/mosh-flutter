@@ -13,7 +13,6 @@ import 'package:mosh/src/features/conversation/conversation_app_bar.dart';
 import 'package:mosh/src/features/conversation/conversation_search_box.dart';
 import 'package:mosh/src/features/conversation/conversation_composer.dart';
 import 'package:mosh/src/features/conversation/message_selection_bar.dart';
-import 'package:mosh/src/gateway/conversation_target.dart' show DmTarget;
 import 'package:mosh/src/state/conversation_providers.dart';
 
 import '../../support/conversation_cases.dart';
@@ -55,73 +54,62 @@ Future<void> _pumpSelectionList(WidgetTester tester) async {
 }
 
 void main() {
-  for (final c in conversationCases()) {
-    testWidgets('${c.label}: the selection bar replaces the header',
-        (tester) async {
-      await pumpConversation(tester, c, messages: _messages);
-      final header = find.byType(ConversationAppBar);
-      expect(header, findsOneWidget);
-      await startMessageSelection(tester, 'second note');
-      _expectPicked(1);
-      expect(header, findsNothing);
-      expect(find.byType(Checkbox), findsNWidgets(4));
-      final selectors = tester.widgetList<Checkbox>(find.byType(Checkbox));
-      expect(
-          selectors.where((selector) => selector.value == true), hasLength(1));
-      expect(find.text('Cancel'), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(_bar, findsNothing);
-      expect(header, findsOneWidget);
-      expect(find.byType(Checkbox), findsNothing);
-    });
-  }
-
+  // Every kind hands its header and composer to the same selection host, so
+  // the screen journeys run on the DM.
   final dm = conversationCases().first;
 
-  // The responsive composer is shared: cover every kind on Android and all
-  // mobile platform variants on DM without multiplying the two dimensions.
-  for (final c in conversationCases()) {
-    testWidgets(
-        '${c.label}: mobile actions replace the composer and keep its draft',
-        (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final copied = captureClipboard(tester);
-      await pumpConversation(tester, c, messages: _messages);
-      await tester.enterText(find.byType(TextField), 'draft to keep');
-      final editable =
-          tester.state<EditableTextState>(find.byType(EditableText));
-      await startMessageSelection(tester, 'third note');
-      _expectPicked(1);
-      expect(find.byType(TextField), findsNothing);
-      expect(find.byType(ConversationComposer), findsNothing);
-      expect(
-          find.descendant(of: _bar, matching: find.text('Copy')), findsNothing);
-      expect(tester.getTopLeft(find.text('Copy')).dy,
-          greaterThan(tester.getBottomRight(find.text('fourth note')).dy));
-      final selector = find.byKey(const ValueKey('message-selector-m0'));
-      expect(tester.getRect(selector).right,
-          lessThan(tester.getRect(find.text('first note')).left));
-      await tester.tap(selector);
-      await tester.pumpAndSettle();
-      _expectPicked(2);
-      await tester.tap(find.text('Copy'));
-      await tester.pumpAndSettle();
-      expect(copied, ['first note\n\nthird note']);
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(find.text('draft to keep'), findsOneWidget);
-      expect(tester.state<EditableTextState>(find.byType(EditableText)),
-          same(editable));
-      expect(tester.takeException(), isNull);
-    },
-        variant: c.target is DmTarget
-            ? TargetPlatformVariant.mobile()
-            : TargetPlatformVariant.only(TargetPlatform.android));
-  }
+  testWidgets('the selection bar replaces the header', (tester) async {
+    await pumpConversation(tester, dm, messages: _messages);
+    final header = find.byType(ConversationAppBar);
+    expect(header, findsOneWidget);
+    await startMessageSelection(tester, 'second note');
+    _expectPicked(1);
+    expect(header, findsNothing);
+    expect(find.byType(Checkbox), findsNWidgets(4));
+    final selectors = tester.widgetList<Checkbox>(find.byType(Checkbox));
+    expect(selectors.where((selector) => selector.value == true), hasLength(1));
+    expect(find.text('Cancel'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(_bar, findsNothing);
+    expect(header, findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
+  });
+
+  testWidgets('mobile actions replace the composer and keep its draft',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final copied = captureClipboard(tester);
+    await pumpConversation(tester, dm, messages: _messages);
+    await tester.enterText(find.byType(TextField), 'draft to keep');
+    final editable = tester.state<EditableTextState>(find.byType(EditableText));
+    await startMessageSelection(tester, 'third note');
+    _expectPicked(1);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(ConversationComposer), findsNothing);
+    expect(
+        find.descendant(of: _bar, matching: find.text('Copy')), findsNothing);
+    expect(tester.getTopLeft(find.text('Copy')).dy,
+        greaterThan(tester.getBottomRight(find.text('fourth note')).dy));
+    final selector = find.byKey(const ValueKey('message-selector-m0'));
+    expect(tester.getRect(selector).right,
+        lessThan(tester.getRect(find.text('first note')).left));
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    _expectPicked(2);
+    await tester.tap(find.text('Copy'));
+    await tester.pumpAndSettle();
+    expect(copied, ['first note\n\nthird note']);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('draft to keep'), findsOneWidget);
+    expect(tester.state<EditableTextState>(find.byType(EditableText)),
+        same(editable));
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.mobile());
 
   testWidgets('a tap anywhere on a row picks it and bands only that row',
       (tester) async {
