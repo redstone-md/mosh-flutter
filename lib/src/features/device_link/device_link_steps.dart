@@ -6,6 +6,8 @@ import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/features/shared/step_mark.dart';
 import 'package:mosh/src/rust/device_link/types.dart';
 
+import 'device_link_state.dart';
+
 /// The steps of linking a device, counted as setup counts its own: each a
 /// Link step of the Wizard step card, wrapping when the card is narrow.
 class DeviceLinkSteps extends StatelessWidget {
@@ -17,14 +19,6 @@ class DeviceLinkSteps extends StatelessWidget {
 
   final DeviceLinkRole role;
   final DeviceLinkPhase phase;
-
-  int get _current => switch (phase) {
-        DeviceLinkPhase.awaitingApproval ||
-        DeviceLinkPhase.awaitingConfirmation =>
-          1,
-        DeviceLinkPhase.delivering => 2,
-        _ => 0,
-      };
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +38,7 @@ class DeviceLinkSteps extends StatelessWidget {
         _Step(
             label: label,
             number: index + 1,
-            state: StepProgress.of(index, _current)),
+            state: StepProgress.of(index, phase.linkStep)),
     ]);
   }
 }

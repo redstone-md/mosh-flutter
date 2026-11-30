@@ -23,6 +23,18 @@ enum DeviceLinkExit {
   }
 }
 
+extension DeviceLinkProgress on DeviceLinkPhase {
+  /// Which of a link's three steps this phase stands on, from 0: showing or
+  /// reading the QR, approving, then finishing.
+  int get linkStep => switch (this) {
+        DeviceLinkPhase.awaitingApproval ||
+        DeviceLinkPhase.awaitingConfirmation =>
+          1,
+        DeviceLinkPhase.delivering => 2,
+        _ => 0,
+      };
+}
+
 /// Native proof plus the lifetime of a Flutter action using that proof.
 class DeviceLinkState {
   const DeviceLinkState(
