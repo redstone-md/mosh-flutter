@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 /// One UI preference kept in a file of its own in [directory], the app's
@@ -14,9 +15,31 @@ class PreferenceFile {
   File? get _file =>
       directory == null ? null : File('${directory!.path}/$name');
 
-  /// What the file holds; throws a [FileSystemException] when it cannot be
-  /// read and returns null without a directory.
-  String? read() => _file?.readAsStringSync();
+  /// What the file holds, or null when it is missing or cannot be read.
+  String? read() {
+    try {
+      return _file?.readAsStringSync();
+    } on FileSystemException {
+      return null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// The JSON object the file holds; empty when it holds none.
+  Map<String, Object?> readJson() {
+    try {
+      return switch (jsonDecode(read() ?? '{}')) {
+        final Map<String, Object?> json => json,
+        _ => const {},
+      };
+    } on FormatException {
+      return const {};
+    }
+  }
+
+  Future<void> writeJson(Map<String, Object?> value) =>
+      write(jsonEncode(value));
 
   Future<void> write(String value) {
     final result = _writes.then((_) => _write(value));

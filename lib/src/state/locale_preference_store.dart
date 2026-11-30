@@ -16,19 +16,11 @@ class LocalePreferenceStore {
       : _file = PreferenceFile(directory, 'interface-language');
   final PreferenceFile _file;
 
-  Locale? read() {
-    try {
-      return switch (_file.read()?.trim()) {
+  Locale? read() => switch (_file.read()?.trim()) {
         'en' => const Locale('en'),
         'ru' => const Locale('ru'),
         _ => null,
       };
-    } on FileSystemException {
-      return null;
-    } on FormatException {
-      return null;
-    }
-  }
 
   Future<void> write(Locale? locale) =>
       _file.write(switch (locale?.languageCode) {

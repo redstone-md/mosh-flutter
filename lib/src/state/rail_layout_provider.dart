@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -40,23 +39,16 @@ class RailLayoutStore {
   final PreferenceFile _file;
 
   RailLayout read() {
-    try {
-      final json = jsonDecode(_file.read() ?? '{}');
-      if (json is! Map) return const RailLayout();
-      final width = json['width'];
-      return RailLayout(
-        width: width is num && width.isFinite ? width.toDouble() : null,
-        collapsed: json['collapsed'] == true,
-      );
-    } on FileSystemException {
-      return const RailLayout();
-    } on FormatException {
-      return const RailLayout();
-    }
+    final json = _file.readJson();
+    final width = json['width'];
+    return RailLayout(
+      width: width is num && width.isFinite ? width.toDouble() : null,
+      collapsed: json['collapsed'] == true,
+    );
   }
 
-  Future<void> write(RailLayout layout) => _file.write(
-      jsonEncode({'width': layout.width, 'collapsed': layout.collapsed}));
+  Future<void> write(RailLayout layout) =>
+      _file.writeJson({'width': layout.width, 'collapsed': layout.collapsed});
 }
 
 final railLayoutProvider =

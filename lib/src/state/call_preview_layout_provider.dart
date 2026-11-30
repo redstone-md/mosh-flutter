@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -57,26 +56,19 @@ class CallPreviewLayoutStore {
   final PreferenceFile _file;
 
   CallPreviewLayout read() {
-    try {
-      final json = jsonDecode(_file.read() ?? '{}');
-      if (json is! Map) return const CallPreviewLayout();
-      final share = json['share'];
-      return CallPreviewLayout(
-        corner: CallPreviewCorner.values.asNameMap()[json['corner']] ??
-            CallPreviewCorner.bottomRight,
-        share: share is num && share.isFinite && share > 0
-            ? share.toDouble()
-            : const CallPreviewLayout().share,
-      );
-    } on FileSystemException {
-      return const CallPreviewLayout();
-    } on FormatException {
-      return const CallPreviewLayout();
-    }
+    final json = _file.readJson();
+    final share = json['share'];
+    return CallPreviewLayout(
+      corner: CallPreviewCorner.values.asNameMap()[json['corner']] ??
+          CallPreviewCorner.bottomRight,
+      share: share is num && share.isFinite && share > 0
+          ? share.toDouble()
+          : const CallPreviewLayout().share,
+    );
   }
 
-  Future<void> write(CallPreviewLayout layout) => _file
-      .write(jsonEncode({'corner': layout.corner.name, 'share': layout.share}));
+  Future<void> write(CallPreviewLayout layout) =>
+      _file.writeJson({'corner': layout.corner.name, 'share': layout.share});
 }
 
 final callPreviewLayoutProvider =
