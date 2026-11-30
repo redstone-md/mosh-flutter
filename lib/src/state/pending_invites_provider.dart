@@ -70,6 +70,28 @@ class PendingInvitesNotifier extends AsyncNotifier<List<InviteCreated>> {
     return invite;
   }
 
+  /// False when someone used the invitation meanwhile: native keeps it, and
+  /// the refresh shows it as the chat it became.
+  Future<bool> delete(String sessionId) async {
+    final startedUnder = ref;
+    try {
+      final deleted = await startedUnder
+          .read(bridgeFacadeProvider)
+          .deletePendingInvite(sessionId: sessionId);
+      if (!deleted && startedUnder.mounted) {
+        await startedUnder
+            .read(conversationListProvider(ConversationKind.dm).notifier)
+            .refresh();
+      }
+      return deleted;
+    } finally {
+      if (startedUnder.mounted) {
+        startedUnder.invalidate(activeSessionProvider(sessionId));
+        await refresh();
+      }
+    }
+  }
+
   /// Native admission must persist before the rail refresh or UI navigation.
   Future<SessionSnapshot> open(String sessionId) async {
     final startedUnder = ref;

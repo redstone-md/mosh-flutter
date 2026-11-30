@@ -174,8 +174,9 @@ impl PrivateDmRuntime {
         request: StartSessionRequest,
         opened: bool,
     ) -> Result<InviteCreated, PrivateDmRuntimeError> {
+        let created_ms = self.next_invitation_stamp();
         let mut session = self.prepare_invitation_creator(request)?;
-        session.invitation = Some(invitations::InviteLifecycle::new(opened));
+        session.invitation = Some(invitations::InviteLifecycle::new(opened, created_ms));
         let signed = if opened {
             session
                 .transport

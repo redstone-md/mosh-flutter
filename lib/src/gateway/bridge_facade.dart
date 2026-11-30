@@ -46,6 +46,7 @@ import 'package:mosh/src/rust/api/private_dm.dart' as api
         createPendingInvite,
         listPendingInvites,
         replaceInvite,
+        deletePendingInvite,
         openSession,
         listSessions,
         readReceiptsEnabled,
@@ -116,6 +117,9 @@ class BridgeFacade with NativeCallBridge {
 
   Future<InviteCreated> replaceInvite({required String sessionId}) =>
       api.replaceInvite(sessionId: sessionId);
+
+  Future<bool> deletePendingInvite({required String sessionId}) =>
+      api.deletePendingInvite(sessionId: sessionId);
 
   Future<SessionSnapshot> openSession({required String sessionId}) =>
       api.openSession(sessionId: sessionId);

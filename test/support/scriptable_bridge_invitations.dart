@@ -8,7 +8,12 @@ mixin _BridgeInvitations on _ScriptableBridgeState {
       runScripted(BridgeMethod.createPendingInvite, {'request': request}, () {
         final invite = _createInvite(request);
         conversations.hiddenSessions.add(invite.sessionId);
-        conversations.pendingInvites[invite.sessionId] = invite;
+        // Native lists saved invitations newest first.
+        final older = Map.of(conversations.pendingInvites);
+        conversations.pendingInvites
+          ..clear()
+          ..[invite.sessionId] = invite
+          ..addAll(older);
         return invite;
       });
 
@@ -49,6 +54,23 @@ mixin _BridgeInvitations on _ScriptableBridgeState {
             conversations.pendingInvites[sessionId] = invite;
           }
           return invite;
+        },
+      );
+
+  @override
+  Future<bool> deletePendingInvite({required String sessionId}) => runScripted(
+        BridgeMethod.deletePendingInvite,
+        {'sessionId': sessionId},
+        () {
+          if (!conversations.sessions.containsKey(sessionId)) {
+            throw StateError('Unknown conversation');
+          }
+          if (conversations.pendingInvites.remove(sessionId) == null) {
+            return false;
+          }
+          conversations.hiddenSessions.remove(sessionId);
+          conversations.sessions.remove(sessionId);
+          return true;
         },
       );
 

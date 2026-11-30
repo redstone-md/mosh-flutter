@@ -158,7 +158,7 @@ impl PrivateDmSession {
             .map_err(|error| PrivateDmRuntimeError::Codec(error.to_string()))?;
         let invitation = self
             .invitation
-            .get_or_insert_with(|| invitations::InviteLifecycle::new(true));
+            .get_or_insert_with(|| invitations::InviteLifecycle::new(true, 0));
         invitation.consumed = true;
         invitation.admitted_signer = Some(signer);
         invitation.peer_name = self.peer_display_name.clone();

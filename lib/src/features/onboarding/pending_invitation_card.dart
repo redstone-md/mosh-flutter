@@ -13,6 +13,7 @@ class PendingInvitationCard extends StatefulWidget {
     required this.busy,
     required this.onReplace,
     required this.onOpen,
+    required this.onDelete,
     required this.onError,
   });
 
@@ -20,6 +21,7 @@ class PendingInvitationCard extends StatefulWidget {
   final bool busy;
   final VoidCallback onReplace;
   final VoidCallback onOpen;
+  final VoidCallback onDelete;
   final ValueChanged<Object> onError;
 
   @override
@@ -67,6 +69,7 @@ class _PendingInvitationCardState extends State<PendingInvitationCard> {
       onReplace: widget.onReplace,
       openLabel: l.onboardOpenChat,
       onOpen: widget.onOpen,
+      onDelete: widget.onDelete,
     );
   }
 }

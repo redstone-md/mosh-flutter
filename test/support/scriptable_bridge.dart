@@ -52,6 +52,7 @@ enum BridgeMethod {
   createPendingInvite,
   listPendingInvites,
   replaceInvite,
+  deletePendingInvite,
   openSession,
   acceptInvite,
   listSessions,

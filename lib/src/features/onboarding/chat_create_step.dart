@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/shared/inline_error.dart';
+import 'package:mosh/src/features/shared/toasts/toaster.dart';
 import 'package:mosh/src/features/onboarding/pending_invitation_card.dart';
+import 'package:mosh/src/features/shared/confirm_dialog.dart';
 import 'package:mosh/src/features/shared/conversation_action_error.dart';
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart'
     show InviteCreated;
@@ -64,6 +66,27 @@ class _ChatCreateStepState extends ConsumerState<ChatCreateStep> {
     return _run(() async {
       await invitations.replace(sessionId);
     });
+  }
+
+  Future<void> _delete(String sessionId) async {
+    if (_busy) return;
+    final l = AppLocalizations.of(context)!;
+    final invitations = ref.read(pendingInvitesProvider.notifier);
+    final toaster = context.toaster;
+    final confirmed = await showConfirmDialog(
+      context: context,
+      title: l.deleteInvitationTitle,
+      body: l.deleteInvitationBody,
+      cancelLabel: l.dialogCancel,
+      confirmLabel: l.deleteInvitation,
+    );
+    if (confirmed && mounted) {
+      await _run(() async {
+        if (!await invitations.delete(sessionId)) {
+          toaster.show(l.invitationAlreadyUsed);
+        }
+      });
+    }
   }
 
   Future<void> _open(String sessionId) {
@@ -134,7 +157,8 @@ class _ChatCreateStepState extends ConsumerState<ChatCreateStep> {
               busy: _busy,
               onError: _reportError,
               onReplace: () => _replace(invite.sessionId),
-              onOpen: () => _open(invite.sessionId)),
+              onOpen: () => _open(invite.sessionId),
+              onDelete: () => _delete(invite.sessionId)),
         ],
       ];
 }

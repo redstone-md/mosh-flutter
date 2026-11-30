@@ -238,3 +238,58 @@ fn refused_admission_does_not_consume_or_publish_welcome() {
     connect(&mut fixture.runtime, &mut bob, &invitation.session_id);
     assert_eq!(fixture.runtime.list_sessions().unwrap().sessions.len(), 1);
 }
+
+#[test]
+fn saved_invitations_list_newest_first_across_rotation_and_restart() {
+    let mut fixture = Fixture::new();
+    let ids: Vec<_> = (0..3).map(|_| fixture.create().session_id).collect();
+    fixture.runtime.replace_invite(&ids[0]).unwrap();
+    fixture.restart();
+    let listed: Vec<_> = fixture
+        .runtime
+        .list_pending_invites()
+        .unwrap()
+        .into_iter()
+        .map(|invite| invite.session_id)
+        .collect();
+    assert_eq!(listed, [ids[2].clone(), ids[1].clone(), ids[0].clone()]);
+}
+
+#[test]
+fn a_deleted_invitation_admits_no_one_and_stays_gone_after_restart() {
+    let mut fixture = Fixture::new();
+    let deleted = fixture.create();
+    let kept = fixture.create();
+    assert!(fixture
+        .runtime
+        .delete_pending_invite(&deleted.session_id)
+        .unwrap());
+    let mut bob = fixture.bob();
+    accept(&mut bob, &deleted);
+    fixture.runtime.service();
+    assert!(fixture.runtime.list_sessions().unwrap().sessions.is_empty());
+    assert!(!bob
+        .session_ref(&deleted.session_id)
+        .unwrap()
+        .crypto
+        .is_ready());
+    fixture.restart();
+    fixture.runtime.service();
+    let pending = fixture.runtime.list_pending_invites().unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].session_id, kept.session_id);
+    assert!(fixture.runtime.list_sessions().unwrap().sessions.is_empty());
+}
+
+#[test]
+fn deleting_an_invitation_someone_just_used_keeps_the_chat() {
+    let mut fixture = Fixture::new();
+    let invitation = fixture.create();
+    let mut bob = fixture.bob();
+    accept(&mut bob, &invitation);
+    assert!(!fixture
+        .runtime
+        .delete_pending_invite(&invitation.session_id)
+        .unwrap());
+    assert_eq!(fixture.runtime.list_sessions().unwrap().sessions.len(), 1);
+}

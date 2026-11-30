@@ -10,7 +10,15 @@ validated MLS admission. That decision persists. Going offline or restarting
 does not hide the chat or make its invitation available again. Repeated Open
 chat actions return the same conversation.
 
-Saved unopened invitations have Copy, Replace link and Open chat actions. An
+Saved invitations are listed newest first. Each records when it was created,
+strictly later than any saved one; records from before that read as oldest.
+Replacing a link keeps its place.
+
+Saved unopened invitations have Copy, Open chat, Replace link and Delete
+actions. Delete asks for confirmation, then removes the invitation from memory
+and the native store and closes its room, so its link admits no one and it does
+not return after restart. If the counterpart was admitted meanwhile, nothing is
+deleted: the chat stays and the screen says so. An
 opened chat awaiting its counterpart also offers Copy and Replace in its header
 menu. The native `invite_available` field controls these actions. Connection
 status and display names cannot determine whether an invitation is consumed.
@@ -57,13 +65,14 @@ locally or adding the same MLS member again cannot repair that missing Welcome.
 New admissions persist Welcome before publication and can resend it after
 restart.
 
-Personal-chat and group invitation cards show at most two lines. Copy always
-uses the complete URI. Group and device-link protocols retain their existing
+Personal-chat and group invitation cards show the complete link, wrapped, so
+its `mosh://invite/` start stays visible. Copy uses the same URI. Group and device-link protocols retain their existing
 formats; only the shared group-card presentation changes.
 
 See [ADR 0042](../ADR/0042-durable-compact-dm-invitations.md) for wire and storage
 details. Focused native tests cover hidden creation, durable opening, independent
-invitations, replacement refusal, old/tokenless admission rejection, admission
+invitations, newest-first order, deletion and its refusal after admission,
+replacement refusal, old/tokenless admission rejection, admission
 races, Welcome retry and consumption after restart. Codec tests cover every
 signed byte, malformed encodings and extended legacy transcripts. Flutter
 parser tests cover routing extraction and malformed compact links; Rust owns
