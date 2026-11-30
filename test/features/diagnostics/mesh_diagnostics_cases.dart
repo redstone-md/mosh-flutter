@@ -1,6 +1,7 @@
-// Widget contracts for mesh booting, metrics, absent fields and library facts.
+// Widget contracts for mesh booting, metrics and library facts.
 // The full-mesh case checks peer/relay helper output through real metrics.
-// Keep unknown RTT and the no-peer/no-library gates distinct.
+// Absent fields and the RTT/library gates are decided by `meshRows`, tested
+// in diagnostics_rows_cases.dart.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -127,33 +128,6 @@ void main() {
       expect(find.text('pk-0123456789abcdef'), findsOneWidget);
     });
 
-    testWidgets('supernodeReady false -> "standby" + "not promoted"',
-        (tester) async {
-      final m = _mesh(supernodeReady: false);
-      await _pump(tester, MeshDiagnostics(mesh: m));
-
-      expect(find.text('Supernode'), findsOneWidget);
-      expect(find.text('standby'), findsOneWidget);
-      expect(find.text('not promoted'), findsOneWidget);
-    });
-
-    testWidgets('empty advertisedAddr -> Advertised row value "-"',
-        (tester) async {
-      final m = _mesh(advertisedAddr: '');
-      await _pump(tester, MeshDiagnostics(mesh: m));
-
-      expect(find.text('Advertised'), findsOneWidget);
-      expect(find.text('-'), findsOneWidget);
-    });
-
-    testWidgets('empty channels -> Channels row value "-"', (tester) async {
-      final m = _mesh(channels: const []);
-      await _pump(tester, MeshDiagnostics(mesh: m));
-
-      expect(find.text('Channels'), findsOneWidget);
-      expect(find.text('-'), findsOneWidget);
-    });
-
     group('MeshDiagnostics - library info (spec #5)', () {
       final info = MossLibraryInfo(
         version: 'v0.8.30',
@@ -178,49 +152,6 @@ void main() {
         expect(find.text('42 ms'), findsOneWidget);
         expect(find.text('Field log'), findsOneWidget);
         expect(find.text('/data/mosh/logs/mosh.log'), findsOneWidget);
-      });
-
-      testWidgets('a null RTT renders the honest unknown', (tester) async {
-        await _pump(
-          tester,
-          MeshDiagnostics(
-            mesh: _mesh(),
-            libraryInfo: const MossLibraryInfo(
-              version: 'v0.8.30',
-              peerRttMs: null,
-              logPath: null,
-            ),
-            peerMossId: 'peer-cdcd',
-          ),
-        );
-
-        expect(find.text('Peer RTT'), findsOneWidget);
-        expect(find.text('unknown'), findsOneWidget);
-        // No field log opened yet: the dash fallback.
-        expect(find.text('Field log'), findsOneWidget);
-        expect(find.text('-'), findsOneWidget);
-      });
-
-      testWidgets('no peer id keeps the RTT row off (channel/group panels)',
-          (tester) async {
-        await _pump(
-          tester,
-          MeshDiagnostics(mesh: _mesh(), libraryInfo: info),
-        );
-
-        expect(find.text('Library version'), findsOneWidget);
-        expect(find.text('v0.8.30'), findsOneWidget);
-        expect(find.text('Peer RTT'), findsNothing);
-        expect(find.text('Field log'), findsOneWidget);
-      });
-
-      testWidgets('no library info keeps all the library rows off',
-          (tester) async {
-        await _pump(tester, MeshDiagnostics(mesh: _mesh()));
-
-        expect(find.text('Library version'), findsNothing);
-        expect(find.text('Peer RTT'), findsNothing);
-        expect(find.text('Field log'), findsNothing);
       });
     });
   });

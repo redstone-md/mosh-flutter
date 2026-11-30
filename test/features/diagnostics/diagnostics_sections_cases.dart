@@ -1,7 +1,8 @@
 // Widget contracts for the diagnostics empty state and session details.
 // The connected case also protects the group's uppercased label and its
 // DiagnosticsRow label and value.
-// Connected/direct, relayed, pending/no-peer and offline remain distinct.
+// Relayed, pending/no-peer and offline rows are decided by
+// `sessionDetailRows`, tested in diagnostics_rows_cases.dart.
 // Mesh, events and channel/group rendering have their own suites.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,54 +96,6 @@ void main() {
       // The id is 20 chars, which is <= 14*2+1=29, so shorten keeps it.
       expect(find.text('Session'), findsOneWidget);
       expect(find.text('sess-1234567890abcdef'), findsOneWidget);
-    });
-
-    testWidgets('a relayed session says the network relays it', (tester) async {
-      await _pump(
-        tester,
-        SessionDiagnostics(session: _session(transport: PeerTransport.relayed)),
-      );
-      expect(find.text('relayed'), findsOneWidget);
-    });
-
-    testWidgets('a pending session has no path and no peer id yet',
-        (tester) async {
-      await _pump(
-        tester,
-        SessionDiagnostics(
-          session: _session(
-            state: DmSessionState.pending,
-            transport: PeerTransport.none,
-            peerMossId: null,
-            lastConnectOutcome: null,
-            peerDisplayName: '',
-          ),
-        ),
-      );
-      expect(find.text('Waiting for your contact'), findsOneWidget);
-      expect(find.text('no path yet'), findsOneWidget);
-      expect(find.text('not yet known'), findsOneWidget);
-      expect(find.text('not requested yet'), findsOneWidget);
-      // The localized "unknown" fallback for the display name.
-      expect(find.text('unknown'), findsOneWidget);
-      expect(find.text('Connected'), findsNothing);
-    });
-
-    testWidgets('an offline contact reads as offline with its last outcome',
-        (tester) async {
-      await _pump(
-        tester,
-        SessionDiagnostics(
-          session: _session(
-            state: DmSessionState.handshaking,
-            transport: PeerTransport.none,
-            lastConnectOutcome: ConnectOutcome.failed,
-          ),
-        ),
-      );
-      expect(find.text('Contact is offline'), findsOneWidget);
-      expect(find.text('no path yet'), findsOneWidget);
-      expect(find.text('moss refused the request, retrying'), findsOneWidget);
     });
   });
 }
