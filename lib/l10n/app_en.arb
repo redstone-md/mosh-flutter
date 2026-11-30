@@ -1360,7 +1360,7 @@
   "@settingsMirrorVideoDetailsTitle": {
     "description": "Line that opens the explanation of the Mirror my video switch"
   },
-  "settingsMirrorVideoDetails": "On, your video is flipped like a mirror for you and the other side alike, so text you hold up reads backwards. Off, you both see what the camera sees and text reads correctly. A call in progress changes at once.",
+  "settingsMirrorVideoDetails": "On, your video is flipped like a mirror for you and the other side alike, so text you hold up reads backwards. Off, you both see what the camera sees and text reads correctly.",
   "@settingsMirrorVideoDetails": {
     "description": "The folded explanation of the Mirror my video switch"
   },

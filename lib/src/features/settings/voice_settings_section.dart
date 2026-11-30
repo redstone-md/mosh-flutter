@@ -137,7 +137,8 @@ class _VoiceSettingsSectionState extends ConsumerState<VoiceSettingsSection> {
     );
   }
 
-  /// Every camera, a phone's too, sends what its preview shows.
+  /// On every platform, unlike the camera pick: a phone's camera is
+  /// mirrored too.
   Widget _mirror(AppLocalizations l) => SettingsToggleCard(
         key: const PageStorageKey('sound-mirror-video-details'),
         icon: MoshIcons.video,
