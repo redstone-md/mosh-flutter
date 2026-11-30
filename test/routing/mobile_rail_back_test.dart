@@ -1,13 +1,9 @@
-// Regression test for the mobile dead end.
-//
-// The shell splits the rail and the chat into two StatefulShellRoute
-// branches. On mobile only the active branch renders, and each branch owns
-// its own Navigator, so branch B's stack is one deep and `AppBar` implies no
-// leading arrow. Opening the new-session pane (`/chat`) therefore left the
-// user with nothing on screen that returned to the conversation list -- the
-// panel's own Back only rewinds its step menu -- and the app had to be
-// restarted. These tests pin that every chat-branch pane exposes a back
-// control on mobile, and that it lands on the rail.
+// The chat panes' back control belongs to the phone. On a phone the rail and
+// the chat are separate screens, and the new-session pane's header leads back
+// to the list: test/features/routing/mosh_shell_test.dart pins that journey
+// ("mobile (400x800): Back leaves a step for the menu, then the list"), the
+// regression for the mobile dead end. On a desktop both panes are on screen,
+// so the pane shows no back control.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -19,10 +15,7 @@ import '../support/scriptable_gateway.dart';
 import 'package:mosh/src/routing/app_router.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
 
-/// A phone-sized surface: `isMobileBreakpoint` is width <= 580.
-const Size _phone = Size(390, 844);
-
-/// A desktop-sized surface, for the negative case.
+/// A desktop-sized surface: `isMobileBreakpoint` is width <= 580.
 const Size _desktop = Size(1280, 800);
 
 /// Mounts the app at the rail on a [size]-shaped surface and hands back
@@ -37,26 +30,6 @@ Future<GoRouter> _pumpApp(WidgetTester tester, Size size) async {
 }
 
 void main() {
-  testWidgets('the new-session pane offers a way back to the rail on mobile',
-      (tester) async {
-    final router = await _pumpApp(tester, _phone);
-    expect(find.byType(SessionsScreen), findsOneWidget);
-
-    // Open the chat branch's welcome pane, the way the rail's New button
-    // does.
-    router.go(AppRoutes.chat);
-    await tester.pumpAndSettle();
-    expect(find.byType(SessionsScreen), findsNothing);
-
-    final back = find.byIcon(MoshIcons.back);
-    expect(back, findsOneWidget,
-        reason: 'without this the pane is a dead end on mobile');
-
-    await tester.tap(back);
-    await tester.pumpAndSettle();
-    expect(find.byType(SessionsScreen), findsOneWidget);
-  });
-
   testWidgets('the desktop chat pane has no back control (the rail is live)',
       (tester) async {
     final router = await _pumpApp(tester, _desktop);
