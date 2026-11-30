@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'network_choice_provider.dart';
+import 'vpn_consent_error.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_spinner.dart';
 import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
@@ -104,12 +105,7 @@ class _VpnConsentModalState extends ConsumerState<VpnConsentModal> {
         _phase = VpnConsentPhase.asking;
         _retryRestart = err is NetworkChoiceError &&
             err.kind == NetworkChoiceFailure.restart;
-        _error = err is NetworkChoiceError &&
-                err.kind == NetworkChoiceFailure.restart
-            ? widget.l.bindAdapterRestartError
-            : err is NetworkChoiceError && err.cause is Exception
-                ? err.cause.toString()
-                : widget.l.vpnConsentErrorFallback;
+        _error = vpnConsentErrorText(err, widget.l);
       });
     }
   }

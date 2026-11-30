@@ -7,6 +7,7 @@ import 'package:mosh/src/rust/vpn_consent.dart';
 
 import '../../support/scriptable_bridge.dart';
 import 'bypass_adapter_cases.dart' as bypass_adapter;
+import 'vpn_consent_error_cases.dart' as vpn_consent_error;
 
 void main() {
   group('network_choice', () {
@@ -182,4 +183,5 @@ void main() {
     });
   });
   group('bypass_adapter', bypass_adapter.main);
+  group('vpn_consent_error', vpn_consent_error.main);
 }
