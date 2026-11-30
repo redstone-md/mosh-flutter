@@ -214,4 +214,34 @@ void main() {
     // Below API 36 the plugin otherwise opens the documents picker.
     expect(gallery.usedPhotoPicker, isTrue);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  // Regression (CodeAnt PR #226): a file that grew after it was sized was
+  // read whole before the limit refused it.
+  test('a file growing while it is read stops at the limit', () async {
+    final file = _GrowingFile();
+    final errors = <AttachmentPickError>[];
+
+    await attachFile(file,
+        maxBytes: 8, onAttach: (_) => fail('attached'), onError: errors.add);
+
+    expect(errors, [AttachmentPickError.tooLarge]);
+    expect(file.chunksRead, 3);
+  });
+}
+
+/// Sized as empty, then reads four bytes at a time without end.
+class _GrowingFile extends XFile {
+  _GrowingFile() : super('/picked/growing.bin');
+  int chunksRead = 0;
+
+  @override
+  Future<int> length() async => 0;
+
+  @override
+  Stream<Uint8List> openRead([int? start, int? end]) async* {
+    while (true) {
+      chunksRead++;
+      yield Uint8List(4);
+    }
+  }
 }

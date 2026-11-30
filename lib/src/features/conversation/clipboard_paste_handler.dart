@@ -1,11 +1,12 @@
 import 'dart:async' show Completer;
 import 'dart:io'
-    show File, FileSystemEntity, FileSystemEntityType, FileSystemException;
-import 'dart:typed_data' show BytesBuilder, Uint8List;
+    show FileSystemEntity, FileSystemEntityType, FileSystemException;
+import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/foundation.dart'
     show ErrorDescription, FlutterError, FlutterErrorDetails;
 import 'package:flutter/widgets.dart' show Action, Intent, PasteTextIntent;
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:super_clipboard/super_clipboard.dart';
 
 import 'package:mosh/src/features/shared/attachment_picker.dart';
@@ -91,39 +92,27 @@ Future<Uri?> readCopiedFile(ClipboardDataReader reader) async {
   return uri != null && uri.isScheme('file') ? uri : null;
 }
 
-/// Attaches the copied file at [uri] through the shared ingest, or reports
-/// why it cannot: a directory, a missing or unreadable file, or one over
-/// [maxBytes]. The file is read whole before anything is attached.
+/// Attaches the copied file at [uri] through [attachFile], or reports why it
+/// cannot: a directory, a missing or unreadable file, or one over [maxBytes].
 Future<void> attachCopiedFile(
   Uri uri, {
   required AttachmentPickedCallback onAttach,
   required AttachmentPickErrorCallback onAttachmentPickError,
   required int maxBytes,
 }) async {
-  final file = File.fromUri(uri);
-  final Uint8List bytes;
+  final path = uri.toFilePath();
   try {
-    final type = await FileSystemEntity.type(file.path);
+    final type = await FileSystemEntity.type(path);
     if (type != FileSystemEntityType.file) {
       return onAttachmentPickError(type == FileSystemEntityType.directory
           ? AttachmentPickError.notAFile
           : AttachmentPickError.unreadable);
     }
-    // Streamed with a running limit: a file that grows while being read is
-    // refused without loading more than [maxBytes] plus one chunk.
-    final read = BytesBuilder(copy: false);
-    await for (final chunk in file.openRead()) {
-      read.add(chunk);
-      if (read.length > maxBytes) {
-        return onAttachmentPickError(AttachmentPickError.tooLarge);
-      }
-    }
-    bytes = read.takeBytes();
+    await attachFile(XFile(path),
+        maxBytes: maxBytes, onAttach: onAttach, onError: onAttachmentPickError);
   } on FileSystemException {
     return onAttachmentPickError(AttachmentPickError.unreadable);
   }
-  await attachBytes(bytes, uri.pathSegments.last,
-      maxBytes: maxBytes, onAttach: onAttach, onError: onAttachmentPickError);
 }
 
 /// Attaches a copied file, else a copied image, from [reader]. Returns true

@@ -1,5 +1,5 @@
 import 'dart:convert' show base64Encode;
-import 'dart:typed_data' show Uint8List;
+import 'dart:typed_data' show BytesBuilder, Uint8List;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
@@ -94,8 +94,9 @@ Future<void> attachBytes(
   onAttach(picked);
 }
 
-/// Attaches a picked or dropped [file]. One over [maxBytes] is refused before
-/// its bytes are read, so a 500 MB video never lands in RAM.
+/// Attaches a picked, dropped or copied [file]. One over [maxBytes] is refused
+/// before its bytes are read, so a 500 MB video never lands in RAM; one that
+/// grows past it while being read is refused after at most one more chunk.
 Future<void> attachFile(
   XFile file, {
   required int maxBytes,
@@ -105,7 +106,12 @@ Future<void> attachFile(
   if (await file.length() > maxBytes) {
     return onError(AttachmentPickError.tooLarge);
   }
-  await attachBytes(await file.readAsBytes(), file.name,
+  final read = BytesBuilder(copy: false);
+  await for (final chunk in file.openRead()) {
+    read.add(chunk);
+    if (read.length > maxBytes) return onError(AttachmentPickError.tooLarge);
+  }
+  await attachBytes(read.takeBytes(), file.name,
       maxBytes: maxBytes, onAttach: onAttach, onError: onError);
 }
 
