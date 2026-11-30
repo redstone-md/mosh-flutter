@@ -49,6 +49,13 @@ String relayBreakdown(MeshInfo mesh) {
   return '${mesh.relayCapablePeerCount} capable / ${mesh.relayRouteCount} routes';
 }
 
+/// Supernode metric value and detail: whether this node can assist peers.
+/// The "ready" / "standby" and detail words are status tokens, not localized.
+({String value, String detail}) supernodeStatus(MeshInfo mesh) =>
+    mesh.supernodeReady
+        ? (value: 'ready', detail: 'can assist peers')
+        : (value: 'standby', detail: 'not promoted');
+
 /// Local-time `HH:mm:ss` for a `SnapshotEvent.epoch_millis`; a null or zero
 /// epoch renders "-". Uses local timezone components and a manual
 /// two-digit pad.
