@@ -232,13 +232,16 @@ void main() {
         'message from someone else', (tester) async {
       await _pumpRow(
         tester,
-        message: _message(fromFingerprint: null),
+        message: _message(
+          fromFingerprint: null,
+          deliveryStatus: MessageDeliveryStatus.delivered,
+        ),
         kind: ConversationKind.dm,
       );
 
       expect(find.byType(DeviceFingerprintChip), findsNothing);
       expect(find.byType(ConversationSenderMeta), findsNothing);
-      expect(find.textContaining('delivered'), findsNothing);
+      expect(find.byTooltip('Delivered'), findsNothing);
     });
 
     testWidgets('a DM shows the delivery state on an own message',
