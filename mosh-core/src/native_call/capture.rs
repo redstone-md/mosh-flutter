@@ -65,14 +65,7 @@ impl Captured {
                 row.reverse();
             }
         }
-        Self {
-            sequence: self.sequence,
-            width: self.width,
-            height: self.height,
-            planes,
-            received: self.received,
-            source_age_ms: self.source_age_ms,
-        }
+        Self { planes, ..*self }
     }
 }
 

@@ -70,7 +70,7 @@ impl Owner {
             captured: 0,
             generation: 0,
             surface: Surface::default(),
-            mirror: false,
+            mirror: true,
             capture_id: None,
             query_after: Instant::now(),
             negotiation_since: None,
