@@ -190,7 +190,7 @@ class _ToastHostState extends ConsumerState<ToastHost> {
               onExit: (_) => _setSpread(false),
               child: SizedBox(
                 width: width,
-                height: _extent(layout),
+                height: _extent(),
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -205,17 +205,9 @@ class _ToastHostState extends ConsumerState<ToastHost> {
   }
 
   /// The stack's footprint: the hover target and the room it fans into.
-  double _extent(ToastLayout layout) {
-    final active = _active();
-    if (active.isEmpty) return 0;
-    final front = _heights[active.first.entry.id] ?? 0;
-    if (!_spread) return front + ToastMotion.peek * (active.length - 1);
-    return active.fold(
-            0.0,
-            (sum, s) =>
-                sum + (_heights[s.entry.id] ?? 0) + ToastMotion.spreadGap) -
-        ToastMotion.spreadGap;
-  }
+  double _extent() => toastStackExtent(
+      [for (final slot in _active()) _heights[slot.entry.id] ?? 0],
+      spread: _spread);
 
   ToastPose _target(_Slot slot, ToastLayout layout) {
     if (slot.leavingFrom case final from?) {
@@ -257,8 +249,8 @@ class _ToastHostState extends ConsumerState<ToastHost> {
         ignoring: slot.leavingFrom != null,
         child: GestureDetector(
           onVerticalDragStart: (_) => setState(() => slot.dragging = true),
-          onVerticalDragUpdate: (details) =>
-              setState(() => slot.drag = _resist(slot.drag, details, layout)),
+          onVerticalDragUpdate: (details) => setState(
+              () => slot.drag = layout.resist(slot.drag, details.delta.dy)),
           onVerticalDragEnd: (details) => _release(slot, details, layout),
           child: TweenAnimationBuilder<ToastPose>(
             tween: ToastPoseTween(begin: layout.entering, end: target),
@@ -283,19 +275,10 @@ class _ToastHostState extends ConsumerState<ToastHost> {
     );
   }
 
-  /// Follows the finger toward the edge; resists the other way.
-  double _resist(double drag, DragUpdateDetails details, ToastLayout layout) {
-    final next = drag + details.delta.dy;
-    final towardEdge = next * layout.away < 0;
-    return towardEdge ? next : drag + details.delta.dy * 0.2;
-  }
-
   void _release(_Slot slot, DragEndDetails details, ToastLayout layout) {
-    final velocity = (details.primaryVelocity ?? 0) * -layout.away;
-    final distance = slot.drag * -layout.away;
+    final dismissed = layout.dismisses(slot.drag, details.primaryVelocity ?? 0);
     setState(() => slot.dragging = false);
-    if (distance > ToastMotion.swipeDistance ||
-        velocity > ToastMotion.swipeVelocity) {
+    if (dismissed) {
       slot.swiped = true;
       _toaster.dismiss(slot.entry.id);
       return;
