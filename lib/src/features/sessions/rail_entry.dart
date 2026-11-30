@@ -68,6 +68,10 @@ sealed class RailEntry {
     return prefix == null ? text : '$prefix: $text';
   }
 
+  /// The row's second line: the last message, or what this kind says
+  /// about a conversation with none.
+  String subtitle(AppLocalizations l);
+
   String? timestamp(BuildContext context) {
     final at = activity.sentAtMs;
     if (at == null) return null;
@@ -151,6 +155,11 @@ final class DmRailEntry extends RailEntry {
       ConversationRef(kind: ConversationKind.dm, id: session.sessionId);
 
   @override
+  String subtitle(AppLocalizations l) => revokedOrgName != null
+      ? l.orgRevokedBadge(revokedOrgName!)
+      : preview(l) ?? dmStateLabel(l, session.state);
+
+  @override
   Widget buildRow(BuildContext context, RailRowChrome chrome) {
     final l = AppLocalizations.of(context)!;
     final label = displayName(l);
@@ -163,9 +172,7 @@ final class DmRailEntry extends RailEntry {
           online: session.state == DmSessionState.connected),
       title: label,
       timestamp: timestamp(context),
-      subtitle: revokedOrgName != null
-          ? l.orgRevokedBadge(revokedOrgName!)
-          : preview(l) ?? dmStateLabel(l, session.state),
+      subtitle: subtitle(l),
       unreadCount: chrome.unreadCount,
       menuOpen: chrome.menuOpen,
       active: chrome.active,
@@ -200,6 +207,10 @@ final class ChannelRailEntry extends RailEntry {
   ConversationRef get ref =>
       ConversationRef(kind: ConversationKind.channel, id: channel.name);
 
+  // An empty topic yields no subtitle line ([RailItem] hides it).
+  @override
+  String subtitle(AppLocalizations l) => preview(l) ?? channel.topic;
+
   @override
   Widget buildRow(BuildContext context, RailRowChrome chrome) {
     return RailItem(
@@ -208,8 +219,7 @@ final class ChannelRailEntry extends RailEntry {
           kind: ref.kind, name: displayName(AppLocalizations.of(context)!)),
       title: displayName(AppLocalizations.of(context)!),
       timestamp: timestamp(context),
-      // An empty topic yields no subtitle line ([RailItem] hides it).
-      subtitle: preview(AppLocalizations.of(context)!) ?? channel.topic,
+      subtitle: subtitle(AppLocalizations.of(context)!),
       unreadCount: chrome.unreadCount,
       menuOpen: chrome.menuOpen,
       active: chrome.active,
@@ -240,6 +250,12 @@ final class GroupRailEntry extends RailEntry {
   ConversationRef get ref =>
       ConversationRef(kind: ConversationKind.group, id: group.groupId);
 
+  // `memberCount` is a `BigInt`; narrowing to `int` is safe for realistic
+  // member counts.
+  @override
+  String subtitle(AppLocalizations l) =>
+      preview(l) ?? l.membersCount(group.memberCount.toInt());
+
   @override
   Widget buildRow(BuildContext context, RailRowChrome chrome) {
     final l = AppLocalizations.of(context)!;
@@ -249,9 +265,7 @@ final class GroupRailEntry extends RailEntry {
       leading: ConversationKindAvatar(kind: ref.kind, name: label),
       title: label,
       timestamp: timestamp(context),
-      // `memberCount` is a `BigInt`; narrowing to `int` is safe for
-      // realistic member counts.
-      subtitle: preview(l) ?? l.membersCount(group.memberCount.toInt()),
+      subtitle: subtitle(l),
       unreadCount: chrome.unreadCount,
       menuOpen: chrome.menuOpen,
       active: chrome.active,
