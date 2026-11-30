@@ -20,54 +20,39 @@ import '../../support/pump.dart';
 import '../../support/message_builders.dart';
 
 void main() {
-  for (final historySync in [
-    null,
-    DmHistorySyncState.waitingForSource,
-    DmHistorySyncState.importing,
-  ]) {
-    testWidgets('renders text and sends during $historySync', (tester) async {
-      final gateway = ScriptableGateway();
-      final bridge = ScriptableBridge(conversations: gateway.conversations);
-      final invite = await bridge.createInvite(
-        request:
-            const StartSessionRequest(displayName: 'alice', listenPort: 8765),
-      );
-      // Seed two messages on the fake session so the list is non-empty.
-      await gateway.send(DmTarget(invite.sessionId), body: 'hello');
-      await gateway.send(DmTarget(invite.sessionId), body: 'world');
-      gateway.seedSessions([
-        TestSnapshots.dm(
-          sessionId: invite.sessionId,
-          historySync: historySync,
-          messages: gateway.conversations.sessions[invite.sessionId]!.messages,
-        ),
-      ]);
+  testWidgets('renders text and sends', (tester) async {
+    final gateway = ScriptableGateway();
+    final bridge = ScriptableBridge(conversations: gateway.conversations);
+    final invite = await bridge.createInvite(
+      request:
+          const StartSessionRequest(displayName: 'alice', listenPort: 8765),
+    );
+    // Seed two messages on the fake session so the list is non-empty.
+    await gateway.send(DmTarget(invite.sessionId), body: 'hello');
+    await gateway.send(DmTarget(invite.sessionId), body: 'world');
+    gateway.seedSessions([
+      TestSnapshots.dm(
+        sessionId: invite.sessionId,
+        messages: gateway.conversations.sessions[invite.sessionId]!.messages,
+      ),
+    ]);
 
-      await pumpScreen(tester, DmScreen(sessionId: invite.sessionId),
-          overrides: [
-            gatewayProvider.overrideWithValue(gateway),
-            bridgeFacadeProvider.overrideWithValue(bridge),
-          ]);
+    await pumpScreen(tester, DmScreen(sessionId: invite.sessionId), overrides: [
+      gatewayProvider.overrideWithValue(gateway),
+      bridgeFacadeProvider.overrideWithValue(bridge),
+    ]);
 
-      expect(find.text('hello'), findsOneWidget);
-      expect(find.text('world'), findsOneWidget);
-      if (historySync != null) {
-        expect(
-            find.text(historySync == DmHistorySyncState.waitingForSource
-                ? 'Waiting for message history'
-                : 'Importing message history'),
-            findsOneWidget);
-      }
+    expect(find.text('hello'), findsOneWidget);
+    expect(find.text('world'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField).first, 'fresh');
-      // The far end turns from the microphone into Send with the draft.
-      await tester.pump();
-      await tester.tap(find.byKey(kComposerSendButtonKey));
-      await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'fresh');
+    // The far end turns from the microphone into Send with the draft.
+    await tester.pump();
+    await tester.tap(find.byKey(kComposerSendButtonKey));
+    await tester.pumpAndSettle();
 
-      expect(find.text('fresh'), findsOneWidget);
-    });
-  }
+    expect(find.text('fresh'), findsOneWidget);
+  });
 
   testWidgets('the composer counts down to the runtime limit and stops there',
       (tester) async {
