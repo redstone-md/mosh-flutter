@@ -20,9 +20,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
 import 'package:mosh/src/features/shared/attachment_picker.dart'
-    show AttachmentPickError, PickedAttachment, ingestAttachment;
-import 'package:mosh/src/features/shared/chat_drop_zone.dart'
-    show ChatDropZone, kAttachmentMaxBytes;
+    show
+        AttachmentPickError,
+        PickedAttachment,
+        ingestAttachment,
+        kAttachmentMaxBytes;
+import 'package:mosh/src/features/shared/chat_drop_zone.dart' show ChatDropZone;
 import '../../support/pump.dart';
 
 Uint8List _png(int w, int h, int rgb) {

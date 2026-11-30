@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data' show Uint8List;
 
 import 'package:desktop_drop/desktop_drop.dart'
     show DropDoneDetails, DropEventDetails, DropTarget;
@@ -9,15 +8,10 @@ import 'package:mosh/l10n/app_localizations.dart' show AppLocalizations;
 import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 import 'package:mosh/src/features/shared/attachment_picker.dart'
     show
-        AttachmentPickError,
         AttachmentPickErrorCallback,
         AttachmentPickedCallback,
-        AttachmentPreviewException,
-        PickedAttachment,
-        ingestAttachment;
-
-/// 50 MB attach ceiling -- the paperclip picker's default `maxBytes`.
-const int kAttachmentMaxBytes = 50 * 1024 * 1024;
+        attachFile,
+        kAttachmentMaxBytes;
 
 /// Wraps [child] (the message list) so a desktop file drop ingests through
 /// the same `onAttach`/`onError` pair the paperclip uses.
@@ -63,34 +57,13 @@ class _ChatDropZoneState extends State<ChatDropZone> {
     if (_dragging) setState(() => _dragging = false);
     if (widget.disabled) return; // no-op while disabled (no ingest)
     if (detail.files.isEmpty) return;
-    final xfile = detail.files.first;
-    final Uint8List bytes;
     try {
-      // Reject before reading, as the paperclip does: a dropped multi-gigabyte
-      // video must not be loaded into RAM only to be refused.
-      if (await xfile.length() > widget.maxBytes) {
-        widget.onError(AttachmentPickError.tooLarge);
-        return;
-      }
-      bytes = await xfile.readAsBytes();
+      await attachFile(detail.files.first,
+          maxBytes: widget.maxBytes,
+          onAttach: widget.onAttach,
+          onError: widget.onError);
     } on Exception {
-      return; // unreadable file -- drop silently ignored
-    }
-    final PickedAttachment? picked;
-    try {
-      picked = await ingestAttachment(
-        bytes: bytes,
-        fileName: xfile.name,
-        maxBytes: widget.maxBytes,
-      );
-    } on AttachmentPreviewException {
-      widget.onError(AttachmentPickError.previewUnavailable);
-      return;
-    }
-    if (picked != null) {
-      widget.onAttach(picked);
-    } else {
-      widget.onError(AttachmentPickError.tooLarge);
+      // An unreadable file: the drop is ignored.
     }
   }
 

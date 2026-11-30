@@ -20,7 +20,7 @@ Future<({List<PickedAttachment> picked, List<AttachmentPickError> errors})>
     _pumpPaperclip(WidgetTester tester,
         {FilePickerPlatform? files,
         ImagePickerPlatform? gallery,
-        int maxBytes = 50 * 1024 * 1024,
+        int maxBytes = kAttachmentMaxBytes,
         void Function()? onDone}) async {
   final previousFiles = FilePickerPlatform.instance;
   final previousGallery = ImagePickerPlatform.instance;
