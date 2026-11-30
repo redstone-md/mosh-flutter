@@ -6,49 +6,47 @@ import 'package:media_kit/media_kit.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/shared/media_viewer.dart';
 import 'package:mosh/src/features/shared/system_player.dart';
+import 'package:mosh/src/features/voice_call/call_screen_awake.dart';
+import 'package:mosh/src/features/voice_call/call_video_textures.dart';
 import 'package:mosh/src/rust/conversation/attachments.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
-import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
 import '../../support/fake_video_platform.dart';
 import '../../support/pump.dart';
-
-class _Screen extends WakelockPlusPlatformInterface {
-  bool awake = false;
-
-  @override
-  Future<void> toggle({required bool enable}) async => awake = enable;
-}
+import '../../support/screen_awake.dart';
 
 void main() {
   late FakeVideoPlatform system;
-  late _Screen screen;
+  late FakeScreenAwake screen;
 
   setUp(() {
     system = FakeVideoPlatform()..size = const Size(640, 360);
     VideoPlayerPlatform.instance = system;
-    wakelockPlusPlatformInstance = screen = _Screen();
+    screen = FakeScreenAwake.install();
   });
 
+  /// Opens the viewer over [under], what else the app shows.
   Future<void> open(WidgetTester tester,
-          {String mime = 'video/mp4'}) =>
+          {String mime = 'video/mp4', Widget under = const SizedBox()}) =>
       pumpScreen(
           tester,
-          MediaViewer(
-              descriptor: AttachmentDescriptor(
-                  attachmentId: 'clip',
-                  contentHash: 'hash',
-                  fileName: 'clip.mp4',
-                  mime: mime,
-                  totalSize: BigInt.from(1024)),
-              src: 'http://127.0.0.1:4100/dm/peer/clip',
-              onClose: () {},
-              createPlayer: () => Player(platformPlayer: SystemPlayer())));
+          Stack(children: [
+            under,
+            MediaViewer(
+                descriptor: AttachmentDescriptor(
+                    attachmentId: 'clip',
+                    contentHash: 'hash',
+                    fileName: 'clip.mp4',
+                    mime: mime,
+                    totalSize: BigInt.from(1024)),
+                src: 'http://127.0.0.1:4100/dm/peer/clip',
+                onClose: () {},
+                createPlayer: () => Player(platformPlayer: SystemPlayer())),
+          ]));
 
-  Future<void> close(WidgetTester tester) =>
-      pumpScreen(tester, const SizedBox());
+  Future<void> close(WidgetTester tester, {Widget under = const SizedBox()}) =>
+      pumpScreen(tester, under);
 
   testWidgets('a video plays in the system player until the viewer closes',
       (tester) async {
@@ -64,6 +62,21 @@ void main() {
 
     expect(system.calls, ['play', 'dispose 0']);
     expect(screen.awake, isFalse);
+  });
+
+  testWidgets('closing a video during a video call keeps the display awake',
+      (tester) async {
+    final video = ValueNotifier(
+        const CallVideoPictures(remote: CallVideoPicture(8, 320, 180)));
+    addTearDown(video.dispose);
+    final call =
+        CallScreenAwake(inCall: true, video: video, child: const SizedBox());
+
+    await open(tester, under: call);
+    await close(tester, under: call);
+
+    expect(screen.awake, isTrue,
+        reason: 'the call still shows video after the viewer closes');
   });
 
   testWidgets('the controls pause, resume and seek the video', (tester) async {
