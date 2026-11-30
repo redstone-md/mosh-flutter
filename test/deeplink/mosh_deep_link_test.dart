@@ -11,14 +11,14 @@
 // through it, then assert the app (pumped via MoshApp, which owns appRouter)
 // navigates to /join with the field pre-filled.
 //
-// Three cases:
+// Two journeys:
 //   1. warm link: URI arrives AFTER the first frame (router ready) -> direct
 //      appRouter.go(/join); the field is pre-pasted and the detection badge
 //      reads "Private chat invite detected".
-//   2. scheme gate: a non-`mosh` URI is ignored; the app stays on /.
-//   3. cold-start replay: a `mosh://` URI arrives BEFORE the first frame
+//   2. cold-start replay: a `mosh://` URI arrives BEFORE the first frame
 //      (router not ready) -> it is buffered and replayed on the first frame;
 //      after pumping, the app is on /join with the field pre-filled.
+// Which links count and when one is held are JoinLinkGate's cases.
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -87,27 +87,6 @@ void main() {
     // run on it, so the badge reads the dm-detected message.
     expect(find.text(_inviteUri), findsOneWidget);
     expect(find.text('Private chat invite detected'), findsOneWidget);
-  });
-
-  testWidgets('non-mosh scheme is ignored (ADR 0015 single scheme)',
-      (tester) async {
-    final controller = StreamController<Uri>();
-    addTearDown(controller.close);
-    final intake = startMoshDeepLinkIntake(linkStream: controller.stream);
-    addTearDown(intake.dispose);
-
-    await pumpApp(tester);
-    expect(find.byType(StartMenu), findsOneWidget);
-
-    // A stray https link must NOT navigate.
-    controller.add(Uri.parse('https://example.com/invite'));
-    await tester.pumpAndSettle();
-    expect(find.byType(StartMenu), findsOneWidget);
-    // We must still be on home, not /join. 'Join with a link' appears on BOTH
-    // screens (start menu card AND /join title), so it is a poor
-    // discriminator. The /join empty-field badge 'Waiting for a mosh://
-    // link...' is unique to /join; it must NOT be present.
-    expect(find.text('Waiting for a mosh:// link…'), findsNothing);
   });
 
   testWidgets('cold-start mosh:// link is replayed on the first frame',
