@@ -16,6 +16,7 @@ import 'package:mosh/src/rust/outbound_delivery.dart'
     show MessageDeliveryStatus;
 import 'package:mosh/src/util/format.dart' show shorten;
 
+import '../../support/conversation_cases.dart' show testAttachment;
 import '../../support/pump.dart';
 
 final BigInt _sentAt = BigInt.from(1700000000000);
@@ -145,6 +146,38 @@ void main() {
       await _pumpRow(tester,
           message: _failed(own: false), kind: ConversationKind.dm);
       expect(find.text('Retry'), findsNothing);
+    });
+
+    testWidgets('a queued text waits under a clock, with no Retry',
+        (tester) async {
+      await _pumpRow(tester,
+          message: _failed(
+              deliveryStatus: MessageDeliveryStatus.queued,
+              deliveryError: null,
+              retryable: false),
+          kind: ConversationKind.dm);
+      expect(find.byTooltip('Queued'), findsOneWidget);
+      expect(find.text('Not sent'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+    });
+
+    testWidgets('a failed file offers Retry like a failed text',
+        (tester) async {
+      await _pumpRow(tester,
+          message: ConversationMessage(
+              fromDevice: 'me',
+              body: '',
+              own: true,
+              sentAtMs: _sentAt,
+              messageId: 'm-file',
+              attachment: testAttachment(attachmentId: 'a-file'),
+              deliveryStatus: MessageDeliveryStatus.failed,
+              deliveryError: 'no live path',
+              retryable: true),
+          kind: ConversationKind.dm);
+      expect(find.text('report.pdf'), findsOneWidget);
+      expect(find.byTooltip('no live path'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
     });
   });
 
