@@ -29,9 +29,13 @@ import 'package:mosh/src/features/onboarding/start/start_menu.dart';
 import 'package:mosh/src/routing/app_router.dart';
 import 'package:mosh/src/deeplink/mosh_deep_link.dart';
 
+import 'join_link_gate_cases.dart' as join_link_gate;
+
 const _inviteUri = 'mosh://invite?mesh=7x9v&session=drift-41#fp=91A4-D2C8-77B0';
 
 void main() {
+  group('JoinLinkGate', join_link_gate.main);
+
   // Pump MoshApp (which mounts appRouter) inside a ProviderScope, matching
   // the production widget tree. appRouter is a process-global GoRouter, so a
   // go() issued by the intake shows up on the next pump of MoshApp.
