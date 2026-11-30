@@ -70,4 +70,87 @@ void main() {
       });
     });
   });
+
+  group('CallViewCommand', () {
+    group('matchesCall', () {
+      test('the call it was shown for', () {
+        expect(
+            _command(CallViewAction.accept).matchesCall('dm', 'call'), isTrue);
+      });
+
+      test('another session', () {
+        expect(_command(CallViewAction.accept).matchesCall('other', 'call'),
+            isFalse);
+      });
+
+      test('a call since replaced', () {
+        expect(_command(CallViewAction.end).matchesCall('dm', 'replacement'),
+            isFalse);
+      });
+
+      test('an end pressed on the call a merge replaced', () {
+        expect(
+            _command(CallViewAction.end)
+                .matchesCall('dm', 'merged', supersededCallId: 'call'),
+            isTrue);
+      });
+
+      test('an accept pressed on the call a merge replaced', () {
+        expect(
+            _command(CallViewAction.accept)
+                .matchesCall('dm', 'merged', supersededCallId: 'call'),
+            isFalse);
+      });
+    });
+
+    group('appliesTo', () {
+      final shown = _outgoing('call');
+
+      test('a mute on the shown call', () {
+        expect(_command(CallViewAction.mute).appliesTo(shown, busy: false),
+            isTrue);
+      });
+
+      test('a mute while the call\'s control is busy', () {
+        expect(_command(CallViewAction.mute).appliesTo(shown, busy: true),
+            isFalse);
+      });
+
+      test('an end while the call\'s control is busy', () {
+        expect(
+            _command(CallViewAction.end).appliesTo(shown, busy: true), isTrue);
+      });
+
+      test('opening the conversation while the call\'s control is busy', () {
+        expect(
+            _command(CallViewAction.openConversation)
+                .appliesTo(shown, busy: true),
+            isTrue);
+      });
+
+      test('an end on a call since replaced', () {
+        expect(
+            _command(CallViewAction.end)
+                .appliesTo(_outgoing('replacement'), busy: false),
+            isFalse);
+      });
+
+      test('an end on the call a merge replaced', () {
+        expect(
+            _command(CallViewAction.end).appliesTo(
+                _outgoing('merged', superseded: 'call'),
+                busy: false),
+            isTrue);
+      });
+    });
+  });
 }
+
+/// A command pressed on the call 'call' of session 'dm'.
+CallViewCommand _command(CallViewAction action) =>
+    CallViewCommand(sessionId: 'dm', callId: 'call', action: action);
+
+OutgoingCallDialog _outgoing(String id, {String? superseded}) =>
+    OutgoingCallDialog(
+        call: OutgoingCall(callId: id, supersededCallId: superseded),
+        peerName: 'Alice');

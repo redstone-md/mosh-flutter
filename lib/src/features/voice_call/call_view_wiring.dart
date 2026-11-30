@@ -35,11 +35,7 @@ void runCallCommand(WidgetRef ref, CallViewCommand command,
     {void Function()? onOpenConversation}) {
   final provider = voiceCallOrchestratorProvider(command.sessionId);
   final state = ref.read(provider);
-  if ((state.busy && !command.action.availableWhileBusy) ||
-      !command.matchesCall(command.sessionId, state.dialog.callId,
-          supersededCallId: state.dialog.supersededCallId)) {
-    return;
-  }
+  if (!command.appliesTo(state.dialog, busy: state.busy)) return;
   final notifier = ref.read(provider.notifier);
   final id = command.callId;
   switch (command.action) {
