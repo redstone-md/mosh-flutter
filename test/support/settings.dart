@@ -46,9 +46,11 @@ List<Override> settingsAudioOverrides({
   MemoryAudioPicks? picks,
   RecordingSettingsRingtone? ringtone,
   Future<List<InputDevice>> Function()? inputs,
+  MemoryMirrorVideo? mirror,
 }) =>
     [
       audioDevicePicksProvider.overrideWith(() => picks ?? MemoryAudioPicks()),
+      mirrorVideoProvider.overrideWith(() => mirror ?? MemoryMirrorVideo()),
       inputDevicesProvider.overrideWith((ref) async => inputs == null
           ? [
               const InputDevice(id: 'mic', label: 'USB microphone'),
@@ -59,6 +61,15 @@ List<Override> settingsAudioOverrides({
           ]),
       if (ringtone != null) ringtonePlayerProvider.overrideWithValue(ringtone),
     ];
+
+/// Mirroring of the camera without native storage, on by default.
+class MemoryMirrorVideo extends MirrorVideoNotifier {
+  @override
+  bool build() => true;
+
+  @override
+  void set(bool mirrored) => state = mirrored;
+}
 
 /// The default camera without native storage.
 class MemoryDefaultCamera extends DefaultCameraNotifier {

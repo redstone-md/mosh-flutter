@@ -9,6 +9,7 @@ import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/voice_call/ringtone_player.dart';
 import 'package:mosh/src/state/audio_device_picks_provider.dart';
 import 'package:mosh/src/state/call_device_picks_provider.dart';
+import 'package:mosh/src/state/camera_device_picks_provider.dart';
 import 'package:mosh/src/state/native_call_owner_provider.dart';
 import 'package:mosh/src/state/voice_call_orchestrator_provider.dart'
     show ringtonePlayerProvider;
@@ -16,6 +17,7 @@ import 'package:mosh/src/state/voice_call_orchestrator_provider.dart'
 import 'audio_device_picker.dart';
 import 'camera_settings_card.dart';
 import 'settings_card.dart';
+import 'settings_toggle_card.dart';
 
 const Duration kTestRingtoneDuration = Duration(milliseconds: 1500);
 
@@ -94,6 +96,8 @@ class _VoiceSettingsSectionState extends ConsumerState<VoiceSettingsSection> {
           const CameraSettingsCard(),
         ],
         const SizedBox(height: SettingsSurface.gap),
+        _mirror(l),
+        const SizedBox(height: SettingsSurface.gap),
         _speakers(l, picks),
         const SizedBox(height: MoshSpace.s6),
         Align(
@@ -132,6 +136,20 @@ class _VoiceSettingsSectionState extends ConsumerState<VoiceSettingsSection> {
       ),
     );
   }
+
+  /// On every platform, unlike the camera pick: a phone's camera is
+  /// mirrored too.
+  Widget _mirror(AppLocalizations l) => SettingsToggleCard(
+        key: const PageStorageKey('sound-mirror-video-details'),
+        icon: MoshIcons.video,
+        title: l.settingsMirrorVideoTitle,
+        subtitle: l.settingsMirrorVideoSubtitle,
+        detailsTitle: l.settingsMirrorVideoDetailsTitle,
+        details: l.settingsMirrorVideoDetails,
+        read: () async => ref.read(mirrorVideoProvider),
+        write: (mirrored) async =>
+            ref.read(mirrorVideoProvider.notifier).set(mirrored),
+      );
 
   Widget _speakers(AppLocalizations l, AudioDevicePicks picks) {
     final outputs = ref.watch(outputDevicesProvider).whenData((devices) => [

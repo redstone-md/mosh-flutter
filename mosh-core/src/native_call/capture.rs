@@ -1,6 +1,6 @@
 //! Camera adapters publish one latest, owned I420 frame to the call owner.
 use super::{
-    library::{preview, Engine},
+    library::{i420_size, preview, Engine},
     state::State,
     types::Surface,
 };
@@ -48,6 +48,25 @@ pub(crate) struct Captured {
     pub planes: Vec<u8>,
     pub received: Instant,
     pub source_age_ms: u32,
+}
+
+impl Captured {
+    /// The frame as a mirror shows it, flipped left to right. A buffer that
+    /// is no I420 frame of its size stays as it is; the encoder refuses it.
+    pub fn mirrored(&self) -> Self {
+        let mut planes = self.planes.clone();
+        if i420_size(self.width, self.height) == Some(planes.len()) {
+            let width = self.width as usize;
+            let (luma, chroma) = planes.split_at_mut(width * self.height as usize);
+            let rows = luma
+                .chunks_exact_mut(width)
+                .chain(chroma.chunks_exact_mut(width / 2));
+            for row in rows {
+                row.reverse();
+            }
+        }
+        Self { planes, ..*self }
+    }
 }
 
 /// A capture frame with its preview already converted and fitted to the
@@ -130,6 +149,23 @@ mod tests {
             source_age_ms,
         };
         Prepared::new(0, Arc::new(frame), Surface::default())
+    }
+
+    #[test]
+    fn a_mirrored_frame_is_the_capture_flipped_left_to_right() {
+        // A 4x2 frame: two Y rows of four, then a 2x1 U plane and V plane.
+        let frame = Captured {
+            sequence: 3,
+            width: 4,
+            height: 2,
+            planes: vec![1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 20, 21],
+            received: Instant::now(),
+            source_age_ms: 0,
+        };
+        let mirrored = frame.mirrored();
+        assert_eq!(mirrored.planes, [4, 3, 2, 1, 8, 7, 6, 5, 11, 10, 21, 20]);
+        assert_eq!((mirrored.width, mirrored.height), (4, 2));
+        assert_eq!(mirrored.sequence, 3);
     }
 
     #[test]

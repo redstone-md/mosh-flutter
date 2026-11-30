@@ -19,10 +19,23 @@ pub fn default_camera_id() -> Option<String> {
 #[frb(sync)]
 pub fn set_default_camera(camera_id: Option<String>) -> Result<(), String> {
     let directory = super::shared_runtime::resolved_data_dir();
-    let mut settings = crate::audio_devices::load(&directory);
-    settings.camera_device_id = camera_id;
-    crate::audio_devices::save(&directory, &settings)
+    crate::audio_devices::update(&directory, |settings| settings.camera_device_id = camera_id)
         .map_err(|error| format!("camera preference save: {error}"))
+}
+
+/// Whether the call camera is shown and sent mirrored.
+#[frb(sync)]
+pub fn mirror_video() -> bool {
+    crate::audio_devices::load(&super::shared_runtime::resolved_data_dir()).mirrors_video()
+}
+
+/// Saves whether the camera is mirrored; a running call follows at once.
+#[frb(sync)]
+pub fn set_mirror_video(mirrored: bool) -> Result<(), String> {
+    let directory = super::shared_runtime::resolved_data_dir();
+    crate::audio_devices::update(&directory, |settings| settings.set_mirror_video(mirrored))
+        .map_err(|error| format!("mirror preference save: {error}"))?;
+    HUB.get().map_or(Ok(()), |hub| hub.mirror(mirrored))
 }
 
 pub fn prepare(
@@ -31,7 +44,9 @@ pub fn prepare(
     microphone: bool,
     camera: bool,
 ) -> Result<(), String> {
-    let settings = crate::audio_devices::load(&super::shared_runtime::resolved_data_dir());
+    let directory = super::shared_runtime::resolved_data_dir();
+    let settings = crate::audio_devices::load(&directory);
+    let mirror = settings.mirrors_video();
     let choices = Choices {
         microphone,
         microphone_allowed: false,
@@ -42,9 +57,11 @@ pub fn prepare(
     };
     let hub = super::private_dm::ensure_runtime()
         .map_err(|error| error.to_string())?
-        .prepare_native_call(&session_id, &call_id, choices)?;
-    HUB.get_or_init(|| hub);
-    Ok(())
+        .prepare_native_call(&session_id, &call_id, choices, mirror)?;
+    // A switch toggled while the first call was prepared found no hub to
+    // tell, so the hub takes the saved setting again once it is published.
+    HUB.get_or_init(|| hub)
+        .mirror(crate::audio_devices::load(&directory).mirrors_video())
 }
 
 // Bridge fields stay explicit; the native owner receives one Choices value.

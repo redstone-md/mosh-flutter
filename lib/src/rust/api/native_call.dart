@@ -19,6 +19,13 @@ String? defaultCameraId() =>
 void setDefaultCamera({String? cameraId}) =>
     RustLib.instance.api.crateApiNativeCallSetDefaultCamera(cameraId: cameraId);
 
+/// Whether the call camera is shown and sent mirrored.
+bool mirrorVideo() => RustLib.instance.api.crateApiNativeCallMirrorVideo();
+
+/// Saves whether the camera is mirrored; a running call follows at once.
+void setMirrorVideo({required bool mirrored}) =>
+    RustLib.instance.api.crateApiNativeCallSetMirrorVideo(mirrored: mirrored);
+
 Future<void> prepare(
         {required String sessionId,
         required String callId,

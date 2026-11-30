@@ -24,6 +24,9 @@ struct Owner {
     generation: u64,
     /// The local surface seen by the last step; previews are fitted to it.
     surface: Surface,
+    /// Whether frames go to the encoder and the preview mirrored, as the
+    /// last step saw it.
+    mirror: bool,
     capture_id: Option<String>,
     query_after: Instant,
     negotiation_since: Option<Instant>,
@@ -67,6 +70,7 @@ impl Owner {
             captured: 0,
             generation: 0,
             surface: Surface::default(),
+            mirror: true,
             capture_id: None,
             query_after: Instant::now(),
             negotiation_since: None,
@@ -74,10 +78,16 @@ impl Owner {
         }
     }
 
-    /// Fetches the latest capture frame and scales its preview outside the
-    /// call state lock.
+    /// Fetches the latest capture frame, mirrors it if asked and scales its
+    /// preview, all outside the call state lock. The peer and the preview
+    /// get the same picture.
     fn prepare(&self) -> Option<Prepared> {
         let frame = self.capture.as_ref()?.frame(self.captured)?;
+        let frame = if self.mirror {
+            Arc::new(frame.mirrored())
+        } else {
+            frame
+        };
         Some(Prepared::new(self.generation, frame, self.surface))
     }
 
@@ -88,6 +98,7 @@ impl Owner {
         prepared: Option<Prepared>,
     ) -> Result<(), String> {
         self.surface = state.surfaces[0];
+        self.mirror = state.mirror;
         self.synchronize(state);
         let Some(context) = state.context.clone() else {
             transport.drain_call_packets();

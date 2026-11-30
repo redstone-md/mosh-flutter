@@ -106,6 +106,11 @@ The host-architecture macOS CI lane runs RunnerTests against the compiled menu.
   first enabled; the saved preference stays visible as unavailable in settings.
   Changing the default switches the camera of an active call too.
   Camera enumeration is asynchronous and does not delay voice-only startup.
+- The Mirror my video switch, on every platform and on by default, mirrors
+  the call camera for the preview and the peer alike, so the peer sees what the
+  preview shows (MOSH-151). It is stored in `audio-devices.json` only when
+  turned off, and a running call follows it at once without restarting the
+  camera.
 - Loading disables a selector. Enumeration failure offers retry and system
   default selection. A disconnected saved device remains visible as unavailable
   until the user chooses another; a failed save displays an error and keeps the

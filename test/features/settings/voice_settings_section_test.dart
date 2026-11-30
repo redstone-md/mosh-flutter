@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mosh/src/app/mosh_switch.dart';
+import 'package:mosh/src/features/settings/settings_toggle_card.dart';
 import 'package:mosh/src/features/settings/voice_settings_section.dart';
 import 'package:mosh/src/features/settings/audio_device_picker.dart';
 import 'package:mosh/src/state/audio_device_picks_provider.dart';
@@ -14,6 +16,10 @@ import '../../support/pump.dart';
 import '../../support/scriptable_bridge.dart';
 import '../../support/settings.dart';
 
+/// The section scrolls in Settings, as here.
+const _section =
+    Scaffold(body: SingleChildScrollView(child: VoiceSettingsSection()));
+
 Finder get _pickers => find.descendant(
     of: find.byType(AudioDevicePicker), matching: find.byType(OutlinedButton));
 
@@ -24,7 +30,7 @@ void main() {
       inputDeviceId: 'missing-mic',
       outputDeviceId: 'missing-speaker',
     ));
-    await pumpScreen(tester, const Scaffold(body: VoiceSettingsSection()),
+    await pumpScreen(tester, _section,
         overrides: settingsAudioOverrides(picks: picks));
     expect(tester.takeException(), isNull);
     expect(find.text('Device unavailable'), findsWidgets);
@@ -38,11 +44,27 @@ void main() {
     expect(picks.state.inputDeviceId, 'missing-mic');
   });
 
+  testWidgets('mirroring my video can be turned off and on again',
+      (tester) async {
+    final mirror = MemoryMirrorVideo();
+    await pumpScreen(tester, _section,
+        overrides: settingsAudioOverrides(mirror: mirror));
+    final toggle = find.descendant(
+        of: find.widgetWithText(SettingsToggleCard, 'Mirror my video'),
+        matching: find.byType(MoshSwitch));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(mirror.state, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(mirror.state, isTrue);
+  });
+
   testWidgets('a picker is named above its list and announced once',
       (tester) async {
     final semantics = tester.ensureSemantics();
-    await pumpScreen(tester, const Scaffold(body: VoiceSettingsSection()),
-        overrides: settingsAudioOverrides());
+    await pumpScreen(tester, _section, overrides: settingsAudioOverrides());
     expect(find.text('Input device'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Input device')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Output device')), findsOneWidget);
@@ -56,11 +78,10 @@ void main() {
       debugDefaultTargetPlatformOverride = phone;
       final owner = NativeCallOwner(ScriptableBridge(), () async => true);
       addTearDown(owner.dispose);
-      await pumpScreen(tester, const Scaffold(body: VoiceSettingsSection()),
-          overrides: [
-            ...settingsAudioOverrides(),
-            nativeCallOwnerProvider.overrideWithValue(owner),
-          ]);
+      await pumpScreen(tester, _section, overrides: [
+        ...settingsAudioOverrides(),
+        nativeCallOwnerProvider.overrideWithValue(owner),
+      ]);
       expect(
           find.textContaining('calls follow the audio output'), findsOneWidget);
       expect(find.textContaining('Calls and voice messages'), findsNothing);
@@ -74,13 +95,12 @@ void main() {
     final owner = NativeCallOwner(bridge, () async => true);
     addTearDown(owner.dispose);
     await tester.runAsync(() => owner.bind('sess-1', 'call'));
-    await pumpScreen(tester, const Scaffold(body: VoiceSettingsSection()),
-        overrides: [
-          ...settingsAudioOverrides(),
-          ...settingsCameraOverrides(),
-          nativeCallOwnerProvider.overrideWithValue(owner),
-          bridgeFacadeProvider.overrideWithValue(bridge),
-        ]);
+    await pumpScreen(tester, _section, overrides: [
+      ...settingsAudioOverrides(),
+      ...settingsCameraOverrides(),
+      nativeCallOwnerProvider.overrideWithValue(owner),
+      bridgeFacadeProvider.overrideWithValue(bridge),
+    ]);
     await tester.tap(_pickers.last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Desk speakers').last);
@@ -95,7 +115,7 @@ void main() {
   testWidgets('leaving Sound stops the speaker test immediately',
       (tester) async {
     final ringtone = RecordingSettingsRingtone();
-    await pumpScreen(tester, const Scaffold(body: VoiceSettingsSection()),
+    await pumpScreen(tester, _section,
         overrides: settingsAudioOverrides(ringtone: ringtone));
     await tester.tap(find.text('Play test sound'));
     await tester.pump();
@@ -108,7 +128,7 @@ void main() {
 
   testWidgets('each device change preserves the other choice', (tester) async {
     final picks = MemoryAudioPicks();
-    await pumpScreen(tester, const Scaffold(body: VoiceSettingsSection()),
+    await pumpScreen(tester, _section,
         overrides: settingsAudioOverrides(picks: picks));
     await tester.tap(_pickers.last);
     await tester.pumpAndSettle();
@@ -126,7 +146,7 @@ void main() {
   testWidgets('a failed save keeps the persisted selection on screen',
       (tester) async {
     final picks = MemoryAudioPicks()..failWrite = true;
-    await pumpScreen(tester, const Scaffold(body: VoiceSettingsSection()),
+    await pumpScreen(tester, _section,
         overrides: settingsAudioOverrides(picks: picks));
     await tester.tap(_pickers.last);
     await tester.pumpAndSettle();
@@ -152,7 +172,7 @@ void main() {
 
   testWidgets('speaker test can stop, finish, and start again', (tester) async {
     final ringtone = RecordingSettingsRingtone();
-    await pumpScreen(tester, const Scaffold(body: VoiceSettingsSection()),
+    await pumpScreen(tester, _section,
         overrides: settingsAudioOverrides(ringtone: ringtone));
     await tester.tap(find.text('Play test sound'));
     await tester.pump();
@@ -172,7 +192,7 @@ void main() {
   testWidgets('speaker errors are visible and the test can be retried',
       (tester) async {
     final ringtone = RecordingSettingsRingtone()..failStart = true;
-    await pumpScreen(tester, const Scaffold(body: VoiceSettingsSection()),
+    await pumpScreen(tester, _section,
         overrides: settingsAudioOverrides(ringtone: ringtone));
     await tester.tap(find.text('Play test sound'));
     await tester.pump();
@@ -195,10 +215,9 @@ void main() {
   testWidgets('loading disables the microphone until enumeration completes',
       (tester) async {
     final inputs = Completer<List<InputDevice>>();
-    await pumpScreen(tester, const Scaffold(body: VoiceSettingsSection()),
-        overrides: [
-          ...settingsAudioOverrides(inputs: () => inputs.future),
-        ]);
+    await pumpScreen(tester, _section, overrides: [
+      ...settingsAudioOverrides(inputs: () => inputs.future),
+    ]);
     final picker = tester.widget<OutlinedButton>(_pickers.first);
     expect(picker.onPressed, isNull);
     expect(find.text('Loading devices…'), findsOneWidget);
@@ -210,13 +229,12 @@ void main() {
 
   testWidgets('failed enumeration offers a working refresh', (tester) async {
     var reads = 0;
-    await pumpScreen(tester, const Scaffold(body: VoiceSettingsSection()),
-        overrides: [
-          ...settingsAudioOverrides(inputs: () async {
-            if (reads++ == 0) throw StateError('scripted hardware failure');
-            return [const InputDevice(id: 'mic', label: 'USB microphone')];
-          }),
-        ]);
+    await pumpScreen(tester, _section, overrides: [
+      ...settingsAudioOverrides(inputs: () async {
+        if (reads++ == 0) throw StateError('scripted hardware failure');
+        return [const InputDevice(id: 'mic', label: 'USB microphone')];
+      }),
+    ]);
     expect(find.text('Refresh devices'), findsOneWidget);
     await tester.tap(find.text('Refresh devices'));
     await tester.pumpAndSettle();

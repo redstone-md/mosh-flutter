@@ -1348,6 +1348,22 @@
   "@settingsCameraDeviceHint": {
     "description": "Line under the title of the camera card in sound and video settings: what it is used for. A call in progress switches to a new choice at once"
   },
+  "settingsMirrorVideoTitle": "Mirror my video",
+  "@settingsMirrorVideoTitle": {
+    "description": "Title of the switch card in sound and video settings that mirrors your call video, for your preview and the other side alike; also names the switch to a screen reader"
+  },
+  "settingsMirrorVideoSubtitle": "The other side sees you as your preview shows you.",
+  "@settingsMirrorVideoSubtitle": {
+    "description": "Line under the Mirror my video title: what turning it on does"
+  },
+  "settingsMirrorVideoDetailsTitle": "How it works",
+  "@settingsMirrorVideoDetailsTitle": {
+    "description": "Line that opens the explanation of the Mirror my video switch"
+  },
+  "settingsMirrorVideoDetails": "On, your video is flipped like a mirror for you and the other side alike, so text you hold up reads backwards. Off, you both see what the camera sees and text reads correctly.",
+  "@settingsMirrorVideoDetails": {
+    "description": "The folded explanation of the Mirror my video switch"
+  },
   "settingsCameraPickerLabel": "Video device",
   "@settingsCameraPickerLabel": {
     "description": "Label above the camera dropdown in sound and video settings; also names it to a screen reader"
