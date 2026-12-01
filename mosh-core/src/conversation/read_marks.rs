@@ -45,11 +45,12 @@ struct ReadMark {
 }
 
 impl ReadMark {
-    /// A new mark: history already held is read, the rest is not.
-    fn starting_after<M: ConversationMessage>(log: &[M]) -> Self {
+    /// A new mark: history already held is read, the rest is not. `now` is the
+    /// floor of a log with no timed message.
+    fn starting_after<M: ConversationMessage>(log: &[M], now: u64) -> Self {
         let newest = log.iter().filter_map(ConversationMessage::sent_at_ms).max();
         Self {
-            floor_ms: newest.map_or_else(now_ms, |sent| sent.saturating_add(1)),
+            floor_ms: newest.map_or(now, |sent| sent.saturating_add(1)),
             seen: 0,
         }
     }
@@ -158,11 +159,11 @@ impl ReadMarks {
                 mark
             }
             Ok(_) => {
-                let mark = ReadMark::starting_after(log);
+                let mark = ReadMark::starting_after(log, now_ms());
                 self.save(store, id, mark);
                 mark
             }
-            Err(()) => ReadMark::starting_after(log),
+            Err(()) => ReadMark::starting_after(log, now_ms()),
         }
     }
 
@@ -204,3 +205,7 @@ impl ReadMarks {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "read_marks_tests.rs"]
+mod tests;

@@ -113,7 +113,13 @@ fn a_new_batch_waits_for_room_in_the_inflight_window() {
             .is_none(),
         "one receiver must not queue more chunks than the peer's 256-frame buffer"
     );
-    let first_frame = sender.serve_chunks(&first).unwrap().remove(0);
+    let first_frame = sender
+        .serve_chunks(&ChunkRequest {
+            chunk_indices: vec![0],
+            ..first
+        })
+        .unwrap()
+        .remove(0);
     receiver.ingest_chunk(&first_frame).unwrap();
     let next = receiver
         .next_chunk_request_at("window", now + Duration::from_millis(2))

@@ -30,6 +30,12 @@ impl PendingWrites {
     }
 }
 
+/// Whether a conversation's record is worth writing: never before it can be
+/// rebuilt, then when it was never saved as final or has changed since.
+fn record_due(is_final: bool, saved_as_final: bool, changed: bool) -> bool {
+    is_final && (!saved_as_final || changed)
+}
+
 impl<S: ConversationSession> ConversationRuntime<S> {
     /// Keep reads and completed publications available while refused writes
     /// remain pending for a later retry.
@@ -153,8 +159,11 @@ impl<S: ConversationSession> ConversationRuntime<S> {
         {
             return Ok(());
         }
-        let record_due = session.record_is_final()
-            && (!self.final_records.contains(id) || session.record_changed());
+        let record_due = record_due(
+            session.record_is_final(),
+            self.final_records.contains(id),
+            session.record_changed(),
+        );
         self.pending
             .request_state(id, deep || record_due, record_due, record_due);
         self.flush_state(store, id)
@@ -169,8 +178,11 @@ impl<S: ConversationSession> ConversationRuntime<S> {
         let changed = self
             .history
             .write_tail(store, id, session.log(), session.transfer())?;
-        let record_due = session.record_is_final()
-            && (!self.final_records.contains(id) || session.record_changed());
+        let record_due = record_due(
+            session.record_is_final(),
+            self.final_records.contains(id),
+            session.record_changed(),
+        );
         self.pending
             .request_state(id, changed || record_due, record_due, record_due);
         self.flush_state(store, id)
@@ -200,5 +212,34 @@ impl<S: ConversationSession> ConversationRuntime<S> {
         }
         self.pending.state.remove(id);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    mod record_due {
+        use super::*;
+
+        #[test]
+        fn a_record_that_cannot_be_rebuilt_yet() {
+            assert!(!record_due(false, false, true));
+        }
+
+        #[test]
+        fn a_final_record_never_saved() {
+            assert!(record_due(true, false, false));
+        }
+
+        #[test]
+        fn a_saved_record_unchanged_since() {
+            assert!(!record_due(true, true, false));
+        }
+
+        #[test]
+        fn a_saved_record_changed_since() {
+            assert!(record_due(true, true, true));
+        }
     }
 }
