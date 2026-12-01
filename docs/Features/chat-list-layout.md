@@ -74,7 +74,8 @@ rail widgets whether to render the strip. `CompactRailItem` renders a
   `search_field_cases.dart` (in `shared_hit_targets_test.dart`) the field's
   clear button and its quiet inks;
   `recent_chats_test.dart` the search, message text included.
-- `preferences_test.dart` (group `rail_layout`) covers storage.
+- `preferences_test.dart` (group `rail_layout`) covers the stored JSON, the
+  file round trip and the notifier's preview, save and toggle.
 - `rail_insets_test.dart` covers insets.
 - `rail_settings_button_return_test.dart` covers the press ink.
 
