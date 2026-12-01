@@ -34,6 +34,7 @@ mod org_acceptances;
 mod org_acceptances_tests;
 mod outbound;
 mod outbound_guard;
+mod pending_evidence;
 mod plus;
 mod read_marks;
 mod records;
