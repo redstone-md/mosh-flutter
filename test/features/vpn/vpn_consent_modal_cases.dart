@@ -224,7 +224,8 @@ void main() {
       // The accept button is back to its non-saving label.
       expect(find.text('Route around the VPN'), findsOneWidget);
       expect(find.text('Restarting…'), findsNothing);
-      expect(find.text('Exception: boom'), findsOneWidget);
+      expect(find.text('Could not save your answer'), findsOneWidget);
+      expect(find.textContaining('boom'), findsNothing);
     },
   );
 }

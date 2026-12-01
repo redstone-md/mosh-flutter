@@ -17,22 +17,9 @@ void main() {
           'Saved, but Mosh could not restart. Close it completely and open it again.');
     });
 
-    test('a failed restart whose cause is an exception', () {
-      final error =
-          NetworkChoiceError(NetworkChoiceFailure.restart, Exception('boom'));
-      expect(vpnConsentErrorText(error, _l),
-          'Saved, but Mosh could not restart. Close it completely and open it again.');
-    });
-
     test('a failed save whose cause is an exception', () {
       final error =
           NetworkChoiceError(NetworkChoiceFailure.save, Exception('boom'));
-      expect(vpnConsentErrorText(error, _l), 'Exception: boom');
-    });
-
-    test('a failed save whose cause is an error', () {
-      final error =
-          NetworkChoiceError(NetworkChoiceFailure.save, StateError('busy'));
       expect(vpnConsentErrorText(error, _l), 'Could not save your answer');
     });
 
