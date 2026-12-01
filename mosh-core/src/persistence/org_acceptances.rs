@@ -1,43 +1,21 @@
 //! Retire accepted offers with their native MLS state, without another runtime lock.
+use super::org_acceptance_rules::{merged_org_record, native_record_completes};
 use super::*;
 use crate::org_runtime::{PendingAcceptance, PersistedOrgRecord};
 use redb::TableHandle;
-use serde::Deserialize;
-
-#[derive(Deserialize)]
-struct DmState {
-    session_id: String,
-    signer_public: Vec<u8>,
-    group_id: Vec<u8>,
-}
-
-#[derive(Deserialize)]
-struct GroupState {
-    group_id: String,
-    signer_public: Vec<u8>,
-    mls_group_id: Vec<u8>,
-    joined: bool,
-}
 
 impl Persistence {
     pub(super) fn write_org_record(
         &self,
         tx: &redb::WriteTransaction,
         org: &str,
-        mut candidate: PersistedOrgRecord,
+        candidate: PersistedOrgRecord,
     ) -> Result<PersistedOrgRecord, PersistenceError> {
-        if let Some(bytes) = self.read_transaction_blob(tx, ORG_RECORDS, org)? {
-            let stored: PersistedOrgRecord = decode_record(&bytes)?;
-            candidate
-                .resolved_offer_ids
-                .extend(stored.resolved_offer_ids);
-            for (id, pending) in stored.pending_acceptances {
-                candidate.pending_acceptances.entry(id).or_insert(pending);
-            }
-        }
-        candidate
-            .pending_acceptances
-            .retain(|id, _| !candidate.resolved_offer_ids.contains(id));
+        let stored = match self.read_transaction_blob(tx, ORG_RECORDS, org)? {
+            Some(bytes) => Some(decode_record(&bytes)?),
+            None => None,
+        };
+        let mut candidate = merged_org_record(candidate, stored);
         self.retire_completed_acceptances(tx, &mut candidate, None)?;
         self.save_org_record(tx, org, &candidate)?;
         Ok(candidate)
@@ -110,22 +88,7 @@ impl Persistence {
         let Some(bytes) = self.read_transaction_blob(tx, records, id)? else {
             return Ok(false);
         };
-        let ready = match pending {
-            PendingAcceptance::Dm { .. } => {
-                let state: DmState = decode_record(&bytes)?;
-                state.session_id == id
-                    && state.signer_public == pending.signer_public()
-                    && !state.group_id.is_empty()
-            }
-            PendingAcceptance::Group { .. } => {
-                let state: GroupState = decode_record(&bytes)?;
-                state.group_id == id
-                    && state.signer_public == pending.signer_public()
-                    && state.joined
-                    && !state.mls_group_id.is_empty()
-            }
-        };
-        if !ready {
+        if !native_record_completes(pending, &bytes)? {
             return Ok(false);
         }
         Ok(self
