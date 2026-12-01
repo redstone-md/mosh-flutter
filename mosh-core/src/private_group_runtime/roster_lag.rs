@@ -2,6 +2,40 @@
 
 use super::*;
 
+/// What a member on roster `own` does with a commit from a non-admin that
+/// claims roster `claimed` (ADR 0005).
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum LagClaim {
+    /// A newer roster may promote the author: hold the commit until it lands.
+    Buffer(u64),
+    /// Further ahead than genuine lag ever is: drop it.
+    BeyondHorizon(u64),
+    /// No newer roster to wait for: drop it.
+    NotNewer,
+}
+
+/// Reject absurd claims outright: an entry pinned at an unreachable version
+/// (e.g. u64::MAX) would otherwise squat in the buffer forever. Genuine lag
+/// is 1-2 versions deep. Checked: when even `own + HORIZON` overflows, no
+/// claim can be within the horizon, so everything from a non-admin drops — a
+/// plain `+` would panic in debug and wrap the horizon backwards in release,
+/// admitting the very claims this exists to reject.
+pub(super) fn lag_claim(own: Option<u64>, claimed: Option<u64>) -> LagClaim {
+    if claimed <= own {
+        return LagClaim::NotNewer;
+    }
+    let claimed = claimed.unwrap_or(0);
+    let within_horizon = own
+        .unwrap_or(0)
+        .checked_add(ROSTER_LAG_HORIZON)
+        .is_some_and(|horizon| claimed <= horizon);
+    if within_horizon {
+        LagClaim::Buffer(claimed)
+    } else {
+        LagClaim::BeyondHorizon(claimed)
+    }
+}
+
 impl GroupSession {
     /// Hold a commit until the roster that promotes its author lands. The
     /// envelope signature proves only a key, and keys are free, so the slot
@@ -91,3 +125,7 @@ impl GroupSession {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "roster_lag_tests.rs"]
+mod tests;

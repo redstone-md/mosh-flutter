@@ -1,5 +1,6 @@
 //! Roster-derived authority: admin, admission, revocation.
 
+use super::roster_lag::{self, LagClaim};
 use super::*;
 
 pub(super) struct VerifiedControl {
@@ -180,42 +181,25 @@ impl GroupSession {
         if self.roster_role_is_admin(&sender) {
             return self.apply_commit_sequenced(commit_b64);
         }
-        if author_roster_version > self.own_roster_version() {
-            // Reject absurd claims outright: an entry pinned at an
-            // unreachable version (e.g. u64::MAX) would otherwise squat in
-            // the buffer forever. Genuine lag is 1-2 versions deep. Checked:
-            // when even `own + HORIZON` overflows, no claim can be within the
-            // horizon, so everything from a non-admin drops — a plain `+`
-            // would panic in debug and wrap the horizon backwards in
-            // release, admitting the very claims this exists to reject.
-            let claimed = author_roster_version.unwrap_or(0);
-            let within_horizon = self
-                .own_roster_version()
-                .unwrap_or(0)
-                .checked_add(ROSTER_LAG_HORIZON)
-                .is_some_and(|horizon| claimed <= horizon);
-            if !within_horizon {
-                dlog::write(
-                    LogLevel::Warn,
-                    kinds::COMMIT,
-                    &self.group_id,
-                    &format!("commit claiming roster v{claimed} beyond horizon dropped"),
-                );
-                return Ok(());
-            }
-            self.buffer_roster_lagged(RosterLaggedCommit {
+        match roster_lag::lag_claim(self.own_roster_version(), author_roster_version) {
+            LagClaim::Buffer(claimed) => self.buffer_roster_lagged(RosterLaggedCommit {
                 roster_version: claimed,
                 sender_peer_id: sender,
                 commit_b64,
-            });
-            return Ok(());
+            }),
+            LagClaim::BeyondHorizon(claimed) => dlog::write(
+                LogLevel::Warn,
+                kinds::COMMIT,
+                &self.group_id,
+                &format!("commit claiming roster v{claimed} beyond horizon dropped"),
+            ),
+            LagClaim::NotNewer => dlog::write(
+                LogLevel::Warn,
+                kinds::COMMIT,
+                &self.group_id,
+                &format!("commit from non-admin {sender} dropped"),
+            ),
         }
-        dlog::write(
-            LogLevel::Warn,
-            kinds::COMMIT,
-            &self.group_id,
-            &format!("commit from non-admin {sender} dropped"),
-        );
         Ok(())
     }
 

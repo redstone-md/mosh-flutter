@@ -144,6 +144,12 @@ fn a_roster_near_the_version_ceiling_rejects_an_unreachable_claim() {
         (session.control_channel.clone(), session.mesh_id.clone())
     };
     let session = runtime.groups.get_mut(&created.group_id).unwrap();
+    // B holds a leaf, so only the horizon keeps its claim out of the buffer.
+    let mut b_crypto = MlsSessionCrypto::new(&member_b).unwrap();
+    session
+        .crypto
+        .add_members(&[b_crypto.key_package_bytes().unwrap().as_slice()])
+        .unwrap();
     let _ = session.handle_moss_message(MossReceivedMessage {
         channel: control_channel.clone(),
         payload: org_signed_control(&member_b_key, &control_channel, &mesh_id, &env),
