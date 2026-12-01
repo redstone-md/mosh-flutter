@@ -8,25 +8,11 @@ import 'package:mosh/src/state/gateway_provider.dart';
 
 import 'gateway_snapshots.dart';
 import 'pump_route.dart';
+import 'rail_layout.dart';
 import 'scriptable_bridge.dart';
 import 'scriptable_gateway.dart';
 
-/// The chat list layout kept in memory instead of the app data directory.
-class MemoryRailLayoutStore extends RailLayoutStore {
-  MemoryRailLayoutStore([this.saved]) : super(null);
-
-  RailLayout? saved;
-  int writes = 0;
-
-  @override
-  RailLayout read() => saved ?? const RailLayout();
-
-  @override
-  Future<void> write(RailLayout layout) async {
-    writes++;
-    saved = layout;
-  }
-}
+export 'rail_layout.dart';
 
 /// Mounts the app at the chat list on a [size] window, with one channel
 /// per name in [channels] so the rail has rows. The layout lives in
