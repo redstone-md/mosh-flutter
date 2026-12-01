@@ -85,18 +85,25 @@ fn concurrent_and_nested_checks_preserve_success_and_fact_namespaces() {
     assert!(verify_cached(Fact::Certificate(digest), || Err("different fact".into())).is_err());
 }
 
+/// A distinct 32-byte digest per index, without hashing.
+fn digest(index: usize) -> [u8; 32] {
+    let mut digest = [0; 32];
+    digest[..8].copy_from_slice(&(index as u64).to_be_bytes());
+    digest
+}
+
 #[test]
 fn eviction_keeps_signature_facts_bounded() {
     let mut cache = VerifiedFacts::default();
     for index in 0..=CAPACITY {
-        let key = Fact::Signature(Sha256::digest(index.to_be_bytes()).into());
+        let key = Fact::Signature(digest(index));
         cache.remember(key);
         cache.remember(key);
     }
     assert_eq!(cache.keys.len(), CAPACITY);
     assert_eq!(cache.order.len(), CAPACITY);
-    let first: [u8; 32] = Sha256::digest(0_usize.to_be_bytes()).into();
-    let last: [u8; 32] = Sha256::digest(CAPACITY.to_be_bytes()).into();
+    let first = digest(0);
+    let last = digest(CAPACITY);
     assert!(!cache.keys.contains(&Fact::Signature(first)));
     assert!(cache.keys.contains(&Fact::Signature(last)));
     assert!(!cache.keys.contains(&Fact::Certificate(last)));
