@@ -101,6 +101,24 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('your own camera stands in the lower right corner of the stage',
+      (tester) async {
+    final pictures = ValueNotifier(
+        const CallVideoPictures(local: _preview, remote: _remote));
+    addTearDown(pictures.dispose);
+    await pumpScreen(
+        tester,
+        Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+                width: 480,
+                child: CallVideoStage(video: pictures, peer: 'Alice'))),
+        settle: false);
+    expect(tester.getRect(find.bySemanticsLabel('Your camera preview')),
+        const Rect.fromLTRB(352, 194.5, 472, 262));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('stages report the device pixels that cover every lane',
       (tester) async {
     tester.view.devicePixelRatio = 2;
