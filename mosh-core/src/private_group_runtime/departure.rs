@@ -4,7 +4,7 @@
 //! notice is `LIFETIME_MS` old. A peer taking the frame proves nothing: only
 //! one member commits a removal (`leave`), and that member may be away.
 
-use super::pending_join::PublishRetry;
+use super::publish_retry::PublishRetry;
 use super::*;
 use crate::sender_auth::SenderProof;
 

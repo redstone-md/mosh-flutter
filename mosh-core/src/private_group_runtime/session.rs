@@ -75,7 +75,7 @@ pub(super) struct GroupSession {
     pub(super) plus_schedule: crate::plus::PlusSchedule,
     pub(super) deletions: crate::message_deletion::DeletionBook,
     pub(super) pending_join_package: Option<Vec<u8>>,
-    pub(super) join_retry: super::pending_join::PublishRetry,
+    pub(super) join_retry: super::publish_retry::PublishRetry,
     pub(super) admission_replays:
         std::collections::BTreeMap<String, super::history::welcome::AdmissionReplay>,
     pub(super) group_id: String,

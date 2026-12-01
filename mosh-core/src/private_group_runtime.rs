@@ -352,6 +352,7 @@ mod org_forks;
 mod org_gate;
 mod pending_join;
 mod plus;
+mod publish_retry;
 mod rehydrate;
 mod roster_lag;
 mod snapshot;
