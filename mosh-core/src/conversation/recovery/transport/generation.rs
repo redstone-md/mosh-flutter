@@ -205,6 +205,17 @@ mod tests {
 
             assert!(owner.permit_under(&GATE).claim().is_some());
         }
+
+        #[test]
+        fn a_new_permit_after_execution_was_cancelled() {
+            static GATE: ExecutionGate = ExecutionGate::new(|| true);
+            GATE.cancel();
+
+            assert!(DispatchGeneration::default()
+                .permit_under(&GATE)
+                .claim()
+                .is_some());
+        }
     }
 
     mod is_current {
