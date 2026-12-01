@@ -47,12 +47,9 @@ impl Fixture {
             std::env::temp_dir().join(format!("mosh-history-packets-{}", rand::random::<u64>()));
         std::fs::create_dir_all(&dir).unwrap();
         let store = fresh_store(&dir.join("receiver.redb"), rand::random());
-        let net = MemoryNet::new();
-        let node = net
+        let node = MemoryNet::new()
             .authenticated_endpoint(&ed25519_dalek::SigningKey::generate(&mut rand::rngs::OsRng));
         let peer = node.local_peer_id().unwrap();
-        // Like a moss node alone in its room: nobody to hand a frame to.
-        net.refuse_publishes(&peer, true);
         let mut receiver = DeviceIdentity::open(store.clone(), &peer).unwrap();
         let mut source = identity(&dir, "source.redb");
         let contact = identity(&dir, "contact.redb");
