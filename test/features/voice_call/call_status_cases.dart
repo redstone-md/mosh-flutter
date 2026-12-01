@@ -69,9 +69,8 @@ void main() {
       expect(callLabel(CallViewPhase.incoming, _l), 'Incoming call');
     });
 
-    test('an answer waiting for confirmation', () {
-      expect(
-          callLabel(CallViewPhase.confirming, _l), 'Waiting for confirmation…');
+    test('an answer waiting for confirmation is still the incoming call', () {
+      expect(callLabel(CallViewPhase.confirming, _l), 'Incoming call');
     });
 
     test('an outgoing call', () {
