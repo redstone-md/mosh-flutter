@@ -87,6 +87,9 @@ fn temp_persistence(tag: &str, seed: [u8; 32]) -> (Arc<Persistence>, PathBuf) {
     (Arc::new(p), path)
 }
 
+#[path = "org_runtime_tests/bundle.rs"]
+mod parsed_org_bundle;
+
 #[path = "org_runtime_tests/roster.rs"]
 mod roster;
 
