@@ -127,6 +127,10 @@ fn a_sync_right_after_a_pull_sends_nothing() {
     fixture.sync();
     assert_eq!(fixture.runtime.transport.sent_packets.len(), 1);
     fixture.runtime.transport.sent_packets.clear();
+    // However long this test runs, the pull just made stays recent.
+    assert!(fixture.runtime.names_last_pull.is_some());
+    fixture.runtime.names_last_pull =
+        Some(std::time::Instant::now() + std::time::Duration::from_secs(3600));
     fixture.runtime.sync_names().unwrap();
     assert!(fixture.runtime.transport.sent_packets.is_empty());
 }

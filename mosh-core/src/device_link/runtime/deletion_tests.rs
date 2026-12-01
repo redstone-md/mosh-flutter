@@ -22,6 +22,10 @@ fn a_deletion_sync_right_after_a_pull_sends_nothing() {
     f.runtime.sync_deletions().unwrap();
     assert_eq!(f.runtime.transport.sent_packets.len(), 1);
     f.runtime.transport.sent_packets.clear();
+    // However long this test runs, the pull just made stays recent.
+    assert!(f.runtime.deletion_last_pull.is_some());
+    f.runtime.deletion_last_pull =
+        Some(std::time::Instant::now() + std::time::Duration::from_secs(3600));
     f.runtime.sync_deletions().unwrap();
     assert!(f.runtime.transport.sent_packets.is_empty());
 }
