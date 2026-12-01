@@ -9,32 +9,29 @@ import '../../support/scriptable_bridge.dart';
 import '../../support/scriptable_gateway.dart';
 
 void main() {
-  for (final available in [true, false]) {
-    testWidgets(
-        'offline DM invite actions follow durable availability $available',
-        (tester) async {
-      final gateway = ScriptableGateway()
-        ..seedSessions([
-          fakeSession(
-              sessionId: 'alice',
-              displayName: 'me',
-              role: 'inviter',
-              inviteUri: 'mosh://invite?alice',
-              fingerprint: 'aabbccdd',
-              inviteAvailable: available)
-        ]);
-      final bridge = ScriptableBridge(conversations: gateway.conversations);
-      await pumpScreen(tester, const DmScreen(sessionId: 'alice'), overrides: [
-        bridgeFacadeProvider.overrideWithValue(bridge),
-        gatewayProvider.overrideWithValue(gateway),
+  // The available side is the copy-and-replace journey below.
+  testWidgets('an invitation no longer durably available offers no actions',
+      (tester) async {
+    final gateway = ScriptableGateway()
+      ..seedSessions([
+        fakeSession(
+            sessionId: 'alice',
+            displayName: 'me',
+            role: 'inviter',
+            inviteUri: 'mosh://invite?alice',
+            fingerprint: 'aabbccdd',
+            inviteAvailable: false)
       ]);
-      await tester.tap(find.byTooltip('More chat actions'));
-      await tester.pumpAndSettle();
-      expect(find.text('Copy link'), available ? findsOneWidget : findsNothing);
-      expect(
-          find.text('Replace link'), available ? findsOneWidget : findsNothing);
-    });
-  }
+    final bridge = ScriptableBridge(conversations: gateway.conversations);
+    await pumpScreen(tester, const DmScreen(sessionId: 'alice'), overrides: [
+      bridgeFacadeProvider.overrideWithValue(bridge),
+      gatewayProvider.overrideWithValue(gateway),
+    ]);
+    await tester.tap(find.byTooltip('More chat actions'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy link'), findsNothing);
+    expect(find.text('Replace link'), findsNothing);
+  });
 
   testWidgets('waiting DM copies and replaces the same conversation invitation',
       (tester) async {
