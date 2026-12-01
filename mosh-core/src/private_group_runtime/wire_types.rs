@@ -264,3 +264,7 @@ pub struct PrivateGroupRuntime {
     /// Leaves the members who stay have not confirmed yet; see `departure`.
     pub(super) departures: Vec<super::departure::Departure>,
 }
+
+#[cfg(test)]
+#[path = "wire_types_tests.rs"]
+mod tests;
