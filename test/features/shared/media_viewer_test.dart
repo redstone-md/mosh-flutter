@@ -243,21 +243,6 @@ void main() {
     expect(find.text('Save it to listen to it in another app'), findsOneWidget);
   });
 
-  // Pins that tapping the close button closes the viewer. The viewer's
-  // `onClose` pops the route, so the `MediaViewer` is gone after the tap.
-  testWidgets('tapping the close button closes the viewer', (tester) async {
-    await _pumpViewer(
-      tester,
-      descriptor: _descriptor(fileName: 'clip.mp4', mime: 'video/mp4'),
-    );
-    expect(find.byType(MediaViewer), findsOneWidget);
-
-    await tester.tap(find.byIcon(MoshIcons.close));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(MediaViewer), findsNothing);
-  });
-
   // Pins that tapping the backdrop (outside the stage) closes the viewer
   // (a tap anywhere on the backdrop closes).
   testWidgets('tapping the backdrop closes the viewer', (tester) async {

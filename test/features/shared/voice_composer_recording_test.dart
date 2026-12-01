@@ -14,6 +14,7 @@ import 'package:mosh/src/features/shared/voice_composer.dart';
 import 'package:mosh/src/features/shared/voice_waveform.dart';
 
 import '../../support/voice_recorder.dart';
+import 'voice_clock_cases.dart' as voice_clock;
 import 'voice_composer_permission_cases.dart' as voice_composer_permission;
 import 'voice_levels_cases.dart' as voice_levels;
 import 'voice_recording_cases.dart' as voice_recording;
@@ -31,6 +32,7 @@ Future<void> _record(WidgetTester tester, Duration length) async {
 }
 
 void main() {
+  group('voice_clock', voice_clock.main);
   group('voice_levels', voice_levels.main);
   group('voice_composer_permission', voice_composer_permission.main);
   group('voice_recording', voice_recording.main);
