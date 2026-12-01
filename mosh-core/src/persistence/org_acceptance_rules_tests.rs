@@ -89,9 +89,13 @@ mod native_record_completes {
     use super::*;
 
     fn completes(kind: &str, native: Value) -> Result<bool, PersistenceError> {
+        completes_bytes(kind, &serde_json::to_vec(&native).unwrap())
+    }
+
+    fn completes_bytes(kind: &str, native: &[u8]) -> Result<bool, PersistenceError> {
         let pending: PendingAcceptance =
             serde_json::from_value(pending_json(kind, CONVERSATION)).unwrap();
-        native_record_completes(&pending, &serde_json::to_vec(&native).unwrap())
+        native_record_completes(&pending, native)
     }
 
     fn dm(session: &str, signer: u8, group: &[u8]) -> Value {
@@ -151,10 +155,13 @@ mod native_record_completes {
     #[test]
     fn a_dm_record_read_as_a_group() {
         assert_eq!(
-            completes("group", dm(CONVERSATION, 7, &[1]))
-                .unwrap_err()
-                .to_string(),
-            "persistence json error: invalid type: sequence, expected a string at line 1 column 12"
+            completes_bytes(
+                "group",
+                br#"{"session_id":"native-conversation","group_id":[1]}"#
+            )
+            .unwrap_err()
+            .to_string(),
+            "persistence json error: invalid type: sequence, expected a string at line 1 column 47"
         );
     }
 }

@@ -113,6 +113,67 @@ fn quiescent(state: State) -> bool {
 
 #[cfg(test)]
 mod tests {
+    mod write_current_transfer {
+        use super::super::*;
+        use crate::api::conversation::BridgeConversationKind;
+        use crate::test_temp_directory::TempDirectory;
+
+        fn target() -> BridgeConversationRef {
+            BridgeConversationRef {
+                kind: BridgeConversationKind::Dm,
+                id: "private-conversation".into(),
+            }
+        }
+
+        /// Stores quiet transfer `index` as last updated at `1000 - index` ms,
+        /// so the later an id sorts, the older its row.
+        fn put_quiet(store: &Persistence, index: u64) {
+            let current = Current {
+                view: UserTransfer {
+                    id: format!("transfer-{index:02}"),
+                    target: target(),
+                    attachment_id: None,
+                    direction: Direction::Upload,
+                    state: State::WaitingReceiver,
+                    completed_bytes: 0,
+                    total_bytes: 9,
+                    revision: 1,
+                },
+                updated_ms: 1000 - index,
+            };
+            let key = format!("{CURRENT}{}", current.view.id);
+            let blob = encrypt_blob(&store.dek, &encode(&current).unwrap()).unwrap();
+            store
+                .write(|tx| Persistence::update_row(tx, BACKGROUND_DELIVERY, &key, Some(&blob)))
+                .unwrap();
+        }
+
+        #[test]
+        fn the_least_recently_updated_quiet_transfer_leaves() {
+            let directory = TempDirectory::new("transfer-current-eviction");
+            let store =
+                Persistence::open_with_dek(&directory.path().join("history.redb"), [49; 32])
+                    .unwrap();
+            (0..64).for_each(|index| put_quiet(&store, index));
+            let admission = store
+                .prepare_user_transfer(target(), Direction::Upload, None, 9)
+                .unwrap();
+            let mut current: Vec<_> = store
+                .current_user_transfers()
+                .unwrap()
+                .into_iter()
+                .map(|view| view.id)
+                .collect();
+            current.sort();
+            let mut expected: Vec<_> = (0..63)
+                .map(|index| format!("transfer-{index:02}"))
+                .collect();
+            expected.push(admission.id);
+            expected.sort();
+            assert_eq!(current, expected);
+        }
+    }
+
     mod evicted_quiet_rows {
         use super::super::evicted_quiet_rows;
 

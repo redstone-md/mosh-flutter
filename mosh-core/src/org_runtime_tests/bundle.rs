@@ -97,6 +97,17 @@ fn a_key_that_is_not_hex() {
 }
 
 #[test]
+fn a_full_length_key_with_one_character_that_is_not_hex() {
+    assert_eq!(
+        refusal(&format!(
+            "mosh://org?mesh=m&name=x#org=g{}",
+            &ORG_KEY_HEX[1..]
+        )),
+        "invalid org bundle: org pubkey must be 64 hex chars"
+    );
+}
+
+#[test]
 fn a_key_one_character_short() {
     assert_eq!(
         refusal(&format!(
