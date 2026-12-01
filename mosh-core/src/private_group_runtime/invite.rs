@@ -2,6 +2,7 @@
 
 use super::*;
 
+#[cfg_attr(test, derive(Debug, PartialEq))]
 pub(super) struct ParsedGroupInvite {
     pub(super) mesh_id: String,
     pub(super) group_id: String,
@@ -87,3 +88,7 @@ pub(super) fn optional_query(url: &url::Url, key: &str) -> Option<String> {
         .map(|(_, value)| value.into_owned())
         .filter(|value| !value.is_empty())
 }
+
+#[cfg(test)]
+#[path = "invite_tests.rs"]
+mod tests;

@@ -1,45 +1,6 @@
 use super::*;
 
 #[test]
-fn invite_uri_round_trips() {
-    let uri = build_invite_uri(
-        "groupmesh-aaa",
-        "group-bbb",
-        "AABBCCDDEEFF00112233445566778899",
-        &Some("Friends".to_string()),
-    );
-    let parsed = ParsedGroupInvite::parse(&uri).unwrap();
-    assert_eq!(parsed.mesh_id, "groupmesh-aaa");
-    assert_eq!(parsed.group_id, "group-bbb");
-    assert_eq!(
-        parsed.creator_fingerprint,
-        "AABBCCDDEEFF00112233445566778899"
-    );
-    assert_eq!(parsed.label.as_deref(), Some("Friends"));
-}
-
-#[test]
-fn invite_uri_without_label() {
-    let uri = build_invite_uri("m", "g", "00112233445566778899AABBCCDDEEFF", &None);
-    let parsed = ParsedGroupInvite::parse(&uri).unwrap();
-    assert!(parsed.label.is_none());
-}
-
-#[test]
-fn invite_uri_rejects_malformed_fingerprint() {
-    let short = format!("{INVITE_PREFIX}?mesh=m&group=g#fp=ABCD");
-    assert!(matches!(
-        ParsedGroupInvite::parse(&short),
-        Err(PrivateGroupError::InvalidInvite(_))
-    ));
-    let non_hex = format!("{INVITE_PREFIX}?mesh=m&group=g#fp=ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ");
-    assert!(matches!(
-        ParsedGroupInvite::parse(&non_hex),
-        Err(PrivateGroupError::InvalidInvite(_))
-    ));
-}
-
-#[test]
 fn channel_group_id_strips_prefix() {
     assert_eq!(channel_group_id("group-control/g-1"), Some("g-1"));
     assert_eq!(channel_group_id("group-data/g-1"), Some("g-1"));
