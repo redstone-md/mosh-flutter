@@ -1,4 +1,4 @@
-//! Reuse the isolated signed-device fixture: real MLS identities, Moss and redb.
+//! Reuse the signed-device fixture: real MLS identities and redb, in-memory moss.
 use super::*;
 use crate::private_dm_runtime::CallState;
 use crate::private_dm_runtime::{contracts::CallAvailability, wire::ControlEnvelope};
@@ -167,7 +167,9 @@ fn selected_call(f: &mut Fixture) {
     session.call = Some(call);
 }
 
-fn stale_nonparticipant_terminals_do_not_end_selected_media(f: &mut Fixture) {
+#[test]
+fn stale_nonparticipant_terminals_do_not_end_selected_media() {
+    let f = &mut Fixture::new();
     admit_second_contact(f);
     let device = f.outsider.device().device_id.clone();
     let peer = f.outsider.device().moss_peer_id.clone();
@@ -206,7 +208,9 @@ fn stale_nonparticipant_terminals_do_not_end_selected_media(f: &mut Fixture) {
     assert!(f.snapshot().active_call.is_none());
 }
 
-fn delayed_occupancy_cannot_replace_a_newer_reservation(f: &mut Fixture) {
+#[test]
+fn delayed_occupancy_cannot_replace_a_newer_reservation() {
+    let f = &mut Fixture::new();
     let device = f.source.device().device_id.clone();
     let peer = f.source.device().moss_peer_id.clone();
     let caller = hex::encode(f.peers.get(&device).unwrap().signer_public());
@@ -254,7 +258,9 @@ fn delayed_occupancy_cannot_replace_a_newer_reservation(f: &mut Fixture) {
     );
 }
 
-fn claimed_transport_identity_must_match_the_authenticated_leaf(f: &mut Fixture) {
+#[test]
+fn claimed_transport_identity_must_match_the_authenticated_leaf() {
+    let f = &mut Fixture::new();
     selected_call(f);
     let device = f.contact.device().device_id.clone();
     let wrong_peer = f.source.device().moss_peer_id.clone();
@@ -286,7 +292,9 @@ fn claimed_transport_identity_must_match_the_authenticated_leaf(f: &mut Fixture)
     assert!(f.snapshot().active_call.is_none());
 }
 
-fn known_sibling_occupancy_blocks_an_incoming_call_in_the_same_dm(f: &mut Fixture) {
+#[test]
+fn known_sibling_occupancy_blocks_an_incoming_call_in_the_same_dm() {
+    let f = &mut Fixture::new();
     let device = f.source.device().device_id.clone();
     let peer = f.source.device().moss_peer_id.clone();
     let caller = hex::encode(f.peers.get(&device).unwrap().signer_public());
@@ -314,7 +322,9 @@ fn known_sibling_occupancy_blocks_an_incoming_call_in_the_same_dm(f: &mut Fixtur
     assert!(f.snapshot().pending_call.is_none());
 }
 
-fn partition_conflict_preserves_the_existing_call_and_reports_admission(f: &mut Fixture) {
+#[test]
+fn partition_conflict_preserves_the_existing_call_and_reports_admission() {
+    let f = &mut Fixture::new();
     selected_call(f);
     let device = f.source.device().device_id.clone();
     let peer = f.source.device().moss_peer_id.clone();
@@ -344,48 +354,4 @@ fn partition_conflict_preserves_the_existing_call_and_reports_admission(f: &mut 
     let view = f.snapshot();
     assert!(view.active_call.is_some());
     assert_eq!(view.call_availability, Some(CallAvailability::Busy));
-}
-
-#[test]
-fn signed_call_controls_refuse_stale_devices_and_reordered_occupancy() {
-    let status = std::process::Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "private_dm_runtime::devices::history::packet_tests::calls::call_boundary_process",
-            "--ignored",
-            "--nocapture",
-        ])
-        .status()
-        .unwrap();
-    assert!(status.success());
-}
-
-#[test]
-#[ignore = "Isolated signed-call fixture worker; the parent invokes it."]
-fn call_boundary_process() {
-    history_direction::outgoing_and_incoming_history_retain_the_caller(&mut Fixture::new());
-    native_controls::reordered_camera_state_cannot_reenable_a_stopped_remote_track(
-        &mut Fixture::new(),
-    );
-    native_controls::current_removal_evidence_ends_only_the_selected_pair(&mut Fixture::new());
-    native_controls::selected_device_removal_releases_native_call(&mut Fixture::new());
-    native_controls::local_removal_revokes_retained_native_call(&mut Fixture::new());
-    native_controls::media_retries_cannot_suppress_the_callers_selection(&mut Fixture::new());
-    native_controls::only_the_selected_leaf_can_submit_bound_native_media(&mut Fixture::new());
-    stale_nonparticipant_terminals_do_not_end_selected_media(&mut Fixture::new());
-    delayed_occupancy_cannot_replace_a_newer_reservation(&mut Fixture::new());
-    claimed_transport_identity_must_match_the_authenticated_leaf(&mut Fixture::new());
-    known_sibling_occupancy_blocks_an_incoming_call_in_the_same_dm(&mut Fixture::new());
-    partition_conflict_preserves_the_existing_call_and_reports_admission(&mut Fixture::new());
-    boundary_races::canceled_local_presentation_tracks_the_selected_sibling(&mut Fixture::new());
-    boundary_races::unconfirmed_sibling_end_cannot_hide_a_selected_call(&mut Fixture::new());
-    boundary_races::a_selection_cannot_replace_a_different_live_reservation(&mut Fixture::new());
-    boundary_races::a_newer_offer_cannot_discard_an_older_authorized_end(&mut Fixture::new());
-    boundary_races::native_failure_is_durable_before_releasing_media(&mut Fixture::new());
-    boundary_races::local_end_is_durable_before_returning(&mut Fixture::new());
-    media_protocol::an_offer_from_another_engine_is_refused_once_with_update_required(
-        &mut Fixture::new(),
-    );
-    media_protocol::an_answer_from_another_engine_ends_the_outgoing_call(&mut Fixture::new());
-    media_protocol::an_engine_refusal_rings_on_then_asks_to_update(&mut Fixture::new());
 }

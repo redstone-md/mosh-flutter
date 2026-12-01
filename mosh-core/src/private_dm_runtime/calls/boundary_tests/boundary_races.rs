@@ -24,7 +24,9 @@ fn occupied(f: &mut Fixture, id: &str, sequence: u64) -> ControlEnvelope {
     )
 }
 
-pub(super) fn canceled_local_presentation_tracks_the_selected_sibling(f: &mut Fixture) {
+#[test]
+fn canceled_local_presentation_tracks_the_selected_sibling() {
+    let f = &mut Fixture::new();
     let contact = f.contact.device().device_id.clone();
     let peer = f.contact.device().moss_peer_id.clone();
     let offer = remote_control(f, &contact, &peer, "race-call", 1, json!({"Offer":{}}));
@@ -42,7 +44,9 @@ pub(super) fn canceled_local_presentation_tracks_the_selected_sibling(f: &mut Fi
     assert_eq!(view.call_availability, Some(CallAvailability::Busy));
 }
 
-pub(super) fn unconfirmed_sibling_end_cannot_hide_a_selected_call(f: &mut Fixture) {
+#[test]
+fn unconfirmed_sibling_end_cannot_hide_a_selected_call() {
+    let f = &mut Fixture::new();
     admit_outsider(f, true);
     let device = f.outsider.device().device_id.clone();
     let peer = f.outsider.device().moss_peer_id.clone();
@@ -61,7 +65,9 @@ pub(super) fn unconfirmed_sibling_end_cannot_hide_a_selected_call(f: &mut Fixtur
     assert_eq!(f.snapshot().call_availability, Some(CallAvailability::Busy));
 }
 
-pub(super) fn a_selection_cannot_replace_a_different_live_reservation(f: &mut Fixture) {
+#[test]
+fn a_selection_cannot_replace_a_different_live_reservation() {
+    let f = &mut Fixture::new();
     admit_second_contact(f);
     let busy = occupied(f, "original-call", 1);
     apply(f, busy);
@@ -89,7 +95,9 @@ pub(super) fn a_selection_cannot_replace_a_different_live_reservation(f: &mut Fi
     assert_eq!(f.snapshot().call_availability, Some(CallAvailability::Busy));
 }
 
-pub(super) fn a_newer_offer_cannot_discard_an_older_authorized_end(f: &mut Fixture) {
+#[test]
+fn a_newer_offer_cannot_discard_an_older_authorized_end() {
+    let f = &mut Fixture::new();
     selected_call(f);
     let contact = f.contact.device().device_id.clone();
     let peer = f.contact.device().moss_peer_id.clone();
@@ -107,13 +115,17 @@ pub(super) fn a_newer_offer_cannot_discard_an_older_authorized_end(f: &mut Fixtu
     assert!(f.snapshot().active_call.is_none());
 }
 
-pub(super) fn local_end_is_durable_before_returning(f: &mut Fixture) {
+#[test]
+fn local_end_is_durable_before_returning() {
+    let f = &mut Fixture::new();
     selected_call(f);
     let _ = f.runtime.call_end(&f.session, "selected-call", "hangup");
     late_offer_after_restart_cannot_reopen(f);
 }
 
-pub(super) fn native_failure_is_durable_before_releasing_media(f: &mut Fixture) {
+#[test]
+fn native_failure_is_durable_before_releasing_media() {
+    let f = &mut Fixture::new();
     selected_call(f);
     f.runtime
         .end_failed_native_call(&f.session, "selected-call");

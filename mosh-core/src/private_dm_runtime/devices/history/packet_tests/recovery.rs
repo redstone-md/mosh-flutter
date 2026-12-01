@@ -58,6 +58,7 @@ fn text(f: &Fixture, id: &str) -> Vec<ChatMessage> {
         .collect()
 }
 
+#[test]
 fn admitted_sources_and_prefix_rosters() {
     let mut f = Fixture::new();
     let mut listed = identity(&f.dir, "listed.redb");
@@ -100,6 +101,7 @@ fn admitted_sources_and_prefix_rosters() {
     assert_eq!(text(&f, "contact-copy").len(), 1);
 }
 
+#[test]
 fn cursors_replays_and_conflicts() {
     let mut f = Fixture::new();
     let source = f.contact.device().clone();
@@ -254,6 +256,7 @@ fn epoch_packet(f: &Fixture, evidence: EpochRecord) -> Vec<u8> {
     )
 }
 
+#[test]
 fn original_author_epoch_order_and_restart() {
     let mut f = Fixture::new();
     let third = next_admission(&mut f, "third.redb", "epoch-three");
@@ -286,6 +289,7 @@ fn original_author_epoch_order_and_restart() {
     assert_eq!(f.history_sync(), Some(DmHistorySyncState::Complete));
 }
 
+#[test]
 fn live_text_is_durable_before_observation_or_completion() {
     for equal_offer in [true, false] {
         let mut f = Fixture::new();
@@ -336,27 +340,4 @@ fn live_text_is_durable_before_observation_or_completion() {
         assert_eq!(text(&f, "live-before-tail").len(), 1);
         assert_eq!(f.history_sync(), Some(DmHistorySyncState::Complete));
     }
-}
-
-#[test]
-fn signed_recovery_boundary_checks_admission_epochs_cursors_and_restart() {
-    let status = std::process::Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "private_dm_runtime::devices::history::packet_tests::recovery::recovery_packet_process",
-            "--ignored",
-            "--nocapture",
-        ])
-        .status()
-        .unwrap();
-    assert!(status.success());
-}
-
-#[test]
-#[ignore = "isolated Moss keystore worker invoked by signed recovery test"]
-fn recovery_packet_process() {
-    admitted_sources_and_prefix_rosters();
-    cursors_replays_and_conflicts();
-    original_author_epoch_order_and_restart();
-    live_text_is_durable_before_observation_or_completion();
 }

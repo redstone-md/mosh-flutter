@@ -1,7 +1,9 @@
 use super::*;
 use crate::private_dm_runtime::CallPhase;
 
-pub(super) fn media_retries_cannot_suppress_the_callers_selection(f: &mut Fixture) {
+#[test]
+fn media_retries_cannot_suppress_the_callers_selection() {
+    let f = &mut Fixture::new();
     let device = f.contact.device().device_id.clone();
     let peer = f.contact.device().moss_peer_id.clone();
     let caller = hex::encode(f.peers.get(&device).unwrap().signer_public());
@@ -36,7 +38,9 @@ pub(super) fn media_retries_cannot_suppress_the_callers_selection(f: &mut Fixtur
     assert!(f.snapshot().active_call.is_some());
 }
 
-pub(super) fn only_the_selected_leaf_can_submit_bound_native_media(f: &mut Fixture) {
+#[test]
+fn only_the_selected_leaf_can_submit_bound_native_media() {
+    let f = &mut Fixture::new();
     admit_second_contact(f);
     selected_call(f);
     let peer = f.contact.device().moss_peer_id.clone();
@@ -84,7 +88,9 @@ pub(super) fn only_the_selected_leaf_can_submit_bound_native_media(f: &mut Fixtu
     );
 }
 
-pub(super) fn current_removal_evidence_ends_only_the_selected_pair(f: &mut Fixture) {
+#[test]
+fn current_removal_evidence_ends_only_the_selected_pair() {
+    let f = &mut Fixture::new();
     admit_second_contact(f);
     selected_call(f);
     let removed_other = f
@@ -104,7 +110,9 @@ pub(super) fn current_removal_evidence_ends_only_the_selected_pair(f: &mut Fixtu
     assert!(f.snapshot().active_call.is_some());
 }
 
-pub(super) fn selected_device_removal_releases_native_call(f: &mut Fixture) {
+#[test]
+fn selected_device_removal_releases_native_call() {
+    let f = &mut Fixture::new();
     admit_second_contact(f);
     selected_call(f);
     let removed_selected = f
@@ -132,7 +140,9 @@ pub(super) fn selected_device_removal_releases_native_call(f: &mut Fixture) {
     assert!(f.snapshot().call_availability.is_none());
 }
 
-pub(super) fn local_removal_revokes_retained_native_call(f: &mut Fixture) {
+#[test]
+fn local_removal_revokes_retained_native_call() {
+    let f = &mut Fixture::new();
     selected_call(f);
     let removed = f
         .receiver
@@ -157,7 +167,9 @@ pub(super) fn local_removal_revokes_retained_native_call(f: &mut Fixture) {
     assert!(f.snapshot().active_call.is_none());
 }
 
-pub(super) fn reordered_camera_state_cannot_reenable_a_stopped_remote_track(f: &mut Fixture) {
+#[test]
+fn reordered_camera_state_cannot_reenable_a_stopped_remote_track() {
+    let f = &mut Fixture::new();
     selected_call(f);
     let device = f.contact.device().device_id.clone();
     let peer = f.contact.device().moss_peer_id.clone();

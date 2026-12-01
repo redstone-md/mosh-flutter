@@ -41,7 +41,9 @@ fn sibling(f: &Fixture) -> String {
     hex::encode(f.peers[&f.source.device().device_id].signer_public())
 }
 
-fn unsolicited_selection_cannot_reserve_a_device(f: &mut Fixture) {
+#[test]
+fn unsolicited_selection_cannot_reserve_a_device() {
+    let f = &mut Fixture::new();
     let device = f.contact.device().device_id.clone();
     let own = hex::encode(
         f.runtime
@@ -65,7 +67,9 @@ fn unsolicited_selection_cannot_reserve_a_device(f: &mut Fixture) {
     }
 }
 
-fn dismissed_offer_remembers_only_its_original_caller(f: &mut Fixture) {
+#[test]
+fn dismissed_offer_remembers_only_its_original_caller() {
+    let f = &mut Fixture::new();
     admit_second_contact(f);
     offer(f, "known-call", crate::native_call::media_protocol());
     f.runtime
@@ -91,7 +95,9 @@ fn dismissed_offer_remembers_only_its_original_caller(f: &mut Fixture) {
     assert_eq!(f.snapshot().call_availability, Some(CallAvailability::Busy));
 }
 
-fn selected_sibling_heartbeats_keep_the_admitted_call_busy(f: &mut Fixture) {
+#[test]
+fn selected_sibling_heartbeats_keep_the_admitted_call_busy() {
+    let f = &mut Fixture::new();
     offer(f, "known-call", crate::native_call::media_protocol());
     let caller = f.contact.device().device_id.clone();
     let receiver = sibling(f);
@@ -119,14 +125,18 @@ fn selected_sibling_heartbeats_keep_the_admitted_call_busy(f: &mut Fixture) {
     assert_eq!(f.snapshot().call_availability, None);
 }
 
-fn unsupported_offer_cannot_establish_selection_authority(f: &mut Fixture) {
+#[test]
+fn unsupported_offer_cannot_establish_selection_authority() {
+    let f = &mut Fixture::new();
     offer(f, "unsupported-call", OTHER_ENGINE);
     let caller = f.contact.device().device_id.clone();
     select(f, "unsupported-call", &caller, &sibling(f), 2);
     assert_eq!(f.snapshot().call_availability, None);
 }
 
-fn restart_restores_busy_only_from_a_trusted_sibling(f: &mut Fixture) {
+#[test]
+fn restart_restores_busy_only_from_a_trusted_sibling() {
+    let f = &mut Fixture::new();
     offer(f, "known-call", crate::native_call::media_protocol());
     let caller_device = f.contact.device().device_id.clone();
     let receiver = sibling(f);
@@ -148,24 +158,4 @@ fn restart_restores_busy_only_from_a_trusted_sibling(f: &mut Fixture) {
     );
     apply(f, occupied);
     assert_eq!(f.snapshot().call_availability, Some(CallAvailability::Busy));
-}
-
-#[test]
-fn signed_selections_require_an_admitted_offer_from_the_original_caller() {
-    let status = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact",
-            "private_dm_runtime::devices::history::packet_tests::calls::selection_admission::selection_admission_process",
-            "--ignored", "--nocapture"])
-        .status().unwrap();
-    assert!(status.success());
-}
-
-#[test]
-#[ignore = "Isolated real MLS/Moss selection admission fixture"]
-fn selection_admission_process() {
-    unsolicited_selection_cannot_reserve_a_device(&mut Fixture::new());
-    dismissed_offer_remembers_only_its_original_caller(&mut Fixture::new());
-    selected_sibling_heartbeats_keep_the_admitted_call_busy(&mut Fixture::new());
-    unsupported_offer_cannot_establish_selection_authority(&mut Fixture::new());
-    restart_restores_busy_only_from_a_trusted_sibling(&mut Fixture::new());
 }
