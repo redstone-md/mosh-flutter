@@ -1,4 +1,5 @@
-// The call entry of a DM's feed. Only a DM carries call events.
+// The call entry of a DM's feed. Only a DM carries call events. What it
+// says for each kind of call is in call_log_summary_cases.dart.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -75,15 +76,6 @@ void main() {
   });
 
   testWidgets(
-      'an unanswered outgoing call is not labelled as a missed incoming call',
-      (tester) async {
-    await _pumpRow(tester, _message(callEvent: _missedCall(), own: true));
-    expect(find.text('No answer'), findsOneWidget);
-    expect(find.text('Missed call'), findsNothing);
-    expect(_arrow(tester, MoshIcons.callMade), MoshColors.dark.outgoingError);
-  });
-
-  testWidgets(
       'a completed call shows its direction, when it rang and how long it '
       'lasted', (tester) async {
     for (final (durationMs, detail) in [
@@ -102,16 +94,6 @@ void main() {
       expect(find.text('Incoming call'), findsOneWidget);
       expect(find.text(detail), findsOneWidget);
       expect(_arrow(tester, MoshIcons.callReceived), MoshColors.dark.primary);
-    }
-  });
-
-  testWidgets('a call between incompatible versions asks to update Mosh',
-      (tester) async {
-    final event = CallEvent(
-        kind: 'update_required', durationMs: BigInt.zero, callId: 'call');
-    for (final own in [true, false]) {
-      await _pumpRow(tester, _message(callEvent: event, own: own));
-      expect(find.text('Call failed: update Mosh'), findsOneWidget);
     }
   });
 
@@ -156,14 +138,5 @@ void main() {
     final handset = tester.widget<IconButton>(find.descendant(
         of: find.byType(CallLogEntry), matching: find.byType(IconButton)));
     expect(handset.onPressed, isNull);
-  });
-
-  test('formatCallDuration spells the length of a call', () {
-    final l = lookupAppLocalizations(const Locale('en'));
-    expect(formatCallDuration(l, BigInt.zero), '');
-    expect(formatCallDuration(l, BigInt.from(999)), '');
-    expect(formatCallDuration(l, BigInt.from(1000)), '1 s');
-    expect(formatCallDuration(l, BigInt.from(65000)), '1 min 5 s');
-    expect(formatCallDuration(l, BigInt.from(3661000)), '61 min 1 s');
   });
 }
