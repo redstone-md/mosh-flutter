@@ -8,6 +8,7 @@ import 'conversation_dm_offer_cases.dart' as conversation_dm_offer;
 import 'group_header_line_cases.dart' as group_header_line;
 import 'conversation_leave_prompt_cases.dart' as conversation_leave_prompt;
 import 'chat_rename_rules_cases.dart' as chat_rename_rules;
+import 'conversation_screen_rules_cases.dart' as conversation_screen_rules;
 
 void main() {
   group('peer_label', peer_label.main);
@@ -17,4 +18,5 @@ void main() {
   group('group_header_line', group_header_line.main);
   group('conversation_leave_prompt', conversation_leave_prompt.main);
   group('chat_rename_rules', chat_rename_rules.main);
+  group('conversation_screen_rules', conversation_screen_rules.main);
 }

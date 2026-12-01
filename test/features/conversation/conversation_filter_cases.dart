@@ -1,6 +1,6 @@
 // The search box and the All/Files filter: what they keep, and that the
 // screen filters before it groups, so a hidden message cannot bridge two
-// blocks. Plus the width at which the layout turns mobile.
+// blocks. Plus the width at which the layout turns into a phone.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,7 +10,6 @@ import 'package:mosh/src/rust/conversation/attachments.dart'
     show AttachmentDescriptor;
 
 import '../../support/conversation_cases.dart';
-import '../../support/pump.dart';
 
 ConversationMessage _message({
   required String from,
@@ -168,31 +167,13 @@ void main() {
     expect(find.text('report.pdf'), findsOneWidget);
   });
 
-  group('isMobileBreakpoint', () {
-    Future<bool?> resultAtWidth(WidgetTester tester, double width) async {
-      bool? result;
-      await pumpScreen(
-        tester,
-        MediaQuery(
-          data: MediaQueryData(size: Size(width, 800)),
-          child: Builder(
-            builder: (context) {
-              result = isMobileBreakpoint(context);
-              return const SizedBox.shrink();
-            },
-          ),
-        ),
-        settle: false,
-      );
-      return result;
-    }
-
-    testWidgets('580 wide is mobile', (tester) async {
-      expect(await resultAtWidth(tester, 580), isTrue);
+  group('isPhoneWidth', () {
+    test('580 wide', () {
+      expect(isPhoneWidth(580), isTrue);
     });
 
-    testWidgets('581 wide is not', (tester) async {
-      expect(await resultAtWidth(tester, 581), isFalse);
+    test('581 wide', () {
+      expect(isPhoneWidth(581), isFalse);
     });
   });
 }
