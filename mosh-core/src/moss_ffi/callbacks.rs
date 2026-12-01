@@ -42,6 +42,19 @@ pub(crate) fn replace_test_keystore(store: Option<Arc<dyn MossKeyStore>>) -> Res
     RestoreKeystore(swap_test_keystore(store))
 }
 
+/// Leaves the keystore as it is now and puts it back on drop, for a test
+/// that arms it along the way. A test that disarmed it instead would start
+/// the next test's shared node with a fresh identity.
+#[cfg(test)]
+pub(crate) fn preserve_test_keystore() -> RestoreKeystore {
+    RestoreKeystore(
+        MOSS_KEYSTORE
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone(),
+    )
+}
+
 pub(super) unsafe extern "C" fn on_moss_message(
     channel: *const c_char,
     _sender_id: *const u8,

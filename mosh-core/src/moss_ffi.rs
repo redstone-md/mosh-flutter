@@ -33,13 +33,13 @@ pub(crate) use activity::ActivityMode;
 #[cfg(test)]
 pub use callbacks::clear_moss_keystore;
 pub(crate) use callbacks::connected_peer_revision;
-#[cfg(test)]
-pub(crate) use callbacks::replace_test_keystore;
 pub use callbacks::{
     clear_event_log, drain_received_messages, push_app_event, set_moss_keystore,
     snapshot_event_log, wait_for_payload,
 };
 use callbacks::{keystore_load, keystore_save, on_moss_event, on_moss_message, on_stream_payload};
+#[cfg(test)]
+pub(crate) use callbacks::{preserve_test_keystore, replace_test_keystore};
 pub use config::{
     current_bind_interface, dual_protocol_port, node_config_json, set_bind_interface,
 };
