@@ -76,6 +76,15 @@ void main() {
   });
 
   testWidgets(
+      'an unanswered outgoing call is not labelled as a missed incoming call',
+      (tester) async {
+    await _pumpRow(tester, _message(callEvent: _missedCall(), own: true));
+    expect(find.text('No answer'), findsOneWidget);
+    expect(find.text('Missed call'), findsNothing);
+    expect(_arrow(tester, MoshIcons.callMade), MoshColors.dark.outgoingError);
+  });
+
+  testWidgets(
       'a completed call shows its direction, when it rang and how long it '
       'lasted', (tester) async {
     for (final (durationMs, detail) in [

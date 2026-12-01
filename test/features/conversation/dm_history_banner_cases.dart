@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/conversation/conversation_banners.dart';
 import 'package:mosh/src/features/conversation/conversation_snapshot.dart';
+import 'package:mosh/src/features/shared/mosh_notice.dart';
 import 'package:mosh/src/gateway/conversation_target.dart';
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
 import 'package:mosh/src/rust/conversation/recovery.dart';
@@ -48,5 +49,20 @@ void main() {
         find.text(
             'Waiting for a participant to come online to restore messages.'),
         findsOneWidget);
+  });
+
+  testWidgets('a DM whose history is complete shows no notice', (tester) async {
+    await pumpScreen(
+        tester,
+        ConversationBanners(
+          target: const DmTarget('history'),
+          snapshot: DmConversation(
+              const DmTarget('history'),
+              TestSnapshots.dm(
+                  sessionId: 'history',
+                  historySync: DmHistorySyncState.complete)),
+        ));
+
+    expect(find.byType(MoshNotice), findsNothing);
   });
 }
