@@ -17,6 +17,28 @@ pub(super) fn temp_store() -> Arc<AttachmentStore> {
     Arc::new(AttachmentStore::new(&path).expect("attachment store should init"))
 }
 
+/// A new history store at `path`, which must not exist yet: what
+/// `Persistence::open_with_dek` makes of a new file, from a copy of one empty
+/// redb file made once per test process. Creating a redb file takes about
+/// 65 ms in a debug build; writing the copy takes about 3.
+pub(super) fn fresh_store(path: &std::path::Path, dek: [u8; 32]) -> Arc<Persistence> {
+    static EMPTY: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    let empty = EMPTY.get_or_init(|| {
+        let template = std::env::temp_dir().join(format!(
+            "mosh-dm-store-template-{}-{}.redb",
+            std::process::id(),
+            rand::random::<u64>()
+        ));
+        drop(redb::Database::create(&template).expect("the template store is created"));
+        let bytes = std::fs::read(&template).expect("the template store is readable");
+        let _ = std::fs::remove_file(&template);
+        bytes
+    });
+    assert!(!path.exists(), "a fresh store needs a new path");
+    std::fs::write(path, empty).expect("the store directory is writable");
+    Arc::new(Persistence::open_with_dek(path, dek).expect("the store opens"))
+}
+
 // Builds a lone Alice session on `port` — enough to drive the session-level
 // pumps and control handlers without a live counterpart.
 fn lone_session(port: u16) -> (PrivateDmRuntime, String) {

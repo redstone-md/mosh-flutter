@@ -3,11 +3,11 @@ use super::{records::TextRecord, types::*, *};
 use crate::attachment_store::AttachmentStore;
 use crate::mls_crypto::MlsSessionCrypto;
 use crate::moss_ffi::{set_moss_keystore, MossFfiRuntime};
-use crate::persistence::Persistence;
 use crate::private_dm_runtime::devices::{
     proof::{DevicePacket, IdentityClaim},
     types::*,
 };
+use crate::private_dm_runtime::tests::fresh_store;
 use crate::private_dm_runtime::{PrivateDmRuntime, SessionSnapshot, StartSessionRequest};
 use crate::shared_node::SharedMossNode;
 use std::{path::PathBuf, sync::Arc};
@@ -25,7 +25,7 @@ struct Fixture {
 }
 
 fn identity(dir: &std::path::Path, name: &str) -> DeviceIdentity {
-    let store = Arc::new(Persistence::open_with_dek(&dir.join(name), rand::random()).unwrap());
+    let store = fresh_store(&dir.join(name), rand::random());
     let peer_key = ed25519_dalek::SigningKey::generate(&mut rand::rngs::OsRng);
     DeviceIdentity::open(store, &hex::encode(peer_key.verifying_key().as_bytes())).unwrap()
 }
@@ -45,9 +45,7 @@ impl Fixture {
         let dir =
             std::env::temp_dir().join(format!("mosh-history-packets-{}", rand::random::<u64>()));
         std::fs::create_dir_all(&dir).unwrap();
-        let store = Arc::new(
-            Persistence::open_with_dek(&dir.join("receiver.redb"), rand::random()).unwrap(),
-        );
+        let store = fresh_store(&dir.join("receiver.redb"), rand::random());
         set_moss_keystore(store.clone());
         let moss = Arc::new(MossFfiRuntime::load_default().unwrap());
         moss.install_keystore().unwrap();

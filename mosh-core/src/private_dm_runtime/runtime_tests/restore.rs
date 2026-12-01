@@ -1,8 +1,8 @@
 use super::*;
+use crate::private_dm_runtime::tests::fresh_store;
 
 #[test]
 fn waiting_creator_invite_survives_restart() {
-    use crate::persistence::Persistence;
     use std::path::PathBuf;
 
     let _guard = MOSS_TEST_LOCK
@@ -17,8 +17,7 @@ fn waiting_creator_invite_survives_restart() {
     ));
     let _ = std::fs::remove_file(&db_path);
 
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [29u8; 32]).expect("store should open"));
+    let persistence = fresh_store(&db_path, [29u8; 32]);
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
 
     let (session_id, invite_uri) = {
@@ -58,7 +57,6 @@ fn waiting_creator_invite_survives_restart() {
 
 #[test]
 fn restored_inbound_history_waits_for_live_peer() {
-    use crate::persistence::Persistence;
     use std::path::PathBuf;
 
     let _guard = MOSS_TEST_LOCK
@@ -70,8 +68,7 @@ fn restored_inbound_history_waits_for_live_peer() {
     db_path.push(format!("mosh-dm-inbound-ready-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&db_path);
 
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [31u8; 32]).expect("store should open"));
+    let persistence = fresh_store(&db_path, [31u8; 32]);
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
 
     let session_id = {
@@ -144,7 +141,6 @@ fn restored_inbound_history_waits_for_live_peer() {
 
 #[test]
 fn history_and_session_survive_restart() {
-    use crate::persistence::Persistence;
     use std::path::PathBuf;
 
     let _guard = MOSS_TEST_LOCK
@@ -156,8 +152,7 @@ fn history_and_session_survive_restart() {
     db_path.push(format!("mosh-dm-rehydrate-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&db_path);
 
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [9u8; 32]).expect("store should open"));
+    let persistence = fresh_store(&db_path, [9u8; 32]);
 
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
 
@@ -237,7 +232,6 @@ fn history_and_session_survive_restart() {
 // covers the dirty-record rewrite.
 #[test]
 fn peer_moss_id_survives_a_restart() {
-    use crate::persistence::Persistence;
     use std::path::PathBuf;
 
     let _guard = MOSS_TEST_LOCK
@@ -249,8 +243,7 @@ fn peer_moss_id_survives_a_restart() {
     db_path.push(format!("mosh-dm-peer-id-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&db_path);
 
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [23u8; 32]).expect("store should open"));
+    let persistence = fresh_store(&db_path, [23u8; 32]);
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
     let peer_id = "ab".repeat(32);
 
@@ -308,7 +301,6 @@ fn peer_moss_id_survives_a_restart() {
 #[test]
 #[ignore]
 fn joiner_history_and_session_survive_restart() {
-    use crate::persistence::Persistence;
     use std::path::PathBuf;
 
     let _guard = MOSS_TEST_LOCK
@@ -326,8 +318,7 @@ fn joiner_history_and_session_survive_restart() {
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
 
     // Alice (creator) is memory-only; Bob (joiner) is the one that persists.
-    let bob_store =
-        Arc::new(Persistence::open_with_dek(&db_path, [7u8; 32]).expect("store should open"));
+    let bob_store = fresh_store(&db_path, [7u8; 32]);
 
     let mut alice = PrivateDmRuntime::from_shared(Arc::clone(&runtime), temp_store(), None);
     let invite = alice

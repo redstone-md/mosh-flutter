@@ -1,6 +1,7 @@
 use super::state_tests::{accept, connect, ALICE_ID, BOB_ID};
 use super::transport::memory::MemoryNet;
 use super::*;
+use crate::private_dm_runtime::tests::fresh_store;
 use crate::test_temp_directory::TempDirectory;
 
 struct Fixture {
@@ -20,9 +21,7 @@ mod legacy;
 impl Fixture {
     fn new() -> Self {
         let directory = TempDirectory::new("mosh-saved-invitations");
-        let store = Arc::new(
-            Persistence::open_with_dek(&directory.path().join("history.redb"), [81; 32]).unwrap(),
-        );
+        let store = fresh_store(&directory.path().join("history.redb"), [81; 32]);
         let attachments = Arc::new(AttachmentStore::new(directory.path()).unwrap());
         let net = MemoryNet::new();
         let runtime = PrivateDmRuntime::with_transport(

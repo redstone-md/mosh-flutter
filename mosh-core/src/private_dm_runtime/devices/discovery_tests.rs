@@ -1,13 +1,13 @@
 use super::super::{state_tests::*, *};
 use super::proof::IdentityClaim;
 use crate::device_link::identity::{DeviceIdentity, LocalIdentity};
+use crate::private_dm_runtime::tests::fresh_store;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::test_temp_directory::TempDirectory;
 
 fn identity(peer: &str) -> (TempDirectory, DeviceIdentity) {
     let dir = TempDirectory::new("mosh-discovery-identity");
-    let store =
-        Arc::new(Persistence::open_with_dek(&dir.path().join("history.redb"), [61; 32]).unwrap());
+    let store = fresh_store(&dir.path().join("history.redb"), [61; 32]);
     let identity = DeviceIdentity::open(store, peer).unwrap();
     (dir, identity)
 }

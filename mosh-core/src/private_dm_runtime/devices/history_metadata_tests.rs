@@ -1,16 +1,14 @@
 use super::{proof::DevicePacket, types::DeviceMessage, *};
+use crate::private_dm_runtime::tests::fresh_store;
 use crate::{
     device_link::identity::DeviceIdentity,
     message_deletion::{MessageMetadata, MessageOrigin},
-    persistence::Persistence,
     test_temp_directory::TempDirectory,
 };
-use std::sync::Arc;
 
 fn fixture() -> (TempDirectory, DeviceIdentity, DeviceMessage) {
     let directory = TempDirectory::new("history-wire-compatibility");
-    let store =
-        Arc::new(Persistence::open_with_dek(&directory.path().join("store"), [55; 32]).unwrap());
+    let store = fresh_store(&directory.path().join("store"), [55; 32]);
     let signer = ed25519_dalek::SigningKey::from_bytes(&[19; 32]);
     let peer = hex::encode(signer.verifying_key().as_bytes());
     let identity = DeviceIdentity::open(store, &peer).unwrap();

@@ -8,7 +8,7 @@ use super::state_tests::{
 };
 use super::tests::temp_store;
 use super::*;
-use crate::persistence::Persistence;
+use crate::private_dm_runtime::tests::fresh_store;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 
 #[test]
@@ -261,8 +261,7 @@ fn queued_texts_survive_a_restart_and_go_out_on_connect() {
         std::process::id()
     ));
     let _ = std::fs::remove_file(&db_path);
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [11u8; 32]).expect("store should open"));
+    let persistence = fresh_store(&db_path, [11u8; 32]);
     let net = MemoryNet::new();
 
     let (invite, message_id) = {

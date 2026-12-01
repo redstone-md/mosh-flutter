@@ -1,10 +1,10 @@
 use super::super::{state_tests::*, *};
+use crate::private_dm_runtime::tests::fresh_store;
 use crate::{device_link::identity::DeviceIdentity, test_temp_directory::TempDirectory};
 
 fn identity(peer: &str) -> (TempDirectory, DeviceIdentity) {
     let dir = TempDirectory::new("mosh-asymmetric-recovery");
-    let store =
-        Arc::new(Persistence::open_with_dek(&dir.path().join("history.redb"), [73; 32]).unwrap());
+    let store = fresh_store(&dir.path().join("history.redb"), [73; 32]);
     let identity = DeviceIdentity::open(store, peer).unwrap();
     (dir, identity)
 }

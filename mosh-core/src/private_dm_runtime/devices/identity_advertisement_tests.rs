@@ -2,6 +2,7 @@
 //! Assert actual control frames, never the advertisement cache's representation.
 use super::super::{state_tests::*, *};
 use crate::device_link::{identity::DeviceIdentity, types::DeviceDescriptor};
+use crate::private_dm_runtime::tests::fresh_store;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::test_temp_directory::TempDirectory;
 use ed25519_dalek::SigningKey;
@@ -41,9 +42,7 @@ impl Advertiser {
         }
         net.endpoint(BOB_ID).drain();
         let directory = TempDirectory::new("mosh-idle-identity");
-        let store = Arc::new(
-            Persistence::open_with_dek(&directory.path().join("history.redb"), [67; 32]).unwrap(),
-        );
+        let store = fresh_store(&directory.path().join("history.redb"), [67; 32]);
         let identity = DeviceIdentity::open(store.clone(), ALICE_ID).unwrap();
         runtime
             .session_mut(&invite.session_id)

@@ -1,4 +1,5 @@
 use super::*;
+use crate::private_dm_runtime::tests::fresh_store;
 
 #[test]
 fn a_lost_saved_contact_backs_off_hello_publications() {
@@ -32,9 +33,7 @@ fn a_lost_saved_contact_backs_off_hello_publications() {
 #[test]
 fn a_restored_completed_dm_backs_off_without_claiming_presence() {
     let directory = crate::test_temp_directory::TempDirectory::new("mosh-idle-restore");
-    let store = Arc::new(
-        Persistence::open_with_dek(&directory.path().join("history.redb"), [57; 32]).unwrap(),
-    );
+    let store = fresh_store(&directory.path().join("history.redb"), [57; 32]);
     let net = MemoryNet::new();
     net.link_both(ALICE_ID, BOB_ID, PeerTransport::Direct);
     let mut alice =

@@ -1,15 +1,12 @@
 use super::proof::{claim_signature_count, IdentityClaim, LocalClaimSigner};
 use crate::device_link::identity::DeviceIdentity;
-use crate::persistence::Persistence;
+use crate::private_dm_runtime::tests::fresh_store;
 use crate::test_temp_directory::TempDirectory;
 use ed25519_dalek::SigningKey;
-use std::sync::Arc;
 
 fn identity() -> (TempDirectory, DeviceIdentity) {
     let directory = TempDirectory::new("mosh-local-claim");
-    let store = Arc::new(
-        Persistence::open_with_dek(&directory.path().join("history.redb"), [71; 32]).unwrap(),
-    );
+    let store = fresh_store(&directory.path().join("history.redb"), [71; 32]);
     let peer = SigningKey::generate(&mut rand::rngs::OsRng);
     let identity =
         DeviceIdentity::open(store, &hex::encode(peer.verifying_key().as_bytes())).unwrap();

@@ -5,6 +5,7 @@ use super::super::state_tests::{accept, connect, invite, memory_pair, state_of, 
 use super::super::tests::temp_store;
 use super::*;
 use crate::conversation::wake::preview::MESSAGE_WAKE_GAP_MS;
+use crate::private_dm_runtime::tests::fresh_store;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 
 pub(crate) use crate::conversation::wake::tests::{announcement, HANDLE, SERVICE};
@@ -269,9 +270,7 @@ fn the_address_survives_a_restart() {
     let mut db = std::env::temp_dir();
     db.push(format!("mosh-dm-wake-restart-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&db);
-    let persistence = Arc::new(
-        crate::persistence::Persistence::open_with_dek(&db, [5u8; 32]).expect("store opens"),
-    );
+    let persistence = fresh_store(&db, [5u8; 32]);
     let net = MemoryNet::new();
     net.link_both(ALICE_ID, BOB_ID, PeerTransport::Direct);
     let mut alice = PrivateDmRuntime::with_transport(net.endpoint(ALICE_ID), temp_store(), None);

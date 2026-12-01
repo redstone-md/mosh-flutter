@@ -1,9 +1,10 @@
 use super::*;
+use crate::private_dm_runtime::tests::fresh_store;
 
 #[test]
 fn sending_an_attachment_saves_its_manifest_before_returning() {
     let db = rehydrate_db("attachment-send");
-    let persistence = Arc::new(Persistence::open_with_dek(&db, [9u8; 32]).expect("store"));
+    let persistence = fresh_store(&db, [9u8; 32]);
     let net = MemoryNet::new();
     net.link_both(ALICE_ID, BOB_ID, PeerTransport::Direct);
     let mut alice = PrivateDmRuntime::with_transport(
@@ -40,8 +41,7 @@ fn sending_an_attachment_saves_its_manifest_before_returning() {
 #[test]
 fn accept_writes_no_row_until_the_welcome_lands() {
     let db = rehydrate_db("bob-no-row");
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db, [9u8; 32]).expect("store should open"));
+    let persistence = fresh_store(&db, [9u8; 32]);
 
     let net = MemoryNet::new();
     net.link_both(ALICE_ID, BOB_ID, PeerTransport::Direct);
@@ -85,8 +85,7 @@ fn accept_writes_no_row_until_the_welcome_lands() {
 #[test]
 fn a_joiner_record_without_snapshot_is_dropped_at_rehydrate() {
     let db = rehydrate_db("bob-placeholder");
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db, [10u8; 32]).expect("store should open"));
+    let persistence = fresh_store(&db, [10u8; 32]);
 
     let (net, mut alice, bob_persistenceless) = memory_pair();
     let _ = bob_persistenceless;
@@ -134,8 +133,7 @@ fn a_joiner_record_without_snapshot_is_dropped_at_rehydrate() {
 #[test]
 fn a_final_record_without_snapshot_is_kept_and_reported() {
     let db = rehydrate_db("final-no-snapshot");
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db, [11u8; 32]).expect("store should open"));
+    let persistence = fresh_store(&db, [11u8; 32]);
 
     // A final (group_id present) record written without its snapshot: the
     // state a silently failed snapshot write leaves behind.

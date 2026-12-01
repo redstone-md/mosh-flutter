@@ -1,15 +1,14 @@
 use super::{proof::IdentityClaim, types::DmTopology};
+use crate::private_dm_runtime::tests::fresh_store;
 use crate::{
-    device_link::identity::DeviceIdentity, persistence::Persistence,
-    signature_verification::test_count, test_temp_directory::TempDirectory,
+    device_link::identity::DeviceIdentity, signature_verification::test_count,
+    test_temp_directory::TempDirectory,
 };
 use ed25519_dalek::SigningKey;
-use std::sync::Arc;
 
 fn identity() -> (TempDirectory, DeviceIdentity) {
     let dir = TempDirectory::new("mosh-topology-verification");
-    let store =
-        Arc::new(Persistence::open_with_dek(&dir.path().join("state.redb"), [93; 32]).unwrap());
+    let store = fresh_store(&dir.path().join("state.redb"), [93; 32]);
     let peer = hex::encode(
         SigningKey::generate(&mut rand::rngs::OsRng)
             .verifying_key()
