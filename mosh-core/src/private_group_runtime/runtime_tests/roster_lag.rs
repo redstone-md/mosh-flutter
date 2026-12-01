@@ -1,4 +1,5 @@
 use super::*;
+use crate::private_group_runtime::test_store::open_test_store;
 
 /// A promoted admin's commit waits in the roster-lag buffer until the roster
 /// that promotes it lands. Nobody else may push it out: not keys outside the
@@ -13,8 +14,7 @@ fn a_flood_of_lagged_claims_cannot_evict_a_promoted_admins_commit() {
     let mut db_path: PathBuf = std::env::temp_dir();
     db_path.push(format!("mosh-org-roster-lag-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&db_path);
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [37u8; 32]).expect("store should open"));
+    let persistence = Arc::new(open_test_store(&db_path));
     let _identity = crate::moss_ffi::replace_test_keystore(Some(persistence.clone()));
     let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
     let native = moss

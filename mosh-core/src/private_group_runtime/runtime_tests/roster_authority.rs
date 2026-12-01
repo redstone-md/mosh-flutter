@@ -1,4 +1,5 @@
 use super::*;
+use crate::private_group_runtime::test_store::open_test_store;
 
 #[test]
 fn org_commit_authority_follows_roster_with_lag_buffer() {
@@ -10,8 +11,7 @@ fn org_commit_authority_follows_roster_with_lag_buffer() {
     let mut db_path: PathBuf = std::env::temp_dir();
     db_path.push(format!("mosh-org-authority-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&db_path);
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [29u8; 32]).expect("store should open"));
+    let persistence = Arc::new(open_test_store(&db_path));
 
     let _identity = crate::moss_ffi::replace_test_keystore(Some(persistence.clone()));
     let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
@@ -144,8 +144,7 @@ fn roster_reconciliation_kicks_revoked_members_and_survives_restart() {
     let mut db_path: PathBuf = std::env::temp_dir();
     db_path.push(format!("mosh-org-kick-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&db_path);
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [31u8; 32]).expect("store should open"));
+    let persistence = Arc::new(open_test_store(&db_path));
 
     let _identity = crate::moss_ffi::replace_test_keystore(Some(persistence.clone()));
     let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));

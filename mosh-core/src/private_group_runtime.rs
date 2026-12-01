@@ -365,6 +365,9 @@ mod tests;
 #[path = "private_group_runtime/durability_tests.rs"]
 mod durability_tests;
 
+#[cfg(test)]
+pub(crate) mod test_store;
+
 use sequencing::{
     absorb_resync_commits, log_group_commit, sequence_commit, successor_of, SequenceOutcome,
 };

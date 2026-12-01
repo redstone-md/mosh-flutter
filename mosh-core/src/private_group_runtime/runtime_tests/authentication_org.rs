@@ -1,4 +1,5 @@
 use super::*;
+use crate::private_group_runtime::test_store::open_test_store;
 use crate::sender_auth::SenderProof;
 use crate::test_temp_directory::TempDirectory;
 
@@ -47,9 +48,7 @@ fn frame(session: &GroupSession, member: &mut MlsSessionCrypto, identity: &Signi
 fn org_authentication_requires_both_the_roster_and_the_moss_bound_leaf_credential() {
     let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let directory = TempDirectory::new("mosh-org-authentication");
-    let store = Arc::new(
-        Persistence::open_with_dek(&directory.path().join("history.redb"), [25; 32]).unwrap(),
-    );
+    let store = Arc::new(open_test_store(&directory.path().join("history.redb")));
     store.put_moss_identity(&identity_blob([4; 32])).unwrap();
     let _identity = crate::moss_ffi::replace_test_keystore(Some(store.clone()));
     let peer = SigningKey::from_bytes(&[6; 32]);
