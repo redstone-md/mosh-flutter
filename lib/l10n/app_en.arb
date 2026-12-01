@@ -1243,7 +1243,7 @@
   },
   "persistenceWarningReason": "Reason: {reason}",
   "@persistenceWarningReason": {
-    "description": "Suffix appended to persistenceWarningUnavailableBody when the runtime reports why history is unavailable; {reason} is the runtime error message",
+    "description": "Suffix appended to persistenceWarningUnavailableBody and persistenceWarningErrorBody when the runtime reports why; {reason} is the runtime error message",
     "placeholders": {
       "reason": {
         "type": "String"
@@ -1254,9 +1254,9 @@
   "@persistenceWarningErrorTitle": {
     "description": "Title of the persistence warning when the gateway threw (React useRuntimePersistenceStatus catch branch title)"
   },
-  "persistenceWarningErrorBody": "Mosh could not confirm encrypted local history status. Reason: {reason}",
+  "persistenceWarningErrorBody": "Mosh could not confirm encrypted local history status.{reason}",
   "@persistenceWarningErrorBody": {
-    "description": "Body of the persistence warning when the gateway threw (React useRuntimePersistenceStatus catch branch body; {reason} is the thrown error message)",
+    "description": "Body of the persistence warning when the gateway threw (React useRuntimePersistenceStatus catch branch body; {reason} is a leading space plus persistenceWarningReason, or empty)",
     "placeholders": {
       "reason": {
         "type": "String"

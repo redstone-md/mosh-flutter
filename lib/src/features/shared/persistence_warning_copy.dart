@@ -5,17 +5,17 @@ import 'package:mosh/src/state/persistence_warning_provider.dart';
 (String, String) persistenceWarningCopy(
     PersistenceWarning warning, AppLocalizations l) {
   final reason = warning.reason;
+  // Both bodies take the reason as ` <persistenceWarningReason>` (leading
+  // space), or nothing when there is none.
+  final suffix = reason == null ? '' : ' ${l.persistenceWarningReason(reason)}';
   return switch (warning.kind) {
-    // The persistence error is appended as ` <persistenceWarningReason>`
-    // (leading space); the gateway-error body embeds its own `Reason:`.
     PersistenceWarningKind.unavailable => (
         l.persistenceWarningUnavailableTitle,
-        l.persistenceWarningUnavailableBody(
-            reason == null ? '' : ' ${l.persistenceWarningReason(reason)}'),
+        l.persistenceWarningUnavailableBody(suffix),
       ),
     PersistenceWarningKind.error => (
         l.persistenceWarningErrorTitle,
-        l.persistenceWarningErrorBody(reason ?? ''),
+        l.persistenceWarningErrorBody(suffix),
       ),
   };
 }
