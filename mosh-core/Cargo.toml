@@ -92,3 +92,42 @@ strip = "none"
 # Unoptimized curve arithmetic can exhaust their protocol deadlines on CI.
 [profile.test.package.curve25519-dalek]
 opt-level = 3
+
+# Unoptimized storage and MLS dominate unit-test time: a new redb file takes
+# 60-84 ms to create and drop in a debug build (about 4 ms optimized), and
+# MLS catch-up runs thousands of hashes and AEAD calls per test.
+[profile.test.package.redb]
+opt-level = 3
+
+[profile.test.package.openmls]
+opt-level = 3
+
+[profile.test.package.openmls_rust_crypto]
+opt-level = 3
+
+[profile.test.package.openmls_memory_storage]
+opt-level = 3
+
+[profile.test.package.tls_codec]
+opt-level = 3
+
+[profile.test.package.serde_json]
+opt-level = 3
+
+[profile.test.package.sha2]
+opt-level = 3
+
+[profile.test.package.hkdf]
+opt-level = 3
+
+[profile.test.package.hmac]
+opt-level = 3
+
+[profile.test.package.aes-gcm]
+opt-level = 3
+
+[profile.test.package.chacha20poly1305]
+opt-level = 3
+
+[profile.test.package.ed25519-dalek]
+opt-level = 3
