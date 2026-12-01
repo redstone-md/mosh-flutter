@@ -16,85 +16,88 @@ import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
 
 void main() {
   group('DesktopAppRelauncher', () {
-    test('starts the current executable with current arguments', () async {
-      String? executable;
-      List<String>? arguments;
-      ProcessStartMode? mode;
-      int? exitCode;
-      final relauncher = DesktopAppRelauncher(
-        executable: r'C:\Program Files\Mosh\mosh.exe',
-        arguments: const ['mosh://invite?mesh=7x9v', '--profile', 'work'],
-        isWindows: () => true,
-        start: (path, args, startMode) async {
-          executable = path;
-          arguments = args;
-          mode = startMode;
-        },
-        terminate: (code) => exitCode = code,
-      );
+    group('relaunch', () {
+      test('on Windows: the same executable and arguments, then exit',
+          () async {
+        String? executable;
+        List<String>? arguments;
+        ProcessStartMode? mode;
+        int? exitCode;
+        final relauncher = DesktopAppRelauncher(
+          executable: r'C:\Program Files\Mosh\mosh.exe',
+          arguments: const ['mosh://invite?mesh=7x9v', '--profile', 'work'],
+          isWindows: () => true,
+          start: (path, args, startMode) async {
+            executable = path;
+            arguments = args;
+            mode = startMode;
+          },
+          terminate: (code) => exitCode = code,
+        );
 
-      await relauncher.relaunch();
+        await relauncher.relaunch();
 
-      expect(executable, r'C:\Program Files\Mosh\mosh.exe');
-      expect(arguments, ['mosh://invite?mesh=7x9v', '--profile', 'work']);
-      expect(mode, ProcessStartMode.detached);
-      expect(exitCode, 0);
-    });
+        expect(executable, r'C:\Program Files\Mosh\mosh.exe');
+        expect(arguments, ['mosh://invite?mesh=7x9v', '--profile', 'work']);
+        expect(mode, ProcessStartMode.detached);
+        expect(exitCode, 0);
+      });
 
-    test('terminates only after the replacement spawn completes', () async {
-      final events = <String>[];
-      final spawn = Completer<void>();
-      final relauncher = DesktopAppRelauncher(
-        executable: 'mosh',
-        arguments: const [],
-        isWindows: () => true,
-        start: (_, __, ___) {
-          events.add('spawn');
-          return spawn.future;
-        },
-        terminate: (_) => events.add('terminate'),
-      );
+      test('a spawn still starting: no exit yet', () async {
+        final events = <String>[];
+        final spawn = Completer<void>();
+        final relauncher = DesktopAppRelauncher(
+          executable: 'mosh',
+          arguments: const [],
+          isWindows: () => true,
+          start: (_, __, ___) {
+            events.add('spawn');
+            return spawn.future;
+          },
+          terminate: (_) => events.add('terminate'),
+        );
 
-      final pending = relauncher.relaunch();
-      expect(events, ['spawn']);
+        final pending = relauncher.relaunch();
+        expect(events, ['spawn']);
 
-      spawn.complete();
-      await pending;
+        spawn.complete();
+        await pending;
 
-      expect(events, ['spawn', 'terminate']);
-    });
+        expect(events, ['spawn', 'terminate']);
+      });
 
-    test('propagates spawn failure without terminating', () async {
-      var terminateCount = 0;
-      final relauncher = DesktopAppRelauncher(
-        executable: 'mosh',
-        arguments: const [],
-        isWindows: () => true,
-        start: (_, __, ___) async {
-          throw StateError('spawn failed');
-        },
-        terminate: (_) => terminateCount++,
-      );
+      test('a spawn that fails: the error, and no exit', () async {
+        var terminateCount = 0;
+        final relauncher = DesktopAppRelauncher(
+          executable: 'mosh',
+          arguments: const [],
+          isWindows: () => true,
+          start: (_, __, ___) async {
+            throw StateError('spawn failed');
+          },
+          terminate: (_) => terminateCount++,
+        );
 
-      await expectLater(relauncher.relaunch(), throwsStateError);
-      expect(terminateCount, 0);
-    });
+        await expectLater(relauncher.relaunch(), throwsStateError);
+        expect(terminateCount, 0);
+      });
 
-    test('does not spawn or terminate on an unsupported platform', () async {
-      var spawnCount = 0;
-      var terminateCount = 0;
-      final relauncher = DesktopAppRelauncher(
-        executable: 'mosh',
-        arguments: const [],
-        isWindows: () => false,
-        start: (_, __, ___) async => spawnCount++,
-        terminate: (_) => terminateCount++,
-      );
+      test('off Windows: nothing', () async {
+        var spawnCount = 0;
+        var terminateCount = 0;
+        final relauncher = DesktopAppRelauncher(
+          executable: 'mosh',
+          arguments: const [],
+          isWindows: () => false,
+          start: (_, __, ___) async => spawnCount++,
+          terminate: (_) => terminateCount++,
+        );
 
-      await relauncher.relaunch();
+        await relauncher.relaunch();
 
-      expect(spawnCount, 0);
-      expect(terminateCount, 0);
+        expect(spawnCount, 0);
+        expect(terminateCount, 0);
+      });
     });
   });
 
