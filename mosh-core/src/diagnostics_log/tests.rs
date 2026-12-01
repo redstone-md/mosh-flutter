@@ -134,7 +134,9 @@ fn never_panics_when_the_log_file_cannot_be_created() {
 
 #[test]
 fn the_global_sink_reports_the_resolved_path() {
-    // Reset the sink after changing the process data directory.
+    // Reset the sink after changing the process data directory. The first test
+    // to propose a data directory sets it for the whole process, so neither
+    // this test nor the next one deletes it: other tests still write there.
     let _ = crate::api::shared_runtime::set_app_data_dir(
         temp_dir("global-sink").to_string_lossy().into_owned(),
     );
@@ -143,7 +145,6 @@ fn the_global_sink_reports_the_resolved_path() {
     let path = current_log_path().expect("a write opened the global sink");
     assert_eq!(path, resolved_data_dir().join(LOGS_DIR).join(FILE_NAME));
     assert!(path.is_file());
-    let _ = fs::remove_dir_all(temp_dir("global-sink"));
 }
 
 #[test]
@@ -170,5 +171,4 @@ fn a_panic_lands_in_the_field_log() {
         "the line carries the panic location"
     );
     reset_sink_for_tests();
-    let _ = fs::remove_dir_all(temp_dir("panic-hook"));
 }
