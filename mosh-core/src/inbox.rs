@@ -33,27 +33,83 @@ const UNCLAIMED_CAP: usize = 256;
 type Claim = Box<dyn Fn(&str) -> bool + Send + Sync>;
 
 struct Slot {
-    /// None marks the tail that holds what no owner claimed.
-    claim: Option<Claim>,
+    claim: Claim,
     queue: Vec<MossReceivedMessage>,
     limits: Option<(usize, usize)>,
 }
 
-static SLOTS: Mutex<Vec<Slot>> = Mutex::new(Vec::new());
+/// Every owner's queue, plus the bounded tail that holds what no owner
+/// claimed. The process keeps one in `SLOTS`; an owner is its index here.
+struct Slots {
+    unclaimed: Vec<MossReceivedMessage>,
+    owners: Vec<Slot>,
+}
 
-fn slots() -> std::sync::MutexGuard<'static, Vec<Slot>> {
+impl Slots {
+    const fn new() -> Self {
+        Self {
+            unclaimed: Vec::new(),
+            owners: Vec::new(),
+        }
+    }
+
+    fn register(&mut self, claim: Claim, limits: Option<(usize, usize)>) -> usize {
+        self.owners.push(Slot {
+            claim,
+            queue: Vec::new(),
+            limits,
+        });
+        self.owners.len() - 1
+    }
+
+    /// Files one frame under the first owner that claims it, or in the tail.
+    fn deliver(&mut self, message: MossReceivedMessage) {
+        let owner = self
+            .owners
+            .iter_mut()
+            .find(|slot| (slot.claim)(&message.channel));
+        match owner {
+            Some(slot) => {
+                if let Some((capacity, max_payload)) = slot.limits {
+                    if message.payload.len() > max_payload {
+                        return;
+                    }
+                    if slot.queue.len() >= capacity {
+                        slot.queue.remove(0);
+                    }
+                }
+                slot.queue.push(message);
+            }
+            None => {
+                if self.unclaimed.len() >= UNCLAIMED_CAP {
+                    self.unclaimed.remove(0);
+                }
+                self.unclaimed.push(message);
+            }
+        }
+    }
+
+    fn drain(&mut self, owner: usize) -> Vec<MossReceivedMessage> {
+        std::mem::take(&mut self.owners[owner].queue)
+    }
+
+    /// The tail first, then each owner in registration order.
+    fn drain_all(&mut self) -> Vec<MossReceivedMessage> {
+        let mut all = std::mem::take(&mut self.unclaimed);
+        for slot in &mut self.owners {
+            all.append(&mut slot.queue);
+        }
+        all
+    }
+}
+
+static SLOTS: Mutex<Slots> = Mutex::new(Slots::new());
+
+fn slots() -> std::sync::MutexGuard<'static, Slots> {
     // A panicking claim would poison this, and every later frame in the
     // process would be lost. The queue is plain data, so taking it back is
     // safe and infinitely better than going deaf.
-    let mut guard = SLOTS.lock().unwrap_or_else(|p| p.into_inner());
-    if guard.is_empty() {
-        guard.push(Slot {
-            claim: None,
-            queue: Vec::new(),
-            limits: None,
-        });
-    }
-    guard
+    SLOTS.lock().unwrap_or_else(|p| p.into_inner())
 }
 
 /// One owner's queue. A kind registers once for the whole process and keeps
@@ -65,13 +121,7 @@ pub struct Inbox(usize);
 /// could deliver those frames is started — a frame that arrives before its
 /// owner exists lands in the unclaimed tail and no drain will ever see it.
 pub fn register(claim: impl Fn(&str) -> bool + Send + Sync + 'static) -> Inbox {
-    let mut slots = slots();
-    slots.push(Slot {
-        claim: Some(Box::new(claim)),
-        queue: Vec::new(),
-        limits: None,
-    });
-    Inbox(slots.len() - 1)
+    Inbox(slots().register(Box::new(claim), None))
 }
 
 /// Media owners bound both queue depth and individual packet bytes.
@@ -81,157 +131,27 @@ pub fn register_bounded(
     max_payload: usize,
 ) -> Inbox {
     assert!(capacity > 0 && max_payload > 0);
-    let mut slots = slots();
-    slots.push(Slot {
-        claim: Some(Box::new(claim)),
-        queue: Vec::new(),
-        limits: Some((capacity, max_payload)),
-    });
-    Inbox(slots.len() - 1)
+    Inbox(slots().register(Box::new(claim), Some((capacity, max_payload))))
 }
 
 /// Files one frame under the first owner that claims it. Runs on the moss
 /// callback thread, so it does no work beyond a claim check and a push.
 pub fn deliver(message: MossReceivedMessage) {
-    let mut slots = slots();
-    let owner = slots.iter().position(|slot| {
-        slot.claim
-            .as_ref()
-            .is_some_and(|claim| claim(&message.channel))
-    });
-    match owner {
-        Some(index) => {
-            let slot = &mut slots[index];
-            if let Some((capacity, max_payload)) = slot.limits {
-                if message.payload.len() > max_payload {
-                    return;
-                }
-                if slot.queue.len() >= capacity {
-                    slot.queue.remove(0);
-                }
-            }
-            slot.queue.push(message);
-        }
-        None => {
-            let tail = &mut slots[0].queue;
-            if tail.len() >= UNCLAIMED_CAP {
-                tail.remove(0);
-            }
-            tail.push(message);
-        }
-    }
+    slots().deliver(message);
 }
 
 impl Inbox {
     /// Takes everything this owner has, oldest first.
     pub fn drain(&self) -> Vec<MossReceivedMessage> {
-        std::mem::take(&mut slots()[self.0].queue)
+        slots().drain(self.0)
     }
 }
 
 /// Everything every owner holds, plus what nobody claimed. This is a reset,
 /// not a read: whoever calls it takes frames their owners will never see.
 pub fn drain_all() -> Vec<MossReceivedMessage> {
-    slots()
-        .iter_mut()
-        .flat_map(|slot| std::mem::take(&mut slot.queue))
-        .collect()
+    slots().drain_all()
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::moss_ffi::MOSS_TEST_LOCK;
-
-    #[test]
-    fn media_queue_retains_fresh_packets_and_drops_oversized_payloads() {
-        let _guard = MOSS_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let media = register_bounded(|channel| channel == "test-bounded-media", 2, 3);
-        for payload in [b"a".as_slice(), b"b", b"oversize", b"c"] {
-            deliver(frame("test-bounded-media", payload));
-        }
-        let packets = media.drain();
-        assert_eq!(
-            packets
-                .iter()
-                .map(|packet| &packet.payload[..])
-                .collect::<Vec<_>>(),
-            [b"b", b"c"]
-        );
-        assert!(media.drain().is_empty());
-    }
-
-    fn frame(channel: &str, payload: &[u8]) -> MossReceivedMessage {
-        MossReceivedMessage {
-            channel: channel.to_string(),
-            payload: payload.to_vec(),
-        }
-    }
-
-    fn channels(messages: &[MossReceivedMessage]) -> Vec<&str> {
-        messages.iter().map(|m| m.channel.as_str()).collect()
-    }
-
-    // The whole point: a drain takes its own frames and leaves everyone else's
-    // where they are. Under the old shared queue this was a take-all, filter,
-    // put-back — which is what let two drains reorder each other's leftovers.
-    #[test]
-    fn each_owner_drains_only_its_own_in_arrival_order() {
-        // One process, one static registry, and `drain_all` empties every
-        // slot — so these tests share the world with each other and with the
-        // runtime tests, and take the same lock those do.
-        let _guard = MOSS_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let ping = register(|channel| channel.starts_with("test-ping/"));
-        let pong = register(|channel| channel.starts_with("test-pong/"));
-
-        deliver(frame("test-ping/1", b"a"));
-        deliver(frame("test-pong/1", b"b"));
-        deliver(frame("test-ping/2", b"c"));
-
-        // Draining pong must not disturb ping's queue or its order.
-        assert_eq!(channels(&pong.drain()), ["test-pong/1"]);
-        assert_eq!(channels(&ping.drain()), ["test-ping/1", "test-ping/2"]);
-        assert!(ping.drain().is_empty(), "a drained queue stays empty");
-
-        deliver(frame("test-ping/3", b"d"));
-        assert_eq!(
-            channels(&ping.drain()),
-            ["test-ping/3"],
-            "arrivals after a drain are still this owner's"
-        );
-    }
-
-    #[test]
-    fn unclaimed_frames_are_kept_for_drain_all_and_bounded() {
-        let _guard = MOSS_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let claimed = register(|channel| channel.starts_with("test-owned/"));
-        drain_all();
-
-        deliver(frame("test-owned/1", b"mine"));
-        for index in 0..UNCLAIMED_CAP + 10 {
-            deliver(frame(&format!("test-nobody/{index}"), b"stray"));
-        }
-
-        let all = drain_all();
-        assert!(
-            all.len() <= UNCLAIMED_CAP + 1,
-            "the unclaimed tail must stay bounded, got {}",
-            all.len()
-        );
-        assert!(
-            all.iter().any(|m| m.channel == "test-owned/1"),
-            "drain_all is a reset: it takes the owners' queues too"
-        );
-        assert!(
-            !all.iter().any(|m| m.channel == "test-nobody/0"),
-            "the oldest stray is the one dropped at the cap"
-        );
-        assert!(claimed.drain().is_empty(), "drain_all already took it");
-    }
-}
+mod tests;
