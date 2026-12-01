@@ -125,3 +125,26 @@ pub(crate) fn register_prepared_group(
     org.complete_group_offer(org_pubkey, offer_id, id, signer, recovery)
         .map_err(Into::into)
 }
+
+#[cfg(test)]
+mod tests {
+    mod offer_created_group {
+        use super::super::*;
+
+        #[test]
+        fn a_refused_first_recipient() {
+            let targets = vec!["bob".to_string(), "cleo".to_string()];
+            let mut attempts = Vec::new();
+
+            offer_created_group("org", &targets, |target| {
+                attempts.push(target.to_string());
+                match target {
+                    "bob" => Err(OrgError::Moss("first invitation refused".into())),
+                    _ => Ok(()),
+                }
+            });
+
+            assert_eq!(attempts, ["bob", "cleo"]);
+        }
+    }
+}

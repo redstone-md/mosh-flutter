@@ -1,5 +1,7 @@
 use super::*;
-use crate::moss_ffi::{fail_next_test_publish, MOSS_TEST_LOCK};
+use crate::moss_ffi::{after_next_test_publish, fail_next_test_publish, MOSS_TEST_LOCK};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 #[path = "org_workflow_test_support.rs"]
 pub(crate) mod support;
@@ -167,24 +169,23 @@ fn failed_group_offer_returns_created_group_and_existing_reoffer_still_works() {
 }
 
 #[test]
-fn group_offers_attempt_every_recipient_after_a_hard_publication_failure() {
+fn a_created_group_is_published_as_an_offer() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     let request = fixture.group_request();
-    let created = fixture.groups.create_group(request).unwrap();
-    let targets = vec![
-        crate::org_signing::peer_id_hex(&fixture.member),
-        fixture.other_peer(),
-    ];
-    let mut attempts = Vec::new();
-    let _fault = fail_next_test_publish("first invitation refused");
-    workflows::offer_created_group(&fixture.org_key, &targets, |target| {
-        attempts.push(target.to_string());
-        fixture
-            .org
-            .send_group_offer(&fixture.org_key, target, &created.invite_uri, None)
-    });
-    assert_eq!(attempts, targets);
+    let target = crate::org_signing::peer_id_hex(&fixture.member);
+    let published = Arc::new(AtomicBool::new(false));
+    let seen = published.clone();
+    let _watch = after_next_test_publish(move || seen.store(true, Ordering::SeqCst));
+    workflows::create_and_offer_group(
+        &mut fixture.org,
+        &mut fixture.groups,
+        &fixture.org_key,
+        &[target],
+        request,
+    )
+    .unwrap();
+    assert!(published.load(Ordering::SeqCst));
 }
 
 #[test]
