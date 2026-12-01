@@ -8,69 +8,45 @@ import 'package:mosh/src/rust/conversation/recovery.dart';
 import '../../support/message_builders.dart';
 import '../../support/pump.dart';
 
+// What each history state says is in history_notice_cases.dart; these
+// check that each kind hands its own state to the notice.
 void main() {
-  testWidgets(
-      'channels reuse the history notice until the available view is durable',
-      (tester) async {
-    for (final state in [
-      HistorySyncState.waitingForSource,
-      HistorySyncState.importing,
-      HistorySyncState.complete
-    ]) {
-      await pumpScreen(
-          tester,
-          ConversationBanners(
-            target: const ChannelTarget('history'),
-            snapshot: ChannelConversation(
-                const ChannelTarget('history'),
-                TestSnapshots.channel(
-                  name: 'history',
-                  deviceFingerprint: 'reader',
-                  messages: const [],
-                  historySync: HistorySync(state: state),
-                )),
-          ));
-      expect(
-          find.text('Waiting for message history'),
-          state == HistorySyncState.waitingForSource
-              ? findsOneWidget
-              : findsNothing);
-      expect(find.text('Importing message history'),
-          state == HistorySyncState.importing ? findsOneWidget : findsNothing);
-    }
+  testWidgets('a channel importing its history says so', (tester) async {
+    await pumpScreen(
+        tester,
+        ConversationBanners(
+          target: const ChannelTarget('history'),
+          snapshot: ChannelConversation(
+              const ChannelTarget('history'),
+              TestSnapshots.channel(
+                name: 'history',
+                deviceFingerprint: 'reader',
+                messages: const [],
+                historySync:
+                    const HistorySync(state: HistorySyncState.importing),
+              )),
+        ));
+
+    expect(find.text('Importing message history'), findsOneWidget);
   });
-  testWidgets(
-      'history status waits for a source, imports, then hides after completion',
+
+  testWidgets('a DM waiting for a device to restore its history says so',
       (tester) async {
-    for (final state in [
-      DmHistorySyncState.waitingForSource,
-      DmHistorySyncState.importing,
-      DmHistorySyncState.complete,
-      null
-    ]) {
-      await pumpScreen(
-          tester,
-          ConversationBanners(
-            target: const DmTarget('history'),
-            snapshot: DmConversation(const DmTarget('history'),
-                TestSnapshots.dm(sessionId: 'history', historySync: state)),
-          ));
-      expect(
-          find.text('Waiting for message history'),
-          state == DmHistorySyncState.waitingForSource
-              ? findsOneWidget
-              : findsNothing);
-      expect(
-          find.text(
-              'Waiting for a participant to come online to restore messages.'),
-          state == DmHistorySyncState.waitingForSource
-              ? findsOneWidget
-              : findsNothing);
-      expect(
-          find.text('Importing message history'),
-          state == DmHistorySyncState.importing
-              ? findsOneWidget
-              : findsNothing);
-    }
+    await pumpScreen(
+        tester,
+        ConversationBanners(
+          target: const DmTarget('history'),
+          snapshot: DmConversation(
+              const DmTarget('history'),
+              TestSnapshots.dm(
+                  sessionId: 'history',
+                  historySync: DmHistorySyncState.waitingForSource)),
+        ));
+
+    expect(find.text('Waiting for message history'), findsOneWidget);
+    expect(
+        find.text(
+            'Waiting for a participant to come online to restore messages.'),
+        findsOneWidget);
   });
 }
