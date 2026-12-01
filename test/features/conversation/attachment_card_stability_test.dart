@@ -129,22 +129,10 @@ void main() {
     expect(tester.getSize(_preview), const Size(240, 160));
   });
 
-  testWidgets('portrait and unknown sizes stay within the preview bounds',
+  // The bounds of a known size are attachmentPreviewHeight's; this checks a
+  // miniature that will not decode keeps the height reserved for it.
+  testWidgets('an unknown size keeps the height reserved for it',
       (tester) async {
-    final portrait =
-        base64Encode(img.encodeJpg(img.Image(width: 24, height: 48)));
-    await pumpScreen(
-        tester, _card(_descriptor(portrait), _view(AttachmentState.offered)),
-        settle: false);
-    expect(tester.getSize(_preview).height, kAttachmentPreviewMaxHeight);
-
-    final panorama =
-        base64Encode(img.encodeJpg(img.Image(width: 48, height: 4)));
-    await pumpScreen(
-        tester, _card(_descriptor(panorama), _view(AttachmentState.offered)),
-        settle: false);
-    expect(tester.getSize(_preview).height, kAttachmentPreviewMinHeight);
-
     late final double unknown;
     await _pumpDecoded(
         tester, _card(_descriptor('AAAA'), _view(AttachmentState.offered)),

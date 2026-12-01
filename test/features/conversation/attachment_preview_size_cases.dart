@@ -41,16 +41,33 @@ void main() {
     expect(encodedImageSize(empty), isNull);
   });
 
-  test('preview height follows the aspect ratio within its bounds', () {
-    expect(attachmentPreviewHeight(const Size(300, 200), width: 320),
-        closeTo(213.3, 0.1));
-    expect(attachmentPreviewHeight(const Size(10, 100), width: 320),
-        kAttachmentPreviewMaxHeight);
-    expect(attachmentPreviewHeight(const Size(100, 1), width: 320),
-        kAttachmentPreviewMinHeight);
-    // With no size to go by, the Media card's own preview: desktop, phone.
-    expect(attachmentPreviewHeight(null, width: 320), 200);
-    expect(attachmentPreviewHeight(null, width: 244), 148);
-    expect(attachmentPreviewHeight(const Size(300, 200), width: 240), 160);
+  group('attachmentPreviewHeight', () {
+    test('a landscape picture', () {
+      expect(attachmentPreviewHeight(const Size(300, 200), width: 320),
+          closeTo(213.3, 0.1));
+    });
+
+    test('a landscape picture in a narrower bubble', () {
+      expect(attachmentPreviewHeight(const Size(300, 200), width: 240), 160);
+    });
+
+    test('a tall portrait', () {
+      expect(attachmentPreviewHeight(const Size(10, 100), width: 320),
+          kAttachmentPreviewMaxHeight);
+    });
+
+    test('a thin panorama', () {
+      expect(attachmentPreviewHeight(const Size(100, 1), width: 320),
+          kAttachmentPreviewMinHeight);
+    });
+
+    // With no size to go by, the Media card's own preview.
+    test('no size on the desktop', () {
+      expect(attachmentPreviewHeight(null, width: 320), 200);
+    });
+
+    test('no size on the phone', () {
+      expect(attachmentPreviewHeight(null, width: 244), 148);
+    });
   });
 }
