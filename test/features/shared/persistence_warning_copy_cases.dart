@@ -37,5 +37,17 @@ void main() {
             'Reason: gateway exploded',
       ));
     });
+
+    // The provider always gives a failed read its error, so this body is
+    // not reached today.
+    test(
+        'a status that could not be read, without a reason (today: "Reason: ")',
+        () {
+      const warning = PersistenceWarning(kind: PersistenceWarningKind.error);
+      expect(persistenceWarningCopy(warning, _l), (
+        'History status unavailable',
+        'Mosh could not confirm encrypted local history status. Reason: ',
+      ));
+    });
   });
 }

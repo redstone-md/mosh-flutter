@@ -245,6 +245,19 @@ void main() {
         expect(_exists(voice.path), isTrue);
       });
 
+      testWidgets('a paused recording', (tester) async {
+        final setup = await _Setup.mount(tester);
+        await setup.record(tester, const Duration(seconds: 2));
+        await setup.recording.pause();
+
+        final voice = (await setup.recording.finish())!;
+
+        expect((voice.path, voice.durationMs),
+            (setup.recorder.started.single, 2000));
+        expect(setup.joins.joined, isEmpty);
+        expect(setup.recording.phase, VoiceRecordingPhase.idle);
+      });
+
       testWidgets('a recording short of a second', (tester) async {
         final setup = await _Setup.mount(tester);
         await setup.record(tester, const Duration(milliseconds: 400));

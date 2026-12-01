@@ -162,6 +162,35 @@ void main() {
         reason: 'the pieces are gone once they are one clip');
   });
 
+  testWidgets('a piece that cannot be joined is told and what was paused stays',
+      (tester) async {
+    final recorder = VoiceRecorderProbe(tester);
+    final errors = <String>[];
+    final sent = <VoiceSend>[];
+    await pumpVoiceComposer(tester,
+        errors: errors,
+        sent: sent,
+        join: ({required segments, required output}) =>
+            throw StateError('no muxer'));
+    await _record(tester, const Duration(seconds: 2));
+    await _press(tester, 'Pause');
+    await tester.tap(find.byTooltip('Resume'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pumpAndSettle();
+
+    expect(errors.single, contains('no muxer'));
+    expect(find.text('0:02'), findsOneWidget);
+    expect(File(recorder.started.last).existsSync(), isFalse);
+
+    await tester.tap(find.byTooltip('Send voice'));
+    await tester.pumpAndSettle();
+    expect(sent.single.path, recorder.started.first);
+    expect(sent.single.durationMs, 2000);
+  });
+
   testWidgets('the longest recording pauses itself', (tester) async {
     final recorder = VoiceRecorderProbe(tester);
     await pumpVoiceComposer(tester);
