@@ -248,6 +248,10 @@ fn an_unknown_envelope_variant_is_dropped_by_the_drain() {
 // push_app_event insert the node's own reports use.
 #[test]
 fn a_landed_hint_files_a_typing_event_into_the_ring() {
+    // A Moss node starting in another test clears the process-wide event log.
+    let _guard = crate::moss_ffi::MOSS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let (_net, mut alice, mut bob) = memory_pair();
     let invite = invite(&mut alice);
     accept(&mut bob, &invite);
