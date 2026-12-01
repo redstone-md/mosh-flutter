@@ -200,6 +200,10 @@ void main() {
       test('a document with a thumbnail', () {
         expect(_attachment(thumbnail: 'AAAA').hasMediaPreview, isFalse);
       });
+
+      test('an audio file with no thumbnail', () {
+        expect(_attachment(mime: 'audio/mpeg').hasMediaPreview, isFalse);
+      });
     });
 
     group('transferControl', () {
