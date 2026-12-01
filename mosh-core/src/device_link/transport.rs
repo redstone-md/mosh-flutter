@@ -11,11 +11,21 @@ pub(crate) const LINK_STREAM_ID: u32 = 3;
 static INBOX: OnceLock<Inbox> = OnceLock::new();
 
 pub(crate) struct LinkTransport {
-    shared: Arc<SharedMossNode>,
-    node: Arc<MossNode>,
+    carrier: Carrier,
     requested: HashSet<String>,
     #[cfg(test)]
     pub(crate) sent_packets: Vec<Vec<u8>>,
+}
+
+enum Carrier {
+    Moss {
+        shared: Arc<SharedMossNode>,
+        node: Arc<MossNode>,
+    },
+    /// Reaches no one and receives nothing: a runtime test reads what was
+    /// sent from `sent_packets` and hands packets to the runtime itself.
+    #[cfg(test)]
+    Offline { peer_id: String },
 }
 
 impl LinkTransport {
@@ -26,42 +36,66 @@ impl LinkTransport {
             shared.release();
             return Err(unavailable());
         }
-        Ok(Self {
-            shared,
-            node,
-            requested: HashSet::new(),
-            #[cfg(test)]
-            sent_packets: Vec::new(),
+        Ok(Self::carried_by(Carrier::Moss { shared, node }))
+    }
+
+    /// A transport for runtime tests that touches no Moss node, so those
+    /// tests share no process-global network state and run in parallel.
+    #[cfg(test)]
+    pub(crate) fn offline(peer_id: &str) -> Self {
+        Self::carried_by(Carrier::Offline {
+            peer_id: peer_id.to_owned(),
         })
     }
 
+    fn carried_by(carrier: Carrier) -> Self {
+        Self {
+            carrier,
+            requested: HashSet::new(),
+            #[cfg(test)]
+            sent_packets: Vec::new(),
+        }
+    }
+
     pub fn peer_id(&self) -> Result<String> {
-        self.node.public_key_hex().ok_or_else(unavailable)
+        match &self.carrier {
+            Carrier::Moss { node, .. } => node.public_key_hex().ok_or_else(unavailable),
+            #[cfg(test)]
+            Carrier::Offline { peer_id } => Ok(peer_id.clone()),
+        }
     }
 
     pub fn send(&mut self, peer: &str, packet: &[u8]) -> Result<()> {
         #[cfg(test)]
         self.sent_packets.push(packet.to_vec());
+        let node = match &self.carrier {
+            Carrier::Moss { node, .. } => node,
+            #[cfg(test)]
+            Carrier::Offline { .. } => return Ok(()),
+        };
         if !self.requested.contains(peer) {
             // Moss retains this target and retries its handshake itself.
-            self.node
-                .connect_to_peer(peer)
-                .map_err(|_| disconnected())?;
+            node.connect_to_peer(peer).map_err(|_| disconnected())?;
             self.requested.insert(peer.to_owned());
         }
         // SendStream starts its reader itself. OpenStream would perform a
         // blocking overlay lookup while the runtime holds the service lock;
         // the retained connect request and protocol retries own discovery.
-        self.node
-            .send_stream(peer, LINK_STREAM_ID, packet)
+        node.send_stream(peer, LINK_STREAM_ID, packet)
             .map_err(|_| disconnected())
     }
 
     pub fn drain(&self) -> Vec<MossReceivedMessage> {
-        // OnStream starts readers for peers connected since registration.
-        // Moss's periodic reader refresh otherwise waits up to 30 seconds.
-        let _ = self.node.register_stream_handler(LINK_STREAM_ID);
-        INBOX.get().map(Inbox::drain).unwrap_or_default()
+        match &self.carrier {
+            Carrier::Moss { node, .. } => {
+                // OnStream starts readers for peers connected since registration.
+                // Moss's periodic reader refresh otherwise waits up to 30 seconds.
+                let _ = node.register_stream_handler(LINK_STREAM_ID);
+                INBOX.get().map(Inbox::drain).unwrap_or_default()
+            }
+            #[cfg(test)]
+            Carrier::Offline { .. } => Vec::new(),
+        }
     }
 }
 
@@ -74,6 +108,10 @@ fn disconnected() -> DeviceLinkError {
 
 impl Drop for LinkTransport {
     fn drop(&mut self) {
-        self.shared.release();
+        match &self.carrier {
+            Carrier::Moss { shared, .. } => shared.release(),
+            #[cfg(test)]
+            Carrier::Offline { .. } => {}
+        }
     }
 }

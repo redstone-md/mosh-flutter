@@ -18,7 +18,6 @@ fn personal(f: &Fixture, key: &str) -> DeletionRecord {
 
 #[test]
 fn personal_deletion_pages_are_saved_before_being_acknowledged() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut f = Fixture::new();
     f.runtime.sync_deletions().unwrap();
     let request_id = f
@@ -47,7 +46,6 @@ fn personal_deletion_pages_are_saved_before_being_acknowledged() {
 
 #[test]
 fn a_linked_peer_cannot_delete_for_a_different_account() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut f = Fixture::new();
     f.runtime.sync_deletions().unwrap();
     let request_id = f
@@ -74,7 +72,6 @@ fn a_linked_peer_cannot_delete_for_a_different_account() {
 
 #[test]
 fn stale_deletion_pages_cannot_complete_a_new_pull() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut f = Fixture::new();
     f.runtime.sync_deletions().unwrap();
     let old = f.runtime.deletion_pages[&f.peer.device().device_id].request_id;
@@ -100,7 +97,6 @@ fn stale_deletion_pages_cannot_complete_a_new_pull() {
 
 #[test]
 fn fragmented_deletion_pages_are_saved_only_after_complete_authenticated_reassembly() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut f = Fixture::new();
     f.runtime.sync_deletions().unwrap();
     let request_id = f.runtime.deletion_pages[&f.peer.device().device_id].request_id;

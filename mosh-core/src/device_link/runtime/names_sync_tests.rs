@@ -6,7 +6,6 @@ use super::*;
 struct Pair {
     left: DeviceLinkRuntime,
     right: DeviceLinkRuntime,
-    shared: Arc<SharedMossNode>,
     store: Arc<Persistence>,
     _directory: TempDirectory,
 }
@@ -22,7 +21,7 @@ impl Pair {
             plus_sync: Default::default(),
             names: fixture.peer.chat_names().unwrap(),
             identity: fixture.peer,
-            transport: LinkTransport::new(fixture.shared.clone()).unwrap(),
+            transport: LinkTransport::offline(&moss_peer_id(42)),
             exchange: None,
             phase: DeviceLinkPhase::Idle,
             error: None,
@@ -37,7 +36,6 @@ impl Pair {
         Self {
             left: fixture.runtime,
             right,
-            shared: fixture.shared,
             store: fixture.store,
             _directory: fixture._directory,
         }
@@ -82,13 +80,12 @@ impl Pair {
     }
 
     fn restart_left(&mut self) {
-        self.left = DeviceLinkRuntime::open(self.shared.clone(), self.store.clone()).unwrap();
+        self.left = offline_runtime(&self.store);
     }
 }
 
 #[test]
 fn matching_registers_stop_sending_again_after_only_one_runtime_restarts() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut pair = Pair::new();
     pair.settle();
     pair.left
@@ -103,7 +100,6 @@ fn matching_registers_stop_sending_again_after_only_one_runtime_restarts() {
 
 #[test]
 fn either_acknowledged_writer_can_rename_without_endless_reciprocal_pulls() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut pair = Pair::new();
     pair.settle();
     pair.left.rename_chat("channel:general", "First").unwrap();
@@ -119,7 +115,6 @@ fn either_acknowledged_writer_can_rename_without_endless_reciprocal_pulls() {
 
 #[test]
 fn an_existing_linked_device_obtains_and_persists_a_private_account_certificate() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut pair = Pair::new();
     assert!(pair.right.identity.account_certificate().unwrap().is_none());
     pair.settle();
