@@ -1,5 +1,10 @@
 use super::*;
 
+/// Bob's ordinary receive window in the tests that only need a gap past it;
+/// a narrow one keeps each gap a few encryptions instead of a thousand.
+const WINDOW: u32 = 10;
+const GAP: u32 = 2 * WINDOW;
+
 fn pair() -> (MlsSessionCrypto, MlsSessionCrypto) {
     let mut alice = MlsSessionCrypto::new("alice").unwrap();
     let mut bob = MlsSessionCrypto::new("bob").unwrap();
@@ -7,6 +12,25 @@ fn pair() -> (MlsSessionCrypto, MlsSessionCrypto) {
     let (welcome, tree) = alice.add_peer(&bob.key_package_bytes().unwrap()).unwrap();
     bob.join_welcome(&welcome, &tree).unwrap();
     (alice, bob)
+}
+
+/// A pair whose receiver keeps a `WINDOW`-generation ordinary window.
+fn narrow_pair() -> (MlsSessionCrypto, MlsSessionCrypto) {
+    let (alice, mut bob) = pair();
+    let configuration = MlsGroupJoinConfig::builder()
+        .sender_ratchet_configuration(SenderRatchetConfiguration::new(5, WINDOW))
+        .build();
+    configure(&mut bob, &configuration);
+    (alice, bob)
+}
+
+fn configure(crypto: &mut MlsSessionCrypto, configuration: &MlsGroupJoinConfig) {
+    crypto
+        .group
+        .as_mut()
+        .unwrap()
+        .set_configuration(crypto.provider.storage(), configuration)
+        .unwrap();
 }
 
 fn skip(alice: &mut MlsSessionCrypto, count: u32) -> Vec<u8> {
@@ -35,14 +59,10 @@ fn recovered_state_restores_policy_and_survives_restart() {
         .max_past_epochs(2)
         .number_of_resumption_psks(3)
         .use_ratchet_tree_extension(true)
-        .sender_ratchet_configuration(SenderRatchetConfiguration::new(7, 1000))
+        .sender_ratchet_configuration(SenderRatchetConfiguration::new(7, WINDOW))
         .build();
-    bob.group
-        .as_mut()
-        .unwrap()
-        .set_configuration(bob.provider.storage(), &configuration)
-        .unwrap();
-    let ciphertext = skip(&mut alice, 1250);
+    configure(&mut bob, &configuration);
+    let ciphertext = skip(&mut alice, GAP);
     assert!(
         bob.decrypt(&ciphertext).is_err(),
         "ordinary MLS owners keep their limit"
@@ -63,8 +83,8 @@ fn recovered_state_restores_policy_and_survives_restart() {
 
 #[test]
 fn forged_catch_up_preserves_state_and_throttles_repeated_work() {
-    let (mut alice, mut bob) = pair();
-    let ciphertext = skip(&mut alice, 1250);
+    let (mut alice, mut bob) = narrow_pair();
+    let ciphertext = skip(&mut alice, GAP);
     bob.enable_dm_forward_recovery();
     // Warm the ordinary failure path before asserting the additional retry's rollback.
     bob.forward_recovery = None;
@@ -89,8 +109,8 @@ fn forged_catch_up_preserves_state_and_throttles_repeated_work() {
 
 #[test]
 fn refused_outer_proof_cannot_reset_the_catch_up_budget() {
-    let (mut alice, mut bob) = pair();
-    let ciphertext = skip(&mut alice, 1250);
+    let (mut alice, mut bob) = narrow_pair();
+    let ciphertext = skip(&mut alice, GAP);
     bob.enable_dm_forward_recovery();
     let before = bob.snapshot();
     assert!(bob
