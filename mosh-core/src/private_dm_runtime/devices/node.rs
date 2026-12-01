@@ -7,7 +7,9 @@ use std::sync::Arc;
 
 /// Production runs on the shared moss node; a test runs on an in-memory
 /// endpoint.
-pub(in crate::private_dm_runtime) trait DeviceNode: Send {
+pub(in crate::private_dm_runtime) trait DeviceNode:
+    Send + Sync
+{
     /// This installation's moss peer id, starting the node if it is down.
     fn peer_id(&mut self, store: &Persistence) -> Result<String, PrivateDmRuntimeError>;
 }
