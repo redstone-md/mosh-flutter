@@ -102,8 +102,9 @@ impl Departure {
         if !self.retry.due() {
             return;
         }
+        let peers = PublishRetry::peers();
         let result = self.publish();
-        self.retry.attempted(!matches!(result, Ok(false)));
+        self.retry.attempted(!matches!(result, Ok(false)), peers);
         if let Err(error) = result {
             dlog::write_repeating(
                 LogLevel::Warn,

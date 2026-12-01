@@ -1,5 +1,6 @@
 //! Resume an org acceptance with the original MLS identity and Welcome target.
 
+use super::publish_retry::PublishRetry;
 use super::*;
 use crate::org_runtime::PendingJoinRecovery;
 
@@ -17,6 +18,7 @@ impl GroupSession {
         };
         // Retain the original KeyPackage, signer and target. A retry must not
         // create another leaf or make a previously issued Welcome unusable.
+        let peers = PublishRetry::peers();
         let result = publish_join_package(
             &self.node,
             &self.to_persisted_record(),
@@ -24,7 +26,8 @@ impl GroupSession {
             &self.crypto,
             self.org_signer.as_ref(),
         );
-        self.join_retry.attempted(!matches!(result, Ok(false)));
+        self.join_retry
+            .attempted(!matches!(result, Ok(false)), peers);
         result.map(|_| ())
     }
 }

@@ -15,16 +15,20 @@ pub(super) struct PublishRetry {
 impl PublishRetry {
     /// Whether the wait is over, or the peers changed since the last attempt.
     pub(super) fn due(&self) -> bool {
-        self.due_at(Instant::now(), crate::moss_ffi::connected_peer_revision())
+        self.due_at(Instant::now(), Self::peers())
     }
 
-    /// Note an attempt and whether the topic had anyone to `reach`.
-    pub(super) fn attempted(&mut self, reached: bool) {
-        self.attempted_at(
-            reached,
-            Instant::now(),
-            crate::moss_ffi::connected_peer_revision(),
-        );
+    /// The node's peer revision. Read it before a send and hand it to
+    /// [`Self::attempted`], so a peer that connects while the frame is on its
+    /// way still makes the frame due again.
+    pub(super) fn peers() -> u64 {
+        crate::moss_ffi::connected_peer_revision()
+    }
+
+    /// Note an attempt started with the node's peers at `peers` and whether
+    /// the topic had anyone to `reach`.
+    pub(super) fn attempted(&mut self, reached: bool, peers: u64) {
+        self.attempted_at(reached, Instant::now(), peers);
     }
 
     /// [`Self::due`] at `now`, with the node's peers at `peer_revision`.
