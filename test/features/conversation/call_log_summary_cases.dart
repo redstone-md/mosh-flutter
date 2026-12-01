@@ -83,7 +83,11 @@ void main() {
 
     group('detail', () {
       // The time it rang is a local clock, so the test asks the formatter.
-      setUpAll(() => initializeDateFormatting('en'));
+      // Its first use builds the pattern, which no single test should pay.
+      setUpAll(() async {
+        await initializeDateFormatting('en');
+        formatClock(_sentAt, locale: 'en');
+      });
 
       test('a call that rang and never connected', () {
         expect(_summary('missed', sentAtMs: _sentAt).detail,
