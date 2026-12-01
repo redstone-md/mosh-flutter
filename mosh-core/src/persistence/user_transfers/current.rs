@@ -70,7 +70,7 @@ impl Persistence {
         if !quiescent(view.state) {
             return Ok(());
         }
-        let mut quiet = {
+        let quiet = {
             let rows = tx.open_table(BACKGROUND_DELIVERY).map_err(db_error)?;
             let mut quiet = Vec::new();
             for row in rows.range(CURRENT.."transfer-current0").map_err(db_error)? {
@@ -82,9 +82,7 @@ impl Persistence {
             }
             quiet
         };
-        quiet.sort();
-        let excess = quiet.len().saturating_sub(63);
-        for (_, key) in quiet.into_iter().take(excess) {
+        for key in evicted_quiet_rows(quiet) {
             Self::update_row(tx, BACKGROUND_DELIVERY, &key, None)?;
         }
         Ok(())
@@ -98,9 +96,63 @@ impl Persistence {
     }
 }
 
+/// The keys of the quiet rows a newly written quiet transfer pushes out: the
+/// oldest by update time, ties by key, so that 63 others stay beside it.
+fn evicted_quiet_rows(mut quiet: Vec<(u64, String)>) -> Vec<String> {
+    quiet.sort();
+    let excess = quiet.len().saturating_sub(63);
+    quiet.into_iter().take(excess).map(|(_, key)| key).collect()
+}
+
 fn quiescent(state: State) -> bool {
     !matches!(
         state,
         State::Running | State::WaitingExecution | State::Paused
     )
+}
+
+#[cfg(test)]
+mod tests {
+    mod evicted_quiet_rows {
+        use super::super::evicted_quiet_rows;
+
+        /// Quiet rows updated at `1..=count` ms, keyed by their time.
+        fn rows(count: u64) -> Vec<(u64, String)> {
+            (1..=count).map(|ms| (ms, format!("k{ms:03}"))).collect()
+        }
+
+        #[test]
+        fn no_other_quiet_rows() {
+            assert_eq!(evicted_quiet_rows(Vec::new()), Vec::<String>::new());
+        }
+
+        #[test]
+        fn sixty_three_others() {
+            assert_eq!(evicted_quiet_rows(rows(63)), Vec::<String>::new());
+        }
+
+        #[test]
+        fn sixty_four_others() {
+            assert_eq!(evicted_quiet_rows(rows(64)), vec!["k001"]);
+        }
+
+        #[test]
+        fn sixty_five_others() {
+            assert_eq!(evicted_quiet_rows(rows(65)), vec!["k001", "k002"]);
+        }
+
+        #[test]
+        fn the_oldest_written_last() {
+            let mut quiet = rows(64);
+            quiet.rotate_left(1);
+            assert_eq!(evicted_quiet_rows(quiet), vec!["k001"]);
+        }
+
+        #[test]
+        fn two_oldest_updated_in_one_millisecond() {
+            let mut quiet = rows(64);
+            quiet[0] = (2, "k900".into());
+            assert_eq!(evicted_quiet_rows(quiet), vec!["k002"]);
+        }
+    }
 }
