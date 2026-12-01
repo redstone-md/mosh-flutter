@@ -3,6 +3,7 @@ mod deletion;
 mod exchange;
 #[cfg(test)]
 mod legacy_tests;
+mod name_pull;
 mod names;
 #[cfg(test)]
 mod names_tests;

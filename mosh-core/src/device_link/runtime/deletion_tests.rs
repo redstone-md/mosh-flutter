@@ -17,6 +17,16 @@ fn personal(f: &Fixture, key: &str) -> DeletionRecord {
 }
 
 #[test]
+fn a_deletion_sync_right_after_a_pull_sends_nothing() {
+    let mut f = Fixture::new();
+    f.runtime.sync_deletions().unwrap();
+    assert_eq!(f.runtime.transport.sent_packets.len(), 1);
+    f.runtime.transport.sent_packets.clear();
+    f.runtime.sync_deletions().unwrap();
+    assert!(f.runtime.transport.sent_packets.is_empty());
+}
+
+#[test]
 fn personal_deletion_pages_are_saved_before_being_acknowledged() {
     let mut f = Fixture::new();
     f.runtime.sync_deletions().unwrap();

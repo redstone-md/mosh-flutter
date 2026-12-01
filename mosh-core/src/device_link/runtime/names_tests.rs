@@ -122,6 +122,37 @@ impl Fixture {
 }
 
 #[test]
+fn a_sync_right_after_a_pull_sends_nothing() {
+    let mut fixture = Fixture::new();
+    fixture.sync();
+    assert_eq!(fixture.runtime.transport.sent_packets.len(), 1);
+    fixture.runtime.transport.sent_packets.clear();
+    fixture.runtime.sync_names().unwrap();
+    assert!(fixture.runtime.transport.sent_packets.is_empty());
+}
+
+#[test]
+fn a_full_page_of_names_points_to_the_next_page() {
+    let mut fixture = Fixture::new();
+    fixture.batch(20, None);
+    for index in 0..16 {
+        let key = format!("channel:{index:02}");
+        fixture.runtime.rename_chat(&key, "Name").unwrap();
+    }
+    fixture
+        .receive(NameMessage::Request {
+            after: None,
+            request_id: [0; 16],
+        })
+        .unwrap();
+    let reply = fixture.runtime.transport.sent_packets.last().unwrap();
+    let NameMessage::Batch { next, .. } = names_wire::open(&fixture.peer, reply).unwrap().1 else {
+        panic!("expected a page of names");
+    };
+    assert_eq!(next.as_deref(), Some("channel:15"));
+}
+
+#[test]
 fn matching_saved_names_stop_full_pulls_until_a_local_write() {
     let mut fixture = Fixture::new();
     fixture.batch(20, None);
