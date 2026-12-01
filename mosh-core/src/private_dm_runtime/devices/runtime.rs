@@ -1,50 +1,38 @@
 use super::super::*;
+use super::DeviceNode;
 use super::{invalid, proof::DevicePacket, types::*, DEVICE_CHANNEL, RETRY_MS};
 use crate::device_link::identity::DeviceIdentity;
-use crate::shared_node::SharedMossNode;
 use std::sync::Arc;
 
 pub(in crate::private_dm_runtime) struct DeviceDmLink {
-    shared: Arc<SharedMossNode>,
-    held: bool,
+    node: Box<dyn DeviceNode>,
     last_pump: u64,
 }
 
 impl DeviceDmLink {
-    pub fn new(shared: Arc<SharedMossNode>) -> Self {
-        Self {
-            shared,
-            held: false,
-            last_pump: 0,
-        }
-    }
-
     fn identity(&mut self, store: Arc<Persistence>) -> Result<DeviceIdentity> {
-        if self.shared.current().is_none() {
-            if store.get_device_link()?.is_none() {
-                return Err(invalid());
-            }
-            self.shared.acquire(0, None).map_err(|_| invalid())?;
-            self.held = true;
-        }
-        let node = self.shared.current().ok_or_else(invalid)?;
-        // Start readers promptly for recently connected device streams.
-        node.register_stream_handler(crate::stream_transport::ATTACHMENT_STREAM_ID)
-            .map_err(|_| invalid())?;
-        DeviceIdentity::open(store, &node.public_key_hex().ok_or_else(invalid)?)
-            .map_err(|_| invalid())
-    }
-}
-
-impl Drop for DeviceDmLink {
-    fn drop(&mut self) {
-        if self.held {
-            self.shared.release();
-        }
+        let peer = self.node.peer_id(&store)?;
+        DeviceIdentity::open(store, &peer).map_err(|_| invalid())
     }
 }
 
 impl PrivateDmRuntime {
+    /// A runtime whose linked devices speak for `node`: `from_shared_node`
+    /// passes the shared moss node, a test its in-memory endpoint.
+    pub(in crate::private_dm_runtime) fn with_device_node(
+        transport: Arc<dyn DmTransport>,
+        attachment_store: Arc<AttachmentStore>,
+        persistence: Arc<Persistence>,
+        node: impl DeviceNode + 'static,
+    ) -> Self {
+        let mut runtime = Self::with_transport(transport, attachment_store, Some(persistence));
+        runtime.device_link = Some(DeviceDmLink {
+            node: Box::new(node),
+            last_pump: 0,
+        });
+        runtime
+    }
+
     pub(in crate::private_dm_runtime) fn prepare_devices(&mut self) {
         for session in self.sessions.values_mut() {
             session.device_signer = None;

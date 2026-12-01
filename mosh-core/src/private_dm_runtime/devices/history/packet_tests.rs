@@ -1,15 +1,14 @@
-//! Signed protocol boundary proof. Each worker uses a real Moss node and redb.
+//! Signed protocol boundary proof. Each worker uses an in-memory moss node and redb.
 use super::{records::TextRecord, types::*, *};
 use crate::attachment_store::AttachmentStore;
 use crate::mls_crypto::MlsSessionCrypto;
-use crate::moss_ffi::{set_moss_keystore, MossFfiRuntime};
 use crate::private_dm_runtime::devices::{
     proof::{DevicePacket, IdentityClaim},
     types::*,
 };
 use crate::private_dm_runtime::tests::fresh_store;
+use crate::private_dm_runtime::transport::{memory::MemoryNet, DmTransport};
 use crate::private_dm_runtime::{PrivateDmRuntime, SessionSnapshot, StartSessionRequest};
-use crate::shared_node::SharedMossNode;
 use std::{path::PathBuf, sync::Arc};
 
 struct Fixture {
@@ -46,13 +45,13 @@ impl Fixture {
             std::env::temp_dir().join(format!("mosh-history-packets-{}", rand::random::<u64>()));
         std::fs::create_dir_all(&dir).unwrap();
         let store = fresh_store(&dir.join("receiver.redb"), rand::random());
-        set_moss_keystore(store.clone());
-        let moss = Arc::new(MossFfiRuntime::load_default().unwrap());
-        moss.install_keystore().unwrap();
-        let shared = SharedMossNode::new(moss);
-        let node = shared.acquire(0, None).unwrap();
-        let mut receiver =
-            DeviceIdentity::open(store.clone(), &node.public_key_hex().unwrap()).unwrap();
+        let net = MemoryNet::new();
+        let node = net
+            .authenticated_endpoint(&ed25519_dalek::SigningKey::generate(&mut rand::rngs::OsRng));
+        let peer = node.local_peer_id().unwrap();
+        // Like a moss node alone in its room: nobody to hand a frame to.
+        net.refuse_publishes(&peer, true);
+        let mut receiver = DeviceIdentity::open(store.clone(), &peer).unwrap();
         let mut source = identity(&dir, "source.redb");
         let contact = identity(&dir, "contact.redb");
         let outsider = identity(&dir, "outsider.redb");
@@ -64,7 +63,7 @@ impl Fixture {
         adopt(&mut source, roster);
         let attachments = Arc::new(AttachmentStore::new(dir.clone()).unwrap());
         let mut runtime =
-            PrivateDmRuntime::from_shared_node(shared.clone(), attachments, Some(store));
+            PrivateDmRuntime::with_device_node(node.clone(), attachments, store, node);
         let invite = runtime
             .create_invite(StartSessionRequest {
                 display_name: "Original".into(),
@@ -72,7 +71,6 @@ impl Fixture {
                 static_peer: None,
             })
             .unwrap();
-        shared.release();
         let mut fixture = Self {
             runtime,
             receiver,

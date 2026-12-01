@@ -250,4 +250,14 @@ impl MemoryTransport {
     }
 }
 
+/// An endpoint is always up: its device link speaks for its own peer id.
+impl super::super::devices::DeviceNode for Arc<MemoryTransport> {
+    fn peer_id(
+        &mut self,
+        _store: &crate::persistence::Persistence,
+    ) -> Result<String, super::super::PrivateDmRuntimeError> {
+        Ok(self.peer_id.clone())
+    }
+}
+
 mod transport;
