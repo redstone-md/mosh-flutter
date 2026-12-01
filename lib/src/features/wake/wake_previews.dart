@@ -20,19 +20,7 @@ class WakePreviews {
     if (_running) return;
     _running = true;
     try {
-      final chats = jsonEncode([
-        for (final chat in await read())
-          {
-            'chat': chat.chatId,
-            'name': chat.name,
-            'keys': chat.keys,
-            if (chat.members case final members?)
-              'members': [
-                for (final member in members)
-                  {'key': member.key, 'name': member.name},
-              ],
-          },
-      ]);
+      final chats = wakePreviewsJson(await read());
       if (chats == _saved) return;
       await save(chats);
       _saved = chats;
@@ -41,3 +29,19 @@ class WakePreviews {
     }
   }
 }
+
+/// The JSON the notification extension reads: each chat's id, name and
+/// preview keys, and for a group the members whose previews it shows.
+String wakePreviewsJson(List<PreviewChat> chats) => jsonEncode([
+      for (final chat in chats)
+        {
+          'chat': chat.chatId,
+          'name': chat.name,
+          'keys': chat.keys,
+          if (chat.members case final members?)
+            'members': [
+              for (final member in members)
+                {'key': member.key, 'name': member.name},
+            ],
+        },
+    ]);
