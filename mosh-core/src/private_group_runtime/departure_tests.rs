@@ -1,5 +1,6 @@
 use super::*;
 use crate::moss_ffi::{no_peers_next_test_publish, MOSS_TEST_LOCK};
+use crate::private_group_runtime::test_store::open_test_store;
 use crate::test_temp_directory::TempDirectory;
 
 struct Fixture {
@@ -16,7 +17,7 @@ impl Fixture {
         let path = directory.path().join("history.redb");
         Self {
             moss: Arc::new(MossFfiRuntime::load_default().unwrap()),
-            store: Arc::new(Persistence::open_with_dek(&path, [85; 32]).unwrap()),
+            store: Arc::new(open_test_store(&path)),
             attachments: Arc::new(AttachmentStore::new(directory.path()).unwrap()),
             _directory: directory,
         }

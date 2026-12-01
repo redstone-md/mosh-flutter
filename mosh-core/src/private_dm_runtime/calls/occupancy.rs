@@ -142,6 +142,10 @@ impl CallOccupancy {
     }
 }
 
+#[cfg(test)]
+#[path = "occupancy_tests.rs"]
+mod tests;
+
 use super::{protocol::CallControl, *};
 
 impl PrivateDmSession {

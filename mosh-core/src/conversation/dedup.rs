@@ -30,7 +30,12 @@ impl SeenFrames {
 
     /// Records a frame and says whether it had already been recorded.
     pub fn seen_before(&mut self, channel: &str, payload: &[u8]) -> bool {
-        let key = Self::key(channel, payload);
+        self.remember(Self::key(channel, payload))
+    }
+
+    /// Records one key, forgetting the oldest past the cap, and says whether
+    /// it was already held.
+    fn remember(&mut self, key: String) -> bool {
         if !self.keys.insert(key.clone()) {
             return true;
         }
@@ -68,17 +73,35 @@ mod tests {
         assert!(!seen.seen_before("blob", b"hello"));
     }
 
-    #[test]
-    fn the_oldest_key_is_forgotten_once_the_buffer_is_full() {
+    /// A buffer that holds `first`, then `fillers` keys after it. Plain keys:
+    /// hashing thousands of payloads is what made this slow.
+    fn filled(fillers: usize) -> SeenFrames {
         let mut seen = SeenFrames::default();
-        seen.seen_before("chat", b"first");
-        for index in 0..SEEN_FRAME_CAP {
-            seen.seen_before("chat", format!("filler-{index}").as_bytes());
+        seen.remember("first".into());
+        for index in 0..fillers {
+            seen.remember(format!("filler-{index}"));
+        }
+        seen
+    }
+
+    mod remember {
+        use super::*;
+
+        #[test]
+        fn the_oldest_key_with_the_buffer_exactly_full() {
+            assert!(filled(SEEN_FRAME_CAP - 1).remember("first".into()));
         }
 
         // Pushed out by the filler, so it reads as new again.
-        assert!(!seen.seen_before("chat", b"first"));
-        // Still inside the window.
-        assert!(seen.seen_before("chat", b"filler-4095"));
+        #[test]
+        fn the_oldest_key_one_past_a_full_buffer() {
+            assert!(!filled(SEEN_FRAME_CAP).remember("first".into()));
+        }
+
+        #[test]
+        fn the_newest_key_one_past_a_full_buffer() {
+            let newest = format!("filler-{}", SEEN_FRAME_CAP - 1);
+            assert!(filled(SEEN_FRAME_CAP).remember(newest));
+        }
     }
 }

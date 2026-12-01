@@ -17,8 +17,21 @@ fn personal(f: &Fixture, key: &str) -> DeletionRecord {
 }
 
 #[test]
+fn a_deletion_sync_right_after_a_pull_sends_nothing() {
+    let mut f = Fixture::new();
+    f.runtime.sync_deletions().unwrap();
+    assert_eq!(f.runtime.transport.sent_packets.len(), 1);
+    f.runtime.transport.sent_packets.clear();
+    // However long this test runs, the pull just made stays recent.
+    assert!(f.runtime.deletion_last_pull.is_some());
+    f.runtime.deletion_last_pull =
+        Some(std::time::Instant::now() + std::time::Duration::from_secs(3600));
+    f.runtime.sync_deletions().unwrap();
+    assert!(f.runtime.transport.sent_packets.is_empty());
+}
+
+#[test]
 fn personal_deletion_pages_are_saved_before_being_acknowledged() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut f = Fixture::new();
     f.runtime.sync_deletions().unwrap();
     let request_id = f
@@ -47,7 +60,6 @@ fn personal_deletion_pages_are_saved_before_being_acknowledged() {
 
 #[test]
 fn a_linked_peer_cannot_delete_for_a_different_account() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut f = Fixture::new();
     f.runtime.sync_deletions().unwrap();
     let request_id = f
@@ -74,7 +86,6 @@ fn a_linked_peer_cannot_delete_for_a_different_account() {
 
 #[test]
 fn stale_deletion_pages_cannot_complete_a_new_pull() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut f = Fixture::new();
     f.runtime.sync_deletions().unwrap();
     let old = f.runtime.deletion_pages[&f.peer.device().device_id].request_id;
@@ -100,7 +111,6 @@ fn stale_deletion_pages_cannot_complete_a_new_pull() {
 
 #[test]
 fn fragmented_deletion_pages_are_saved_only_after_complete_authenticated_reassembly() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut f = Fixture::new();
     f.runtime.sync_deletions().unwrap();
     let request_id = f.runtime.deletion_pages[&f.peer.device().device_id].request_id;

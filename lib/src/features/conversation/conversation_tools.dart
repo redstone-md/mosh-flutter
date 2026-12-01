@@ -16,7 +16,10 @@ enum ConversationFilter { all, attachments }
 /// Whether the window is narrow enough for the mobile chat layout. Below
 /// this width the search row moves into the header and opens as a panel.
 bool isMobileBreakpoint(BuildContext context) =>
-    MediaQuery.sizeOf(context).width <= kMobileBreakpoint;
+    isPhoneWidth(MediaQuery.sizeOf(context).width);
+
+/// Whether a window [width] wide is laid out as a phone.
+bool isPhoneWidth(double width) => width <= kMobileBreakpoint;
 
 /// The widest window that is laid out as a phone.
 const double kMobileBreakpoint = 580;

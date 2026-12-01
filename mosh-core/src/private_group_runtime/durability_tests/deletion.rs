@@ -1,5 +1,6 @@
 use super::*;
 use crate::message_deletion::{cipher, fragments, shared, DeleteScope, DeletionStatus};
+use crate::private_group_runtime::test_store::open_test_store;
 
 #[test]
 fn one_unavailable_deletion_journal_does_not_block_other_groups() {
@@ -16,10 +17,9 @@ fn one_unavailable_deletion_journal_does_not_block_other_groups() {
         })
         .unwrap()
         .group_id;
-    let journal = Arc::new(
-        Persistence::open_with_dek(&fixture.directory.path().join("bad-journal"), [58; 32])
-            .unwrap(),
-    );
+    let journal = Arc::new(open_test_store(
+        &fixture.directory.path().join("bad-journal"),
+    ));
     fixture
         .runtime
         .groups

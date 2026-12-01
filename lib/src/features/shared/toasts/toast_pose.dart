@@ -138,4 +138,32 @@ class ToastLayout {
   /// The edge the stack scales toward.
   Alignment get origin =>
       away > 0 ? Alignment.topCenter : Alignment.bottomCenter;
+
+  /// Where a toast dragged [drag] from rest goes when the finger moves [dy]
+  /// more: it follows toward the edge and resists the other way.
+  double resist(double drag, double dy) {
+    final next = drag + dy;
+    final towardEdge = next * away < 0;
+    return towardEdge ? next : drag + dy * 0.2;
+  }
+
+  /// Whether a toast let go [drag] from rest at [velocity] is swiped away:
+  /// far enough or fast enough toward the edge.
+  bool dismisses(double drag, double velocity) {
+    final speed = velocity * -away;
+    final distance = drag * -away;
+    return distance > ToastMotion.swipeDistance ||
+        speed > ToastMotion.swipeVelocity;
+  }
+}
+
+/// The stack's footprint for the [heights] of its toasts, newest first:
+/// folded, the newest with the edges of the others peeking out; fanned
+/// out, every toast with the gaps between them.
+double toastStackExtent(List<double> heights, {required bool spread}) {
+  if (heights.isEmpty) return 0;
+  if (!spread) return heights.first + ToastMotion.peek * (heights.length - 1);
+  return heights.fold(
+          0.0, (sum, height) => sum + height + ToastMotion.spreadGap) -
+      ToastMotion.spreadGap;
 }

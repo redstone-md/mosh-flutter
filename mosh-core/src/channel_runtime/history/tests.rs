@@ -1,6 +1,7 @@
 //! Protocol input is delivered at the existing native inbox; assertions use snapshots.
 use super::*;
 use crate::moss_ffi::{drain_received_messages, MOSS_TEST_LOCK};
+use crate::private_group_runtime::test_store::open_test_store;
 use crate::test_temp_directory::TempDirectory;
 use ed25519_dalek::SigningKey;
 
@@ -17,9 +18,7 @@ impl Fixture {
     pub fn new() -> Self {
         drain_received_messages();
         let directory = TempDirectory::new("channel-recovery");
-        let store = Arc::new(
-            Persistence::open_with_dek(&directory.path().join("history"), [81; 32]).unwrap(),
-        );
+        let store = Arc::new(open_test_store(&directory.path().join("history")));
         let _identity = crate::moss_ffi::replace_test_keystore(Some(store.clone()));
         let runtime = ChannelRuntime::from_shared(
             Arc::new(MossFfiRuntime::load_default().unwrap()),

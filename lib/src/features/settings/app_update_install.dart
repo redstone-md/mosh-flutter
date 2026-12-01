@@ -30,6 +30,10 @@ final class UpdateInstallDownloading extends UpdateInstallState {
     final size = total;
     return size == null || size <= 0 ? null : received / size;
   }
+
+  /// The whole percent received, which the progress line reads out; 0 while
+  /// the size is unknown.
+  int get percent => ((fraction ?? 0) * 100).round();
 }
 
 /// The verified artifact is with the installer; this process is on its way out.

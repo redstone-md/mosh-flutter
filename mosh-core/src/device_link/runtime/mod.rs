@@ -3,6 +3,7 @@ mod deletion;
 mod exchange;
 #[cfg(test)]
 mod legacy_tests;
+mod name_pull;
 mod names;
 #[cfg(test)]
 mod names_tests;
@@ -49,7 +50,10 @@ pub struct DeviceLinkRuntime {
 
 impl DeviceLinkRuntime {
     pub fn open(shared: Arc<SharedMossNode>, store: Arc<Persistence>) -> Result<Self> {
-        let transport = LinkTransport::new(shared)?;
+        Self::with_transport(LinkTransport::new(shared)?, store)
+    }
+
+    fn with_transport(transport: LinkTransport, store: Arc<Persistence>) -> Result<Self> {
         let identity = DeviceIdentity::open(store, &transport.peer_id()?)?;
         let names = identity
             .chat_names()

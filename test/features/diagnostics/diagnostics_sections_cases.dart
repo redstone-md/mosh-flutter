@@ -1,7 +1,8 @@
 // Widget contracts for the diagnostics empty state and session details.
 // The connected case also protects the group's uppercased label and its
 // DiagnosticsRow label and value.
-// Connected/direct, relayed, pending/no-peer and offline remain distinct.
+// Relayed, pending/no-peer and offline rows are decided by
+// `sessionDetailRows`, tested in diagnostics_rows_cases.dart.
 // Mesh, events and channel/group rendering have their own suites.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,40 +15,28 @@ import '../../support/pump.dart';
 const String _peerId =
     'cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd';
 
-/// A minimal `SessionSnapshot` builder for the Conversation-details tests.
-/// Only the fields the group reads are parameterized; the rest are the
-/// frb-required defaults (empty lists, null optionals).
-SessionSnapshot _session({
-  String sessionId = 'sess-1234567890abcdef',
-  String peerDisplayName = 'alice',
-  String displayName = 'me',
-  DmSessionState state = DmSessionState.connected,
-  PeerTransport transport = PeerTransport.direct,
-  String? peerMossId = _peerId,
-  ConnectOutcome? lastConnectOutcome = ConnectOutcome.requested,
-  String role = 'initiator',
-}) =>
-    SessionSnapshot(
-      inviteAvailable: false,
-      sessionId: sessionId,
-      meshId: 'mesh-1',
-      role: role,
-      displayName: displayName,
-      peerDisplayName: peerDisplayName,
-      state: state,
-      transport: transport,
-      peerMossId: peerMossId,
-      lastConnectOutcome: lastConnectOutcome,
-      inviteUri: null,
-      fingerprint: 'AABB',
-      messages: const [],
-      attachments: const [],
-      mesh: null,
-      events: const [],
-      pendingCall: null,
-      outgoingCall: null,
-      activeCall: null,
-    );
+/// A connected direct session with every field the group reads set.
+const _session = SessionSnapshot(
+  inviteAvailable: false,
+  sessionId: 'sess-1234567890abcdef',
+  meshId: 'mesh-1',
+  role: 'initiator',
+  displayName: 'me',
+  peerDisplayName: 'alice',
+  state: DmSessionState.connected,
+  transport: PeerTransport.direct,
+  peerMossId: _peerId,
+  lastConnectOutcome: ConnectOutcome.requested,
+  inviteUri: null,
+  fingerprint: 'AABB',
+  messages: [],
+  attachments: [],
+  mesh: null,
+  events: [],
+  pendingCall: null,
+  outgoingCall: null,
+  activeCall: null,
+);
 
 Future<void> _pump(WidgetTester tester, Widget child) => pumpScreen(
     tester, Scaffold(body: SingleChildScrollView(child: Center(child: child))));
@@ -74,7 +63,7 @@ void main() {
   group('SessionDiagnostics - Conversation details', () {
     testWidgets('a connected direct session renders all 8 rows',
         (tester) async {
-      await _pump(tester, SessionDiagnostics(session: _session()));
+      await _pump(tester, const SessionDiagnostics(session: _session));
 
       expect(find.text('Conversation details'), findsOneWidget);
       expect(find.text('Peer'), findsOneWidget);
@@ -95,54 +84,6 @@ void main() {
       // The id is 20 chars, which is <= 14*2+1=29, so shorten keeps it.
       expect(find.text('Session'), findsOneWidget);
       expect(find.text('sess-1234567890abcdef'), findsOneWidget);
-    });
-
-    testWidgets('a relayed session says the network relays it', (tester) async {
-      await _pump(
-        tester,
-        SessionDiagnostics(session: _session(transport: PeerTransport.relayed)),
-      );
-      expect(find.text('relayed'), findsOneWidget);
-    });
-
-    testWidgets('a pending session has no path and no peer id yet',
-        (tester) async {
-      await _pump(
-        tester,
-        SessionDiagnostics(
-          session: _session(
-            state: DmSessionState.pending,
-            transport: PeerTransport.none,
-            peerMossId: null,
-            lastConnectOutcome: null,
-            peerDisplayName: '',
-          ),
-        ),
-      );
-      expect(find.text('Waiting for your contact'), findsOneWidget);
-      expect(find.text('no path yet'), findsOneWidget);
-      expect(find.text('not yet known'), findsOneWidget);
-      expect(find.text('not requested yet'), findsOneWidget);
-      // The localized "unknown" fallback for the display name.
-      expect(find.text('unknown'), findsOneWidget);
-      expect(find.text('Connected'), findsNothing);
-    });
-
-    testWidgets('an offline contact reads as offline with its last outcome',
-        (tester) async {
-      await _pump(
-        tester,
-        SessionDiagnostics(
-          session: _session(
-            state: DmSessionState.handshaking,
-            transport: PeerTransport.none,
-            lastConnectOutcome: ConnectOutcome.failed,
-          ),
-        ),
-      );
-      expect(find.text('Contact is offline'), findsOneWidget);
-      expect(find.text('no path yet'), findsOneWidget);
-      expect(find.text('moss refused the request, retrying'), findsOneWidget);
     });
   });
 }

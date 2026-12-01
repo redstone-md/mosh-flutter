@@ -62,7 +62,7 @@ Future<ActionHarness> mountActionHarness(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp.router(
-        theme: moshThemeData,
+        theme: buildMoshTheme(),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,

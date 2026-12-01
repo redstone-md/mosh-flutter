@@ -2,6 +2,7 @@ use super::*;
 use crate::moss_ffi::{
     drain_received_messages, MossFfiRuntime, MossReceivedMessage, MOSS_TEST_LOCK,
 };
+use crate::private_dm_runtime::tests::fresh_store;
 use crate::test_temp_directory::TempDirectory;
 
 struct Fixture {
@@ -18,9 +19,7 @@ impl Fixture {
     fn new() -> Self {
         drain_received_messages();
         let directory = TempDirectory::new("mosh-dm-coherent-write");
-        let store = Arc::new(
-            Persistence::open_with_dek(&directory.path().join("history.redb"), [39; 32]).unwrap(),
-        );
+        let store = fresh_store(&directory.path().join("history.redb"), [39; 32]);
         let attachments = Arc::new(AttachmentStore::new(directory.path()).unwrap());
         let moss = Arc::new(MossFfiRuntime::load_default().unwrap());
         let mut runtime =
@@ -189,9 +188,7 @@ fn queued_invitee_keeps_its_record_provisional_until_welcome() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     drain_received_messages();
     let directory = TempDirectory::new("mosh-dm-provisional-write");
-    let store = Arc::new(
-        Persistence::open_with_dek(&directory.path().join("history.redb"), [39; 32]).unwrap(),
-    );
+    let store = fresh_store(&directory.path().join("history.redb"), [39; 32]);
     let attachments = Arc::new(AttachmentStore::new(directory.path()).unwrap());
     let moss = Arc::new(MossFfiRuntime::load_default().unwrap());
     let mut runtime = PrivateDmRuntime::from_shared(moss, attachments, Some(store.clone()));

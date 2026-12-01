@@ -10,6 +10,7 @@ import 'package:mosh/src/rust/native_call/types.dart' as native;
 
 import '../../support/native_call_fixture.dart';
 import '../../support/pump.dart';
+import 'call_video_surfaces_cases.dart' as call_video_surfaces;
 
 const call = CallViewState(
     sessionId: 'dm',
@@ -21,6 +22,8 @@ const _preview = CallVideoPicture(7, 320, 180);
 const _remote = CallVideoPicture(8, 1280, 720);
 
 void main() {
+  group('call_video_surfaces', call_video_surfaces.main);
+
   testWidgets(
       'a missing remote frame keeps the preview small until video returns',
       (tester) async {
@@ -98,6 +101,24 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('your own camera stands in the lower right corner of the stage',
+      (tester) async {
+    final pictures = ValueNotifier(
+        const CallVideoPictures(local: _preview, remote: _remote));
+    addTearDown(pictures.dispose);
+    await pumpScreen(
+        tester,
+        Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+                width: 480,
+                child: CallVideoStage(video: pictures, peer: 'Alice'))),
+        settle: false);
+    expect(tester.getRect(find.bySemanticsLabel('Your camera preview')),
+        const Rect.fromLTRB(352, 194.5, 472, 262));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('stages report the device pixels that cover every lane',
       (tester) async {
     tester.view.devicePixelRatio = 2;
@@ -137,33 +158,6 @@ void main() {
     await tester.pump();
     expect(reported, hasLength(2),
         reason: 'a waiting remote stage keeps its surfaces');
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets(
-      'a frame too flat for your camera still reports a pixel of height',
-      (tester) async {
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final pictures = ValueNotifier(const CallVideoPictures(
-        local: _preview, remote: CallVideoPicture(8, 3200, 80)));
-    addTearDown(pictures.dispose);
-    final reported = <CallVideoSurfaces>[];
-    await pumpScreen(
-        tester,
-        CallVideoSurfaceScope(
-            onSurfaces: reported.add,
-            child: Center(
-                child: SizedBox(
-                    width: 640,
-                    child: CallVideoStage(
-                        video: pictures, peer: 'Alice', remoteCamera: true)))),
-        settle: false);
-    await tester.pump();
-    // Zero would read as a surface not yet reported, a negative size as
-    // garbage: the engine takes unsigned sizes.
-    expect(reported.single, _surfaces((160, 1), (640, 16)));
-    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

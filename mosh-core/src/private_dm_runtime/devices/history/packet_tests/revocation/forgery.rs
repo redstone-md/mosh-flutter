@@ -12,7 +12,8 @@ fn clone_crypto(crypto: &MlsSessionCrypto) -> MlsSessionCrypto {
     .unwrap()
 }
 
-pub(super) fn original_author_exact_leaf_and_replay() {
+#[test]
+fn original_author_exact_leaf_and_replay() {
     let mut f = Fixture::new();
     let addition = recovery::next_admission(&mut f, "target.redb", "signed-add");
     let add = EpochRecord::create(&f.contact, &addition, now_ms()).unwrap();

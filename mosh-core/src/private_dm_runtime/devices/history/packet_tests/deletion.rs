@@ -1,6 +1,8 @@
 use super::*;
 
-pub(super) fn authenticated_legacy_history_can_be_erased_across_own_devices(f: &mut Fixture) {
+#[test]
+fn authenticated_legacy_history_can_be_erased_across_own_devices() {
+    let f = &mut Fixture::new();
     let packet = f.packet(
         &f.source,
         DeviceMessage::HistoryBatch(
@@ -41,7 +43,9 @@ pub(super) fn authenticated_legacy_history_can_be_erased_across_own_devices(f: &
     assert_eq!(snapshot.messages[0].body, "second");
 }
 
-pub(super) fn legacy_source_preserves_verified_live_origins(f: &mut Fixture) {
+#[test]
+fn legacy_source_preserves_verified_live_origins() {
+    let f = &mut Fixture::new();
     let crypto = &f.peers[&f.contact.device().device_id];
     let origin = crate::message_deletion::MessageOrigin::sign_mls(
         &format!("dm:{}", f.session),
@@ -83,7 +87,9 @@ pub(super) fn legacy_source_preserves_verified_live_origins(f: &mut Fixture) {
 // still shows the message, the tombstone must not stall the import: the
 // deletion reaches this device through the deletion protocol, which carries
 // the authority a bare marker does not, so the live copy stays until then.
-pub(super) fn a_tombstone_for_a_live_local_message_does_not_stall_the_import(f: &mut Fixture) {
+#[test]
+fn a_tombstone_for_a_live_local_message_does_not_stall_the_import() {
+    let f = &mut Fixture::new();
     let crypto = &f.peers[&f.contact.device().device_id];
     let origin = crate::message_deletion::MessageOrigin::sign_mls(
         &format!("dm:{}", f.session),
@@ -131,7 +137,9 @@ pub(super) fn a_tombstone_for_a_live_local_message_does_not_stall_the_import(f: 
 
 // A tombstone carries no text, with or without an origin: a batch that
 // marks a row deleted yet keeps its body must not restore that text.
-pub(super) fn a_tombstone_with_text_is_refused(f: &mut Fixture) {
+#[test]
+fn a_tombstone_with_text_is_refused() {
+    let f = &mut Fixture::new();
     let mut marked = tombstone(record("gone", ""));
     marked.body = "secret".into();
     let packet = f.packet(

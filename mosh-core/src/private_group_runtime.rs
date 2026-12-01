@@ -352,6 +352,7 @@ mod org_forks;
 mod org_gate;
 mod pending_join;
 mod plus;
+mod publish_retry;
 mod rehydrate;
 mod roster_lag;
 mod snapshot;
@@ -364,6 +365,9 @@ mod tests;
 #[cfg(test)]
 #[path = "private_group_runtime/durability_tests.rs"]
 mod durability_tests;
+
+#[cfg(test)]
+pub(crate) mod test_store;
 
 use sequencing::{
     absorb_resync_commits, log_group_commit, sequence_commit, successor_of, SequenceOutcome,

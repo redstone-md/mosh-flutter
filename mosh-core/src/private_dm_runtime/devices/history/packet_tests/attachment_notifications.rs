@@ -1,7 +1,9 @@
 //! Live attachment notices use the MLS author, including our linked devices.
 use super::*;
 
-pub(super) fn live_offers_use_verified_ownership(f: &mut Fixture) {
+#[test]
+fn live_offers_use_verified_ownership() {
+    let f = &mut Fixture::new();
     let store = f.runtime.sessions.persistence().cloned().unwrap();
     store.save_background_intent(false, true).unwrap();
     for (device, own, id) in [

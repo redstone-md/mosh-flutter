@@ -5,9 +5,9 @@ use super::{
     *,
 };
 use crate::conversation::{message_log::MessageLog, test_message::TestMessage, transfer::Transfer};
+use crate::private_group_runtime::test_store::open_test_store;
 use crate::{
-    attachment_store::AttachmentStore,
-    persistence::{Persistence, GROUP_HISTORY},
+    attachment_store::AttachmentStore, persistence::GROUP_HISTORY,
     test_temp_directory::TempDirectory,
 };
 use ed25519_dalek::{Signer, SigningKey};
@@ -24,9 +24,7 @@ struct Fixture {
 impl Fixture {
     fn new(author: &SigningKey) -> Self {
         let directory = TempDirectory::new("deletion-policy");
-        let store = Arc::new(
-            Persistence::open_with_dek(&directory.path().join("history"), [41; 32]).unwrap(),
-        );
+        let store = Arc::new(open_test_store(&directory.path().join("history")));
         let book = DeletionBook::new(ROOM.into(), GROUP_HISTORY, Some(store));
         let mut log = MessageLog::default();
         let mut message = TestMessage::new("same display name", "content")

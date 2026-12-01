@@ -11,29 +11,54 @@ import '../../support/message_selection.dart';
 import '../../support/scriptable_gateway.dart';
 
 void main() {
-  for (final conversation in conversationCases()) {
-    testWidgets('${conversation.label}: captioned files open on long press',
-        (tester) async {
-      final gateway = ScriptableGateway();
-      await pumpConversation(tester, conversation, gateway: gateway, messages: [
-        TestMessage(
-            body: 'caption',
-            messageId: 'file',
-            attachment: testAttachment(attachmentId: 'file')),
-      ]);
-      await tester.longPress(find.text('report.pdf'));
-      await tester.pumpAndSettle();
-      expect(find.text('Copy message'), findsOneWidget);
-      expect(find.text('Select message'), findsOneWidget);
-      expect(find.text('Delete…'), findsOneWidget);
-      expect(gateway.lastCall(GatewayMethod.downloadAttachment), isNull);
-      await tester.tapAt(const Offset(700, 500));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(MoshIcons.download));
-      await tester.pumpAndSettle();
-      expect(gateway.lastCall(GatewayMethod.downloadAttachment), isNotNull);
-    }, variant: TargetPlatformVariant.mobile());
+  // Rows hold their files the same way in every kind, so the file menu
+  // journeys run on the DM; copying runs per kind, whose rows differ.
+  final dm = conversationCases().first;
 
+  testWidgets('captioned files open on long press', (tester) async {
+    final gateway = ScriptableGateway();
+    await pumpConversation(tester, dm, gateway: gateway, messages: [
+      TestMessage(
+          body: 'caption',
+          messageId: 'file',
+          attachment: testAttachment(attachmentId: 'file')),
+    ]);
+    await tester.longPress(find.text('report.pdf'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy message'), findsOneWidget);
+    expect(find.text('Select message'), findsOneWidget);
+    expect(find.text('Delete…'), findsOneWidget);
+    expect(gateway.lastCall(GatewayMethod.downloadAttachment), isNull);
+    await tester.tapAt(const Offset(700, 500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(MoshIcons.download));
+    await tester.pumpAndSettle();
+    expect(gateway.lastCall(GatewayMethod.downloadAttachment), isNotNull);
+  }, variant: TargetPlatformVariant.mobile());
+
+  testWidgets(
+      'secondary click on a download control '
+      'opens the menu without downloading', (tester) async {
+    final gateway = ScriptableGateway();
+    await pumpConversation(tester, dm, gateway: gateway, messages: [
+      TestMessage(
+          messageId: 'file', attachment: testAttachment(attachmentId: 'file')),
+    ]);
+    final control = find.byIcon(MoshIcons.download);
+    expect(control, findsOneWidget);
+    await tester.tap(control,
+        buttons: kSecondaryMouseButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete…'), findsOneWidget);
+    expect(gateway.lastCall(GatewayMethod.downloadAttachment), isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(control);
+    await tester.pumpAndSettle();
+    expect(gateway.lastCall(GatewayMethod.downloadAttachment), isNotNull);
+  });
+
+  for (final conversation in conversationCases()) {
     // Exercise each kind's sender/attachment layout on Windows, and the shared
     // text-selection and Ctrl/Cmd paths on every desktop platform through DM.
     for (final caption in [false, true]) {
@@ -63,29 +88,6 @@ void main() {
               ? TargetPlatformVariant.desktop()
               : TargetPlatformVariant.only(TargetPlatform.windows));
     }
-
-    testWidgets(
-        '${conversation.label}: secondary click on a download control '
-        'opens the menu without downloading', (tester) async {
-      final gateway = ScriptableGateway();
-      await pumpConversation(tester, conversation, gateway: gateway, messages: [
-        TestMessage(
-            messageId: 'file',
-            attachment: testAttachment(attachmentId: 'file')),
-      ]);
-      final control = find.byIcon(MoshIcons.download);
-      expect(control, findsOneWidget);
-      await tester.tap(control,
-          buttons: kSecondaryMouseButton, kind: PointerDeviceKind.mouse);
-      await tester.pumpAndSettle();
-      expect(find.text('Delete…'), findsOneWidget);
-      expect(gateway.lastCall(GatewayMethod.downloadAttachment), isNull);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      await tester.tap(control);
-      await tester.pumpAndSettle();
-      expect(gateway.lastCall(GatewayMethod.downloadAttachment), isNotNull);
-    });
   }
 
   for (final caption in [false, true]) {

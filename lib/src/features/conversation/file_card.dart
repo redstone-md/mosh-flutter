@@ -8,6 +8,7 @@ import 'package:mosh/src/app/mosh_theme.dart' show kLiveNumberFontFeatures;
 import 'package:mosh/src/features/conversation/attachment_actions.dart';
 import 'package:mosh/src/features/conversation/conversation_attachment.dart';
 import 'package:mosh/src/features/conversation/conversation_text_metrics.dart';
+import 'package:mosh/src/features/conversation/file_card_name.dart';
 import 'package:mosh/src/features/conversation/message_tone.dart';
 import 'package:mosh/src/features/shared/mosh_progress_bar.dart';
 
@@ -147,9 +148,6 @@ class MiddleCutText extends StatelessWidget {
   final String text;
   final TextStyle style;
 
-  /// Characters kept at the end of a name that is cut.
-  static const int _kept = 9;
-
   bool _fits(BuildContext context, String candidate, double width) {
     final painter = conversationTextPainter(context, candidate, style)
       ..layout();
@@ -158,29 +156,12 @@ class MiddleCutText extends StatelessWidget {
     return fits;
   }
 
-  /// [text] as it shows in [width]: whole, or its longest start that fits
-  /// beside an ellipsis and its end. Counted in characters, so an emoji in
-  /// a name is never cut in half.
-  String _cut(BuildContext context, double width) {
-    final name = text.characters;
-    if (name.length <= _kept || _fits(context, text, width)) return text;
-    final end = name.takeLast(_kept);
-    var kept = 1, tooLong = name.length - _kept;
-    while (tooLong - kept > 1) {
-      final mid = (kept + tooLong) ~/ 2;
-      if (_fits(context, '${name.take(mid)}…$end', width)) {
-        kept = mid;
-      } else {
-        tooLong = mid;
-      }
-    }
-    return '${name.take(kept)}…$end';
-  }
-
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, constraints) => Text(
-          _cut(context, constraints.maxWidth),
+          middleCut(text,
+              fits: (candidate) =>
+                  _fits(context, candidate, constraints.maxWidth)),
           semanticsLabel: text,
           maxLines: 1,
           softWrap: false,

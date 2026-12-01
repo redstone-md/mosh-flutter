@@ -4,6 +4,8 @@ use crate::device_link::identity::storage_error;
 use crate::device_link::names_wire::{self, NameMessage};
 use rand::RngCore;
 
+use super::name_pull::{awaits_names_from, next_page_after, others_pulled, pulled_recently};
+
 pub(super) struct NamePageRequest {
     pub(super) request_id: [u8; 16],
     pub(super) roster_hash: String,
@@ -37,11 +39,12 @@ impl DeviceLinkRuntime {
 
     fn current_names_snapshot(&self) -> std::result::Result<ChatNameSnapshot, ChatNameError> {
         let digest = self.names.digest();
-        let pending = self.identity.roster().devices()?.iter().any(|device| {
-            device.device_id != self.identity.device().device_id
-                && (!self.names.initial_sync_complete()
-                    || self.names_peer_digests.get(&device.device_id) != Some(&digest))
-        });
+        let pending = self
+            .identity
+            .roster()
+            .devices()?
+            .iter()
+            .any(|device| self.awaits_names_from(device, &digest));
         Ok(self
             .names
             .snapshot(pending, self.require_active_name_writer().is_ok()))
@@ -68,6 +71,18 @@ impl DeviceLinkRuntime {
         self.names.reset(key)?;
         self.names_last_pull = None;
         self.current_names_snapshot()
+    }
+
+    fn awaits_names_from(&self, device: &DeviceDescriptor, digest: &str) -> bool {
+        awaits_names_from(
+            &self.identity.device().device_id,
+            &device.device_id,
+            self.names.initial_sync_complete(),
+            self.names_peer_digests
+                .get(&device.device_id)
+                .map(String::as_str),
+            digest,
+        )
     }
 
     fn require_active_name_writer(&self) -> std::result::Result<(), ChatNameError> {
@@ -99,11 +114,7 @@ impl DeviceLinkRuntime {
 
     pub(super) fn sync_names(&mut self) -> Result<()> {
         self.reload_names()?;
-        if self.identity.revoked()?
-            || self
-                .names_last_pull
-                .is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(2))
-        {
+        if self.identity.revoked()? || pulled_recently(self.names_last_pull, Instant::now()) {
             return Ok(());
         }
         self.names_last_pull = Some(Instant::now());
@@ -114,10 +125,7 @@ impl DeviceLinkRuntime {
             if needs_certificate && device.device_id != self.identity.device().device_id {
                 self.send_names(&device, NameMessage::CertificateRequest);
             }
-            if device.device_id != self.identity.device().device_id
-                && (!self.names.initial_sync_complete()
-                    || self.names_peer_digests.get(&device.device_id) != Some(&digest))
-            {
+            if self.awaits_names_from(&device, &digest) {
                 let page = self
                     .names_pending_pages
                     .entry(device.device_id.clone())
@@ -160,11 +168,13 @@ impl DeviceLinkRuntime {
     ) -> Result<()> {
         let roster_hash = self.identity.roster().digest()?;
         let complete = last_page
-            && self.identity.roster().devices()?.iter().all(|device| {
-                device.device_id == self.identity.device().device_id
-                    || device.device_id == sender.device_id
-                    || self.names_initial_pulls.get(&device.device_id) == Some(&roster_hash)
-            });
+            && others_pulled(
+                &self.identity.roster().devices()?,
+                &self.identity.device().device_id,
+                &sender.device_id,
+                &self.names_initial_pulls,
+                &roster_hash,
+            );
         self.names
             .merge(records, complete)
             .map_err(|error| match error.kind {
@@ -270,7 +280,7 @@ impl DeviceLinkRuntime {
             );
         }
         let records = self.names.page(after.as_deref());
-        let next = (records.len() == 16).then(|| records.last().unwrap().key.clone());
+        let next = next_page_after(&records);
         self.send_names(
             sender,
             NameMessage::Batch {

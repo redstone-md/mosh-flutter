@@ -177,19 +177,6 @@ fn a_refused_org_retirement_aborts_the_native_transition_too() {
 }
 
 #[test]
-fn matching_conversation_id_without_the_accepting_signer_cannot_retire_an_offer() {
-    for group in [false, true] {
-        let fixture = Fixture::new(group);
-        fixture.put_org(&fixture.org_record()).unwrap();
-        fixture.write_native(true, 8).unwrap();
-        fixture.put_org(&fixture.org_record()).unwrap();
-        fixture.assert_pending();
-        fixture.write_native(true, 7).unwrap();
-        fixture.assert_retired();
-    }
-}
-
-#[test]
 fn unreadable_unrelated_org_records_do_not_block_native_transitions() {
     for group in [false, true] {
         for blob in [

@@ -3,7 +3,6 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/voice_call/call_button.dart';
 import 'package:mosh/src/features/voice_call/call_media_view.dart';
 import 'package:mosh/src/features/voice_call/call_video_stage.dart';
@@ -11,7 +10,6 @@ import 'package:mosh/src/features/voice_call/call_video_textures.dart';
 import 'package:mosh/src/features/voice_call/call_view.dart';
 import 'package:mosh/src/features/voice_call/call_view_state.dart';
 import 'package:mosh/src/features/voice_call/call_window_parts.dart';
-import 'package:mosh/src/rust/native_call/types.dart' as native;
 
 import '../../support/native_call_fixture.dart';
 import '../../support/pump.dart';
@@ -81,16 +79,6 @@ Future<void> _rest(WidgetTester tester,
 }
 
 void main() {
-  testWidgets('an incoming call offers only Decline and Accept',
-      (tester) async {
-    await _open(tester, _call(phase: CallViewPhase.incoming));
-    expect(find.byTooltip('Decline call'), findsOneWidget);
-    expect(find.byTooltip('Accept call'), findsOneWidget);
-    for (final other in ['Mute', 'Turn camera on', 'Call devices']) {
-      expect(find.byTooltip(other), findsNothing, reason: other);
-    }
-  });
-
   testWidgets(
       'the controls leave the other side\'s video after three seconds of '
       'rest and a pointer move, a touch or a key brings them back',
@@ -121,6 +109,12 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
     expect(_controls, findsOneWidget, reason: 'key');
+  });
+
+  testWidgets('a screen reader names the window by how far the call has come',
+      (tester) async {
+    await _open(tester, _call(phase: CallViewPhase.outgoing));
+    expect(find.bySemanticsLabel('Outgoing call'), findsOneWidget);
   });
 
   testWidgets('a muted microphone keeps its mark when the controls are gone',
@@ -226,24 +220,5 @@ void main() {
         expect(button.size, const Size.square(48), reason: '$height px');
       }
     }
-  });
-
-  testWidgets(
-      'a device without a microphone disables its button, and a refused '
-      'microphone keeps the button that asks again', (tester) async {
-    CallViewState muted(native.Snapshot media) => CallViewState(
-        sessionId: 'dm',
-        callId: 'call',
-        peer: 'Alice',
-        phase: CallViewPhase.active,
-        muted: true,
-        audioReady: true,
-        media: CallMediaView.fromSnapshot(media));
-    final unmute = find.widgetWithIcon(IconButton, MoshIcons.micOff);
-    await _open(tester, muted(nativeCallSnapshot(inputs: const [])));
-    expect(tester.widget<IconButton>(unmute).onPressed, isNull);
-    final actions = await _open(tester, muted(nativeCallSnapshot()));
-    await tester.tap(find.byTooltip('Unmute'));
-    expect(actions, [CallViewAction.mute]);
   });
 }

@@ -1,6 +1,8 @@
 // Tests for `VpnConsentModal` (lib/src/features/vpn/
-// vpn_consent_modal.dart). Asserts the show/hide gate, the accept/decline
-// Gateway calls, the saving-phase label swap, and the error branch.
+// vpn_consent_modal.dart). Asserts the show/hide gate's wiring (its cases
+// are `consentPromptAdapter`'s, in bypass_adapter_cases.dart), the
+// accept/decline Gateway calls, the saving-phase label swap, and the error
+// branch.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -156,19 +158,6 @@ void main() {
   );
 
   testWidgets(
-    'hides when no bypass candidate exists',
-    (tester) async {
-      final gateway = _consentGateway(
-        consent: null,
-        detection: _ownsDefault(),
-        interfaces: [_iface(name: 'tun0', ipv4: '10.8.0.1', isVirtual: true)],
-      );
-      await _pump(tester, gateway: gateway);
-      expect(find.text("A VPN is carrying Mosh's traffic"), findsNothing);
-    },
-  );
-
-  testWidgets(
     'accept records the suggested adapter + fires onAccept',
     (tester) async {
       final gateway = _consentGateway(
@@ -235,6 +224,7 @@ void main() {
       // The accept button is back to its non-saving label.
       expect(find.text('Route around the VPN'), findsOneWidget);
       expect(find.text('Restarting…'), findsNothing);
+      expect(find.text('Exception: boom'), findsOneWidget);
     },
   );
 }

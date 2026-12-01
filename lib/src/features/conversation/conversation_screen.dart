@@ -14,6 +14,7 @@ import 'package:mosh/src/features/conversation/conversation_helpers.dart'
 import 'package:mosh/src/features/conversation/conversation_leave_prompt.dart';
 import 'package:mosh/src/features/conversation/conversation_media.dart';
 import 'package:mosh/src/features/conversation/conversation_screen_body.dart';
+import 'package:mosh/src/features/conversation/conversation_screen_rules.dart';
 import 'package:mosh/src/features/conversation/conversation_snapshot.dart';
 import 'package:mosh/src/features/conversation/message_selection_host.dart';
 import 'package:mosh/src/features/conversation/conversation_state.dart';
@@ -72,7 +73,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   String? _firstUnreadId;
   bool _onScreen = false;
 
-  bool get _detailsDocked => MediaQuery.sizeOf(context).width >= 1280;
+  bool get _detailsDocked => detailsDockedAt(MediaQuery.sizeOf(context).width);
   bool get _detailsOpen => _showPeerStatus ?? _detailsDocked;
 
   AnyConversationTarget get _target => widget.target;
@@ -342,12 +343,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   /// Pass [building] when called from [build], where the new divider anchor
   /// is picked up by the build in progress instead of a `setState`.
   void _markViewed({bool building = false}) {
-    final lifecycle = WidgetsBinding.instance.lifecycleState;
-    // Only a focused, resumed app is looking at the chat. An unfocused
-    // window still shows it, but its new messages stay unread and toast.
-    if (!_onScreen ||
-        (lifecycle != null && lifecycle != AppLifecycleState.resumed) ||
-        ref.read(androidAppAccessProvider)?.chatsInteractive == false) {
+    if (!conversationIsViewed(
+      onScreen: _onScreen,
+      lifecycle: WidgetsBinding.instance.lifecycleState,
+      chatsInteractive: ref.read(androidAppAccessProvider)?.chatsInteractive,
+    )) {
       return;
     }
     if (!_markedInitialView) _anchorUnread(building);

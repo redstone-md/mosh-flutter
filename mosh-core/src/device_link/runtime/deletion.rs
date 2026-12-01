@@ -1,3 +1,4 @@
+use super::name_pull::pulled_recently;
 use super::*;
 use crate::device_link::{identity::storage_error, names_wire::NameMessage, roster::invalid};
 use crate::message_deletion::DeletionRecord;
@@ -42,11 +43,7 @@ impl DeviceLinkRuntime {
     }
 
     pub(super) fn sync_deletions(&mut self) -> Result<()> {
-        if self.identity.revoked()?
-            || self
-                .deletion_last_pull
-                .is_some_and(|t| t.elapsed().as_secs() < 2)
-        {
+        if self.identity.revoked()? || pulled_recently(self.deletion_last_pull, Instant::now()) {
             return Ok(());
         }
         self.deletion_last_pull = Some(Instant::now());

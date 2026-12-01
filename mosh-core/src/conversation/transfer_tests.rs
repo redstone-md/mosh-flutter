@@ -337,7 +337,12 @@ fn voice_gets_the_next_free_slot_while_a_file_is_downloading() {
         .expect("voice offer");
     receiver.start_download("voice").expect("start voice");
 
-    let file_frame = sender.serve(&file_request).remove(0);
+    let file_frame = sender
+        .serve(&ChunkRequest {
+            chunk_indices: vec![file_request.chunk_indices[0]],
+            ..file_request
+        })
+        .remove(0);
     receiver.ingest(&file_frame).expect("one file chunk");
     let requests = receiver.next_requests();
     assert_eq!(requests.len(), 1);

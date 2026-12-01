@@ -167,15 +167,7 @@ class DeviceLinkController extends AsyncNotifier<DeviceLinkState> {
   Future<DeviceLinkExit> _cancel(Ref startedUnder, DeviceLinkCommands commands,
       DeviceLinkSnapshot before) async {
     final after = await _update(startedUnder, commands.cancel);
-    if (!startedUnder.mounted ||
-        after.phase == DeviceLinkPhase.delivering ||
-        after.role != null && after.phase != DeviceLinkPhase.linked) {
-      return DeviceLinkExit.blocked;
-    }
-    if (after.devices.length > before.devices.length ||
-        before.canJoin && !after.canJoin) {
-      return DeviceLinkExit.linkApproved;
-    }
-    return DeviceLinkExit.ready;
+    if (!startedUnder.mounted) return DeviceLinkExit.blocked;
+    return DeviceLinkExit.afterCancel(before, after);
   }
 }

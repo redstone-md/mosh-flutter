@@ -7,6 +7,7 @@ import 'session_providers_cases.dart' as session_providers;
 import 'chat_names_provider_cases.dart' as chat_names_provider;
 import 'conversation_providers_cases.dart' as conversation_providers;
 import 'notifications_provider_cases.dart' as notifications_provider;
+import 'pending_invites_provider_cases.dart' as pending_invites_provider;
 import 'unread_providers_cases.dart' as unread_providers;
 import 'package:mosh/src/gateway/conversation_target.dart';
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
@@ -30,6 +31,7 @@ void main() {
   group('chat_names_provider', chat_names_provider.main);
   group('conversation_providers', conversation_providers.main);
   group('notifications_provider', notifications_provider.main);
+  group('pending_invites_provider', pending_invites_provider.main);
   group('unread_providers', unread_providers.main);
   test(
       'polling waits for the initial read while a mutation requests fresh data',

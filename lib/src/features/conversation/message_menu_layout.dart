@@ -9,30 +9,21 @@ class _MessageMenuLayout extends FlowDelegate {
   final Animation<double> opacity;
   final Animation<double> scale;
 
-  EdgeInsets get _insets => padding + const EdgeInsets.all(8);
+  MessageMenuPlacement get _placement => MessageMenuPlacement(padding);
 
   @override
   BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
-      constraints.deflate(_insets).loosen();
+      constraints.deflate(_placement.insets).loosen();
 
   @override
   void paintChildren(FlowPaintingContext context) {
-    final child = context.getChildSize(0)!;
-    final insets = _insets;
-    final right = context.size.width - insets.right;
-    final bottom = context.size.height - insets.bottom;
-    final flipX = position.dx + child.width > right;
-    final flipY = position.dy + child.height > bottom;
-    // Insets can exceed a tiny viewport; keep clamp bounds ordered.
-    final x = (flipX ? position.dx - child.width : position.dx)
-        .clamp(insets.left, math.max(insets.left, right - child.width));
-    final y = (flipY ? position.dy - child.height : position.dy)
-        .clamp(insets.top, math.max(insets.top, bottom - child.height));
-    final origin = Offset(flipX ? child.width : 0, flipY ? child.height : 0);
+    final (:topLeft, :origin) =
+        _placement.place(position, context.getChildSize(0)!, context.size);
     context.paintChild(0,
         opacity: opacity.value,
         transform: Matrix4.identity()
-          ..translateByDouble(x + origin.dx, y + origin.dy, 0, 1)
+          ..translateByDouble(
+              topLeft.dx + origin.dx, topLeft.dy + origin.dy, 0, 1)
           ..scaleByDouble(scale.value, scale.value, 1, 1)
           ..translateByDouble(-origin.dx, -origin.dy, 0, 1));
   }

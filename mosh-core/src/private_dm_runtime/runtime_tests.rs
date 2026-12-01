@@ -17,6 +17,12 @@ pub(super) fn temp_store() -> Arc<AttachmentStore> {
     Arc::new(AttachmentStore::new(&path).expect("attachment store should init"))
 }
 
+/// A new history store at `path`, which must not exist yet.
+pub(super) fn fresh_store(path: &std::path::Path, dek: [u8; 32]) -> Arc<Persistence> {
+    assert!(!path.exists(), "a fresh store needs a new path");
+    Arc::new(Persistence::open_with_dek(path, dek).expect("the store opens"))
+}
+
 // Builds a lone Alice session on `port` — enough to drive the session-level
 // pumps and control handlers without a live counterpart.
 fn lone_session(port: u16) -> (PrivateDmRuntime, String) {

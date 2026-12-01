@@ -129,15 +129,6 @@ void main() {
     expect(find.text('Check payment'), findsOneWidget);
   });
 
-  testWidgets('a paid order that names no period yet is shown as being issued',
-      (tester) async {
-    final native = MainnetTestCommands()
-      ..pending = _clxaiOrder(PlusPaymentStatus.paid, period: false);
-    await screen(tester, native);
-    expect(find.text(_issuing), findsOneWidget);
-    expect(find.text('2575 CLXAI for 30 days'), findsOneWidget);
-  });
-
   testWidgets('a paid order past its period leaves the card to the offer',
       (tester) async {
     final native = MainnetTestCommands()

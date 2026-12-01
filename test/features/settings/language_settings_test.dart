@@ -1,16 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_select.dart';
 import 'package:mosh/src/features/onboarding/first_run_profile.dart';
+import 'package:mosh/src/features/settings/language_settings_card.dart';
 import 'package:mosh/src/features/settings/settings_navigation.dart';
 import 'package:mosh/src/routing/app_router.dart';
+import 'package:mosh/src/state/locale_preference_store.dart';
 import 'package:mosh/src/state/locale_provider.dart';
 
 import '../../support/first_run.dart';
 import '../../support/locale.dart';
+import '../../support/pump.dart';
 
 AppLocalizations _labels(WidgetTester tester) =>
     AppLocalizations.of(tester.element(find.byType(MoshSelect<Locale?>)))!;
@@ -97,7 +101,11 @@ void main() {
     final store = MemoryLocalePreferenceStore(const Locale('en'))
       ..pendingWrite = pending.future
       ..writeError = Exception('disk refused');
-    final harness = await _pump(tester, store);
+    final container = ProviderContainer(
+        overrides: [localePreferenceStoreProvider.overrideWithValue(store)]);
+    addTearDown(container.dispose);
+    await pumpScreen(tester, const Scaffold(body: LanguageSettingsCard()),
+        container: container);
     await tester.tap(find.byType(MoshSelect<Locale?>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Русский'));
@@ -109,12 +117,12 @@ void main() {
         isNull);
     pending.complete();
     await tester.pumpAndSettle();
-    expect(harness.container.read(localeProvider), const Locale('en'));
+    expect(container.read(localeProvider), const Locale('en'));
     expect(
         find.text(_labels(tester).interfaceLanguageSaveError), findsOneWidget);
     store.writeError = null;
     await _choose(tester, 'Русский');
-    expect(_labels(tester).localeName, 'ru');
+    expect(container.read(localeProvider), const Locale('ru'));
     expect(find.textContaining('Could not save'), findsNothing);
   });
 

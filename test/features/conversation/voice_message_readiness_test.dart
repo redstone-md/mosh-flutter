@@ -106,6 +106,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a voice message on offer waits while another transfer runs',
+      (tester) async {
+    final downloads = <String>[];
+    await pumpScreen(
+        tester,
+        Scaffold(
+            body: VoiceMessageCard(
+          descriptor: _voice(),
+          view: testAttachmentView(
+              attachmentId: 'voice', state: AttachmentState.offered),
+          busy: true,
+          onDownload: downloads.add,
+        )));
+
+    await tester.tap(find.byTooltip('Play voice message'));
+    await tester.pump();
+
+    expect(downloads, isEmpty);
+  });
+
   testWidgets(
       'queued voice play waits for a successful load and retries failure',
       (tester) async {

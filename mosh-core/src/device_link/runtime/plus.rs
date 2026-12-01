@@ -1,3 +1,4 @@
+use super::name_pull::pulled_recently;
 use super::*;
 use crate::device_link::{
     identity::storage_error,
@@ -67,12 +68,7 @@ impl DeviceLinkRuntime {
     }
 
     pub(super) fn sync_plus(&mut self) -> Result<()> {
-        if self.identity.revoked()?
-            || self
-                .plus_sync
-                .last_pull
-                .is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(2))
-        {
+        if self.identity.revoked()? || pulled_recently(self.plus_sync.last_pull, Instant::now()) {
             return Ok(());
         }
         let Some(digest) = global::with_sync(&self.identity.roster().user_id(), |owner| {

@@ -269,7 +269,8 @@ void main() {
   });
 
   // The phone has no bar over the pane: a step leads back to the menu, and
-  // only the menu's header leads back to the chat list.
+  // only the menu's header leads back to the chat list. Regression: the
+  // new-session pane once had no way back on a phone, a dead end.
   testWidgets(
       'mobile (400x800): Back leaves a step for the menu, then the list',
       (tester) async {

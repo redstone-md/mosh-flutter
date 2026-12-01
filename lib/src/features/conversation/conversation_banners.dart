@@ -8,6 +8,7 @@ import 'package:mosh/src/features/conversation/conversation_snapshot.dart';
 import 'package:mosh/src/features/conversation/conversation_notice_preferences.dart';
 import 'package:mosh/src/features/conversation/dismissible_conversation_notice.dart';
 import 'package:mosh/src/features/conversation/group_rejoin_needed_error.dart';
+import 'package:mosh/src/features/conversation/history_notice.dart';
 import 'package:mosh/src/features/org/org_add_missing_banner.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/features/conversation/conversation_helpers.dart'
@@ -19,8 +20,6 @@ import 'dm_revocation_banner.dart';
 import 'package:mosh/src/gateway/conversation_target.dart';
 import 'package:mosh/src/state/org_providers.dart' show orgAddPromptProvider;
 import 'package:mosh/src/rust/conversation/recovery.dart';
-import 'package:mosh/src/rust/private_dm_runtime/contracts.dart'
-    show DmHistorySyncState;
 
 class ConversationBanners extends StatelessWidget {
   const ConversationBanners({
@@ -47,7 +46,7 @@ class ConversationBanners extends StatelessWidget {
                   ? loaded.source.deviceRevocation
                   : null),
           if (loaded is DmConversation && !loaded.revoked)
-            _historyBanner(l, _dmHistoryState(loaded.source.historySync)),
+            _historyBanner(l, dmHistoryState(loaded.source.historySync)),
         ]),
       ConversationKind.channel => _channelNotices(
           l, loaded is ChannelConversation ? loaded.source.historySync : null),
@@ -73,13 +72,6 @@ class ConversationBanners extends StatelessWidget {
   }
 }
 
-HistorySyncState? _dmHistoryState(DmHistorySyncState? state) => switch (state) {
-      DmHistorySyncState.waitingForSource => HistorySyncState.waitingForSource,
-      DmHistorySyncState.importing => HistorySyncState.importing,
-      DmHistorySyncState.complete => HistorySyncState.complete,
-      null => null,
-    };
-
 Widget _channelNotices(AppLocalizations l, HistorySync? status) => Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -95,17 +87,7 @@ Widget _channelNotices(AppLocalizations l, HistorySync? status) => Column(
     );
 
 Widget _historyBanner(AppLocalizations l, HistorySyncState? state) {
-  final copy = switch (state) {
-    HistorySyncState.waitingForSource => (
-        l.dmHistoryWaitingTitle,
-        l.dmHistoryWaitingBody
-      ),
-    HistorySyncState.importing => (
-        l.dmHistoryImportingTitle,
-        l.dmHistoryImportingBody
-      ),
-    HistorySyncState.complete || null => null,
-  };
+  final copy = historyNoticeCopy(l, state);
   if (copy == null) return const SizedBox.shrink();
   return FeedBanner(MoshNotice(
     tone: MoshNoticeTone.open,

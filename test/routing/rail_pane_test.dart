@@ -7,12 +7,12 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/sessions/rail_compact.dart';
-import 'package:mosh/src/features/sessions/rail_item.dart';
 import 'package:mosh/src/features/sessions/sessions_list_controls.dart';
-import 'package:mosh/src/routing/rail_pane.dart';
+import 'package:mosh/src/routing/rail_width.dart' show kRailMinWidth;
 import 'package:mosh/src/state/rail_layout_provider.dart';
 
 import '../support/rail.dart';
+import 'rail_width_cases.dart' as rail_width;
 
 final _handle = find.byWidgetPredicate((widget) =>
     widget is MouseRegion && widget.cursor == SystemMouseCursors.resizeColumn);
@@ -37,14 +37,7 @@ Future<void> _toggle(WidgetTester tester, String tooltip) async {
 }
 
 void main() {
-  test('the list keeps the conversation readable', () {
-    expect(railWidthFor(null, 1200), 336);
-    expect(railWidthFor(null, 2000), kRailWidth);
-    expect(railWidthFor(900, 1200), kRailMaxWidth);
-    expect(railWidthFor(450, 700), 700 - kChatMinWidth);
-    expect(railWidthFor(100, 1200), kRailMinWidth);
-    expect(railWidthFor(400, 581), kRailMinWidth);
-  });
+  group('rail_width', rail_width.main);
 
   testWidgets('dragging the edge resizes the list and saves on release',
       (tester) async {

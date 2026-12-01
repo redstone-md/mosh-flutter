@@ -45,7 +45,7 @@ Future<GoRouter> pumpRoute(
   await pumpScopedApp(
     tester,
     MaterialApp.router(
-      theme: moshThemeData,
+      theme: buildMoshTheme(),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,

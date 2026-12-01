@@ -1,5 +1,6 @@
 //! A channel installation for tests that move frames between two of them.
 use super::*;
+use crate::private_group_runtime::test_store::open_test_store;
 use crate::test_temp_directory::TempDirectory;
 
 pub(super) const ROOM: &str = "channel-test";
@@ -14,9 +15,7 @@ impl Fixture {
     pub(super) fn new() -> Self {
         drain_received_messages();
         let directory = TempDirectory::new("channel-fixture");
-        let store = Arc::new(
-            Persistence::open_with_dek(&directory.path().join("history"), [39; 32]).unwrap(),
-        );
+        let store = Arc::new(open_test_store(&directory.path().join("history")));
         let _identity = crate::moss_ffi::replace_test_keystore(Some(store.clone()));
         let mut runtime = ChannelRuntime::from_shared(
             Arc::new(MossFfiRuntime::load_default().unwrap()),

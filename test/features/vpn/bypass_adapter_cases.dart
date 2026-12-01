@@ -1,7 +1,8 @@
 // Unit tests for `bypass_adapter` (lib/src/features/vpn/
 // bypass_adapter.dart).
 // Asserts the APIPA exclusion, the up/loopback/virtual filters, the
-// first-candidate default, and the adapter-label formatting.
+// first-candidate default, the consent prompt's gate and the adapter-label
+// formatting.
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mosh/src/features/vpn/bypass_adapter.dart';
@@ -83,6 +84,48 @@ void main() {
 
     test('returns an empty string for an empty list', () {
       expect(defaultBypassAdapter(<NetworkInterfaceInfo>[]), '');
+    });
+  });
+
+  group('consentPromptAdapter', () {
+    final ethernet = [_iface(name: 'eth0', ipv4: '192.168.1.5')];
+
+    test('no choice yet and the VPN owns the default route', () {
+      expect(
+          consentPromptAdapter(
+              savedAdapter: null,
+              interfaces: ethernet,
+              vpnOwnsDefaultRoute: true),
+          'eth0');
+    });
+
+    test('a choice already saved', () {
+      expect(
+          consentPromptAdapter(
+              savedAdapter: 'eth0',
+              interfaces: ethernet,
+              vpnOwnsDefaultRoute: true),
+          '');
+    });
+
+    test('a VPN that does not own the default route', () {
+      expect(
+          consentPromptAdapter(
+              savedAdapter: null,
+              interfaces: ethernet,
+              vpnOwnsDefaultRoute: false),
+          '');
+    });
+
+    test('no adapter that leaves the tunnel', () {
+      expect(
+          consentPromptAdapter(
+              savedAdapter: null,
+              interfaces: [
+                _iface(name: 'tun0', ipv4: '10.8.0.1', isVirtual: true)
+              ],
+              vpnOwnsDefaultRoute: true),
+          '');
     });
   });
 

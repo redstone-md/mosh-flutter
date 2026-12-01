@@ -1,7 +1,8 @@
 use super::*;
 use sha2::Digest;
 
-pub(super) fn signed_roster_order_preserves_the_remaining_client() {
+#[test]
+fn signed_roster_order_preserves_the_remaining_client() {
     let mut f = Fixture::new();
     let (third, mut crypto) = admit_third(&mut f);
     remove_in_roster_order(&mut f, &third, &mut crypto);

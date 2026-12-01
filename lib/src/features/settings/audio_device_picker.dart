@@ -5,7 +5,9 @@ import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_select.dart';
 import 'package:mosh/src/features/shared/inline_error.dart';
 
-typedef AudioDeviceOption = ({String id, String label});
+import 'audio_device_options.dart';
+
+export 'audio_device_options.dart' show AudioDeviceOption;
 
 /// A controlled hardware selector. Missing saved ids stay visible; a failed
 /// save never leaves the field displaying an unpersisted choice.
@@ -29,8 +31,7 @@ class AudioDevicePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final options = devices.value ?? const [];
-    final missing = preferredId != null &&
-        !options.any((device) => device.id == preferredId);
+    final missing = audioDeviceMissing(options, preferredId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -38,7 +39,9 @@ class AudioDevicePicker extends StatelessWidget {
           label: label,
           showLabel: true,
           value: preferredId,
-          options: _items(l, options, missing),
+          options: audioDeviceOptions(options, preferredId,
+              defaultLabel: l.settingsDeviceDefault,
+              unavailableLabel: l.settingsDeviceUnavailable),
           onChanged: devices.isLoading ? null : onChanged,
           failed: devices.hasError,
         ),
@@ -49,19 +52,6 @@ class AudioDevicePicker extends StatelessWidget {
       ],
     );
   }
-
-  List<MoshSelectOption<String?>> _items(
-          AppLocalizations l, List<AudioDeviceOption> options, bool missing) =>
-      [
-        MoshSelectOption(null, l.settingsDeviceDefault),
-        if (missing)
-          MoshSelectOption(
-            preferredId,
-            l.settingsDeviceUnavailable,
-            enabled: false,
-          ),
-        for (final device in options) MoshSelectOption(device.id, device.label),
-      ];
 
   Widget _hint(BuildContext context, String text) => Padding(
         padding: const EdgeInsets.only(top: MoshSpace.s2),

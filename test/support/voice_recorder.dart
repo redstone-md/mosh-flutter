@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mosh/src/app/mosh_theme.dart' show moshThemeData;
+import 'package:mosh/src/app/mosh_theme.dart' show buildMoshTheme;
 import 'package:mosh/src/features/shared/media_player.dart';
 import 'package:mosh/src/features/shared/voice_composer.dart';
 
@@ -45,7 +45,7 @@ Future<void> pumpVoiceComposer(
   MediaPlayerFactory createPlayer = createMediaPlayer,
 }) async {
   await tester.pumpWidget(MaterialApp(
-    theme: moshThemeData,
+    theme: buildMoshTheme(),
     home: Scaffold(
       body: Center(
         child: VoiceComposer(

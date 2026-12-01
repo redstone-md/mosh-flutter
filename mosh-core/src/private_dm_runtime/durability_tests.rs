@@ -2,6 +2,7 @@ use super::state_tests::{accept, connect, invite, ALICE_ID, BOB_ID};
 use super::transport::memory::MemoryNet;
 use super::wire::DATA_CHANNEL_PREFIX;
 use super::*;
+use crate::private_dm_runtime::tests::fresh_store;
 use crate::test_temp_directory::TempDirectory;
 
 struct Pair {
@@ -18,9 +19,7 @@ struct Pair {
 impl Pair {
     fn new(name: &str) -> Self {
         let directory = TempDirectory::new(&format!("mosh-durable-{name}"));
-        let store = Arc::new(
-            Persistence::open_with_dek(&directory.path().join("history.redb"), [41; 32]).unwrap(),
-        );
+        let store = fresh_store(&directory.path().join("history.redb"), [41; 32]);
         let attachments = Arc::new(AttachmentStore::new(directory.path()).unwrap());
         let net = MemoryNet::new();
         net.link_both(ALICE_ID, BOB_ID, PeerTransport::Direct);
@@ -29,9 +28,7 @@ impl Pair {
             attachments.clone(),
             Some(store.clone()),
         );
-        let bob_store = Arc::new(
-            Persistence::open_with_dek(&directory.path().join("bob.redb"), [42; 32]).unwrap(),
-        );
+        let bob_store = fresh_store(&directory.path().join("bob.redb"), [42; 32]);
         let mut bob = PrivateDmRuntime::with_transport(
             net.endpoint(BOB_ID),
             attachments.clone(),

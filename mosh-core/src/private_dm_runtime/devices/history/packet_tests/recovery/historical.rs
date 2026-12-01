@@ -3,21 +3,6 @@ use openmls::prelude::Lifetime;
 
 #[test]
 fn expired_signed_epoch_recovers_and_preserves_the_admission_clock() {
-    let status = std::process::Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "private_dm_runtime::devices::history::packet_tests::recovery::historical::historical_epoch_process",
-            "--ignored",
-            "--nocapture",
-        ])
-        .status()
-        .unwrap();
-    assert!(status.success());
-}
-
-#[test]
-#[ignore = "isolated Moss keystore worker invoked by historical epoch test"]
-fn historical_epoch_process() {
     let mut f = Fixture::new();
     let admitted_ms = now_ms() - 100 * 24 * 60 * 60 * 1000;
     let admitted_seconds = admitted_ms / 1000;

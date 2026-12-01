@@ -4,7 +4,7 @@
 //! notice is `LIFETIME_MS` old. A peer taking the frame proves nothing: only
 //! one member commits a removal (`leave`), and that member may be away.
 
-use super::pending_join::PublishRetry;
+use super::publish_retry::PublishRetry;
 use super::*;
 use crate::sender_auth::SenderProof;
 
@@ -102,8 +102,9 @@ impl Departure {
         if !self.retry.due() {
             return;
         }
+        let peers = PublishRetry::peers();
         let result = self.publish();
-        self.retry.attempted(!matches!(result, Ok(false)));
+        self.retry.attempted(!matches!(result, Ok(false)), peers);
         if let Err(error) = result {
             dlog::write_repeating(
                 LogLevel::Warn,

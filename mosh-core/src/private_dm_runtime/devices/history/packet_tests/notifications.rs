@@ -1,7 +1,9 @@
 //! Copied source UI metadata is not native notification/ownership authority.
 use super::*;
 
-pub(super) fn ownership_is_recomputed_from_verified_original_signers(f: &mut Fixture) {
+#[test]
+fn ownership_is_recomputed_from_verified_original_signers() {
+    let f = &mut Fixture::new();
     let store = f.runtime.sessions.persistence().cloned().unwrap();
     store.save_background_intent(false, true).unwrap();
     let mut own = record("own-background", "own text");

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'network_choice_provider.dart';
+import 'vpn_consent_error.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_spinner.dart';
 import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
@@ -70,13 +71,11 @@ class _VpnConsentModalState extends ConsumerState<VpnConsentModal> {
       final (saved, vpnOwnsDefaultRoute) = await ref
           .read(networkChoiceProvider(widget.bridge).notifier)
           .readPrompt();
-      // Only ask when the tunnel actually carries Mosh's traffic.
-      if (saved.adapter != null || !vpnOwnsDefaultRoute) {
-        adapter = '';
-      } else {
-        final pick = defaultBypassAdapter(saved.interfaces);
-        adapter = pick.isEmpty ? '' : pick;
-      }
+      adapter = consentPromptAdapter(
+        savedAdapter: saved.adapter,
+        interfaces: saved.interfaces,
+        vpnOwnsDefaultRoute: vpnOwnsDefaultRoute,
+      );
     } catch (_) {
       // A network inventory we cannot read is not grounds for a blocking
       // modal; the app opens and advanced settings still work.
@@ -106,12 +105,7 @@ class _VpnConsentModalState extends ConsumerState<VpnConsentModal> {
         _phase = VpnConsentPhase.asking;
         _retryRestart = err is NetworkChoiceError &&
             err.kind == NetworkChoiceFailure.restart;
-        _error = err is NetworkChoiceError &&
-                err.kind == NetworkChoiceFailure.restart
-            ? widget.l.bindAdapterRestartError
-            : err is NetworkChoiceError && err.cause is Exception
-                ? err.cause.toString()
-                : widget.l.vpnConsentErrorFallback;
+        _error = vpnConsentErrorText(err, widget.l);
       });
     }
   }

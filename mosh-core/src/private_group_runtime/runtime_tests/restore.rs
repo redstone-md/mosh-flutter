@@ -1,4 +1,5 @@
 use super::*;
+use crate::private_group_runtime::test_store::open_test_store;
 
 #[test]
 fn group_history_and_session_survive_restart() {
@@ -11,8 +12,7 @@ fn group_history_and_session_survive_restart() {
     db_path.push(format!("mosh-group-rehydrate-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&db_path);
 
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [13u8; 32]).expect("store should open"));
+    let persistence = Arc::new(open_test_store(&db_path));
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
 
     let group_id = {
@@ -81,8 +81,7 @@ fn a_group_joiner_record_without_snapshot_is_dropped_at_rehydrate() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let db_path = rehydrate_db("orphan");
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [31u8; 32]).expect("store should open"));
+    let persistence = Arc::new(open_test_store(&db_path));
 
     // A joiner placeholder the way an interrupted invite could leave it:
     // not joined, no MLS group, no snapshot behind the record.
@@ -134,8 +133,7 @@ fn a_real_group_record_without_snapshot_is_kept_and_reported() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let db_path = rehydrate_db("corrupt");
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [32u8; 32]).expect("store should open"));
+    let persistence = Arc::new(open_test_store(&db_path));
 
     // A record that claims a real MLS group but lost its snapshot: the
     // state a silently failed snapshot write leaves behind.

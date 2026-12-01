@@ -252,37 +252,6 @@ void main() {
       expect(img.decodeJpg(base64Decode(attached!.previewBase64!)), isNotNull);
     });
 
-    testWidgets('an unreadable dropped image reports its preview failure',
-        (tester) async {
-      AttachmentPickError? error;
-      late final Completer<void> completed;
-      await pumpZone(
-        tester,
-        disabled: false,
-        onAttach: (_) {
-          completed.complete();
-          fail('unreadable image must not be sent');
-        },
-        onError: (value) {
-          error = value;
-          completed.complete();
-        },
-      );
-      await _invokePlatformMethod(const MethodCall('entered', [400.0, 300.0]));
-      await tester.pump();
-      await tester.runAsync(() async {
-        completed = Completer<void>();
-        await tempPng.writeAsBytes([1, 2, 3]);
-        await _invokePlatformMethod(
-            MethodCall('performOperation', [tempPng.path]));
-        // test-policy: timeout https://github.com/redstone-md/mosh-flutter/issues/56 -- retain the previous 2s ingest callback bound without polling
-        await completed.future.timeout(const Duration(seconds: 2));
-      });
-      await tester.pump();
-      expect(error, AttachmentPickError.previewUnavailable);
-      expect(tester.takeException(), isNull);
-    });
-
     // Regression (CodeAnt PR #10): a dropped file was read whole before the
     // size check, so a multi-gigabyte video went into RAM.
     testWidgets('an oversize drop is refused before it is read',

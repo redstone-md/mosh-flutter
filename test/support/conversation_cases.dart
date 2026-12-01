@@ -2,9 +2,10 @@
 // group, each with the screen to mount, the route to push, and the provider
 // override that feeds it a snapshot.
 //
-// Write a conversation test once and loop over [conversationCases]. Anything
-// one kind alone does -- calls, the rejoin banner, the org prompt -- stays in
-// that kind's own test.
+// Loop over [conversationCases] for what each kind wires differently: its
+// snapshot mapping, its menu, its row layout. Behaviour the shared screen
+// gives every kind runs once, on the DM. Anything one kind alone does --
+// calls, the rejoin banner, the org prompt -- stays in that kind's own test.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';

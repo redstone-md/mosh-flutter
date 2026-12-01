@@ -10,12 +10,15 @@ const _incoming = IncomingCallDialog(
     pending:
         PendingCall(answerPending: false, callId: 'first', fromDevice: 'Alice'),
     peerName: 'Alice');
+const _confirming = IncomingCallDialog(
+    pending:
+        PendingCall(answerPending: true, callId: 'first', fromDevice: 'Alice'),
+    peerName: 'Alice');
 const _outgoing =
     OutgoingCallDialog(call: OutgoingCall(callId: 'second'), peerName: 'Bob');
 
 void main() {
-  testWidgets('polls share one ringtone; busy, replacement and end release it',
-      (tester) async {
+  test('polls share one ringtone; busy, replacement and end release it', () {
     final player = RecordingRingtone();
     final ringing = CallRinging(player);
     ringing.update(_incoming, busy: false);
@@ -37,8 +40,7 @@ void main() {
         reason: 'each direction plays its own ringtone');
   });
 
-  testWidgets('a phone that rings incoming calls itself plays only outgoing',
-      (tester) async {
+  test('a phone that rings incoming calls itself plays only outgoing', () {
     final player = RecordingRingtone();
     final ringing = CallRinging(player, incomingManaged: true);
     ringing.update(_incoming, busy: false);
@@ -47,6 +49,14 @@ void main() {
     expect(player.kinds, [RingtoneKind.outgoing]);
     ringing.dispose();
     expect(player.stops, 1);
+  });
+
+  test('an answer waiting for confirmation stops the ringtone', () {
+    final player = RecordingRingtone();
+    final ringing = CallRinging(player);
+    ringing.update(_incoming, busy: false);
+    ringing.update(_confirming, busy: false);
+    expect((player.starts, player.stops), (1, 1));
   });
 
   test('a ringtone that cannot play leaves the call usable', () {

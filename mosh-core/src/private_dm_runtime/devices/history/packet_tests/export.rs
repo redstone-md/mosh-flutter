@@ -22,7 +22,9 @@ fn source_text(f: &mut Fixture) {
     f.runtime.sessions.persist_tail().unwrap();
 }
 
-pub(super) fn frozen_metadata_survives_a_recovery_checkpoint(f: &mut Fixture) {
+#[test]
+fn frozen_metadata_survives_a_recovery_checkpoint() {
+    let f = &mut Fixture::new();
     source_text(f);
     let store = f.runtime.sessions.persistence().cloned().unwrap();
     let mut importer = HistoryImport::new("export", f.receiver.device());

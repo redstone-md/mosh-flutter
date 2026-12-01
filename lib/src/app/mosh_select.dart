@@ -5,6 +5,7 @@ import 'package:mosh/src/app/mosh_icons.dart';
 
 import 'mosh_dimensions.dart';
 import 'mosh_menu_item.dart';
+import 'mosh_select_presentation.dart';
 import 'mosh_sheet.dart';
 import 'mosh_theme.dart';
 
@@ -65,9 +66,7 @@ class _MoshSelectState<T> extends State<MoshSelect<T>> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
-    final sheet = size.width < 600 ||
-        theme.platform == TargetPlatform.android ||
-        theme.platform == TargetPlatform.iOS;
+    final sheet = selectOpensSheet(size.width, theme.platform);
     final select = _anchor(theme, size, sheet);
     if (!widget.showLabel) return select;
     final colors = MoshColors.from(theme);
@@ -126,13 +125,10 @@ class _MoshSelectState<T> extends State<MoshSelect<T>> {
 
   Widget _button(ThemeData theme, bool isOpen, VoidCallback toggle) {
     final selected = widget.options.where((o) => o.value == widget.value);
-    // With no choice made the well says what it is for, unless the label
-    // above it already does.
-    final text = selected.isNotEmpty
-        ? selected.first.label
-        : widget.showLabel
-            ? ''
-            : widget.label;
+    final text = selectWellText(
+        chosen: selected.isNotEmpty ? selected.first.label : null,
+        label: widget.label,
+        showLabel: widget.showLabel);
     final well = OutlinedButton(
       focusNode: _focus,
       onPressed: widget.onChanged == null ? null : toggle,

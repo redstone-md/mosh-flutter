@@ -1,6 +1,7 @@
-// Widget contracts for mesh booting, metrics, absent fields and library facts.
+// Widget contracts for mesh booting, metrics and library facts.
 // The full-mesh case checks peer/relay helper output through real metrics.
-// Keep unknown RTT and the no-peer/no-library gates distinct.
+// Absent fields and the RTT/library gates are decided by `meshRows`, tested
+// in diagnostics_rows_cases.dart.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,41 +10,24 @@ import 'package:mosh/src/rust/api/diagnostics.dart' show MossLibraryInfo;
 import 'package:mosh/src/rust/conversation/mesh.dart';
 import '../../support/pump.dart';
 
-/// A full `MeshInfo` builder for the widget tests. Only the fields the
-/// group reads are parameterized; the rest are sensible defaults.
-MeshInfo _mesh({
-  String meshId = 'mesh-0123456789abcdef',
-  int listenPort = 4242,
-  String advertisedAddr = '203.0.113.7:4242',
-  int peerCount = 5,
-  int directPeerCount = 2,
-  int relayedPeerCount = 3,
-  int relayCapablePeerCount = 1,
-  int relaySessionCount = 0,
-  int relayRouteCount = 4,
-  int knownPeerCount = 9,
-  List<String> channels = const ['mosh-dev', 'mosh-ops'],
-  String natType = 'full-cone',
-  bool supernodeReady = true,
-  String publicKey = 'pk-0123456789abcdef',
-}) =>
-    MeshInfo(
-      meshId: meshId,
-      listenPort: listenPort,
-      advertisedAddr: advertisedAddr,
-      peerCount: peerCount,
-      directPeerCount: directPeerCount,
-      relayedPeerCount: relayedPeerCount,
-      relayCapablePeerCount: relayCapablePeerCount,
-      relaySessionCount: relaySessionCount,
-      relayRouteCount: relayRouteCount,
-      knownPeerCount: knownPeerCount,
-      channels: channels,
-      natType: natType,
-      supernodeReady: supernodeReady,
-      publicKey: publicKey,
-      peerDetails: const [],
-    );
+/// A booted mesh with every field the group reads set.
+const _mesh = MeshInfo(
+  meshId: 'mesh-0123456789abcdef',
+  listenPort: 4242,
+  advertisedAddr: '203.0.113.7:4242',
+  peerCount: 5,
+  directPeerCount: 2,
+  relayedPeerCount: 3,
+  relayCapablePeerCount: 1,
+  relaySessionCount: 0,
+  relayRouteCount: 4,
+  knownPeerCount: 9,
+  channels: ['mosh-dev', 'mosh-ops'],
+  natType: 'full-cone',
+  supernodeReady: true,
+  publicKey: 'pk-0123456789abcdef',
+  peerDetails: [],
+);
 
 Future<void> _pump(WidgetTester tester, Widget child) => pumpScreen(
     tester,
@@ -75,8 +59,7 @@ void main() {
   group('MeshDiagnostics - full mesh', () {
     testWidgets('renders the group label, the 4 metrics, and the 7 rows',
         (tester) async {
-      final m = _mesh();
-      await _pump(tester, MeshDiagnostics(mesh: m));
+      await _pump(tester, const MeshDiagnostics(mesh: _mesh));
 
       // Group label.
       expect(find.text('Moss network'), findsOneWidget);
@@ -127,33 +110,6 @@ void main() {
       expect(find.text('pk-0123456789abcdef'), findsOneWidget);
     });
 
-    testWidgets('supernodeReady false -> "standby" + "not promoted"',
-        (tester) async {
-      final m = _mesh(supernodeReady: false);
-      await _pump(tester, MeshDiagnostics(mesh: m));
-
-      expect(find.text('Supernode'), findsOneWidget);
-      expect(find.text('standby'), findsOneWidget);
-      expect(find.text('not promoted'), findsOneWidget);
-    });
-
-    testWidgets('empty advertisedAddr -> Advertised row value "-"',
-        (tester) async {
-      final m = _mesh(advertisedAddr: '');
-      await _pump(tester, MeshDiagnostics(mesh: m));
-
-      expect(find.text('Advertised'), findsOneWidget);
-      expect(find.text('-'), findsOneWidget);
-    });
-
-    testWidgets('empty channels -> Channels row value "-"', (tester) async {
-      final m = _mesh(channels: const []);
-      await _pump(tester, MeshDiagnostics(mesh: m));
-
-      expect(find.text('Channels'), findsOneWidget);
-      expect(find.text('-'), findsOneWidget);
-    });
-
     group('MeshDiagnostics - library info (spec #5)', () {
       final info = MossLibraryInfo(
         version: 'v0.8.30',
@@ -166,7 +122,7 @@ void main() {
         await _pump(
           tester,
           MeshDiagnostics(
-            mesh: _mesh(),
+            mesh: _mesh,
             libraryInfo: info,
             peerMossId: 'peer-cdcd',
           ),
@@ -178,49 +134,6 @@ void main() {
         expect(find.text('42 ms'), findsOneWidget);
         expect(find.text('Field log'), findsOneWidget);
         expect(find.text('/data/mosh/logs/mosh.log'), findsOneWidget);
-      });
-
-      testWidgets('a null RTT renders the honest unknown', (tester) async {
-        await _pump(
-          tester,
-          MeshDiagnostics(
-            mesh: _mesh(),
-            libraryInfo: const MossLibraryInfo(
-              version: 'v0.8.30',
-              peerRttMs: null,
-              logPath: null,
-            ),
-            peerMossId: 'peer-cdcd',
-          ),
-        );
-
-        expect(find.text('Peer RTT'), findsOneWidget);
-        expect(find.text('unknown'), findsOneWidget);
-        // No field log opened yet: the dash fallback.
-        expect(find.text('Field log'), findsOneWidget);
-        expect(find.text('-'), findsOneWidget);
-      });
-
-      testWidgets('no peer id keeps the RTT row off (channel/group panels)',
-          (tester) async {
-        await _pump(
-          tester,
-          MeshDiagnostics(mesh: _mesh(), libraryInfo: info),
-        );
-
-        expect(find.text('Library version'), findsOneWidget);
-        expect(find.text('v0.8.30'), findsOneWidget);
-        expect(find.text('Peer RTT'), findsNothing);
-        expect(find.text('Field log'), findsOneWidget);
-      });
-
-      testWidgets('no library info keeps all the library rows off',
-          (tester) async {
-        await _pump(tester, MeshDiagnostics(mesh: _mesh()));
-
-        expect(find.text('Library version'), findsNothing);
-        expect(find.text('Peer RTT'), findsNothing);
-        expect(find.text('Field log'), findsNothing);
       });
     });
   });

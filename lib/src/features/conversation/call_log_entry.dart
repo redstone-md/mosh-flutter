@@ -4,28 +4,11 @@ import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/app/mosh_shapes.dart';
+import 'package:mosh/src/features/conversation/call_log_summary.dart';
 import 'package:mosh/src/features/conversation/conversation_call_binding.dart';
 import 'package:mosh/src/features/conversation/conversation_helpers.dart';
 import 'package:mosh/src/features/conversation/message_tone.dart';
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
-
-/// The event kind literal for a missed call.
-const String callEventKindMissed = 'missed';
-
-/// The event kind for a call between devices whose call engines cannot talk.
-const String callEventKindUpdateRequired = 'update_required';
-
-/// How long a call lasted, in words: "2 min 5 s", or "45 s" under a minute.
-/// Empty for a call that never connected.
-String formatCallDuration(AppLocalizations l, BigInt durationMs) {
-  final total =
-      durationMs <= BigInt.zero ? 0 : (durationMs ~/ BigInt.from(1000)).toInt();
-  if (total == 0) return '';
-  final minutes = total ~/ 60, seconds = total % 60;
-  return minutes == 0
-      ? l.callLogSeconds(seconds)
-      : l.callLogMinutesSeconds(minutes, seconds);
-}
 
 /// The Call log entry card: a call in the feed of a DM, a bubble of its own
 /// on the side and in the colour of whoever made it. The arrow tells who
@@ -55,27 +38,13 @@ class CallLogEntry extends StatelessWidget {
 
   final AppLocalizations l;
 
-  bool get _notConnected =>
-      event.kind == callEventKindMissed ||
-      event.kind == callEventKindUpdateRequired;
-
-  String get _title => switch (event.kind) {
-        callEventKindMissed =>
-          outgoing ? l.callLogNoAnswerLabel : l.callLogMissedLabel,
-        callEventKindUpdateRequired => l.callLogUpdateRequiredLabel,
-        _ => outgoing ? l.callLogOutgoingLabel : l.callLogIncomingLabel,
-      };
-
-  /// When it rang and, for a call that connected, how long it lasted.
-  String get _detail => [
-        formatClock(sentAtMs, locale: l.localeName),
-        formatCallDuration(l, event.durationMs),
-      ].where((part) => part != null && part.isNotEmpty).join(', ');
+  CallLogSummary get _summary =>
+      CallLogSummary(event, outgoing: outgoing, sentAtMs: sentAtMs, l: l);
 
   /// The arrow and the line beside it: who rang, when and for how long.
   Widget _meta(ThemeData theme, MessageTone tone) {
     final full = formatClockFull(sentAtMs, locale: l.localeName);
-    final detail = Text(_detail,
+    final detail = Text(_summary.detail,
         style: theme.textTheme.labelMedium!.copyWith(color: tone.quiet));
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -83,7 +52,7 @@ class CallLogEntry extends StatelessWidget {
       children: [
         Icon(outgoing ? MoshIcons.callMade : MoshIcons.callReceived,
             size: MoshSpace.s4,
-            color: _notConnected ? tone.error : tone.accent),
+            color: _summary.notConnected ? tone.error : tone.accent),
         Flexible(
             child:
                 full == null ? detail : Tooltip(message: full, child: detail)),
@@ -114,7 +83,7 @@ class CallLogEntry extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(_title,
+                  Text(_summary.title,
                       style: theme.textTheme.labelLarge!
                           .copyWith(color: tone.ink)),
                   _meta(theme, tone),

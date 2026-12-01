@@ -3,10 +3,9 @@
 // error toast and the navigation all belong to the runner, so a failure
 // and a destination have to look the same whichever action ran.
 //
-// On top of that: the two actions carrying real thought -- the DM-link
-// scan in `openMemberDmAction` and the member list in
-// `createOrgGroupAction` -- are asserted directly, because they are the
-// only things the envelope does not own.
+// On top of that: each action's outcome once. The thought two of them
+// carry -- the DM-link scan, the member list and the group label -- lives
+// in `org_roster.dart`, with its cases in `org_roster_cases.dart`.
 //
 // Every call an org action makes is a 1:1 bridge mirror (ADR 0025), so the
 // whole test runs on the bridge double.
@@ -237,15 +236,11 @@ void main() {
     expect(find.text('/group/fake-org-group-accept'), findsOneWidget);
   });
 
-  testWidgets('a member with a linked DM jumps to it without an offer',
+  testWidgets('a member with a linked DM is a jump: no offer, no re-read',
       (tester) async {
     final bridge = ScriptableBridge();
     final harness = await mountActionHarness(tester, bridge: bridge);
-    // A link with no session id at all, and one with an empty id, are both
-    // offers in flight -- only the third is a conversation to open.
     final org = _org(dmLinks: const [
-      OrgDmLink(peerId: 'peer-1'),
-      OrgDmLink(peerId: 'peer-1', sessionId: ''),
       OrgDmLink(peerId: 'peer-1', sessionId: 'dm-9'),
     ]);
 
@@ -253,19 +248,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(bridge.countOf(BridgeMethod.sendOrgDmOffer), 0);
-    expect(find.text('/dm/dm-9'), findsOneWidget);
-  });
-
-  testWidgets('a jump re-reads nothing', (tester) async {
-    final bridge = ScriptableBridge();
-    final harness = await mountActionHarness(tester, bridge: bridge);
-    final org = _org(dmLinks: const [
-      OrgDmLink(peerId: 'peer-1', sessionId: 'dm-9'),
-    ]);
-
-    await openMemberDmAction(harness.context, harness.ref, org, _kPeer);
-    await tester.pumpAndSettle();
-
     // Nothing changed, so nothing is re-read -- and a failing re-read
     // cannot stand between the tap and the conversation.
     expect(bridge.countOf(BridgeMethod.listOrgs), 0);
@@ -327,18 +309,5 @@ void main() {
     expect(call.arg<String>('label'), 'Night shift');
     expect(call.arg<List<String>>('memberPeerIds'), ['peer-1', 'peer-2']);
     expect(find.text('/group/fake-org-group-1'), findsOneWidget);
-  });
-
-  testWidgets('a blank group label is dropped', (tester) async {
-    final bridge = ScriptableBridge();
-    final harness = await mountActionHarness(tester, bridge: bridge);
-
-    await createOrgGroupAction(harness.context, harness.ref, _org(), '   ');
-    await tester.pumpAndSettle();
-
-    expect(
-      bridge.lastCall(BridgeMethod.createOrgGroup)!.arg<String?>('label'),
-      isNull,
-    );
   });
 }

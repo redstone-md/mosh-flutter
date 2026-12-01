@@ -83,6 +83,38 @@ void main() {
     expect(await decodeDeviceQr(img.encodePng(image)), link);
   });
 
+  group('QrFrame', () {
+    group('complete', () {
+      QrFrame frame(int bytes, {int width = 4, int height = 3, int? stride}) =>
+          QrFrame(Uint8List(bytes),
+              width: width, height: height, rowStride: stride ?? width);
+
+      test('every row of an unpadded plane', () {
+        expect(frame(12).complete, isTrue);
+      });
+
+      test('padded rows whose last row stops at the width', () {
+        expect(frame(2 * 6 + 4, stride: 6).complete, isTrue);
+      });
+
+      test('a plane one byte short of its last row', () {
+        expect(frame(2 * 6 + 3, stride: 6).complete, isFalse);
+      });
+
+      test('rows closer together than the width', () {
+        expect(frame(12, stride: 3).complete, isFalse);
+      });
+
+      test('a frame with no width', () {
+        expect(frame(12, width: 0, stride: 4).complete, isFalse);
+      });
+
+      test('a frame with no rows', () {
+        expect(frame(12, height: 0).complete, isFalse);
+      });
+    });
+  });
+
   test('invalid and oversized images fail before QR import', () async {
     await expectLater(
         decodeDeviceQr(Uint8List.fromList([1, 2, 3])), throwsFormatException);

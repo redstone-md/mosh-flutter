@@ -1,4 +1,5 @@
 //! Encrypted frozen source keys and atomic shared history continuation.
+use super::pending_evidence::evicted_pending_evidence;
 use super::*;
 use crate::conversation::history::StoredMessage;
 use crate::conversation::recovery::manifest::{HistoryKey, Manifest, ManifestHash};
@@ -31,15 +32,8 @@ impl Persistence {
                     retained.push((old_key.value().to_owned(), value.value().len()));
                 }
             }
-            let mut size = retained.iter().map(|(_, size)| *size).sum::<usize>() + encrypted.len();
-            let mut count = retained.len() + 1;
-            for (old_key, old_size) in retained {
-                if count <= 32 && size <= 1024 * 1024 {
-                    break;
-                }
+            for old_key in evicted_pending_evidence(retained, encrypted.len()) {
                 table.remove(old_key.as_str()).map_err(db_error)?;
-                count -= 1;
-                size -= old_size;
             }
             table.insert(key, encrypted.as_slice()).map_err(db_error)?;
             Ok(())

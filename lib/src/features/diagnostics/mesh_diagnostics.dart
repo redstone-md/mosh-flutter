@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/features/diagnostics/diagnostics_helpers.dart';
+import 'package:mosh/src/features/diagnostics/diagnostics_rows.dart';
 import 'package:mosh/src/features/diagnostics/diagnostics_sections.dart';
 import 'package:mosh/src/rust/api/diagnostics.dart' show MossLibraryInfo;
 import 'package:mosh/src/rust/conversation/mesh.dart';
-import 'package:mosh/src/util/format.dart';
 
 /// Runtime mesh metrics, details and optional library diagnostics.
 class MeshDiagnostics extends StatelessWidget {
@@ -47,39 +47,9 @@ class MeshDiagnostics extends StatelessWidget {
     final m = mesh!;
     return DiagnosticsGroup(
       label: l.diagGroupMossNetwork,
-      rows: [
-        (
-          l.diagRowAdvertised,
-          m.advertisedAddr.isNotEmpty ? m.advertisedAddr : '-'
-        ),
-        (l.diagRowListenPort, m.listenPort.toString()),
-        (l.diagRowKnownPeers, m.knownPeerCount.toString()),
-        (l.diagRowRelayRoutes, m.relayRouteCount.toString()),
-        (
-          l.diagRowChannels,
-          m.channels.isNotEmpty ? m.channels.length.toString() : '-'
-        ),
-        (l.diagRowMeshId, shorten(m.meshId, 14)),
-        (l.diagRowPublicKey, shorten(m.publicKey, 12)),
-        ..._libraryRows(l),
-      ],
+      rows: meshRows(l, m, libraryInfo: libraryInfo, peerMossId: peerMossId),
       children: [_MetricGrid(mesh: m)],
     );
-  }
-
-  /// Peer RTT is meaningful only for the active DM counterpart.
-  List<(String, String)> _libraryRows(AppLocalizations l) {
-    final info = libraryInfo;
-    if (info == null) return const [];
-    return [
-      (l.diagRowLibraryVersion, info.version),
-      if (peerMossId != null)
-        (
-          l.diagRowPeerRtt,
-          info.peerRttMs == null ? l.diagRttUnknown : '${info.peerRttMs} ms'
-        ),
-      (l.diagRowLogPath, info.logPath ?? '-'),
-    ];
   }
 }
 
@@ -94,6 +64,7 @@ class _MetricGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
+    final supernode = supernodeStatus(mesh);
     final rows = [
       [
         Metric(
@@ -112,8 +83,8 @@ class _MetricGrid extends StatelessWidget {
             detail: relayBreakdown(mesh)),
         Metric(
             label: l.diagMetricSupernode,
-            value: mesh.supernodeReady ? 'ready' : 'standby',
-            detail: mesh.supernodeReady ? 'can assist peers' : 'not promoted'),
+            value: supernode.value,
+            detail: supernode.detail),
       ],
     ];
     return Padding(

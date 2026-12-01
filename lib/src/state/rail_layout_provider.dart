@@ -11,8 +11,20 @@ import 'package:mosh/src/platform/preference_file.dart';
 class RailLayout {
   const RailLayout({this.width, this.collapsed = false});
 
+  /// The layout stored as [json]; a missing or invalid field takes its
+  /// default.
+  factory RailLayout.fromJson(Map<String, Object?> json) {
+    final width = json['width'];
+    return RailLayout(
+      width: width is num && width.isFinite ? width.toDouble() : null,
+      collapsed: json['collapsed'] == true,
+    );
+  }
+
   final double? width;
   final bool collapsed;
+
+  Map<String, Object?> toJson() => {'width': width, 'collapsed': collapsed};
 
   RailLayout copyWith({double? width, bool? collapsed}) => RailLayout(
       width: width ?? this.width, collapsed: collapsed ?? this.collapsed);
@@ -38,17 +50,9 @@ class RailLayoutStore {
       : _file = PreferenceFile(directory, 'chat-list-layout');
   final PreferenceFile _file;
 
-  RailLayout read() {
-    final json = _file.readJson();
-    final width = json['width'];
-    return RailLayout(
-      width: width is num && width.isFinite ? width.toDouble() : null,
-      collapsed: json['collapsed'] == true,
-    );
-  }
+  RailLayout read() => RailLayout.fromJson(_file.readJson());
 
-  Future<void> write(RailLayout layout) =>
-      _file.writeJson({'width': layout.width, 'collapsed': layout.collapsed});
+  Future<void> write(RailLayout layout) => _file.writeJson(layout.toJson());
 }
 
 final railLayoutProvider =

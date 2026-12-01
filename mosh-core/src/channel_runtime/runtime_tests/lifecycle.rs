@@ -1,4 +1,5 @@
 use super::*;
+use crate::private_group_runtime::test_store::open_test_store;
 
 #[test]
 fn normalize_strips_prefix_and_lowercases() {
@@ -87,8 +88,7 @@ fn channel_history_survives_restart_without_duplicate_tail() {
     ));
     let _ = std::fs::remove_file(&db_path);
 
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [16u8; 32]).expect("store should open"));
+    let persistence = Arc::new(open_test_store(&db_path));
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
 
     {

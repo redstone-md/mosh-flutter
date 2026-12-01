@@ -4,6 +4,7 @@ import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
+import 'plus_badge_evidence.dart';
 import 'plus_provider.dart';
 
 /// Every surface reads the same native-verified, unexpired evidence.
@@ -25,19 +26,11 @@ class UserPlusBadge extends ConsumerWidget {
     if ((!own && identity == null) || !ref.watch(plusConfigProvider).enabled) {
       return const SizedBox.shrink();
     }
-    final visible = ref.watch(plusProvider.select((value) {
-      final snapshot = value.value?.snapshot;
-      if (snapshot == null) return false;
-      if (own) {
-        return snapshot.active &&
-            snapshot.visible &&
-            (snapshot.expiresAtMs?.toInt() ?? 0) >
-                DateTime.now().millisecondsSinceEpoch;
-      }
-      return snapshot.peerBadges.any((badge) =>
-          badge.identity == identity &&
-          badge.expiresAtMs.toInt() > DateTime.now().millisecondsSinceEpoch);
-    }));
+    final visible = ref.watch(plusProvider.select((value) => plusBadgeVisible(
+        value.value?.snapshot,
+        own: own,
+        identity: identity,
+        nowMs: DateTime.now().millisecondsSinceEpoch)));
     if (!visible) return const SizedBox.shrink();
     final l = AppLocalizations.of(context)!;
     final label = ref.watch(plusConfigProvider).mainnet

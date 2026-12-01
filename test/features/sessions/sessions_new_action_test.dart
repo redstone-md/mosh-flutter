@@ -1,6 +1,6 @@
-// Focused coverage for the SessionRail New action. Both entry
-// points must open the existing NewSessionPanel without creating an invite,
-// on desktop and mobile.
+// Focused coverage for the SessionRail New action. The rail's New button
+// (the empty list's only way to start, too) must open the existing
+// NewSessionPanel without creating an invite, on desktop and mobile.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,26 +40,6 @@ Future<ProviderContainer> _pumpSessions(
 }
 
 void main() {
-  testWidgets('empty CTA opens NewSessionPanel without creating an invite',
-      (tester) async {
-    final bridge = ScriptableBridge();
-    await _pumpSessions(tester, bridge, physicalSize: const Size(400, 800));
-
-    expect(find.byType(SessionsScreen), findsOneWidget);
-    // The rail button carries the same label; the CTA is the FilledButton.
-    await tester.tap(find.ancestor(
-      of: find.text('Start a conversation'),
-      matching: find.bySubtype<FilledButton>(),
-    ));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(NewSessionPanel), findsOneWidget);
-    expect(find.byType(ChatPaneWelcome), findsOneWidget);
-    expect(find.byType(SessionsScreen), findsNothing);
-    expect(bridge.countOf(BridgeMethod.createPendingInvite), 0);
-    expect(bridge.countOf(BridgeMethod.createInvite), 0);
-  });
-
   testWidgets(
       'rail New button opens NewSessionPanel on desktop without creating an invite',
       (tester) async {

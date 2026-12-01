@@ -1,7 +1,6 @@
 use super::*;
 use crate::chat_names::{ChatNameErrorKind, NameRecord, NameVersion};
 use crate::device_link::names_wire::{self, NameMessage};
-use crate::moss_ffi::{MossFfiRuntime, MOSS_TEST_LOCK};
 use crate::test_temp_directory::TempDirectory;
 use ed25519_dalek::SigningKey;
 
@@ -15,9 +14,24 @@ mod sync;
 struct Fixture {
     runtime: DeviceLinkRuntime,
     peer: DeviceIdentity,
-    shared: Arc<SharedMossNode>,
     store: Arc<Persistence>,
     _directory: TempDirectory,
+}
+
+/// The Moss peer id of the installation a key seed stands for.
+fn moss_peer_id(seed: u8) -> String {
+    hex::encode(
+        SigningKey::from_bytes(&[seed; 32])
+            .verifying_key()
+            .as_bytes(),
+    )
+}
+
+/// This installation's runtime over `store`, on a transport that reaches no
+/// one: each test delivers the packets it wants by hand.
+fn offline_runtime(store: &Arc<Persistence>) -> DeviceLinkRuntime {
+    DeviceLinkRuntime::with_transport(LinkTransport::offline(&moss_peer_id(41)), store.clone())
+        .unwrap()
 }
 
 impl Fixture {
@@ -26,12 +40,10 @@ impl Fixture {
         let store = Arc::new(
             Persistence::open_with_dek(&directory.path().join("local"), [41; 32]).unwrap(),
         );
-        let shared = SharedMossNode::new(Arc::new(MossFfiRuntime::load_default().unwrap()));
-        let mut runtime = DeviceLinkRuntime::open(shared.clone(), store.clone()).unwrap();
+        let mut runtime = offline_runtime(&store);
         let remote_store =
             Arc::new(Persistence::open_with_dek(&directory.path().join("peer"), [42; 32]).unwrap());
-        let peer_id = hex::encode(SigningKey::from_bytes(&[42; 32]).verifying_key().as_bytes());
-        let mut peer = DeviceIdentity::open(remote_store, &peer_id).unwrap();
+        let mut peer = DeviceIdentity::open(remote_store, &moss_peer_id(42)).unwrap();
         let roster = runtime
             .identity
             .roster()
@@ -44,7 +56,6 @@ impl Fixture {
         Self {
             runtime,
             peer,
-            shared,
             store,
             _directory: directory,
         }
@@ -106,13 +117,47 @@ impl Fixture {
     }
 
     fn restart(&mut self) {
-        self.runtime = DeviceLinkRuntime::open(self.shared.clone(), self.store.clone()).unwrap();
+        self.runtime = offline_runtime(&self.store);
     }
 }
 
 #[test]
+fn a_sync_right_after_a_pull_sends_nothing() {
+    let mut fixture = Fixture::new();
+    fixture.sync();
+    assert_eq!(fixture.runtime.transport.sent_packets.len(), 1);
+    fixture.runtime.transport.sent_packets.clear();
+    // However long this test runs, the pull just made stays recent.
+    assert!(fixture.runtime.names_last_pull.is_some());
+    fixture.runtime.names_last_pull =
+        Some(std::time::Instant::now() + std::time::Duration::from_secs(3600));
+    fixture.runtime.sync_names().unwrap();
+    assert!(fixture.runtime.transport.sent_packets.is_empty());
+}
+
+#[test]
+fn a_full_page_of_names_points_to_the_next_page() {
+    let mut fixture = Fixture::new();
+    fixture.batch(20, None);
+    for index in 0..16 {
+        let key = format!("channel:{index:02}");
+        fixture.runtime.rename_chat(&key, "Name").unwrap();
+    }
+    fixture
+        .receive(NameMessage::Request {
+            after: None,
+            request_id: [0; 16],
+        })
+        .unwrap();
+    let reply = fixture.runtime.transport.sent_packets.last().unwrap();
+    let NameMessage::Batch { next, .. } = names_wire::open(&fixture.peer, reply).unwrap().1 else {
+        panic!("expected a page of names");
+    };
+    assert_eq!(next.as_deref(), Some("channel:15"));
+}
+
+#[test]
 fn matching_saved_names_stop_full_pulls_until_a_local_write() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     fixture.batch(20, None);
     fixture
@@ -146,7 +191,6 @@ fn matching_saved_names_stop_full_pulls_until_a_local_write() {
 
 #[test]
 fn a_new_linked_writer_waits_for_all_pages_then_uses_the_imported_clock() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     for result in [
         fixture.runtime.rename_chat("channel:general", "Too early"),
@@ -193,7 +237,6 @@ fn a_new_linked_writer_waits_for_all_pages_then_uses_the_imported_clock() {
 
 #[test]
 fn an_empty_initial_pull_enables_offline_writes_across_restart() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     fixture
         .receive(NameMessage::Batch {
@@ -215,7 +258,6 @@ fn an_empty_initial_pull_enables_offline_writes_across_restart() {
 
 #[test]
 fn a_saved_digest_cannot_replace_the_initial_pull() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     fixture
         .receive(NameMessage::Saved {
@@ -239,7 +281,6 @@ fn a_saved_digest_cannot_replace_the_initial_pull() {
 
 #[test]
 fn a_refused_initial_save_neither_acknowledges_nor_enables_writes() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     fixture.sync();
     let fault = fixture.store.refuse_chat_name_writes();

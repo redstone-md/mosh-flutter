@@ -7,6 +7,7 @@ import 'package:mosh/src/features/conversation/message_copy.dart';
 
 import '../../support/pump.dart';
 import '../../support/message_selection.dart';
+import 'message_menu_placement_cases.dart' as message_menu_placement;
 
 Future<void> _pump(WidgetTester tester,
         {List<Widget>? rows,
@@ -63,6 +64,8 @@ Offset _firstWord(WidgetTester tester) =>
     const Offset(10, 8);
 
 void main() {
+  group('message_menu_placement', message_menu_placement.main);
+
   testWidgets('text and file menus share styled rows and pointer placement',
       (tester) async {
     await _pump(tester);

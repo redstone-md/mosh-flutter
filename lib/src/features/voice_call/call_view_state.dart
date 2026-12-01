@@ -117,4 +117,12 @@ class CallViewCommand {
       sessionId == session &&
       (callId == current ||
           action.availableWhileBusy && callId == supersededCallId);
+
+  /// Whether the command still runs on its session's [dialog]: one pressed
+  /// on a call since replaced, or while the call's control is [busy] with
+  /// another, does nothing.
+  bool appliesTo(CallDialog dialog, {required bool busy}) =>
+      !(busy && !action.availableWhileBusy) &&
+      matchesCall(sessionId, dialog.callId,
+          supersededCallId: dialog.supersededCallId);
 }

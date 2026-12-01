@@ -259,16 +259,16 @@ impl PrivateDmRuntime {
         attachment_store: Arc<AttachmentStore>,
         persistence: Option<Arc<Persistence>>,
     ) -> Self {
-        let linked = persistence.is_some();
-        let mut runtime = Self::with_transport(
-            MossDmTransport::new(shared_node.clone()),
-            attachment_store,
-            persistence,
-        );
-        if linked {
-            runtime.device_link = Some(devices::DeviceDmLink::new(shared_node));
+        let transport = MossDmTransport::new(shared_node.clone());
+        match persistence {
+            Some(store) => Self::with_device_node(
+                transport,
+                attachment_store,
+                store,
+                devices::MossDeviceNode::new(shared_node),
+            ),
+            None => Self::with_transport(transport, attachment_store, None),
         }
-        runtime
     }
 
     /// A runtime on any transport. Production passes the moss transport; a

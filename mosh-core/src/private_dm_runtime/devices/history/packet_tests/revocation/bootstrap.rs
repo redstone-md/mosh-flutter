@@ -1,7 +1,8 @@
 use super::*;
 use crate::private_dm_runtime::devices::recovery::{RecoveryOffer, RecoveryProbe};
 
-pub(super) fn new_client_can_relay_its_removal_of_the_original() {
+#[test]
+fn new_client_can_relay_its_removal_of_the_original() {
     let mut f = Fixture::with_clients(false);
     let (mut joining, mut crypto, admission) =
         recovery::next_client(&mut f, "survivor.redb", "surviving-add");
@@ -161,7 +162,8 @@ fn finish_new_relay_recovery(
     );
 }
 
-pub(super) fn two_client_contact_recovers_missed_add_and_remove() {
+#[test]
+fn two_client_contact_recovers_missed_add_and_remove() {
     let mut f = Fixture::with_clients(false);
     assert_eq!(
         f.runtime.session_ref(&f.session).unwrap().crypto.epoch(),

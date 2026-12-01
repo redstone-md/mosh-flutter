@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/app/mosh_menu_item.dart';
+import 'package:mosh/src/features/conversation/chat_rename_rules.dart';
 import 'package:mosh/src/features/conversation/rename_chat_dialog.dart';
 import 'package:mosh/src/features/sessions/rail_entry.dart';
 import 'package:mosh/src/state/chat_names_provider.dart';
@@ -15,14 +16,9 @@ class ChatRowMenu extends ConsumerWidget {
   final RailEntry entry;
   final Widget Function(BuildContext context, bool menuOpen) builder;
 
-  bool get _canRename => switch (entry) {
-        GroupRailEntry(:final group) => group.isAdmin && group.state == 'ready',
-        _ => true,
-      };
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!_canRename) return builder(context, false);
+    if (!chatRowOffersRename(entry)) return builder(context, false);
     final l = AppLocalizations.of(context)!;
     final enabled = entry is GroupRailEntry ||
         ref.watch(personalChatRenameAvailableProvider);

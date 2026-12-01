@@ -7,6 +7,7 @@ import 'package:mosh/src/gateway/conversation_target.dart';
 
 import '../../support/message_builders.dart';
 import '../../support/pump.dart';
+import 'incoming_message_arrivals_cases.dart' as incoming_message_arrivals;
 
 ConversationMessage _msg(String id, String text, {bool own = false}) =>
     ConversationMessage(
@@ -44,6 +45,8 @@ void _noop(String _) {}
 void _noopOpen(dynamic _) {}
 
 void main() {
+  group('incoming_message_arrivals', incoming_message_arrivals.main);
+
   testWidgets(
       'initial messages skip animation; newly arriving message animates',
       (tester) async {

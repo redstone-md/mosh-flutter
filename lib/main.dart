@@ -42,6 +42,7 @@ import 'package:mosh/src/platform/desktop_window_frame.dart';
 
 import 'package:mosh/src/app/bundled_licenses.dart';
 import 'package:mosh/src/app/process_services.dart';
+import 'package:mosh/src/app/mosh_motion_theme.dart';
 import 'package:mosh/src/app/mosh_theme.dart';
 import 'package:mosh/src/features/shared/media_player.dart';
 import 'package:mosh/src/features/shared/media_stream_server.dart';
@@ -219,13 +220,9 @@ class MoshApp extends ConsumerWidget {
       theme: moshThemeData,
       // The setup gate defers mounting routes while retaining incoming links.
       routerConfig: appRouter,
-      // Ink ripples are motion: with the platform's reduce-motion setting
-      // on, every InkWell below drops its splash.
       builder: (context, child) => Theme(
-          data: MediaQuery.disableAnimationsOf(context)
-              ? Theme.of(context)
-                  .copyWith(splashFactory: NoSplash.splashFactory)
-              : Theme.of(context),
+          data: moshMotionTheme(Theme.of(context),
+              reduceMotion: MediaQuery.disableAnimationsOf(context)),
           // Above the first-run gate and the call strip, so every action
           // reports through the one toast stack.
           child: AndroidPipOverlay(

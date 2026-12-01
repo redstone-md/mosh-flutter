@@ -8,6 +8,7 @@ mod forgery;
 mod multiple;
 mod recovery_barrier;
 
+#[test]
 fn ordered_add_then_remove() {
     let mut f = Fixture::new();
     let contact = f.peers.get(&f.contact.device().device_id).unwrap();
@@ -198,29 +199,6 @@ fn start_initial_epoch_recovery(f: &mut Fixture) -> (u64, String) {
 }
 
 #[test]
-fn signed_removal_boundary_recovers_ordered_evidence() {
-    let status = std::process::Command::new(std::env::current_exe().unwrap()).args([
-        "--exact", "private_dm_runtime::devices::history::packet_tests::revocation::revocation_packet_process",
-        "--ignored", "--nocapture",
-    ]).status().unwrap();
-    assert!(status.success());
-}
-
-#[test]
-#[ignore = "isolated real Moss keystore worker"]
-fn revocation_packet_process() {
-    ordered_add_then_remove();
-    fresh_roster_permission_does_not_revive_an_old_mls_leaf();
-    forgery::original_author_exact_leaf_and_replay();
-    multiple::signed_roster_order_preserves_the_remaining_client();
-    initial_history_waits_for_an_observed_removal();
-    removing_an_unadmitted_device_does_not_block_initial_history();
-    recovery_barrier::recovery_text_waits_for_known_remove();
-    bootstrap::two_client_contact_recovers_missed_add_and_remove();
-    bootstrap::new_client_can_relay_its_removal_of_the_original();
-    recovery_barrier::higher_epoch_is_recorded_while_text_waits();
-}
-
 fn removing_an_unadmitted_device_does_not_block_initial_history() {
     let mut f = Fixture::new();
     let third = identity(&f.dir, "unadmitted.redb");
@@ -244,6 +222,7 @@ fn removing_an_unadmitted_device_does_not_block_initial_history() {
         .expect("a device which never joined has no MLS transition to wait for");
 }
 
+#[test]
 fn initial_history_waits_for_an_observed_removal() {
     let mut f = Fixture::new();
     let (third, crypto) = multiple::admit_third(&mut f);
@@ -314,6 +293,7 @@ fn initial_history_waits_for_an_observed_removal() {
     );
 }
 
+#[test]
 fn fresh_roster_permission_does_not_revive_an_old_mls_leaf() {
     let mut f = Fixture::new();
     let roster = f

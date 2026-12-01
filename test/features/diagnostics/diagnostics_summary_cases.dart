@@ -27,6 +27,7 @@ MeshInfo _mesh({
   int relayedPeerCount = 0,
   int relayCapablePeerCount = 0,
   String natType = 'unknown',
+  bool supernodeReady = false,
 }) =>
     MeshInfo(
       meshId: 'mesh-1',
@@ -41,7 +42,7 @@ MeshInfo _mesh({
       knownPeerCount: 0,
       channels: const [],
       natType: natType,
-      supernodeReady: false,
+      supernodeReady: supernodeReady,
       publicKey: '',
       peerDetails: const [],
     );
@@ -278,6 +279,18 @@ void main() {
 
     test('relayStatus: all zero -> "none"', () {
       expect(relayStatus(_mesh()), 'none');
+    });
+  });
+
+  group('supernodeStatus', () {
+    test('a promoted supernode', () {
+      expect(supernodeStatus(_mesh(supernodeReady: true)),
+          (value: 'ready', detail: 'can assist peers'));
+    });
+
+    test('a node not promoted', () {
+      expect(supernodeStatus(_mesh(supernodeReady: false)),
+          (value: 'standby', detail: 'not promoted'));
     });
   });
 }

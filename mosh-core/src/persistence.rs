@@ -29,11 +29,13 @@ mod history;
 mod history_erasure;
 mod message_deletions;
 mod mls_state;
+mod org_acceptance_rules;
 mod org_acceptances;
 #[cfg(test)]
 mod org_acceptances_tests;
 mod outbound;
 mod outbound_guard;
+mod pending_evidence;
 mod plus;
 mod read_marks;
 mod records;

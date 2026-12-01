@@ -1,5 +1,7 @@
 // Ink ripples are motion. With the platform's reduce-motion setting on,
-// every InkWell under MoshApp must stop animating a splash.
+// every InkWell under MoshApp must stop animating a splash. The theme swap
+// itself is `moshMotionTheme` (mosh_motion_theme_cases.dart); these two
+// prove MoshApp feeds it the platform setting, one per value.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

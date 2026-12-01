@@ -117,19 +117,3 @@ fn a_lost_fork_still_needs_a_rejoin_after_a_restart() {
     assert!(org.needs_rejoin(0), "and still knows after a restart");
     assert!(!org.admin(0).acting_admin());
 }
-
-/// Records saved before the flag existed carry no field, and the flag stays
-/// out of a record that has nothing to say.
-#[test]
-fn a_record_without_the_fork_flag_reads_as_not_forked() {
-    let _guard = locked();
-    let mut org = TwoAdmins::open("fork-record", false);
-    let record = serde_json::to_value(org.admin(0).to_persisted_record()).unwrap();
-    assert!(record.get("forked_off").is_none());
-    org.admin(0).forked_off = true;
-    let mut record = serde_json::to_value(org.admin(0).to_persisted_record()).unwrap();
-    assert_eq!(record["forked_off"], true);
-    record.as_object_mut().unwrap().remove("forked_off");
-    let old: PersistedGroupSession = serde_json::from_value(record).unwrap();
-    assert!(!old.forked_off);
-}

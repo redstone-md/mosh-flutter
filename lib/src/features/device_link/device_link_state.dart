@@ -1,6 +1,39 @@
 import 'package:mosh/src/rust/device_link/types.dart';
 
-enum DeviceLinkExit { ready, linkApproved, blocked }
+enum DeviceLinkExit {
+  ready,
+  linkApproved,
+  blocked;
+
+  /// Where cancelling a link leaves setup, from the snapshots before and
+  /// after the cancel: a link still delivering or under way blocks it, one
+  /// approved in the meantime asks for a deliberate continuation, and
+  /// anything else is ready.
+  static DeviceLinkExit afterCancel(
+      DeviceLinkSnapshot before, DeviceLinkSnapshot after) {
+    if (after.phase == DeviceLinkPhase.delivering ||
+        after.role != null && after.phase != DeviceLinkPhase.linked) {
+      return DeviceLinkExit.blocked;
+    }
+    if (after.devices.length > before.devices.length ||
+        before.canJoin && !after.canJoin) {
+      return DeviceLinkExit.linkApproved;
+    }
+    return DeviceLinkExit.ready;
+  }
+}
+
+extension DeviceLinkProgress on DeviceLinkPhase {
+  /// Which of a link's three steps this phase stands on, from 0: showing or
+  /// reading the QR, approving, then finishing.
+  int get linkStep => switch (this) {
+        DeviceLinkPhase.awaitingApproval ||
+        DeviceLinkPhase.awaitingConfirmation =>
+          1,
+        DeviceLinkPhase.delivering => 2,
+        _ => 0,
+      };
+}
 
 /// Native proof plus the lifetime of a Flutter action using that proof.
 class DeviceLinkState {

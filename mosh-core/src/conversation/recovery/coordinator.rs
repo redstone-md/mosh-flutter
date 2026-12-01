@@ -75,7 +75,7 @@ impl Coordinator {
 
     pub(crate) fn queue(&mut self, frame: HistoryFrame) -> Result<(), String> {
         let bytes = serde_json::to_vec(&frame).map_err(|e| e.to_string())?.len();
-        if self.pending.len() < 32 && self.pending_bytes + bytes <= 1024 * 1024 {
+        if has_room(self.pending.len(), self.pending_bytes, bytes) {
             self.pending.push(frame);
             self.pending_bytes += bytes;
         }
@@ -86,6 +86,12 @@ impl Coordinator {
         self.pending_bytes = 0;
         std::mem::take(&mut self.pending)
     }
+}
+
+/// Whether an inbox holding `count` frames of `pending_bytes` takes one more
+/// of `bytes`: at most 32 frames and 1 MiB.
+pub(super) fn has_room(count: usize, pending_bytes: usize, bytes: usize) -> bool {
+    count < 32 && pending_bytes + bytes <= 1024 * 1024
 }
 
 impl Coordinator {

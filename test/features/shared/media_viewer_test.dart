@@ -22,6 +22,7 @@ import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/shared/media_viewer.dart';
 import 'package:mosh/src/rust/conversation/attachments.dart';
 import '../../support/pump.dart';
+import 'media_viewer_window_cases.dart' as media_viewer_window;
 
 /// An `HttpOverrides` whose `createHttpClient` throws, so an image fetched
 /// over the network fails fast and renders the broken-image fallback.
@@ -127,6 +128,7 @@ Future<void> _pumpViewer(
             onClose: onClose));
 
 void main() {
+  group('media_viewer_window', media_viewer_window.main);
   testWidgets('the bar names the file and who sent it, and offers the way out',
       (tester) async {
     await _pumpViewer(
@@ -239,21 +241,6 @@ void main() {
 
     expect(find.text('This recording cannot be played here'), findsOneWidget);
     expect(find.text('Save it to listen to it in another app'), findsOneWidget);
-  });
-
-  // Pins that tapping the close button closes the viewer. The viewer's
-  // `onClose` pops the route, so the `MediaViewer` is gone after the tap.
-  testWidgets('tapping the close button closes the viewer', (tester) async {
-    await _pumpViewer(
-      tester,
-      descriptor: _descriptor(fileName: 'clip.mp4', mime: 'video/mp4'),
-    );
-    expect(find.byType(MediaViewer), findsOneWidget);
-
-    await tester.tap(find.byIcon(MoshIcons.close));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(MediaViewer), findsNothing);
   });
 
   // Pins that tapping the backdrop (outside the stage) closes the viewer

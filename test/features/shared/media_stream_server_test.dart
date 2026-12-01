@@ -11,6 +11,8 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 import 'package:mosh/src/features/shared/media_stream_server.dart';
 import 'package:mosh/src/rust/api/attachment_stream.dart';
+import 'media_stream_range_cases.dart' as media_stream_range;
+import 'media_stream_span_cases.dart' as media_stream_span;
 
 AttachmentStreamRange _range({
   required AttachmentStreamState state,
@@ -33,6 +35,8 @@ Future<List<int>> _body(HttpClientResponse response) async {
 }
 
 void main() {
+  group('media_stream_range', media_stream_range.main);
+  group('media_stream_span', media_stream_span.main);
   group('MediaStreamServer', () {
     late MediaStreamServer server;
 

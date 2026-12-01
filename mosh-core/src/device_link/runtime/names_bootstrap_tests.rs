@@ -70,7 +70,6 @@ fn page(peer: &DeviceIdentity, counter: u64, next: Option<String>) -> NameMessag
 
 #[test]
 fn a_new_writer_waits_for_every_peer_before_rename_and_reset() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     let peer = fixture.add_peer(43);
     fixture.batch(20, None);
@@ -115,7 +114,6 @@ fn a_new_writer_waits_for_every_peer_before_rename_and_reset() {
 
 #[test]
 fn unfinished_bootstrap_restarts_the_pull_round() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     let peer = fixture.add_peer(43);
     fixture.batch(20, None);
@@ -139,7 +137,6 @@ fn unfinished_bootstrap_restarts_the_pull_round() {
 
 #[test]
 fn a_failed_final_peer_save_does_not_complete_bootstrap() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     let peer = fixture.add_peer(43);
     fixture.batch(20, None);
@@ -163,7 +160,6 @@ fn a_failed_final_peer_save_does_not_complete_bootstrap() {
 
 #[test]
 fn a_roster_change_invalidates_completed_peer_pages() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     let mut peer = fixture.add_peer(43);
     fixture.batch(20, None);
@@ -184,7 +180,6 @@ fn a_roster_change_invalidates_completed_peer_pages() {
 
 #[test]
 fn removed_peers_do_not_block_initial_sync() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     let peer = fixture.add_peer(43);
     fixture.batch(20, None);
@@ -204,7 +199,6 @@ fn removed_peers_do_not_block_initial_sync() {
 
 #[test]
 fn revocation_disables_rename_after_initial_readiness() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     fixture.batch(20, None);
     assert!(fixture.runtime.chat_names_snapshot().unwrap().can_rename);
@@ -230,7 +224,6 @@ fn revocation_disables_rename_after_initial_readiness() {
 
 #[test]
 fn a_late_continuation_cannot_complete_a_restarted_pull() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     fixture.batch(20, Some("channel:general".into()));
     let old_request = fixture
@@ -263,7 +256,6 @@ fn a_late_continuation_cannot_complete_a_restarted_pull() {
 
 #[test]
 fn a_late_continuation_cannot_complete_a_changed_roster_pull() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     fixture.batch(20, Some("channel:general".into()));
     let old_request = fixture
@@ -309,7 +301,6 @@ fn sent_page(fixture: &Fixture) -> ([u8; 16], Option<String>) {
 
 #[test]
 fn retry_reuses_the_pending_page_instead_of_restarting_slow_pulls() {
-    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     fixture.sync();
     let first = sent_page(&fixture);

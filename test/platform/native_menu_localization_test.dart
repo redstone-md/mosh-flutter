@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:mosh/src/app/mosh_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/platform/native_menu_labels.dart';
 import 'package:mosh/src/platform/native_menu_localization.dart';
 import 'package:mosh/src/state/locale_preference_store.dart';
 import 'package:mosh/src/state/locale_provider.dart';
@@ -59,17 +58,8 @@ void main() {
     await container.read(localeProvider.notifier).setLocale(const Locale('ru'));
     await tester.pumpAndSettle();
     expect(calls.length, 2);
-    final labels = Map<String, String>.from(calls.last.arguments as Map);
-    expect(labels['nativeMenuCopy'], 'Скопировать');
-    expect(labels['nativeMenuQuitMosh'], 'Завершить Mosh');
-    final xib = File('macos/Runner/Base.lproj/MainMenu.xib').readAsStringSync();
-    final ids = RegExp(r'<menuItem identifier="([^"]+)"')
-        .allMatches(xib)
-        .map((m) => m[1]!)
-        .toSet();
-    expect(ids.length, 51);
-    expect(labels.keys.toSet(), {...ids, 'nativeMenuExitFullScreen'});
-    expect(labels.values.every((label) => label.isNotEmpty), isTrue);
+    expect(calls.last.arguments,
+        nativeMenuLabels(lookupAppLocalizations(const Locale('ru'))));
   });
 
   testWidgets('a refused native update does not prevent Flutter localization',

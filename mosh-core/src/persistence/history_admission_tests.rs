@@ -21,12 +21,12 @@ fn pending_group_associations_have_entry_and_byte_caps() {
     let directory = TempDirectory::new("bounded-group-associations");
     let store = Persistence::open_with_dek(&directory.path().join("history"), [49; 32]).unwrap();
     let prefix = "group/bounded/pending-association/";
-    for index in 0..40 {
+    for index in 0..33 {
         store
             .save_pending_group_evidence(prefix, &format!("{prefix}{index:03}"), b"\"small\"")
             .unwrap();
     }
-    let count = (0..40)
+    let count = (0..33)
         .filter(|i| {
             store
                 .group_history_evidence::<String>(&format!("{prefix}{i:03}"))
@@ -36,12 +36,12 @@ fn pending_group_associations_have_entry_and_byte_caps() {
         .count();
     assert_eq!(count, 32);
     let large = serde_json::to_vec(&"x".repeat(200 * 1024)).unwrap();
-    for index in 40..46 {
+    for index in 33..39 {
         store
             .save_pending_group_evidence(prefix, &format!("{prefix}{index:03}"), &large)
             .unwrap();
     }
-    let retained = (0..46)
+    let retained = (0..39)
         .filter_map(|i| {
             store
                 .group_history_evidence::<String>(&format!("{prefix}{i:03}"))

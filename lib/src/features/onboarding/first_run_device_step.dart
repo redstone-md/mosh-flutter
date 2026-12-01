@@ -9,6 +9,7 @@ import 'package:mosh/src/features/device_link/devices_settings_section.dart';
 
 import 'first_run_profile.dart';
 import 'first_run_provider.dart';
+import 'setup_device_controls.dart';
 
 class FirstRunDeviceStep extends ConsumerStatefulWidget {
   const FirstRunDeviceStep({super.key});
@@ -50,11 +51,8 @@ class _FirstRunDeviceStepState extends ConsumerState<FirstRunDeviceStep> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final device = ref.watch(deviceLinkProvider);
-    final link = device.value;
-    final pending = link?.pending ?? false;
-    final connected = link?.connected ?? false;
-    final locked =
-        link == null || link.busy || link.delivering || link.readError != null;
+    final controls = setupDeviceControls(device.value);
+    final onContinue = controls.actionEnabled ? _continue : null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // The card that connects this device to an existing profile is open
       // from the start; going on without it is the button under it.
@@ -66,21 +64,20 @@ class _FirstRunDeviceStepState extends ConsumerState<FirstRunDeviceStep> {
       // One primary button moves on. While a link waits for its answer the
       // way on is to give it up, which is a text button: the card over it
       // holds what the step is about.
-      if (pending && !connected)
-        Center(
-          child: TextButton(
-              onPressed: locked ? null : _continue,
-              child: Text(l.firstRunCancelLink)),
-        )
-      else
-        FilledButton(
-            onPressed: locked ? null : _continue,
-            child:
-                Text(connected ? l.firstRunContinue : l.firstRunFirstDevice)),
+      switch (controls.action) {
+        SetupDeviceAction.cancelLink => Center(
+            child: TextButton(
+                onPressed: onContinue, child: Text(l.firstRunCancelLink)),
+          ),
+        SetupDeviceAction.continueOn =>
+          FilledButton(onPressed: onContinue, child: Text(l.firstRunContinue)),
+        SetupDeviceAction.firstDevice => FilledButton(
+            onPressed: onContinue, child: Text(l.firstRunFirstDevice)),
+      },
       const SizedBox(height: MoshSpace.s5),
       Center(
         child: TextButton(
-            onPressed: locked || pending ? null : () => _back(),
+            onPressed: controls.backEnabled ? () => _back() : null,
             child: Text(l.firstRunBack)),
       ),
       if (_error != null) InlineError(message: _error),

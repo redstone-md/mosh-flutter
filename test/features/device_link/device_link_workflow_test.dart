@@ -156,20 +156,17 @@ void main() {
     expect(advances, 1);
   });
 
-  for (final phase in [
-    DeviceLinkPhase.delivering,
-    DeviceLinkPhase.awaitingConfirmation,
-  ]) {
-    test('cancellation returning $phase prevents navigation', () async {
-      await harness.controller.joinLink('uri', 'PC');
-      harness.commands.snapshotAfterCancel =
-          setupDeviceSnapshot(phase: phase, role: DeviceLinkRole.joining);
-      expect(
-          await harness.controller.continueSetup(() async => fail('advanced')),
-          DeviceLinkExit.blocked);
-      expect(harness.state.snapshot.phase, phase);
-    });
-  }
+  // Which cancellations block is DeviceLinkExit.afterCancel's, in
+  // device_link_exit_cases.dart.
+  test('cancellation returning DeviceLinkPhase.delivering prevents navigation',
+      () async {
+    await harness.controller.joinLink('uri', 'PC');
+    harness.commands.snapshotAfterCancel = setupDeviceSnapshot(
+        phase: DeviceLinkPhase.delivering, role: DeviceLinkRole.joining);
+    expect(await harness.controller.continueSetup(() async => fail('advanced')),
+        DeviceLinkExit.blocked);
+    expect(harness.state.snapshot.phase, DeviceLinkPhase.delivering);
+  });
 
   test('fresh native delivery blocks cancellation and continuation', () async {
     harness.commands.publish(setupDeviceSnapshot(

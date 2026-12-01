@@ -210,19 +210,23 @@ fn current_os_work_is_bounded_without_losing_historical_send_admissions() {
     let directory = TempDirectory::new("transfer-current-index");
     let store =
         Persistence::open_with_dek(&directory.path().join("history.redb"), [47; 32]).unwrap();
-    let mut first = None;
-    for _ in 0..130 {
+    let mut admitted = Vec::new();
+    for _ in 0..65 {
         let admission = store
             .prepare_user_transfer(target(), Direction::Upload, None, 9)
             .unwrap();
-        first.get_or_insert(admission.id.clone());
         store
             .set_user_transfer_state(&admission.id, State::WaitingReceiver)
             .unwrap();
+        admitted.push(admission.id);
     }
-    assert_eq!(store.current_user_transfers().unwrap().len(), 64);
-    assert_eq!(store.user_transfers().unwrap().len(), 130);
-    let id = first.unwrap();
+    let current = store.current_user_transfers().unwrap();
+    assert_eq!(current.len(), 64);
+    assert_eq!(store.user_transfers().unwrap().len(), 65);
+    let id = admitted
+        .into_iter()
+        .find(|id| current.iter().all(|view| &view.id != id))
+        .unwrap();
     store
         .set_user_transfer_state(&id, State::WaitingExecution)
         .unwrap();

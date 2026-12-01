@@ -1,4 +1,5 @@
 use super::*;
+use crate::private_group_runtime::test_store::open_test_store;
 
 /// The catch-up path must land on the same admin as the direct one: a
 /// member that only sees the leave commit inside an admin's resync replay
@@ -90,8 +91,7 @@ fn a_roster_near_the_version_ceiling_rejects_an_unreachable_claim() {
     let mut db_path: PathBuf = std::env::temp_dir();
     db_path.push(format!("mosh-org-horizon-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&db_path);
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [33u8; 32]).expect("store should open"));
+    let persistence = Arc::new(open_test_store(&db_path));
 
     let admin_seed = [101u8; 32];
     persistence
@@ -144,6 +144,12 @@ fn a_roster_near_the_version_ceiling_rejects_an_unreachable_claim() {
         (session.control_channel.clone(), session.mesh_id.clone())
     };
     let session = runtime.groups.get_mut(&created.group_id).unwrap();
+    // B holds a leaf, so only the horizon keeps its claim out of the buffer.
+    let mut b_crypto = MlsSessionCrypto::new(&member_b).unwrap();
+    session
+        .crypto
+        .add_members(&[b_crypto.key_package_bytes().unwrap().as_slice()])
+        .unwrap();
     let _ = session.handle_moss_message(MossReceivedMessage {
         channel: control_channel.clone(),
         payload: org_signed_control(&member_b_key, &control_channel, &mesh_id, &env),

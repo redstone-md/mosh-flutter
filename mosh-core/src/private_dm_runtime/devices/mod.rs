@@ -7,6 +7,7 @@ mod discovery;
 mod discovery_tests;
 mod history;
 mod live;
+mod node;
 mod proof;
 mod receipts;
 mod recovery;
@@ -17,6 +18,7 @@ mod types;
 
 pub(super) use identity_session::Advertisement;
 pub(super) use live::DeviceSignature;
+pub(super) use node::{DeviceNode, MossDeviceNode};
 pub(super) use proof::LocalClaimSigner;
 pub(super) use runtime::DeviceDmLink;
 pub(crate) use types::DeviceMembership;
@@ -42,5 +44,7 @@ mod identity_advertisement_tests;
 mod identity_session;
 #[cfg(test)]
 mod local_claim_tests;
+#[cfg(test)]
+mod node_tests;
 #[cfg(test)]
 mod verification_tests;

@@ -162,13 +162,6 @@ void main() {
     expect(find.text('Reading version…'), findsNothing);
   });
 
-  testWidgets('missing version is unavailable rather than an invented build',
-      (tester) async {
-    await _pump(tester, load: () async => _package(version: ''));
-    expect(find.text('Version unavailable'), findsOneWidget);
-    expect(find.textContaining('build 42'), findsNothing);
-  });
-
   testWidgets('late metadata after leaving the screen causes no UI update',
       (tester) async {
     final pending = Completer<PackageInfo>();

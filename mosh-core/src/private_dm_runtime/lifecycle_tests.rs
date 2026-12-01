@@ -1,5 +1,6 @@
 use super::*;
 use crate::moss_ffi::{fail_next_test_publish, no_peers_next_test_publish, MOSS_TEST_LOCK};
+use crate::private_dm_runtime::tests::fresh_store;
 use crate::shared_node::SharedMossNode;
 use crate::test_temp_directory::TempDirectory;
 
@@ -15,9 +16,7 @@ impl Fixture {
     fn new() -> Self {
         crate::moss_ffi::drain_received_messages();
         let directory = TempDirectory::new("mosh-dm-lifecycle");
-        let store = Arc::new(
-            Persistence::open_with_dek(&directory.path().join("history.redb"), [79; 32]).unwrap(),
-        );
+        let store = fresh_store(&directory.path().join("history.redb"), [79; 32]);
         let attachments = Arc::new(AttachmentStore::new(directory.path()).unwrap());
         let shared = SharedMossNode::new(Arc::new(MossFfiRuntime::load_default().unwrap()));
         let runtime = PrivateDmRuntime::from_shared_node(

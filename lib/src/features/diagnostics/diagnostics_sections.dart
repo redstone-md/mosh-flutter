@@ -3,14 +3,13 @@ import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/features/diagnostics/diagnostics_rows.dart';
 import 'package:mosh/src/features/diagnostics/event_log.dart';
 import 'package:mosh/src/features/diagnostics/mesh_diagnostics.dart';
-import 'package:mosh/src/features/conversation/dm_state.dart';
 import 'package:mosh/src/features/shared/value_row.dart';
 import 'package:mosh/src/rust/api/diagnostics.dart' show MossLibraryInfo;
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
 import 'package:mosh/src/rust/conversation/mesh.dart';
-import 'package:mosh/src/util/format.dart';
 
 /// A named group of connection status: its label over a line, then what it
 /// holds. [rows] are its readings, each a [ValueRow]; [children] come before
@@ -154,33 +153,7 @@ class SessionDiagnostics extends StatelessWidget {
       events: session.events,
       libraryInfo: libraryInfo,
       peerMossId: session.peerMossId,
-      rows: [
-        (
-          l.diagRowPeer,
-          session.peerDisplayName.isNotEmpty
-              ? session.peerDisplayName
-              : l.diagPeerUnknown
-        ),
-        (l.diagRowMlsState, dmStateLabel(l, session.state)),
-        (l.diagRowTransport, transportLabel(l, session.transport)),
-        (
-          l.diagRowPeerId,
-          session.peerMossId == null
-              ? l.diagPeerIdUnknown
-              : shorten(session.peerMossId!, 8)
-        ),
-        (
-          l.diagRowLastConnect,
-          switch (session.lastConnectOutcome) {
-            null => l.diagConnectNotYet,
-            ConnectOutcome.requested => l.diagConnectRequested,
-            ConnectOutcome.failed => l.diagConnectFailed,
-          }
-        ),
-        (l.diagRowRole, session.role),
-        (l.diagRowDisplay, session.displayName),
-        (l.diagSessionLabel, shorten(session.sessionId, 14)),
-      ],
+      rows: sessionDetailRows(l, session),
     );
   }
 }

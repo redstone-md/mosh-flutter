@@ -1,10 +1,10 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show base64Encode;
 import 'dart:io' show Directory, File;
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:mosh/src/features/shared/voice_composer_types.dart';
+import 'package:mosh/src/features/shared/voice_levels.dart';
 import 'package:path_provider/path_provider.dart'
     show getApplicationCacheDirectory;
 import 'package:record/record.dart';
@@ -328,26 +328,12 @@ class _VoiceMeter {
 
   /// The loudness as the [waveformBuckets] peaks a voice message carries,
   /// spread over the recording's length.
-  Uint8List get peaks {
-    final peaks = Uint8List(waveformBuckets);
-    final count = levels.length;
-    if (count == 0) return peaks;
-    for (var bucket = 0; bucket < waveformBuckets; bucket++) {
-      final from = bucket * count ~/ waveformBuckets;
-      final to = math.max(from + 1, (bucket + 1) * count ~/ waveformBuckets);
-      peaks[bucket] = levels.sublist(from, to).reduce(math.max);
-    }
-    return peaks;
-  }
+  Uint8List get peaks => voicePeaks(levels);
 
   void start(AudioRecorder recorder) {
     _amplitudes = recorder
         .onAmplitudeChanged(const Duration(milliseconds: 100))
-        .listen((amplitude) {
-      // Amplitude.current is dBFS (-60..0); keep it as 0..255.
-      final normalized = ((amplitude.current + 60) / 60).clamp(0.0, 1.0);
-      levels.add((normalized * 255).round());
-    });
+        .listen((amplitude) => levels.add(voiceLevel(amplitude.current)));
     _clock = Timer.periodic(_tick, (_) {
       elapsed += _tick;
       onTick();

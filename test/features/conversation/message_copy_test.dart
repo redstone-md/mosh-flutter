@@ -46,26 +46,24 @@ Future<void> _pressCopyText(WidgetTester tester) async {
 }
 
 void main() {
-  for (final testCase in conversationCases()) {
-    testWidgets(
-        '${testCase.label}: right-click, Copy message copies the body alone',
-        (tester) async {
-      final copied = captureClipboard(tester);
-      await pumpConversation(
-        tester,
-        testCase,
-        messages: [TestMessage(body: 'hello there', sentAtMs: _sentAt)],
-      );
+  // The menu and the copy are the shared screen's, so they run on the DM.
+  testWidgets('right-click, Copy message copies the body alone',
+      (tester) async {
+    final copied = captureClipboard(tester);
+    await pumpConversation(
+      tester,
+      conversationCases().first,
+      messages: [TestMessage(body: 'hello there', sentAtMs: _sentAt)],
+    );
 
-      await tester.tap(find.text('hello there'),
-          buttons: kSecondaryMouseButton, kind: PointerDeviceKind.mouse);
-      await tester.pump();
-      await _pressCopyText(tester);
+    await tester.tap(find.text('hello there'),
+        buttons: kSecondaryMouseButton, kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    await _pressCopyText(tester);
 
-      expect(copied, ['hello there']);
-      expect(find.text('Copied'), findsOneWidget);
-    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
-  }
+    expect(copied, ['hello there']);
+    expect(find.text('Copied'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('long-press, Copy message copies the body alone', (tester) async {
     final copied = captureClipboard(tester);

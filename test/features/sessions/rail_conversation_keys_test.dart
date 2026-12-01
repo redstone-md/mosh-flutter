@@ -44,13 +44,14 @@ final _unread = <String, int>{
   'group:$groupId': 3,
 };
 
-SessionSnapshot _session() => SessionSnapshot(
+SessionSnapshot _session({String sessionId = dmId, String peer = 'Alice'}) =>
+    SessionSnapshot(
       inviteAvailable: false,
-      sessionId: dmId,
+      sessionId: sessionId,
       meshId: 'm',
       role: 'inviter',
       displayName: 'me',
-      peerDisplayName: 'Alice',
+      peerDisplayName: peer,
       state: DmSessionState.connected,
       transport: PeerTransport.none,
       inviteUri: null,
@@ -99,10 +100,13 @@ GroupSnapshot _group() => GroupSnapshot(
       typingMembers: const [],
     );
 
-/// One rail with a DM, a channel and a group in it.
+/// One rail with a DM, a channel and a group in it, and a second DM with
+/// Bob that no key below names, so a highlight that spreads across a kind
+/// shows on his row.
 ProviderContainer _rail() => ProviderContainer(overrides: [
       bridgeFacadeProvider.overrideWithValue(ScriptableBridge()
-        ..seedSessions([_session()])
+        ..seedSessions(
+            [_session(), _session(sessionId: 'bob-session', peer: 'Bob')])
         ..seedChannels([_channel()])
         ..seedGroups([_group()])),
       // The lifecycle map is stubbed so the rendered counts are
@@ -150,10 +154,20 @@ void main() {
       container.read(activeConversationKeyProvider.notifier).set(key);
       await pumpScreen(tester, const SessionsScreen(), container: container);
 
-      for (final title in keys.values) {
+      for (final title in [...keys.values, 'Bob']) {
         expect(_row(tester, title).active, title == value,
             reason: '$key must highlight $value, not $title');
       }
+    }
+  });
+
+  testWidgets('no open chat highlights no row', (tester) async {
+    final container = _rail();
+    addTearDown(container.dispose);
+    await pumpScreen(tester, const SessionsScreen(), container: container);
+
+    for (final title in ['Alice', 'Bob', '#$channelName', 'Crew']) {
+      expect(_row(tester, title).active, isFalse, reason: title);
     }
   });
 

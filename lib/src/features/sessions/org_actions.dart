@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:mosh/src/features/sessions/org_roster.dart';
 import 'package:mosh/src/features/shared/conversation_action_error.dart';
 import 'package:mosh/src/routing/app_router.dart' show AppRoutes;
 import 'package:mosh/src/rust/org_runtime.dart' show OrgSnapshot, OrgMemberView;
@@ -91,7 +92,7 @@ Future<void> openMemberDmAction(
       action: (invite) async {
     // The one lookup this action owns: an existing linked DM is a jump,
     // not a new offer.
-    final linked = _linkedSessionId(org, member);
+    final linked = linkedSessionId(org, member);
     if (linked != null) return _OrgLanding.jump(AppRoutes.dmFor(linked));
     final offered = await ref.read(bridgeFacadeProvider).sendOrgDmOffer(
           orgPubkey: org.orgPubkey,
@@ -184,35 +185,15 @@ Future<void> createOrgGroupAction(
         action: (invite) async {
       final created = await ref.read(bridgeFacadeProvider).createOrgGroup(
             orgPubkey: org.orgPubkey,
-            label: label.trim().isEmpty ? null : label.trim(),
+            label: orgGroupLabel(label),
             // The one list this action owns: the whole roster but us.
-            memberPeerIds: _invitees(org),
+            memberPeerIds: orgGroupInvitees(org),
             displayName: invite.displayName,
             listenPort: invite.listenPort,
             staticPeer: invite.staticPeer,
           );
       return _OrgLanding.land(AppRoutes.groupFor(created.groupId));
     });
-
-/// The session [member] already has a DM with in [org], if any. A link
-/// without a session id is an offer in flight, not a conversation to open.
-String? _linkedSessionId(OrgSnapshot org, OrgMemberView member) {
-  for (final link in org.dmLinks) {
-    final sessionId = link.sessionId;
-    if (link.peerId == member.mossPeerId &&
-        sessionId != null &&
-        sessionId.isNotEmpty) {
-      return sessionId;
-    }
-  }
-  return null;
-}
-
-/// Everyone a new org group is offered to: the roster minus us.
-List<String> _invitees(OrgSnapshot org) => org.members
-    .where((m) => !m.isSelf)
-    .map((m) => m.mossPeerId)
-    .toList(growable: false);
 
 _OrgInvite _inviteOf(WidgetRef ref) {
   final flow = ref.read(inviteFlowProvider);

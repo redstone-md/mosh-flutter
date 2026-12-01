@@ -4,12 +4,11 @@ use super::{
     proof::{DevicePacket, IdentityClaim},
     types::*,
 };
-use crate::{
-    device_link::identity::DeviceIdentity, mls_crypto::MlsSessionCrypto, persistence::Persistence,
-};
+use crate::private_dm_runtime::tests::fresh_store;
+use crate::{device_link::identity::DeviceIdentity, mls_crypto::MlsSessionCrypto};
 use ed25519_dalek::SigningKey;
 use rand::rngs::OsRng;
-use std::{path::PathBuf, sync::Arc};
+use std::path::PathBuf;
 
 struct StoreDir(PathBuf);
 impl Drop for StoreDir {
@@ -21,7 +20,7 @@ impl Drop for StoreDir {
 fn identity() -> (StoreDir, DeviceIdentity) {
     let dir = std::env::temp_dir().join(format!("mosh-dm-authorization-{}", rand::random::<u64>()));
     std::fs::create_dir_all(&dir).unwrap();
-    let store = Arc::new(Persistence::open_with_dek(&dir.join("history.redb"), [29; 32]).unwrap());
+    let store = fresh_store(&dir.join("history.redb"), [29; 32]);
     let peer_key = SigningKey::generate(&mut OsRng);
     let identity =
         DeviceIdentity::open(store, &hex::encode(peer_key.verifying_key().as_bytes())).unwrap();
@@ -187,7 +186,7 @@ fn simultaneous_identity_initializers_keep_one_stored_identity() {
     let dir = std::env::temp_dir().join(format!("mosh-dm-init-{}", rand::random::<u64>()));
     std::fs::create_dir_all(&dir).unwrap();
     let _guard = StoreDir(dir.clone());
-    let store = Arc::new(Persistence::open_with_dek(&dir.join("history.redb"), [29; 32]).unwrap());
+    let store = fresh_store(&dir.join("history.redb"), [29; 32]);
     let peer = hex::encode(SigningKey::generate(&mut OsRng).verifying_key().as_bytes());
     let identities = std::thread::scope(|scope| {
         let first = scope.spawn(|| DeviceIdentity::open(store.clone(), &peer).unwrap());

@@ -36,8 +36,8 @@ class AboutUpdateNotice extends ConsumerWidget {
     final candidate = ref.watch(updateCandidateProvider);
     if (candidate != null) {
       switch (ref.watch(updateInstallProvider)) {
-        case UpdateInstallDownloading(:final received, :final total):
-          return _downloading(context, l, received: received, total: total);
+        case final UpdateInstallDownloading download:
+          return _downloading(context, l, download);
         case UpdateInstallApplying():
           return _line(context,
               icon: MoshIcons.update,
@@ -106,14 +106,9 @@ class AboutUpdateNotice extends ConsumerWidget {
 
   /// The download takes the line over: someone asked for it, so its progress is
   /// what the card is about until it finishes.
-  Widget _downloading(
-    BuildContext context,
-    AppLocalizations l, {
-    required int received,
-    required int? total,
-  }) {
-    final fraction = total == null || total <= 0 ? null : received / total;
-    final percent = ((fraction ?? 0) * 100).round();
+  Widget _downloading(BuildContext context, AppLocalizations l,
+      UpdateInstallDownloading download) {
+    final text = updateDownloadingText(l, download);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -121,13 +116,9 @@ class AboutUpdateNotice extends ConsumerWidget {
         _line(context,
             icon: MoshIcons.download,
             tint: MoshColors.of(context).primary,
-            message: fraction == null
-                ? l.settingsAboutUpdateDownloadingUnknown
-                : l.settingsAboutUpdateDownloading(percent)),
+            message: text),
         const SizedBox(height: MoshSpace.s2),
-        MoshProgressBar(
-            fraction: fraction,
-            semanticsLabel: l.settingsAboutUpdateDownloading(percent)),
+        MoshProgressBar(fraction: download.fraction, semanticsLabel: text),
       ],
     );
   }
@@ -201,3 +192,11 @@ class AboutUpdateNotice extends ConsumerWidget {
     }
   }
 }
+
+/// What a running update download says, on the card and to a screen reader:
+/// its percent once the size is known, and no number before.
+String updateDownloadingText(
+        AppLocalizations l, UpdateInstallDownloading download) =>
+    download.fraction == null
+        ? l.settingsAboutUpdateDownloadingUnknown
+        : l.settingsAboutUpdateDownloading(download.percent);

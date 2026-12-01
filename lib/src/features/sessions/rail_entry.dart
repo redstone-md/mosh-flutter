@@ -68,18 +68,21 @@ sealed class RailEntry {
     return prefix == null ? text : '$prefix: $text';
   }
 
-  String? timestamp(BuildContext context) {
+  /// The row's second line: the last message, or what this kind says
+  /// about a conversation with none.
+  String subtitle(AppLocalizations l);
+
+  /// When the last message was sent, as the row shows it: the time of day
+  /// for a message sent on [now]'s day, the short date for an older one.
+  String? timestamp(MaterialLocalizations m, {required DateTime now}) {
     final at = activity.sentAtMs;
     if (at == null) return null;
     final date = DateTime.fromMillisecondsSinceEpoch(at.toInt()).toLocal();
-    final now = DateTime.now();
     final sameDay =
         date.year == now.year && date.month == now.month && date.day == now.day;
     return sameDay
-        ? MaterialLocalizations.of(
-            context,
-          ).formatTimeOfDay(TimeOfDay.fromDateTime(date))
-        : MaterialLocalizations.of(context).formatShortDate(date);
+        ? m.formatTimeOfDay(TimeOfDay.fromDateTime(date))
+        : m.formatShortDate(date);
   }
 
   /// This row's widget. [chrome] is what the rail knows about the row; the
@@ -151,6 +154,11 @@ final class DmRailEntry extends RailEntry {
       ConversationRef(kind: ConversationKind.dm, id: session.sessionId);
 
   @override
+  String subtitle(AppLocalizations l) => revokedOrgName != null
+      ? l.orgRevokedBadge(revokedOrgName!)
+      : preview(l) ?? dmStateLabel(l, session.state);
+
+  @override
   Widget buildRow(BuildContext context, RailRowChrome chrome) {
     final l = AppLocalizations.of(context)!;
     final label = displayName(l);
@@ -162,10 +170,9 @@ final class DmRailEntry extends RailEntry {
           plusIdentity: ref.key,
           online: session.state == DmSessionState.connected),
       title: label,
-      timestamp: timestamp(context),
-      subtitle: revokedOrgName != null
-          ? l.orgRevokedBadge(revokedOrgName!)
-          : preview(l) ?? dmStateLabel(l, session.state),
+      timestamp:
+          timestamp(MaterialLocalizations.of(context), now: DateTime.now()),
+      subtitle: subtitle(l),
       unreadCount: chrome.unreadCount,
       menuOpen: chrome.menuOpen,
       active: chrome.active,
@@ -200,6 +207,10 @@ final class ChannelRailEntry extends RailEntry {
   ConversationRef get ref =>
       ConversationRef(kind: ConversationKind.channel, id: channel.name);
 
+  // An empty topic yields no subtitle line ([RailItem] hides it).
+  @override
+  String subtitle(AppLocalizations l) => preview(l) ?? channel.topic;
+
   @override
   Widget buildRow(BuildContext context, RailRowChrome chrome) {
     return RailItem(
@@ -207,9 +218,9 @@ final class ChannelRailEntry extends RailEntry {
       leading: ConversationKindAvatar(
           kind: ref.kind, name: displayName(AppLocalizations.of(context)!)),
       title: displayName(AppLocalizations.of(context)!),
-      timestamp: timestamp(context),
-      // An empty topic yields no subtitle line ([RailItem] hides it).
-      subtitle: preview(AppLocalizations.of(context)!) ?? channel.topic,
+      timestamp:
+          timestamp(MaterialLocalizations.of(context), now: DateTime.now()),
+      subtitle: subtitle(AppLocalizations.of(context)!),
       unreadCount: chrome.unreadCount,
       menuOpen: chrome.menuOpen,
       active: chrome.active,
@@ -240,6 +251,12 @@ final class GroupRailEntry extends RailEntry {
   ConversationRef get ref =>
       ConversationRef(kind: ConversationKind.group, id: group.groupId);
 
+  // `memberCount` is a `BigInt`; narrowing to `int` is safe for realistic
+  // member counts.
+  @override
+  String subtitle(AppLocalizations l) =>
+      preview(l) ?? l.membersCount(group.memberCount.toInt());
+
   @override
   Widget buildRow(BuildContext context, RailRowChrome chrome) {
     final l = AppLocalizations.of(context)!;
@@ -248,10 +265,9 @@ final class GroupRailEntry extends RailEntry {
       kind: ref.kind,
       leading: ConversationKindAvatar(kind: ref.kind, name: label),
       title: label,
-      timestamp: timestamp(context),
-      // `memberCount` is a `BigInt`; narrowing to `int` is safe for
-      // realistic member counts.
-      subtitle: preview(l) ?? l.membersCount(group.memberCount.toInt()),
+      timestamp:
+          timestamp(MaterialLocalizations.of(context), now: DateTime.now()),
+      subtitle: subtitle(l),
       unreadCount: chrome.unreadCount,
       menuOpen: chrome.menuOpen,
       active: chrome.active,

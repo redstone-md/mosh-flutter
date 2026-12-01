@@ -1,28 +1,6 @@
 use super::*;
 
 #[test]
-fn parses_bundle_uri() {
-    let parsed = ParsedOrgBundle::parse(&bundle("orgmesh-1")).unwrap();
-    assert_eq!(parsed.mesh_id, "orgmesh-1");
-    assert_eq!(parsed.org_name, "acme");
-    assert_eq!(parsed.org_pubkey, ORG_KEY_HEX);
-}
-
-#[test]
-fn rejects_bad_bundles() {
-    for bad in [
-        "mosh://org?mesh=m&name=x#org=zz",
-        &format!("mosh://org?name=x#org={ORG_KEY_HEX}"),
-        &format!("mosh://org?mesh=m#org={ORG_KEY_HEX}"),
-        &format!("https://org?mesh=m&name=x#org={ORG_KEY_HEX}"),
-        "mosh://org?mesh=m&name=x",
-        &format!("mosh://org?mesh=m&name=x#{ORG_KEY_HEX}"),
-    ] {
-        assert!(ParsedOrgBundle::parse(bad).is_err(), "accepted: {bad}");
-    }
-}
-
-#[test]
 fn join_persists_record_and_reports_confirmation_code() {
     let _guard = MOSS_TEST_LOCK
         .lock()

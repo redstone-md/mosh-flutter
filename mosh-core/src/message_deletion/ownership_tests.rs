@@ -1,15 +1,12 @@
 use super::ownership;
-use crate::{
-    device_link::identity::DeviceIdentity, persistence::Persistence,
-    test_temp_directory::TempDirectory,
-};
+use crate::private_group_runtime::test_store::open_test_store;
+use crate::{device_link::identity::DeviceIdentity, test_temp_directory::TempDirectory};
 use std::sync::Arc;
 
 #[test]
 fn account_proofs_reveal_neither_device_names_nor_mesh_addresses() {
     let directory = TempDirectory::new("private-account-proof");
-    let store =
-        Arc::new(Persistence::open_with_dek(&directory.path().join("history"), [77; 32]).unwrap());
+    let store = Arc::new(open_test_store(&directory.path().join("history")));
     let peer = hex::encode(
         ed25519_dalek::SigningKey::from_bytes(&[19; 32])
             .verifying_key()

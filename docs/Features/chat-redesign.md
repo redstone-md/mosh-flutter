@@ -177,18 +177,20 @@ Physical Windows/Android runtime verification remains separate from widget tests
 
 ### `test/features/conversation/`
 
-- `conversation_close_flow_test.dart`: each kind's prompt and cancellation,
-  confirmed target dispatch, and send-drain/refused-leave recovery. Prompt checks
-  share the cancellation setup; see the [test audit](../Proposals/flutter-close-flow-test-cleanup.md).
-- `conversation_details_test.dart`
-- `conversation_filter_test.dart`
-- `conversation_grouping_test.dart`
-- `conversation_message_row_test.dart`
-- `conversation_peer_status_test.dart`
+- `conversation_close_flow_cases.dart`: each kind's confirmed target dispatch,
+  and on the screen the kinds share, the prompt and cancellation and the
+  send-drain/refused-leave recovery. The ordering per kind is
+  `conversation_leave_order_test.dart`; see also the earlier
+  [test audit](../Proposals/flutter-close-flow-test-cleanup.md).
+- `conversation_leave_prompt_cases.dart`: each kind's prompt wording, and no
+  raw ids for an unnamed DM or group.
+- `conversation_details_cases.dart`
+- `conversation_filter_cases.dart`
+- `conversation_grouping_cases.dart`
+- `conversation_message_row_cases.dart`: also a queued text and a failed file.
+- `conversation_peer_status_cases.dart`
 - `delivery_ticks_read_test.dart`
-- `dm_queued_message_test.dart`
-- `dm_screen_mobile_breakpoint_test.dart`
-- `group_leave_label_test.dart`
+- `dm_screen_mobile_breakpoint_cases.dart`
 
 ### `test/features/routing/`
 

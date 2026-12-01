@@ -74,6 +74,18 @@ AttachmentView _view({
 Future<void> _pump(WidgetTester tester, AttachmentCard card) =>
     pumpScreen(tester, Scaffold(body: Center(child: card)));
 
+/// An incoming file's card, with [view] defaulting to an offered transfer.
+AttachmentCard _card(AttachmentDescriptor descriptor, {AttachmentView? view}) =>
+    AttachmentCard(
+      descriptor: descriptor,
+      view: view ?? _view(attachmentId: descriptor.attachmentId),
+      own: false,
+      busy: false,
+      onDownload: _onDownload,
+      onCancel: _onCancel,
+      onOpen: _onOpen,
+    );
+
 void _resetOpenSpy() {
   _openCount = 0;
   _opened = null;
@@ -92,18 +104,7 @@ void main() {
       totalSize: 4096,
       thumbnailB64: _pngThumbB64,
     );
-    await _pump(
-      tester,
-      AttachmentCard(
-        descriptor: descriptor,
-        view: _view(attachmentId: 'att-img'),
-        own: false,
-        busy: false,
-        onDownload: _onDownload,
-        onCancel: _onCancel,
-        onOpen: _onOpen,
-      ),
-    );
+    await _pump(tester, _card(descriptor));
 
     // The media-preview branch mounts an Image.memory from the decoded
     // thumbnail bytes and keeps the open surface.
@@ -126,18 +127,7 @@ void main() {
       totalSize: 1024,
       thumbnailB64: null,
     );
-    await _pump(
-      tester,
-      AttachmentCard(
-        descriptor: descriptor,
-        view: _view(attachmentId: 'att-img-nothumb'),
-        own: false,
-        busy: false,
-        onDownload: _onDownload,
-        onCancel: _onCancel,
-        onOpen: _onOpen,
-      ),
-    );
+    await _pump(tester, _card(descriptor));
 
     // No preview: no Image.memory in the tree.
     expect(find.byType(Image), findsNothing);
@@ -167,80 +157,10 @@ void main() {
       totalSize: 1048576,
       thumbnailB64: _pngThumbB64,
     );
-    await _pump(
-      tester,
-      AttachmentCard(
-        descriptor: descriptor,
-        view: _view(attachmentId: 'att-vid'),
-        own: false,
-        busy: false,
-        onDownload: _onDownload,
-        onCancel: _onCancel,
-        onOpen: _onOpen,
-      ),
-    );
+    await _pump(tester, _card(descriptor));
 
     expect(find.byType(Image), findsOneWidget);
     expect(find.byIcon(MoshIcons.play), findsOneWidget);
-  });
-
-  testWidgets('video without thumbnail opens from its card', (tester) async {
-    final descriptor = _descriptor(
-      attachmentId: 'att-vid-nothumb-open',
-      fileName: 'clip2.mp4',
-      mime: 'video/mp4',
-      totalSize: 2048576,
-    );
-    await _pump(
-      tester,
-      AttachmentCard(
-        descriptor: descriptor,
-        view: _view(attachmentId: 'att-vid-nothumb-open'),
-        own: false,
-        busy: false,
-        onDownload: _onDownload,
-        onCancel: _onCancel,
-        onOpen: _onOpen,
-      ),
-    );
-
-    expect(find.byType(Image), findsNothing);
-    expect(find.byIcon(MoshIcons.download), findsOneWidget);
-    expect(find.bySemanticsLabel('Open clip2.mp4'), findsOneWidget);
-    await tester.tap(find.byIcon(MoshIcons.download));
-    expect(_openCount, 1);
-    expect(_opened, descriptor);
-  });
-
-  testWidgets('audio without thumbnail opens from its card', (tester) async {
-    final descriptor = _descriptor(
-      attachmentId: 'att-audio',
-      fileName: 'song.mp3',
-      mime: 'audio/mpeg',
-      totalSize: 2048,
-      thumbnailB64: null,
-    );
-    await _pump(
-      tester,
-      AttachmentCard(
-        descriptor: descriptor,
-        view: _view(attachmentId: 'att-audio'),
-        own: false,
-        busy: false,
-        onDownload: _onDownload,
-        onCancel: _onCancel,
-        onOpen: _onOpen,
-      ),
-    );
-
-    // Audio is viewable without a thumbnail, but it is not a media preview.
-    expect(find.byType(Image), findsNothing);
-    expect(find.byIcon(MoshIcons.download), findsOneWidget);
-    expect(find.bySemanticsLabel('Open song.mp3'), findsOneWidget);
-    await tester.tap(find.byIcon(MoshIcons.download));
-    expect(_openCount, 1);
-    expect(_opened, descriptor);
-    expect(find.text('song.mp3'), findsOneWidget);
   });
 
   testWidgets(
@@ -255,18 +175,7 @@ void main() {
       // the media preview only covers images and videos.
       thumbnailB64: _pngThumbB64,
     );
-    await _pump(
-      tester,
-      AttachmentCard(
-        descriptor: descriptor,
-        view: _view(attachmentId: 'att-pdf'),
-        own: false,
-        busy: false,
-        onDownload: _onDownload,
-        onCancel: _onCancel,
-        onOpen: _onOpen,
-      ),
-    );
+    await _pump(tester, _card(descriptor));
 
     // Pins the `isImage || isVideo` guard: no Image.memory.
     expect(find.byType(Image), findsNothing);
@@ -285,20 +194,11 @@ void main() {
       totalSize: 8192,
     );
     await _pump(
-      tester,
-      AttachmentCard(
-        descriptor: descriptor,
-        view: _view(
-          attachmentId: 'att-failed-pdf',
-          state: AttachmentState.failed,
-        ),
-        own: false,
-        busy: false,
-        onDownload: _onDownload,
-        onCancel: _onCancel,
-        onOpen: _onOpen,
-      ),
-    );
+        tester,
+        _card(descriptor,
+            view: _view(
+                attachmentId: 'att-failed-pdf',
+                state: AttachmentState.failed)));
 
     expect(find.bySemanticsLabel('Retry broken.pdf'), findsOneWidget);
     expect(find.bySemanticsLabel('Open broken.pdf'), findsNothing);
@@ -322,18 +222,7 @@ void main() {
       // Not valid base64: base64Decode throws FormatException.
       thumbnailB64: '!!!not-base64!!!',
     );
-    await _pump(
-      tester,
-      AttachmentCard(
-        descriptor: descriptor,
-        view: _view(attachmentId: 'att-bad-thumb'),
-        own: false,
-        busy: false,
-        onDownload: _onDownload,
-        onCancel: _onCancel,
-        onOpen: _onOpen,
-      ),
-    );
+    await _pump(tester, _card(descriptor));
 
     // The fallback icon renders (Image.memory's errorBuilder) and the card
     // survives: the name + open semantics are still there.
@@ -402,21 +291,12 @@ void main() {
       (tester) async {
     const name = 'trail-map-with-every-waypoint-and-campsite-final-v3.zip';
     await _pump(
-      tester,
-      AttachmentCard(
-        descriptor: _descriptor(
+        tester,
+        _card(_descriptor(
             attachmentId: 'att-long',
             fileName: name,
             mime: 'application/zip',
-            totalSize: 1024),
-        view: _view(attachmentId: 'att-long'),
-        own: false,
-        busy: false,
-        onDownload: _onDownload,
-        onCancel: _onCancel,
-        onOpen: _onOpen,
-      ),
-    );
+            totalSize: 1024)));
     final shown = tester
         .widgetList<Text>(find.byType(Text))
         .map((text) => text.data!)
@@ -425,34 +305,5 @@ void main() {
     expect(shown, endsWith('al-v3.zip'));
     expect(find.bySemanticsLabel(RegExp(RegExp.escape(name))), findsWidgets);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a cut never halves an emoji in a name', (tester) async {
-    final name = '${'🏕️' * 40}.zip';
-    await _pump(
-      tester,
-      AttachmentCard(
-        descriptor: _descriptor(
-            attachmentId: 'att-emoji',
-            fileName: name,
-            mime: 'application/zip',
-            totalSize: 1024),
-        view: _view(attachmentId: 'att-emoji'),
-        own: false,
-        busy: false,
-        onDownload: _onDownload,
-        onCancel: _onCancel,
-        onOpen: _onOpen,
-      ),
-    );
-    final shown = tester
-        .widgetList<Text>(find.byType(Text))
-        .map((text) => text.data!)
-        .firstWhere((data) => data.contains('…'));
-    final parts = shown.split('…');
-    // Whole tents on both sides of the cut: no lone half of a pair.
-    expect(parts.first.replaceAll('🏕️', ''), isEmpty);
-    expect(parts.last, endsWith('.zip'));
-    expect(parts.last.replaceAll('🏕️', ''), '.zip');
   });
 }

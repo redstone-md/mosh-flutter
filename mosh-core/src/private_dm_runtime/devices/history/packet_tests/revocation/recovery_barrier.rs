@@ -1,7 +1,8 @@
 use super::*;
 use crate::private_dm_runtime::devices::recovery::{RecoveryBatch, RecoveryPull};
 
-pub(super) fn recovery_text_waits_for_known_remove() {
+#[test]
+fn recovery_text_waits_for_known_remove() {
     let mut f = Fixture::new();
     let (third, crypto) = multiple::admit_third(&mut f);
     let source = f.source.device().clone();
@@ -133,7 +134,8 @@ fn apply_remove(
         .awaiting_device_epoch());
 }
 
-pub(super) fn higher_epoch_is_recorded_while_text_waits() {
+#[test]
+fn higher_epoch_is_recorded_while_text_waits() {
     for recovery_import in [true, false] {
         let mut f = Fixture::new();
         let (third, _) = multiple::admit_third(&mut f);

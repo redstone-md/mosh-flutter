@@ -1,4 +1,5 @@
 use super::*;
+use crate::private_group_runtime::test_store::open_test_store;
 
 // Regression: Moss answering "no peers" used to count as a successful
 // publish, so a message nobody could receive showed as Sent. A channel has
@@ -64,8 +65,7 @@ fn failed_send_rehydrates_as_retryable_message() {
     ));
     let _ = std::fs::remove_file(&db_path);
 
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [17u8; 32]).expect("store should open"));
+    let persistence = Arc::new(open_test_store(&db_path));
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
 
     let message_id = {
@@ -145,8 +145,7 @@ fn a_torn_send_row_rehydrates_as_a_plain_failure() {
     ));
     let _ = std::fs::remove_file(&db_path);
 
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [19u8; 32]).expect("store should open"));
+    let persistence = Arc::new(open_test_store(&db_path));
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
 
     {
@@ -236,8 +235,7 @@ fn retry_message_reuses_message_id_and_clears_failed_attempt() {
     db_path.push(format!("mosh-channel-retry-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&db_path);
 
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [18u8; 32]).expect("store should open"));
+    let persistence = Arc::new(open_test_store(&db_path));
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
 
     let failed_message_id = {

@@ -6,12 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/features/device_link/device_link_provider.dart';
 import 'package:mosh/src/gateway/bridge_facade.dart';
 import 'package:mosh/src/platform/app_data_dir.dart';
-import 'package:mosh/src/rust/device_link/types.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
 import 'package:mosh/src/state/session_providers.dart';
 
 import 'display_name_limit.dart';
 import 'first_run_profile.dart';
+import 'identity_history.dart';
 
 /// Production enables the gate; isolated app tests retain their existing seams.
 final firstRunEnabledProvider = Provider<bool>((ref) => false);
@@ -86,7 +86,7 @@ class FirstRunController extends AsyncNotifier<FirstRunProfile> {
             'device link',
             () => ref
                 .read(deviceLinkProvider.future)
-                .then((link) => _hasIdentityHistory(link.snapshot))),
+                .then((link) => hasIdentityHistory(link.snapshot))),
       ]);
     } catch (_) {
       if (!existing) {
@@ -143,10 +143,3 @@ class FirstRunController extends AsyncNotifier<FirstRunProfile> {
     if (ref.mounted) state = AsyncData(profile);
   }
 }
-
-bool _hasIdentityHistory(DeviceLinkSnapshot snapshot) =>
-    !snapshot.canJoin ||
-    snapshot.revoked ||
-    snapshot.devices.length > 1 ||
-    snapshot.role != null ||
-    snapshot.phase == DeviceLinkPhase.linked;

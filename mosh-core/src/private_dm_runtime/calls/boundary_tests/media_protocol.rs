@@ -35,7 +35,9 @@ fn outgoing_call(f: &mut Fixture) {
 
 // An older client speaks the legacy protocol. A build whose engine failed to
 // load must not take it for its own and ring a call neither side can carry.
-pub(super) fn an_offer_from_another_engine_is_refused_once_with_update_required(f: &mut Fixture) {
+#[test]
+fn an_offer_from_another_engine_is_refused_once_with_update_required() {
+    let f = &mut Fixture::new();
     let device = f.contact.device().device_id.clone();
     let peer = f.contact.device().moss_peer_id.clone();
     for sequence in 1..=2 {
@@ -59,7 +61,9 @@ pub(super) fn an_offer_from_another_engine_is_refused_once_with_update_required(
     );
 }
 
-pub(super) fn an_answer_from_another_engine_ends_the_outgoing_call(f: &mut Fixture) {
+#[test]
+fn an_answer_from_another_engine_ends_the_outgoing_call() {
+    let f = &mut Fixture::new();
     outgoing_call(f);
     let device = f.contact.device().device_id.clone();
     let peer = f.contact.device().moss_peer_id.clone();
@@ -78,7 +82,9 @@ pub(super) fn an_answer_from_another_engine_ends_the_outgoing_call(f: &mut Fixtu
     assert_eq!(call_events(f), [("update_required".to_owned(), Some(true))]);
 }
 
-pub(super) fn an_engine_refusal_rings_on_then_asks_to_update(f: &mut Fixture) {
+#[test]
+fn an_engine_refusal_rings_on_then_asks_to_update() {
+    let f = &mut Fixture::new();
     outgoing_call(f);
     let device = f.contact.device().device_id.clone();
     let peer = f.contact.device().moss_peer_id.clone();

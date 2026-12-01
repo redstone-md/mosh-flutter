@@ -272,51 +272,20 @@ fn verified_org_role_overrides_creator_flag_and_demoted_pending_name_rolls_back(
     );
 }
 
+/// Name frames use an exporter key. Were each one to take a generation of
+/// the message ratchet, a member offline for more than its forward distance
+/// (1000) of them could no longer open the next ordinary message.
 #[test]
-fn skipped_metadata_does_not_break_legacy_messages_or_offline_name_recovery() {
+fn a_name_frame_leaves_the_message_ratchet_where_it_was() {
     let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    let (mut admin, mut offline) = admitted_pair();
-    admin.runtime.rename_group(&admin.id, "Latest").unwrap();
-    let session = admin.runtime.groups.get_mut(&admin.id).unwrap();
-    for _ in 0..1005 {
-        session.name_handoff_proof().unwrap();
-    }
-    // Keep the ordinary wire frame in the outbox for the offline receiver.
-    let publication = admin.refuse_data_publication("capture ordinary frame");
-    let sent = admin
-        .runtime
-        .send(&admin.id, "Ordinary message".into())
-        .unwrap();
-    drop(publication);
-    let attempt = admin
-        .store
-        .get_outbound_attempt(GROUP_HISTORY.outbound_scope, &admin.id, &sent.message_id)
-        .unwrap()
-        .unwrap();
-    let attempt: crate::outbound_delivery::OutboundAttemptRecord =
-        serde_json::from_slice(&attempt).unwrap();
-    let channel = offline
-        .runtime
-        .groups
-        .get(&offline.id)
-        .unwrap()
-        .data_channel
-        .clone();
-    inbox::deliver(MossReceivedMessage {
-        channel,
-        payload: decode(&attempt.publish_payload_b64).unwrap(),
-    });
-    let received = offline.runtime.poll(&offline.id).unwrap();
-    let text = received
-        .messages
-        .iter()
-        .find(|message| message.message_id.as_deref() == Some(&sent.message_id))
-        .unwrap();
-    assert_eq!(text.body, "Ordinary message");
-    deliver_handoff(&mut admin, &mut offline);
-    assert_eq!(
-        offline.runtime.poll(&offline.id).unwrap().label.as_deref(),
-        Some("Latest")
+    let mut fixture = Fixture::new();
+    fixture.runtime.rename_group(&fixture.id, "Latest").unwrap();
+    let session = fixture.runtime.groups.get_mut(&fixture.id).unwrap();
+    let ratchet = session.crypto.snapshot();
+    session.name_handoff_proof().unwrap().unwrap();
+    assert!(
+        session.crypto.snapshot() == ratchet,
+        "a name frame changed the MLS state"
     );
 }
 

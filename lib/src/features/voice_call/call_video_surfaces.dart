@@ -14,15 +14,16 @@ class CallVideoSurfaces {
   /// reported, the lane another stage covers.
   static const unshown = native.Surface(width: 0, height: 0);
 
-  /// The device pixels of a box of [size]. The engine reads a side of zero
-  /// as a surface not yet reported and then converts whole frames, so a
-  /// shown box is a pixel at least.
-  static native.Surface of(BuildContext context, Size size) {
-    final ratio = MediaQuery.devicePixelRatioOf(context);
-    return native.Surface(
-        width: math.max(1, (size.width * ratio).ceil()),
-        height: math.max(1, (size.height * ratio).ceil()));
-  }
+  /// The device pixels of a box of [size] on the screen of [context].
+  static native.Surface of(BuildContext context, Size size) =>
+      pixels(size, MediaQuery.devicePixelRatioOf(context));
+
+  /// The device pixels of a box of [size] at a device pixel [ratio]. The
+  /// engine reads a side of zero as a surface not yet reported and then
+  /// converts whole frames, so a shown box is a pixel at least.
+  static native.Surface pixels(Size size, double ratio) => native.Surface(
+      width: math.max(1, (size.width * ratio).ceil()),
+      height: math.max(1, (size.height * ratio).ceil()));
 
   /// Per lane, the larger of both: enough pixels for either stage.
   CallVideoSurfaces cover(CallVideoSurfaces other) => CallVideoSurfaces(

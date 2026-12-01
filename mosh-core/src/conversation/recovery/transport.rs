@@ -19,11 +19,16 @@ static INBOUND: Mutex<Bounded<Packet>> = Mutex::new(Bounded::new());
 
 /// True means this prefix is owned here, including frames dropped by its limits.
 pub(crate) fn offer(from_peer: &str, payload: &[u8]) -> bool {
+    offer_into(&INBOUND, from_peer, payload)
+}
+
+/// `offer` against the given queue; the process has one, `INBOUND`.
+fn offer_into(inbound: &Mutex<Bounded<Packet>>, from_peer: &str, payload: &[u8]) -> bool {
     let Some(body) = payload.strip_prefix(PREFIX) else {
         return false;
     };
     if payload.len() <= crate::conversation::MAX_PUBLISH_BYTES && from_peer.len() <= 128 {
-        let mut queue = INBOUND.lock().unwrap_or_else(|p| p.into_inner());
+        let mut queue = inbound.lock().unwrap_or_else(|p| p.into_inner());
         let bytes = payload.len() + from_peer.len();
         if queue.has_room(bytes) {
             queue.push(
@@ -53,43 +58,107 @@ pub(crate) fn cancel_pending() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::moss_ffi::MOSS_TEST_LOCK;
+    use crate::conversation::MAX_PUBLISH_BYTES;
 
+    /// Offers each payload from `peer` to a queue of the test's own and says
+    /// what each offer answered and what the queue then holds.
+    fn offered(peer: &str, payloads: &[Vec<u8>]) -> (Vec<bool>, Vec<(String, Vec<u8>)>) {
+        let inbound = Mutex::new(Bounded::new());
+        let answers = payloads
+            .iter()
+            .map(|payload| offer_into(&inbound, peer, payload))
+            .collect();
+        let held = inbound
+            .into_inner()
+            .unwrap()
+            .drain()
+            .into_iter()
+            .map(|packet| (packet.claimed_peer, packet.payload))
+            .collect();
+        (answers, held)
+    }
+
+    fn history(body: &[u8]) -> Vec<u8> {
+        [PREFIX, body].concat()
+    }
+
+    // The process-wide queue behind `offer` and `drain`, which no other test
+    // reaches. The group runtime's tests drain it, so this takes their lock.
     #[test]
-    fn the_single_history_inbox_claims_its_prefix_and_bounds_frames_and_carrier_bytes() {
-        let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    fn the_process_inbox_hands_an_offered_frame_to_its_reader() {
+        let _lock = crate::moss_ffi::MOSS_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
         drain();
-        assert!(!offer("claimed", b"ordinary-call-packet"));
-        let payload = [PREFIX, b"signed-body"].concat();
-        assert!(offer("claimed", &payload));
-        let packets = drain();
-        assert_eq!(packets.len(), 1);
-        assert_eq!(packets[0].claimed_peer, "claimed");
-        assert_eq!(packets[0].payload, b"signed-body");
-        for _ in 0..40 {
-            assert!(offer("claimed", &payload));
+        assert!(offer("peer", &history(b"signed-body")));
+        let held: Vec<_> = drain()
+            .into_iter()
+            .map(|packet| (packet.claimed_peer, packet.payload))
+            .collect();
+
+        assert_eq!(held, vec![("peer".to_string(), b"signed-body".to_vec())]);
+    }
+
+    mod offer_into {
+        use super::*;
+
+        #[test]
+        fn an_ordinary_call_packet() {
+            assert_eq!(
+                offered("peer", &[b"ordinary-call-packet".to_vec()]),
+                (vec![false], vec![])
+            );
         }
-        assert_eq!(drain().len(), 32);
-        let large = [PREFIX, &vec![0; 60_000]].concat();
-        for _ in 0..40 {
-            assert!(offer("claimed", &large));
+
+        #[test]
+        fn a_history_frame() {
+            assert_eq!(
+                offered("peer", &[history(b"signed-body")]),
+                (vec![true], vec![("peer".into(), b"signed-body".to_vec())])
+            );
         }
-        let packets = drain();
-        assert_eq!(packets.len(), 17);
-        assert!(
-            packets
-                .iter()
-                .map(|packet| PREFIX.len() + packet.payload.len() + packet.claimed_peer.len())
-                .sum::<usize>()
-                <= 1024 * 1024
-        );
-        assert!(offer(
-            "claimed",
-            &[PREFIX, &vec![0; crate::conversation::MAX_PUBLISH_BYTES]].concat()
-        ));
-        assert!(
-            drain().is_empty(),
-            "recognized over-limit packets are dropped, never routed as calls"
-        );
+
+        #[test]
+        fn a_frame_exactly_at_the_publish_limit() {
+            let body = vec![0; MAX_PUBLISH_BYTES - PREFIX.len()];
+            assert_eq!(
+                offered("peer", &[history(&body)]),
+                (vec![true], vec![("peer".into(), body)])
+            );
+        }
+
+        #[test]
+        fn a_frame_one_byte_over_the_publish_limit() {
+            let body = vec![0; MAX_PUBLISH_BYTES - PREFIX.len() + 1];
+            assert_eq!(offered("peer", &[history(&body)]), (vec![true], vec![]));
+        }
+
+        #[test]
+        fn a_claimed_peer_of_exactly_128_bytes() {
+            let peer = "p".repeat(128);
+            assert_eq!(
+                offered(&peer, &[history(b"body")]),
+                (vec![true], vec![(peer.clone(), b"body".to_vec())])
+            );
+        }
+
+        #[test]
+        fn a_claimed_peer_of_129_bytes() {
+            let peer = "p".repeat(129);
+            assert_eq!(offered(&peer, &[history(b"body")]), (vec![true], vec![]));
+        }
+
+        #[test]
+        fn one_frame_past_the_32_frame_budget() {
+            let (answers, held) = offered("peer", &vec![history(b"body"); 33]);
+            assert_eq!((answers, held.len()), (vec![true; 33], 32));
+        }
+
+        // 17 carriers of 60 000 bytes fit 1 MiB; the 18th does not.
+        #[test]
+        fn one_frame_past_the_byte_budget() {
+            let (answers, held) = offered("peer", &vec![history(&[0; 60_000]); 18]);
+            assert_eq!((answers, held.len()), (vec![true; 18], 17));
+        }
     }
 }

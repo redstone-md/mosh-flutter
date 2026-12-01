@@ -48,32 +48,50 @@ fn idle_retry_backs_off_and_peer_or_history_changes_only_wake_after_coalescing()
 }
 
 #[test]
-fn an_inbox_obeys_both_its_frame_and_aggregate_byte_budgets() {
+fn a_frame_past_the_frame_budget_is_dropped() {
     let mut coordinator = Coordinator::default();
-    for _ in 0..40 {
+    for _ in 0..33 {
         coordinator.queue(frame(0)).unwrap();
     }
     assert_eq!(coordinator.drain().len(), 32);
-    for _ in 0..40 {
-        coordinator.queue(frame(60_000)).unwrap();
+}
+
+// Two 600 kB frames do not fit 1 MiB; draining the first makes room again.
+#[test]
+fn a_frame_past_the_byte_budget_waits_for_a_drain() {
+    let mut coordinator = Coordinator::default();
+    coordinator.queue(frame(600_000)).unwrap();
+    coordinator.queue(frame(600_000)).unwrap();
+    let before = coordinator.drain().len();
+    coordinator.queue(frame(600_000)).unwrap();
+
+    assert_eq!((before, coordinator.drain().len()), (1, 1));
+}
+
+mod has_room {
+    use super::super::coordinator::has_room;
+
+    const MIB: usize = 1024 * 1024;
+
+    #[test]
+    fn an_inbox_one_frame_below_the_frame_budget() {
+        assert!(has_room(31, 0, 1));
     }
-    let received = coordinator.drain();
-    assert_eq!(received.len(), 17);
-    assert!(
-        received
-            .iter()
-            .map(|frame| serde_json::to_vec(frame).unwrap().len())
-            .sum::<usize>()
-            <= 1024 * 1024
-    );
-    for _ in 0..32 {
-        coordinator.queue(frame(0)).unwrap();
+
+    #[test]
+    fn an_inbox_at_the_frame_budget() {
+        assert!(!has_room(32, 0, 1));
     }
-    assert_eq!(
-        coordinator.drain().len(),
-        32,
-        "draining releases the bounded byte budget"
-    );
+
+    #[test]
+    fn a_frame_that_fills_the_byte_budget_exactly() {
+        assert!(has_room(1, MIB - 10, 10));
+    }
+
+    #[test]
+    fn a_frame_one_byte_past_the_byte_budget() {
+        assert!(!has_room(1, MIB - 10, 11));
+    }
 }
 
 #[test]

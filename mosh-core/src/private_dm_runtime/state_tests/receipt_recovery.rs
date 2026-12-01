@@ -1,4 +1,5 @@
 use super::*;
+use crate::private_dm_runtime::tests::fresh_store;
 
 // Read state survives a restart: a receipt Bob already told Alice about is
 // remembered when her runtime reopens on the same store — no re-ask, and the
@@ -14,10 +15,7 @@ fn read_state_survives_a_restart() {
     let mut db_path: std::path::PathBuf = std::env::temp_dir();
     db_path.push(format!("mosh-receipts-restart-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&db_path);
-    let persistence = Arc::new(
-        crate::persistence::Persistence::open_with_dek(&db_path, [7u8; 32])
-            .expect("store should open"),
-    );
+    let persistence = fresh_store(&db_path, [7u8; 32]);
 
     let net = MemoryNet::new();
     net.link_both(ALICE_ID, BOB_ID, PeerTransport::Direct);

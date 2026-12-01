@@ -67,8 +67,8 @@ These 46 retained caller-visible behavior/security proofs exceed 50 lines. Their
 | `mosh-core/src/private_group_runtime/runtime_tests/delivery.rs:55` | `failed_send_rehydrates_as_retryable_message` | 75 |
 | `mosh-core/src/private_group_runtime/runtime_tests/delivery.rs:132` | `retry_message_reuses_message_id_and_clears_failed_attempt` | 67 |
 | `mosh-core/src/private_group_runtime/runtime_tests/delivery.rs:206` | `a_failed_control_frame_is_retried_its_retransmission` | 61 |
-| `mosh-core/src/private_group_runtime/runtime_tests/lifecycle.rs:53` | `groups_share_one_node_and_close_releases_it` | 65 |
-| `mosh-core/src/private_group_runtime/runtime_tests/recovery_authority.rs:83` | `a_roster_near_the_version_ceiling_rejects_an_unreachable_claim` | 76 |
+| `mosh-core/src/private_group_runtime/runtime_tests/lifecycle.rs:13` | `groups_share_one_node_and_close_releases_it` | 66 |
+| `mosh-core/src/private_group_runtime/runtime_tests/recovery_authority.rs:84` | `a_roster_near_the_version_ceiling_rejects_an_unreachable_claim` | 83 |
 | `mosh-core/src/private_group_runtime/runtime_tests/restore.rs:4` | `group_history_and_session_survive_restart` | 73 |
 | `mosh-core/src/private_group_runtime/runtime_tests/roster_authority.rs:4` | `org_commit_authority_follows_roster_with_lag_buffer` | 130 |
 | `mosh-core/src/private_group_runtime/runtime_tests/roster_authority.rs:136` | `roster_reconciliation_kicks_revoked_members_and_survives_restart` | 145 |

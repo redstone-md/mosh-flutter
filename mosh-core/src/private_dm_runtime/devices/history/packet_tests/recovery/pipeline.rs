@@ -4,20 +4,6 @@ use crate::private_dm_runtime::devices::DEVICE_CHANNEL;
 use crate::private_dm_runtime::transport::memory::{MemoryNet, MemoryTransport};
 use crate::private_dm_runtime::transport::{DmTransport, PeerTransport};
 
-#[test]
-fn recovery_asks_for_the_next_batch_as_soon_as_an_answer_is_saved() {
-    let status = std::process::Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "private_dm_runtime::devices::history::packet_tests::recovery::pipeline::pipelined_pull_process",
-            "--ignored",
-            "--nocapture",
-        ])
-        .status()
-        .unwrap();
-    assert!(status.success());
-}
-
 /// Offsets of the recovery pulls the contact received since the last call.
 fn pulls(contact: &MemoryTransport, peer: &str) -> Vec<usize> {
     contact
@@ -35,8 +21,7 @@ fn pulls(contact: &MemoryTransport, peer: &str) -> Vec<usize> {
 
 // No tick runs here: every pull comes from handling the previous answer.
 #[test]
-#[ignore = "isolated Moss keystore worker invoked by pipelined recovery test"]
-fn pipelined_pull_process() {
+fn recovery_asks_for_the_next_batch_as_soon_as_an_answer_is_saved() {
     let mut f = Fixture::new();
     let net = MemoryNet::new();
     let own = f.receiver.device().moss_peer_id.clone();

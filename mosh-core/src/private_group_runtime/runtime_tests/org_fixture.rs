@@ -1,5 +1,6 @@
 //! Two real org admin sessions in one process, for removal and fork tests.
 use super::*;
+use crate::private_group_runtime::test_store::open_test_store;
 
 /// An org group with two admins that both run the real session logic, `a`
 /// on a runtime and `b` beside it, plus two plain members at the crypto
@@ -91,9 +92,7 @@ fn temp_stores(name: &str) -> ([Arc<Persistence>; 2], Vec<PathBuf>) {
             path
         })
         .collect();
-    let stores = [0u8, 1].map(|i| {
-        Arc::new(Persistence::open_with_dek(&paths[usize::from(i)], [40 + i; 32]).unwrap())
-    });
+    let stores = [0u8, 1].map(|i| Arc::new(open_test_store(&paths[usize::from(i)])));
     (stores, paths)
 }
 

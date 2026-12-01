@@ -1,6 +1,8 @@
 use super::*;
 
-pub(super) fn outgoing_and_incoming_history_retain_the_caller(f: &mut Fixture) {
+#[test]
+fn outgoing_and_incoming_history_retain_the_caller() {
+    let f = &mut Fixture::new();
     selected_call(f);
     let local = f.snapshot().display_name;
     f.runtime

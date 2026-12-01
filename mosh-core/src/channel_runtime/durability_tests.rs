@@ -1,5 +1,6 @@
 use super::*;
 use crate::moss_ffi::{drain_received_messages, fail_next_test_publish, MOSS_TEST_LOCK};
+use crate::private_group_runtime::test_store::open_test_store;
 
 use crate::test_temp_directory::TempDirectory;
 
@@ -14,9 +15,7 @@ impl Fixture {
     fn new() -> Self {
         drain_received_messages();
         let directory = TempDirectory::new("mosh-channel-durable");
-        let store = Arc::new(
-            Persistence::open_with_dek(&directory.path().join("history.redb"), [57; 32]).unwrap(),
-        );
+        let store = Arc::new(open_test_store(&directory.path().join("history.redb")));
         let attachments = Arc::new(AttachmentStore::new(directory.path()).unwrap());
         let moss = Arc::new(MossFfiRuntime::load_default().unwrap());
         let mut runtime = ChannelRuntime::from_shared(moss, attachments, Some(store.clone()));

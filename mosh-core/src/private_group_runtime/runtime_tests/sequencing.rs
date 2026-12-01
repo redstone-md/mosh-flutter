@@ -1,11 +1,10 @@
 use super::*;
+use crate::private_group_runtime::test_store::open_test_store;
 
 #[test]
 fn refused_buffered_successor_retries_from_the_last_accepted_own_snapshot() {
     let directory = crate::test_temp_directory::TempDirectory::new("group-successor-refusal");
-    let store = Arc::new(
-        Persistence::open_with_dek(&directory.path().join("history.redb"), [19; 32]).unwrap(),
-    );
+    let store = Arc::new(open_test_store(&directory.path().join("history.redb")));
     let mut admin = MlsSessionCrypto::new("admin").unwrap();
     admin.create_group().unwrap();
     let mut member = MlsSessionCrypto::new("member").unwrap();
@@ -78,7 +77,7 @@ fn sequence_commit_handles_out_of_order_duplicates_and_logs() {
     let mut db_path: PathBuf = std::env::temp_dir();
     db_path.push(format!("mosh-seq-commit-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&db_path);
-    let p = Persistence::open_with_dek(&db_path, [17u8; 32]).expect("store should open");
+    let p = open_test_store(&db_path);
 
     // Admin + member, crypto only — no moss node involved.
     let mut admin = MlsSessionCrypto::new("admin").unwrap();
@@ -204,8 +203,7 @@ fn org_admission_enforces_identity_and_roster_with_replace_dedup() {
     let mut db_path: PathBuf = std::env::temp_dir();
     db_path.push(format!("mosh-org-group-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&db_path);
-    let persistence =
-        Arc::new(Persistence::open_with_dek(&db_path, [23u8; 32]).expect("store should open"));
+    let persistence = Arc::new(open_test_store(&db_path));
 
     let _identity = crate::moss_ffi::replace_test_keystore(Some(persistence.clone()));
     let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
