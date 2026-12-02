@@ -2,13 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:mosh/l10n/app_localizations.dart';
-import 'package:mosh/src/app/mosh_icons.dart';
+import 'package:mosh/src/features/contact/contact_request_composer.dart';
 import 'package:mosh/src/features/contact/contact_request_panel.dart';
 import 'package:mosh/src/features/conversation/conversation_tools.dart'
     show isMobileBreakpoint;
 import 'package:mosh/src/features/shared/avatar.dart';
-import 'package:mosh/src/features/shared/conversation_action_error.dart';
 import 'package:mosh/src/features/shared/rail_back_button.dart';
 import 'package:mosh/src/routing/app_router.dart';
 import 'package:mosh/src/rust/contact_address/snapshot.dart';
@@ -72,7 +70,7 @@ class _ContactRequestScreenState extends ConsumerState<ContactRequestScreen> {
           child: request.incoming
               ? ContactRequestPanel(
                   request: request, onDecided: () => _decided = true)
-              : _RequestComposer(request: request),
+              : ContactRequestComposer(request: request),
         ),
       ]),
     );
@@ -101,69 +99,5 @@ class _Bubble extends StatelessWidget {
         child: Text(message.body),
       ),
     );
-  }
-}
-
-/// The opener's side: where the request stands, and more texts.
-class _RequestComposer extends ConsumerStatefulWidget {
-  const _RequestComposer({required this.request});
-
-  final ContactRequestSnapshot request;
-
-  @override
-  ConsumerState<_RequestComposer> createState() => _RequestComposerState();
-}
-
-class _RequestComposerState extends ConsumerState<_RequestComposer> {
-  final _text = TextEditingController();
-  ConversationActionError? _error;
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    final body = _text.text.trim();
-    if (body.isEmpty) return;
-    _text.clear();
-    setState(() => _error = null);
-    try {
-      await ref
-          .read(contactRequestsProvider.notifier)
-          .write(widget.request.requestId, body);
-    } catch (error) {
-      if (!mounted) return;
-      _text.text = body;
-      setState(() => _error = ConversationActionError.of(error));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    final delivered = widget.request.status == ContactRequestStatus.delivered;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(
-        _error?.describe(l) ??
-            (delivered
-                ? l.contactRequestDelivered
-                : l.contactRequestSending(widget.request.name)),
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      const SizedBox(height: 8),
-      TextField(
-        controller: _text,
-        onSubmitted: (_) => _send(),
-        decoration: InputDecoration(
-          hintText: l.contactRequestHint,
-          suffixIcon: IconButton(
-              tooltip: l.contactRequestHint,
-              icon: const Icon(MoshIcons.send),
-              onPressed: _send),
-        ),
-      ),
-    ]);
   }
 }
