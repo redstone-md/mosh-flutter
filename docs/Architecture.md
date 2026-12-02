@@ -309,8 +309,9 @@ request and texts are sealed to the address and stored as a message request
 (запрос на переписку) on every owner device. Only Accept mints an invitation
 targeted at the opener's Moss id; admission then follows ADR 0042 and the
 request's texts move into the new chat. Requests, decisions and the blocklist
-live in the `contact_address` table and sync across linked devices.
-See [ADR 0056](ADR/0056-contact-address-and-message-requests.md).
+live in the `contact_address` table and sync across linked devices. Reset
+draws a new secret; the old room stays hosted only while requests it received
+wait for a decision. See [ADR 0056](ADR/0056-contact-address-and-message-requests.md).
 
 Image offers include a JPEG miniature bounded to 2 KiB of base64 and a separate
 signed preview descriptor. The shared transfer owner automatically downloads
