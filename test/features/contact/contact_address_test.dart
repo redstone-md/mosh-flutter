@@ -177,6 +177,28 @@ void main() {
     expect(find.byType(ChatPaneWelcome), findsOneWidget);
   });
 
+  testWidgets('the opener\'s request turns delivered once the owner has it',
+      (tester) async {
+    bridge.seedContactRequests([_request(incoming: false)]);
+    await pumpAt(tester, AppRoutes.requestFor('r1'));
+    final l = strings(tester);
+    final sending = find.text(l.contactRequestSending('Аня'));
+    expect(onScreen(sending), findsOneWidget);
+    expect(sending, findsNWidgets(2), reason: 'the chat list row too');
+
+    bridge.seedContactRequests(
+        [_request(incoming: false, status: ContactRequestStatus.delivered)]);
+    await ProviderScope.containerOf(
+            tester.element(find.byType(ContactRequestScreen)))
+        .read(contactRequestsProvider.notifier)
+        .refresh(background: true);
+    await tester.pumpAndSettle();
+
+    expect(onScreen(find.text(l.contactRequestDelivered)), findsOneWidget);
+    expect(find.text(l.contactRequestDelivered), findsNWidgets(2));
+    expect(sending, findsNothing);
+  });
+
   group('My address', () {
     Future<void> pumpCreateStep(WidgetTester tester) =>
         pumpScreen(tester, Scaffold(body: ChatCreateStep(onOpened: (_) {})),
