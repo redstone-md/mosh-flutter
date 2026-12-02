@@ -234,4 +234,6 @@ mod pending_limit_tests;
 mod replace_tests;
 
 #[cfg(test)]
+mod guest_tests;
+#[cfg(test)]
 mod linked_tests;

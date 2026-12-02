@@ -41,6 +41,8 @@ struct Endpoint {
     mesh_reports: usize,
     /// The transport has no anonymous rooms, like an older Moss build.
     no_anonymous_rooms: bool,
+    /// Frames received through anonymous rooms, per channel.
+    room_frames: HashMap<String, usize>,
 }
 
 #[derive(Clone)]

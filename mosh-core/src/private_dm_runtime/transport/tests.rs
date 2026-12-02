@@ -99,12 +99,13 @@ fn memory_call_packets_honor_drop_rules_without_reporting_send_failure() {
 // The memory model must keep Moss's anonymous-room sinks, or scenarios that
 // assert openers never see each other would pass by construction.
 #[test]
-fn anonymous_room_guests_reach_hosts_and_hosts_reach_only_subscribed_guests() {
+fn anonymous_room_hosts_pass_a_guests_frame_only_to_guests_subscribed_to_its_channel() {
     let net = memory::MemoryNet::new();
-    let (host, first, second) = (
+    let (host, first, second, third) = (
         net.endpoint("host"),
         net.endpoint("first"),
         net.endpoint("second"),
+        net.endpoint("third"),
     );
     let channels = |names: &[&str]| {
         names
@@ -119,9 +120,17 @@ fn anonymous_room_guests_reach_hosts_and_hosts_reach_only_subscribed_guests() {
     second
         .join("room", &[2; 32], &channels(&["req", "reply-2"]))
         .unwrap();
+    third
+        .join("room", &[2; 32], &channels(&["reply-3"]))
+        .unwrap();
     first.publish("room", "req", b"from first").unwrap();
     assert_eq!(host.drain().len(), 1);
-    assert!(second.drain().is_empty());
+    assert_eq!(
+        second.drain()[0].payload,
+        b"from first",
+        "the host gossips it on to a guest subscribed to the channel"
+    );
+    assert!(third.drain().is_empty());
     host.publish("room", "reply-1", b"to first").unwrap();
     assert_eq!(first.drain()[0].payload, b"to first");
     assert!(second.drain().is_empty());
