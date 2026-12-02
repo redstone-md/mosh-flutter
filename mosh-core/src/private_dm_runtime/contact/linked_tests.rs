@@ -1,7 +1,7 @@
 //! Two owner devices of one account on the memory network. Their address
 //! books exchange pages directly, standing in for the device metadata a
 //! device-link runtime carries.
-use super::tests::{installation, open, requests, service, Installation};
+use super::tests::{installation, open, requests, restarted, service, Installation};
 use super::*;
 use crate::contact_address::{lock, shared_book, ContactRequestStatus};
 use crate::private_dm_runtime::transport::memory::MemoryNet;
@@ -140,4 +140,49 @@ fn a_block_on_one_device_keeps_the_opener_out_through_the_other() {
         [control],
         "only the later opener gets through; the blocked one and the deleted repeats stay out"
     );
+}
+
+/// The opener asked, was accepted on one device, withdrew and asked again
+/// while that device was offline, and the other device stored the new
+/// request. Once the devices sync, both keep only the newer request, with
+/// the Accept carried over, and the older id stays out.
+#[test]
+fn two_requests_of_one_opener_from_two_devices_merge_into_the_newer() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-linked-replace");
+    let Account {
+        mut first,
+        second,
+        link,
+    } = account(&net, &dir);
+    let mut opener = installation(&net, &dir, 3);
+    net.take_offline(&second.peer);
+    let old = open(&mut opener, &link, "Боря");
+    service(&mut [&mut first, &mut opener]);
+    first.runtime.accept_contact_request(&old).unwrap();
+
+    net.take_offline(&first.peer);
+    let mut second = restarted(&net, second);
+    opener.runtime.delete_contact_request(&old).unwrap();
+    let new = open(&mut opener, &link, "Боря");
+    for _ in 0..6 {
+        for device in [&mut second, &mut opener] {
+            device.runtime.drain_inbound_at(now_ms() + 60_000);
+        }
+    }
+    net.take_offline(&opener.peer);
+    let mut first = restarted(&net, first);
+    for _ in 0..2 {
+        sync(&first, &second);
+        service(&mut [&mut first, &mut second]);
+    }
+
+    let old_id = super::request_id(&old).unwrap();
+    for device in [&mut first, &mut second] {
+        let pending = requests(device);
+        assert_eq!(pending.len(), 1, "{pending:?}");
+        assert_eq!(pending[0].request_id, new);
+        assert_eq!(pending[0].status, ContactRequestStatus::Accepting);
+        assert!(lock(&shared_book(&device.store).unwrap()).deleted(&old_id, now_ms()));
+    }
 }

@@ -1,0 +1,70 @@
+//! One undecided request per opener Moss id and address (ADR 0056,
+//! "Limits"). A newer request replaces the older one, whether the opener's
+//! new frame brought it or a linked device's page did.
+use super::*;
+use crate::contact_address::IncomingRequest;
+
+impl PrivateDmRuntime {
+    /// Replaces `older`, its opener's undecided request on the same address,
+    /// with `newer`, as after the opener withdrew that one and asked again.
+    /// The older one goes with its texts and leaves a tombstone, so late
+    /// copies of it stay out. Its Accept carries over unless `newer` has
+    /// one: the invitation admits only the opener's Moss id, which the newer
+    /// request proved too, and is sent to the new reply key from now on.
+    /// Returns the record kept.
+    pub(super) fn replace_request(
+        &mut self,
+        older: &IncomingRequest,
+        mut newer: IncomingRequest,
+        now: u64,
+    ) -> Result<IncomingRequest, ContactAddressError> {
+        let unused = match (&newer.accepted, &older.accepted) {
+            (None, carried) => {
+                newer.accepted = carried.clone();
+                None
+            }
+            (Some(kept), Some(other)) if kept != other => Some(other.session_id.clone()),
+            _ => None,
+        };
+        let older_id = older.intro.request_id;
+        {
+            let mut book = self.contact_book()?;
+            // The newer record is saved first, so a crash never loses an
+            // Accept.
+            book.save_incoming(newer.clone())?;
+            book.remove_incoming(&older_id)?;
+            book.tombstone(&older_id, now)?;
+        }
+        self.contact.inviting.remove(&older_id);
+        if let Some(session_id) = unused {
+            self.withdraw_invitation(&session_id)?;
+        }
+        Ok(newer)
+    }
+
+    /// Two devices that each stored one request of an opener, which asked
+    /// again while one of them was offline, hold both once they sync. Each
+    /// keeps the newer by receive time, then id, which every device judges
+    /// alike from the synced records.
+    pub(super) fn merge_duplicate_requests(&mut self, now: u64) {
+        let replaced: Vec<(IncomingRequest, [u8; 16])> = match self.contact.opened() {
+            Some(book) => book.superseded(now),
+            None => return,
+        };
+        for (older, newer_id) in replaced {
+            let newer = self
+                .contact
+                .opened()
+                .and_then(|book| book.incoming_request(&newer_id).cloned());
+            let Some(newer) = newer else { continue };
+            if let Err(error) = self.replace_request(&older, newer, now) {
+                dlog::write(
+                    LogLevel::Warn,
+                    kinds::ROOM,
+                    "contact address",
+                    &format!("could not replace a request: {error}"),
+                );
+            }
+        }
+    }
+}

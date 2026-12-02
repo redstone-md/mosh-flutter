@@ -298,8 +298,12 @@ Requests that arrive from a linked device pass the same storage checks: the
 pending cap, one request per opener and address, and the text limits. Two
 devices that filled up apart may then hold different requests until one of
 them is decided; they pull from each other again only once either side
-changed. The bucket and the per-step frame count apply only to opener
-frames.
+changed. When an opener asked again while one device was offline, each
+device may have stored one of its two requests. After they sync, the DM
+runtime's service step applies the intake rule: the newer request by
+receive time, then id, stays, an Accept carries over, and the older id gets
+a tombstone. Every device judges the synced records alike. The bucket and
+the per-step frame count apply only to opener frames.
 
 A request now costs only a record, not a room or MLS state, so the cap can be
 higher than a list of live invitations. The worst case is 50 × 10 × 2 KB,

@@ -100,6 +100,7 @@ impl PrivateDmRuntime {
                 );
             }
         }
+        self.merge_duplicate_requests(now);
     }
 
     /// A request that became `chat` through another device's invitation.
@@ -172,7 +173,10 @@ impl PrivateDmRuntime {
         }
     }
 
-    fn withdraw_invitation(&mut self, session_id: &str) -> Result<(), ContactAddressError> {
+    pub(super) fn withdraw_invitation(
+        &mut self,
+        session_id: &str,
+    ) -> Result<(), ContactAddressError> {
         match self.delete_pending_invite(session_id) {
             Ok(_) | Err(PrivateDmRuntimeError::MissingSession) => Ok(()),
             Err(error) => Err(failed(error)),
