@@ -55,42 +55,9 @@ impl DmTransport for MemoryTransport {
 
     fn publish(&self, room: &str, channel: &str, payload: &[u8]) -> Result<(), PublishError> {
         let mut state = self.net.lock();
-        if let Some(published) = self.publish_anonymous(&mut state, room, channel, payload) {
-            return published;
-        }
-        let mut refused = false;
-        if let Some(endpoint) = state.endpoints.get_mut(&self.peer_id) {
-            *endpoint.publishes.entry(channel.to_string()).or_default() += 1;
-            refused = endpoint.refuse_publishes;
-        }
-        let targets: Vec<(String, Option<DropRule>)> = state
-            .links
-            .iter()
-            .filter(|((from, _), link)| *from == self.peer_id && link.reach != PeerTransport::None)
-            .map(|((_, to), link)| (to.clone(), link.drop_if.clone()))
-            .collect();
-        if refused || targets.is_empty() {
-            return Err(PublishError::NoPeers("no peers reachable".to_string()));
-        }
-        let fail = state
-            .endpoints
-            .get(&self.peer_id)
-            .is_some_and(|endpoint| endpoint.fail_publishes);
-        if fail {
-            return Err(PublishError::Other("publish failed".to_string()));
-        }
-        for (to, drop_if) in targets {
-            if drop_if.is_some_and(|rule| rule(channel, payload)) {
-                continue;
-            }
-            if let Some(endpoint) = state.endpoints.get_mut(&to) {
-                endpoint.inbox.push(MossReceivedMessage {
-                    channel: channel.to_string(),
-                    payload: payload.to_vec(),
-                });
-            }
-        }
-        Ok(())
+        state
+            .publish_anonymous(&self.peer_id, room, channel, payload)
+            .unwrap_or_else(|| state.publish_over_links(&self.peer_id, channel, payload))
     }
 
     fn connect_peer(&self, peer_moss_id: &str) -> Result<(), String> {

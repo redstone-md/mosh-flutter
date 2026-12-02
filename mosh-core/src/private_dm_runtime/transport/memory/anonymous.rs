@@ -71,31 +71,30 @@ impl MemoryTransport {
             .extend(channels.iter().cloned());
         Ok(())
     }
+}
 
-    /// Delivers a frame published in an anonymous room, or `None` when
-    /// `room` is not one this endpoint takes part in.
+impl NetState {
+    /// Delivers `from`'s frame published in an anonymous room, or `None`
+    /// when `room` is not one `from` takes part in.
     pub(super) fn publish_anonymous(
-        &self,
-        state: &mut NetState,
+        &mut self,
+        from: &str,
         room: &str,
         channel: &str,
         payload: &[u8],
     ) -> Option<Result<(), PublishError>> {
-        let members = state.anonymous.get(room)?;
-        let recipients = if members.hosts.contains_key(&self.peer_id) {
+        let members = self.anonymous.get(room)?;
+        let recipients = if members.hosts.contains_key(from) {
             &members.guests
-        } else if members.guests.contains_key(&self.peer_id) {
+        } else if members.guests.contains_key(from) {
             &members.hosts
         } else {
             return None;
         };
-        let refused = state
-            .endpoints
-            .get_mut(&self.peer_id)
-            .is_some_and(|endpoint| {
-                *endpoint.publishes.entry(channel.to_string()).or_default() += 1;
-                endpoint.refuse_publishes
-            });
+        let refused = self.endpoints.get_mut(from).is_some_and(|endpoint| {
+            *endpoint.publishes.entry(channel.to_string()).or_default() += 1;
+            endpoint.refuse_publishes
+        });
         if refused {
             return Some(Err(PublishError::NoPeers("publishes refused".into())));
         }
@@ -108,7 +107,7 @@ impl MemoryTransport {
             return Some(Err(PublishError::NoPeers("no host or guest yet".into())));
         }
         for peer in targets {
-            if let Some(endpoint) = state.endpoints.get_mut(&peer) {
+            if let Some(endpoint) = self.endpoints.get_mut(&peer) {
                 endpoint.inbox.push(MossReceivedMessage {
                     channel: channel.to_string(),
                     payload: payload.to_vec(),

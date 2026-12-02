@@ -84,6 +84,49 @@ impl NetState {
             .get(peer_id)
             .is_some_and(|endpoint| endpoint.fail_mesh_reports)
     }
+
+    /// Delivers `from`'s frame over every link it has, the way a room
+    /// publish fans out over the mesh.
+    fn publish_over_links(
+        &mut self,
+        from: &str,
+        channel: &str,
+        payload: &[u8],
+    ) -> Result<(), PublishError> {
+        let mut refused = false;
+        if let Some(endpoint) = self.endpoints.get_mut(from) {
+            *endpoint.publishes.entry(channel.to_string()).or_default() += 1;
+            refused = endpoint.refuse_publishes;
+        }
+        let targets: Vec<(String, Option<DropRule>)> = self
+            .links
+            .iter()
+            .filter(|((sender, _), link)| sender == from && link.reach != PeerTransport::None)
+            .map(|((_, to), link)| (to.clone(), link.drop_if.clone()))
+            .collect();
+        if refused || targets.is_empty() {
+            return Err(PublishError::NoPeers("no peers reachable".to_string()));
+        }
+        if self
+            .endpoints
+            .get(from)
+            .is_some_and(|endpoint| endpoint.fail_publishes)
+        {
+            return Err(PublishError::Other("publish failed".to_string()));
+        }
+        for (to, drop_if) in targets {
+            if drop_if.is_some_and(|rule| rule(channel, payload)) {
+                continue;
+            }
+            if let Some(endpoint) = self.endpoints.get_mut(&to) {
+                endpoint.inbox.push(MossReceivedMessage {
+                    channel: channel.to_string(),
+                    payload: payload.to_vec(),
+                });
+            }
+        }
+        Ok(())
+    }
 }
 
 #[derive(Default)]
