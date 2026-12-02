@@ -1,8 +1,7 @@
-//! Anonymous rooms the way Moss carries them: a guest's publish reaches the
-//! room's hosts, and a host's publish the guests subscribed to that channel.
-//! A host gossips what it receives on to its own topic peers, its guests, so
-//! a guest that subscribes to a channel other guests publish on hears them:
-//! openers subscribe only to their own reply channel.
+//! Anonymous rooms the way Moss carries them: a guest's publish reaches only
+//! the room's hosts, a host's publish only the guests subscribed to that
+//! channel, and no guest ever receives another guest's frame. Neither side
+//! forwards, as Moss restrains every anonymous node.
 use super::*;
 use crate::contact_address::ContactAddressError;
 use crate::org_envelope::{OrgContext, OrgSigned};
@@ -18,26 +17,21 @@ pub(super) struct MemoryRoom {
 
 impl MemoryRoom {
     /// Who receives `from`'s frame on `channel`, or `None` when `from` takes
-    /// no part in the room. A guest's frame reaches the hosts subscribed to
-    /// `channel` and, gossiped on by them, every other guest subscribed to it.
+    /// no part in the room: a guest's frame reaches the hosts subscribed to
+    /// `channel`, a host's the guests subscribed to it.
     fn recipients(&self, from: &str, channel: &str) -> Option<Vec<String>> {
-        let subscribed = |side: &HashMap<String, BTreeSet<String>>| -> Vec<String> {
-            side.iter()
-                .filter(|(peer, channels)| *peer != from && channels.contains(channel))
-                .map(|(peer, _)| peer.clone())
-                .collect()
-        };
-        if self.hosts.contains_key(from) {
-            return Some(subscribed(&self.guests));
-        }
-        if !self.guests.contains_key(from) {
+        let other_side = if self.hosts.contains_key(from) {
+            &self.guests
+        } else if self.guests.contains_key(from) {
+            &self.hosts
+        } else {
             return None;
-        }
-        let mut recipients = subscribed(&self.hosts);
-        if !recipients.is_empty() {
-            recipients.extend(subscribed(&self.guests));
-        }
-        Some(recipients)
+        };
+        let subscribed = other_side
+            .iter()
+            .filter(|(_, channels)| channels.contains(channel))
+            .map(|(peer, _)| peer.clone());
+        Some(subscribed.collect())
     }
 }
 
