@@ -2227,5 +2227,42 @@
         "type": "String"
       }
     }
-  }
+  },
+  "onboardJoinDetectContact": "Contact address detected",
+  "onboardJoinPreviewContact": "Opens a message request to the person whose address this is.",
+  "contactAddressTitle": "My address",
+  "contactAddressDetail": "Anyone with this link can send you a message request. A chat starts once you accept it.",
+  "contactAddressCopy": "Copy address",
+  "chatListRequests": "Requests",
+  "contactRequestIncoming": "{name} wants to start a chat. They will not see your Moss ID until you accept.",
+  "@contactRequestIncoming": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactRequestAccept": "Accept",
+  "contactRequestAccepting": "Accepted. The chat opens when {name} is online.",
+  "@contactRequestAccepting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactRequestSending": "Request sent, it will arrive when {name} is online",
+  "@contactRequestSending": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactRequestDelivered": "Request delivered",
+  "contactRequestHint": "Write a message",
+  "contactErrorUnavailable": "Contact addresses are unavailable in this build. Invite links still work.",
+  "contactErrorInvalidLink": "This contact link is damaged or forged.",
+  "contactErrorOwnAddress": "This is your own address. Send it to the person who should write to you.",
+  "contactErrorMissingRequest": "This request no longer exists."
 }

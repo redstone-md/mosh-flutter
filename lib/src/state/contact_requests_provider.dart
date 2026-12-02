@@ -1,0 +1,83 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mosh/src/gateway/bridge_facade.dart';
+import 'package:mosh/src/gateway/conversation_target.dart';
+import 'package:mosh/src/rust/api/contact_address.dart' show ContactOpenResult;
+import 'package:mosh/src/rust/contact_address/snapshot.dart';
+import 'package:mosh/src/state/conversation_providers.dart';
+import 'package:mosh/src/state/gateway_provider.dart';
+import 'package:mosh/src/state/session_providers.dart' show inviteFlowProvider;
+
+/// Message requests (ADR 0056): incoming ones waiting for Accept and the
+/// ones this installation sent. The app's poll refreshes it; a request
+/// leaves the list once its chat exists.
+final contactRequestsProvider = AsyncNotifierProvider<ContactRequestsNotifier,
+    List<ContactRequestSnapshot>>(ContactRequestsNotifier.new);
+
+/// One request by id, or null once it is gone.
+final contactRequestProvider = Provider.family<ContactRequestSnapshot?, String>(
+    (ref, requestId) => ref
+        .watch(contactRequestsProvider)
+        .value
+        ?.where((request) => request.requestId == requestId)
+        .firstOrNull);
+
+class ContactRequestsNotifier
+    extends AsyncNotifier<List<ContactRequestSnapshot>> {
+  @override
+  Future<List<ContactRequestSnapshot>> build() =>
+      ref.watch(bridgeFacadeProvider).listContactRequests();
+
+  /// A background refresh never replaces a list that is still loading.
+  Future<void> refresh({bool background = false}) async {
+    if (background && state.isLoading) return;
+    final startedUnder = ref;
+    final next = await AsyncValue.guard(
+        () => startedUnder.read(bridgeFacadeProvider).listContactRequests());
+    if (startedUnder.mounted && !(background && next.hasError)) state = next;
+  }
+
+  /// Opens a contact link as [displayName]: the request it led to, or the
+  /// chat an earlier request became.
+  Future<ContactOpenResult> open(String link, String displayName) async {
+    final startedUnder = ref;
+    final opened = await startedUnder
+        .read(bridgeFacadeProvider)
+        .openContactAddress(link: link, displayName: displayName);
+    if (startedUnder.mounted) {
+      await refresh();
+      if (opened.chatSessionId != null && startedUnder.mounted) {
+        await startedUnder
+            .read(conversationListProvider(ConversationKind.dm).notifier)
+            .refresh();
+      }
+    }
+    return opened;
+  }
+
+  Future<void> write(String requestId, String body) => _changed((bridge) =>
+      bridge.sendContactRequestText(requestId: requestId, body: body));
+
+  Future<void> accept(String requestId) =>
+      _changed((bridge) => bridge.acceptContactRequest(requestId: requestId));
+
+  Future<void> _changed(
+      Future<ContactRequestSnapshot> Function(BridgeFacade bridge)
+          action) async {
+    final startedUnder = ref;
+    await action(startedUnder.read(bridgeFacadeProvider));
+    if (startedUnder.mounted) await refresh();
+  }
+}
+
+/// This account's contact link, signed with the current display name. The
+/// first read creates the address; later reads return the same one. A
+/// failure is shown as it is rather than retried: an unavailable address
+/// stays unavailable until the screen is opened again.
+final contactAddressProvider = FutureProvider.autoDispose<String>(
+  (ref) {
+    final name =
+        ref.watch(inviteFlowProvider.select((f) => f.senderDisplayName));
+    return ref.watch(bridgeFacadeProvider).contactAddress(displayName: name);
+  },
+  retry: (_, __) => null,
+);

@@ -21,6 +21,8 @@ import 'package:mosh/src/gateway/conversation_target.dart'
 import 'package:mosh/src/state/conversation_providers.dart'
     show conversationListProvider;
 import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
+import 'package:mosh/src/rust/api/contact_address.dart' show ContactOpenResult;
+import 'package:mosh/src/state/contact_requests_provider.dart';
 import 'package:mosh/src/state/org_providers.dart';
 import 'package:mosh/src/state/session_providers.dart';
 
@@ -80,6 +82,7 @@ class _OnboardJoinStepState extends ConsumerState<OnboardJoinStep> {
     InviteDetectionKind.dm,
     InviteDetectionKind.group,
     InviteDetectionKind.org,
+    InviteDetectionKind.contact,
   };
   bool get _detected => _detectedKinds.contains(_detection.kind);
 
@@ -89,6 +92,7 @@ class _OnboardJoinStepState extends ConsumerState<OnboardJoinStep> {
         InviteDetectionKind.dm => l.onboardJoinDetectChat,
         InviteDetectionKind.group => l.onboardJoinDetectGroup,
         InviteDetectionKind.org => l.onboardJoinDetectOrg,
+        InviteDetectionKind.contact => l.onboardJoinDetectContact,
         InviteDetectionKind.unknown => l.onboardJoinDetectBad,
         InviteDetectionKind.empty => l.onboardJoinDetectNone,
       };
@@ -108,6 +112,7 @@ class _OnboardJoinStepState extends ConsumerState<OnboardJoinStep> {
         InviteDetectionKind.dm => _acceptDm(uri, flow),
         InviteDetectionKind.group => _joinGroup(uri, flow),
         InviteDetectionKind.org => _joinOrg(uri, flow),
+        InviteDetectionKind.contact => _openContact(uri, flow),
         // Unreachable: _detectedKinds filtered these above.
         InviteDetectionKind.empty ||
         InviteDetectionKind.unknown =>
@@ -135,6 +140,18 @@ class _OnboardJoinStepState extends ConsumerState<OnboardJoinStep> {
         .read(conversationListProvider(ConversationKind.dm).notifier)
         .refresh();
     return AppRoutes.dmFor(snapshot.sessionId);
+  }
+
+  Future<String> _openContact(String link, InviteFlowState flow) async {
+    final opened = await ref
+        .read(contactRequestsProvider.notifier)
+        .open(link, flow.senderDisplayName);
+    return switch (opened) {
+      ContactOpenResult(chatSessionId: final chat?) => AppRoutes.dmFor(chat),
+      ContactOpenResult(request: final request?) =>
+        AppRoutes.requestFor(request.requestId),
+      _ => AppRoutes.sessions,
+    };
   }
 
   Future<String> _joinGroup(String uri, InviteFlowState flow) async {

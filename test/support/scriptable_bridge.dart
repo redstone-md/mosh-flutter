@@ -3,6 +3,8 @@ import 'package:mosh/src/rust/chat_names/types.dart';
 import 'package:mosh/src/rust/native_call/types.dart' as native_media;
 
 import 'package:mosh/src/gateway/bridge_facade.dart';
+import 'package:mosh/src/rust/api/contact_address.dart' show ContactOpenResult;
+import 'package:mosh/src/rust/contact_address/snapshot.dart';
 import 'package:mosh/src/rust/api/diagnostics.dart'
     show AppDiagnostics, MossLibraryInfo, NativeRuntimeStatus;
 import 'package:mosh/src/rust/api/vpn.dart' show VpnDetection;
@@ -40,10 +42,16 @@ part 'scriptable_bridge_organizations.dart';
 part 'scriptable_bridge_network.dart';
 part 'scriptable_bridge_calls.dart';
 part 'scriptable_bridge_native_calls.dart';
+part 'scriptable_bridge_contact_address.dart';
 
 /// Every method on [BridgeFacade]. Tests name a method through this enum, so
 /// a typo is a compile error instead of a call that is never scripted.
 enum BridgeMethod {
+  contactAddress,
+  openContactAddress,
+  sendContactRequestText,
+  listContactRequests,
+  acceptContactRequest,
   personalNames,
   appDiagnostics,
   mossLibraryInfo,
@@ -111,7 +119,8 @@ class ScriptableBridge extends _ScriptableBridgeState
         _BridgeOrganizations,
         _BridgeNetwork,
         _BridgeCalls,
-        _BridgeNativeCalls {
+        _BridgeNativeCalls,
+        _BridgeContactAddress {
   ScriptableBridge({super.conversations});
 }
 

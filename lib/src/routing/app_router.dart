@@ -6,6 +6,7 @@ import 'package:mosh/src/features/voice_call/voice_call_host.dart';
 import 'package:mosh/src/features/lock/app_lock_route_observer.dart';
 import 'package:mosh/src/features/voice_call/desktop_window_visibility.dart';
 
+import 'package:mosh/src/features/contact/contact_request_screen.dart';
 import 'package:mosh/src/features/conversation/dm_screen.dart';
 import 'package:mosh/src/features/conversation/channel_screen.dart';
 import 'package:mosh/src/features/conversation/group_screen.dart';
@@ -33,6 +34,9 @@ class AppRoutes {
 
   static const String group = '/group';
 
+  /// A message request before Accept (ADR 0056).
+  static const String request = '/request';
+
   /// Standalone settings above the preserved chat route.
   static const String settings = '/settings';
 
@@ -49,6 +53,8 @@ class AppRoutes {
   /// not concatenate paths by hand; mirrors [channelFor] / [dmFor] for the
   /// group screen. Keyed by `groupId` (the group identity), not a name.
   static String groupFor(String groupId) => '$group/$groupId';
+
+  static String requestFor(String requestId) => '$request/$requestId';
 }
 
 /// The app's [GoRouter]. Stateless + global: it holds no per-session state,
@@ -165,6 +171,12 @@ final GoRouter appRouter = GoRouter(
                       final name = state.pathParameters['name']!;
                       return ChannelScreen(name: name);
                     },
+                  ),
+                  GoRoute(
+                    path: '${AppRoutes.request}/:requestId',
+                    builder: (BuildContext context, GoRouterState state) =>
+                        ContactRequestScreen(
+                            requestId: state.pathParameters['requestId']!),
                   ),
                   GoRoute(
                     path: '${AppRoutes.group}/:groupId',

@@ -1292,5 +1292,21 @@
         "type": "String"
       }
     }
-  }
+  },
+  "onboardJoinDetectContact": "Обнаружен адрес контакта",
+  "onboardJoinPreviewContact": "Откроется запрос на переписку владельцу адреса.",
+  "contactAddressTitle": "Мой адрес",
+  "contactAddressDetail": "По этой ссылке вам могут отправить запрос на переписку. Чат начнётся, когда вы его примете.",
+  "contactAddressCopy": "Скопировать адрес",
+  "chatListRequests": "Запросы",
+  "contactRequestIncoming": "{name} хочет начать переписку. Ваш Moss ID не будет виден, пока вы не примете запрос.",
+  "contactRequestAccept": "Принять",
+  "contactRequestAccepting": "Принято. Чат откроется, когда {name} будет в сети.",
+  "contactRequestSending": "Запрос отправлен, дойдёт, когда {name} будет в сети",
+  "contactRequestDelivered": "Запрос доставлен",
+  "contactRequestHint": "Напишите сообщение",
+  "contactErrorUnavailable": "Адреса контактов недоступны в этой сборке. Ссылки-приглашения работают.",
+  "contactErrorInvalidLink": "Ссылка на контакт повреждена или подделана.",
+  "contactErrorOwnAddress": "Это ваш собственный адрес. Отправьте его тому, кто должен вам написать.",
+  "contactErrorMissingRequest": "Этого запроса больше нет."
 }

@@ -14,6 +14,14 @@ void main() {
           const InviteDetection(kind: InviteDetectionKind.group));
     });
 
+    // The native codec verifies the link on open; here only its prefix
+    // routes it, so a bare prefix is not a contact link.
+    test('recognises a contact link by its prefix', () {
+      expect(detectInvite('  mosh://contact/AQBhbmlh\n').kind,
+          InviteDetectionKind.contact);
+      expect(detectInvite('mosh://contact/').kind, InviteDetectionKind.unknown);
+    });
+
     test('returns a specific missing mesh message', () {
       final result = detectInvite('mosh://invite?bad=1');
       expect(result.kind, InviteDetectionKind.unknown);

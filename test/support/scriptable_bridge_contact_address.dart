@@ -1,0 +1,79 @@
+part of 'scriptable_bridge.dart';
+
+/// A contact address and its message requests, held in memory. Tests seed
+/// requests and the link; Accept and writes change the seeded requests the
+/// way the native runtime does.
+mixin _BridgeContactAddress on _ScriptableBridgeState {
+  final Map<String, ContactRequestSnapshot> contactRequests = {};
+  String contactLink = 'mosh://contact/AQAB';
+  ContactOpenResult? contactOpenResult;
+
+  void seedContactRequests(Iterable<ContactRequestSnapshot> requests) {
+    for (final request in requests) {
+      contactRequests[request.requestId] = request;
+    }
+  }
+
+  @override
+  Future<String> contactAddress({required String displayName}) => runScripted(
+      BridgeMethod.contactAddress,
+      {'displayName': displayName},
+      () => contactLink);
+
+  @override
+  Future<ContactOpenResult> openContactAddress(
+          {required String link, required String displayName}) =>
+      runScripted(BridgeMethod.openContactAddress,
+          {'link': link, 'displayName': displayName}, () {
+        final opened = contactOpenResult!;
+        if (opened.request case final request?) {
+          contactRequests[request.requestId] = request;
+        }
+        return opened;
+      });
+
+  @override
+  Future<ContactRequestSnapshot> sendContactRequestText(
+          {required String requestId, required String body}) =>
+      runScripted(BridgeMethod.sendContactRequestText,
+          {'requestId': requestId, 'body': body}, () {
+        final request = contactRequests[requestId]!;
+        return contactRequests[requestId] = ContactRequestSnapshot(
+          requestId: request.requestId,
+          incoming: request.incoming,
+          name: request.name,
+          status: request.status,
+          messages: [
+            ...request.messages,
+            ContactRequestMessage(
+                messageId: 'm${request.messages.length}',
+                body: body,
+                sentAtMs: BigInt.zero,
+                own: true),
+          ],
+          createdMs: request.createdMs,
+        );
+      });
+
+  @override
+  Future<List<ContactRequestSnapshot>> listContactRequests() => runScripted(
+      BridgeMethod.listContactRequests,
+      const {},
+      () => contactRequests.values.toList());
+
+  @override
+  Future<ContactRequestSnapshot> acceptContactRequest(
+          {required String requestId}) =>
+      runScripted(BridgeMethod.acceptContactRequest, {'requestId': requestId},
+          () {
+        final request = contactRequests[requestId]!;
+        return contactRequests[requestId] = ContactRequestSnapshot(
+          requestId: request.requestId,
+          incoming: request.incoming,
+          name: request.name,
+          status: ContactRequestStatus.accepting,
+          messages: request.messages,
+          createdMs: request.createdMs,
+        );
+      });
+}

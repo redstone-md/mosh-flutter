@@ -4,7 +4,11 @@ export 'package:mosh/src/invite/invite_uri.dart'
     show InviteParseErrorCode, InviteParseError;
 
 /// The kind of invite (or non-invite) a pasted string was classified as.
-enum InviteDetectionKind { dm, group, org, empty, unknown }
+enum InviteDetectionKind { dm, group, org, contact, empty, unknown }
+
+/// The prefix of a contact address link (ADR 0056). Only the prefix is
+/// checked here: the native codec verifies the link when it is opened.
+const contactLinkPrefix = 'mosh://contact/';
 
 /// Result of [detectInvite]. Value-equal so tests mirror TS `toEqual`.
 class InviteDetection {
@@ -55,6 +59,11 @@ InviteDetection detectInvite(String value) {
 
   if (_isOrgBundle(trimmed)) {
     return const InviteDetection(kind: InviteDetectionKind.org);
+  }
+
+  if (trimmed.startsWith(contactLinkPrefix) &&
+      trimmed.length > contactLinkPrefix.length) {
+    return const InviteDetection(kind: InviteDetectionKind.contact);
   }
 
   final family = _detectInviteFamily(trimmed);

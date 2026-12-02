@@ -1,0 +1,23 @@
+part of 'bridge_facade.dart';
+
+/// The contact address (ADR 0056): this account's lasting link, and the
+/// message requests that come in through it or go out through others'.
+mixin ContactAddressBridge {
+  Future<String> contactAddress({required String displayName}) =>
+      contact_api.contactAddress(displayName: displayName);
+
+  Future<ContactOpenResult> openContactAddress(
+          {required String link, required String displayName}) =>
+      contact_api.openContactAddress(link: link, displayName: displayName);
+
+  Future<ContactRequestSnapshot> sendContactRequestText(
+          {required String requestId, required String body}) =>
+      contact_api.sendContactRequestText(requestId: requestId, body: body);
+
+  Future<List<ContactRequestSnapshot>> listContactRequests() =>
+      contact_api.listContactRequests();
+
+  Future<ContactRequestSnapshot> acceptContactRequest(
+          {required String requestId}) =>
+      contact_api.acceptContactRequest(requestId: requestId);
+}

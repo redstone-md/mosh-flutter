@@ -43,6 +43,11 @@ class JoinPreview extends StatelessWidget {
           MoshIcons.organisation,
           name ?? l.onboardJoinPreviewOrg
         ),
+      InviteDetectionKind.contact => (
+          MoshNoticeTone.secure,
+          MoshIcons.chat,
+          l.onboardJoinPreviewContact
+        ),
       InviteDetectionKind.unknown => (
           MoshNoticeTone.error,
           MoshIcons.linkOff,

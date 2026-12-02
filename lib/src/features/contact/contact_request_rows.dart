@@ -1,0 +1,59 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/app/mosh_dimensions.dart';
+import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
+import 'package:mosh/src/features/sessions/rail_compact.dart';
+import 'package:mosh/src/features/sessions/rail_item.dart';
+import 'package:mosh/src/features/shared/avatar.dart';
+import 'package:mosh/src/gateway/conversation_target.dart'
+    show ConversationKind;
+import 'package:mosh/src/routing/app_router.dart';
+import 'package:mosh/src/rust/contact_address/snapshot.dart';
+import 'package:mosh/src/state/contact_requests_provider.dart';
+
+/// The chat list's "Requests" section: one row per message request, which
+/// opens it. Empty when there are none.
+class ContactRequestRows extends ConsumerWidget {
+  const ContactRequestRows({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final requests = ref.watch(contactRequestsProvider).value ?? const [];
+    if (requests.isEmpty) return const SizedBox.shrink();
+    final l = AppLocalizations.of(context)!;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!RailCompactScope.of(context))
+        Padding(
+            padding: const EdgeInsets.symmetric(
+                vertical: MoshSpace.s1, horizontal: MoshSpace.s3),
+            child: Text(l.chatListRequests,
+                style: Theme.of(context)
+                    .textTheme
+                    .labelLarge!
+                    .copyWith(color: MoshColors.of(context).onSurfaceMuted))),
+      for (final request in requests)
+        RailItem(
+          key: ValueKey(request.requestId),
+          kind: ConversationKind.dm,
+          leading: Avatar(name: request.name, radius: 20),
+          title: request.name,
+          subtitle: _subtitle(l, request),
+          onTap: () => context.go(AppRoutes.requestFor(request.requestId)),
+        ),
+      const RailDivider(),
+    ]);
+  }
+
+  String _subtitle(AppLocalizations l, ContactRequestSnapshot request) =>
+      switch (request.status) {
+        ContactRequestStatus.sending => l.contactRequestSending(request.name),
+        ContactRequestStatus.delivered => l.contactRequestDelivered,
+        ContactRequestStatus.accepting =>
+          l.contactRequestAccepting(request.name),
+        ContactRequestStatus.pending =>
+          request.messages.lastOrNull?.body ?? l.chatListRequests,
+      };
+}

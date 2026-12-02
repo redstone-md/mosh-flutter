@@ -6,6 +6,7 @@ import 'package:mosh/src/features/conversation/chat_row_menu.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/features/contact/contact_request_rows.dart';
 import 'package:mosh/src/features/org/org_section.dart';
 import 'package:mosh/src/features/sessions/dm_offer_row.dart';
 import 'package:mosh/src/features/sessions/org_actions.dart';
@@ -73,6 +74,7 @@ class SessionsRailList extends ConsumerWidget {
           children: [
             if (status case final status?) status,
             ..._offers(context, ref, offers, l, compact: compact),
+            const ContactRequestRows(),
             for (final entry in visible) _row(ref, entry),
             if (notice case final notice?)
               RailNotice(title: notice.title, detail: notice.detail),
