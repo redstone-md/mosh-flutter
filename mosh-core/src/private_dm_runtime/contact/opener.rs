@@ -1,11 +1,13 @@
-//! The opener's side: open a link, send the request and its texts until an
-//! owner device acknowledges them, and join the chat the owner offers.
+//! The opener's side: open a link and send the request and its texts until
+//! an owner device acknowledges them. Joining the chat it offers is in
+//! `joining`.
 use super::*;
 use crate::contact_address::{
     admits_text, open_owner, proof_context, proof_payload, reply_key_pair, seal_opener,
     truncate_name, ContactLink, ContactOpened, OpenerFrame, OutgoingRequest, OwnerFrame,
     RequestIntro, FRAME_BYTES_MAX,
 };
+use crate::private_dm_runtime::transport::AnonymousRooms;
 use ed25519_dalek::SigningKey;
 
 impl PrivateDmRuntime {
@@ -135,28 +137,18 @@ impl PrivateDmRuntime {
         let request_key = SigningKey::from_bytes(&request_seed)
             .verifying_key()
             .to_bytes();
-        let payload = proof_payload(
-            &address.address_key,
-            &request_id,
-            &reply_key,
-            &request_key,
-            &name,
-        );
-        let room = address.route().room();
-        let proof = rooms
-            .sign_as_installation(&proof_context(&room), &payload)
-            .map_err(failed)?
-            .sig;
+        let mut intro = RequestIntro {
+            request_id,
+            opener,
+            name,
+            reply_key,
+            request_key,
+            proof: Vec::new(),
+        };
+        intro.proof = prove(rooms, address, &intro)?;
         Ok(OutgoingRequest {
             link: link.to_string(),
-            intro: RequestIntro {
-                request_id,
-                opener,
-                name,
-                reply_key,
-                request_key,
-                proof,
-            },
+            intro,
             reply_private,
             request_seed,
             texts: Vec::new(),
@@ -276,102 +268,27 @@ impl PrivateDmRuntime {
             OwnerFrame::Invite { invite_uri, .. } => self.join_offered_chat(request, &invite_uri),
         }
     }
+}
 
-    /// The chat `request` was joined into, while this installation holds it.
-    fn joined_chat<'a>(&self, request: &'a OutgoingRequest) -> Option<&'a str> {
-        request
-            .chat
-            .as_deref()
-            .filter(|chat| self.sessions.holds(chat))
-    }
-
-    /// A join is only saved by its first Welcome, so a restart before it
-    /// loses the chat. The request then asks again, and the owner, still
-    /// waiting for the opener, answers with the invitation once more.
-    /// Returns whether the request had a lost chat to forget.
-    fn forget_lost_chat(&mut self, request: &OutgoingRequest) -> bool {
-        if request.chat.is_none() {
-            return false;
-        }
-        let mut asking = request.clone();
-        asking.chat = None;
-        let saved = self
-            .contact_book()
-            .and_then(|mut book| Ok(book.requests.save_outgoing(asking)?));
-        if let Err(error) = saved {
-            dlog::write(
-                LogLevel::Warn,
-                kinds::PERSIST,
-                "contact request",
-                &format!("could not forget a lost chat: {error}"),
-            );
-        }
-        true
-    }
-
-    /// The app has opened the chat a sent request became: the request
-    /// retires, and opening its link again leads to the chat. A request
-    /// that is gone or has not become a chat is left as it is.
-    pub fn dismiss_joined_contact_request(
-        &mut self,
-        request_id: &str,
-    ) -> Result<(), ContactAddressError> {
-        let id = super::request_id(request_id)?;
-        let request = self
-            .contact_book()?
-            .requests
-            .outgoing()
-            .find(|request| request.intro.request_id == id)
-            .cloned();
-        let Some(request) = request else {
-            return Ok(());
-        };
-        if let Some(chat) = self.joined_chat(&request).map(str::to_string) {
-            self.contact_book()?
-                .requests
-                .retire_outgoing(&request.address().address_key, &chat)?;
-        }
-        Ok(())
-    }
-
-    /// The first valid invitation wins: join the chat, carry the texts over
-    /// and leave the route. The request names the chat until it retires.
-    fn join_offered_chat(
-        &mut self,
-        mut request: OutgoingRequest,
-        invite_uri: &str,
-    ) -> Result<(), String> {
-        let target = super::super::invite_ownership::target_peer(invite_uri)?;
-        if target.is_none() || target != self.transport.local_peer_id() {
-            return Err("invitation is not for this installation".into());
-        }
-        let joined = self
-            .accept_invite(AcceptInviteRequest {
-                invite_uri: invite_uri.to_string(),
-                display_name: request.intro.name.clone(),
-                listen_port: 0,
-                static_peer: None,
-            })
-            .map_err(|error| error.to_string())?;
-        if let Some(session) = self.sessions.get_mut(&joined.session_id) {
-            super::import_texts(session, &request.texts, &request.intro.name, true);
-        }
-        let address = request.address();
-        let channels = route_channels(&request);
-        request.chat = Some(joined.session_id);
-        self.contact_book()
-            .map_err(|error| error.to_string())?
-            .requests
-            .save_outgoing(request)
-            .map_err(|error| error.to_string())?;
-        self.contact
-            .joined
-            .remove(&hex::encode(address.address_key));
-        if let Some(rooms) = self.transport.anonymous_rooms() {
-            rooms.leave(&address.route().room(), &channels);
-        }
-        Ok(())
-    }
+/// This installation's signature over `intro` for `address`, so the owner
+/// learns a Moss id the opener holds.
+fn prove(
+    rooms: &dyn AnonymousRooms,
+    address: &ContactLink,
+    intro: &RequestIntro,
+) -> Result<Vec<u8>, ContactAddressError> {
+    let payload = proof_payload(
+        &address.address_key,
+        &intro.request_id,
+        &intro.reply_key,
+        &intro.request_key,
+        &intro.name,
+    );
+    let room = address.route().room();
+    let signed = rooms
+        .sign_as_installation(&proof_context(&room), &payload)
+        .map_err(failed)?;
+    Ok(signed.sig)
 }
 
 /// `frame` of `request`, sealed to its address.
@@ -384,7 +301,7 @@ fn seal(request: &OutgoingRequest, frame: &OpenerFrame) -> Result<Vec<u8>, Strin
 /// The opener only listens on its own reply channel: it publishes on the
 /// request channel without subscribing, so it never receives other openers'
 /// sealed frames.
-fn route_channels(request: &OutgoingRequest) -> Vec<String> {
+pub(super) fn route_channels(request: &OutgoingRequest) -> Vec<String> {
     let route = request.address().route();
     vec![route.reply_channel(&request.intro.request_id)]
 }

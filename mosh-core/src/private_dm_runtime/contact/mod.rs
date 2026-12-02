@@ -4,6 +4,7 @@
 //! turns a request into an ordinary DM.
 mod decisions;
 mod intake;
+mod joining;
 mod opener;
 mod owner;
 mod replace;
