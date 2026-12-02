@@ -1,5 +1,6 @@
 //! Contact address scenarios: independent installation processes, one
 //! anonymous room core per scenario, real Moss and OpenMLS.
+pub mod linked;
 pub mod worker;
 
 use crate::link_support::{use_anonymous_core, Peer, OBSERVATION_BUDGET};
@@ -16,6 +17,11 @@ pub fn core() -> Peer {
 
 pub fn installation() -> Peer {
     Peer::new_with_worker("contact_installation_process")
+}
+
+/// An installation that can be linked to another as one account.
+pub fn linked_installation() -> Peer {
+    Peer::new_with_worker("contact_linked_process")
 }
 
 fn ok(reply: Value, what: &str) -> Value {

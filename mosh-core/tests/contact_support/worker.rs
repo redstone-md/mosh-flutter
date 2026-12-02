@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-fn store() -> Arc<Persistence> {
+pub(super) fn store() -> Arc<Persistence> {
     let dir = PathBuf::from(std::env::var("MOSH_LINK_TEST_DIR").unwrap());
     mosh_core::api::private_dm::set_app_data_dir(dir.to_string_lossy().into_owned()).unwrap();
     let key = std::fs::read(dir.join("storage-key.bin"))
@@ -29,7 +29,7 @@ fn store() -> Arc<Persistence> {
     store
 }
 
-fn serve(mut answer: impl FnMut(&str, &Value) -> Value) {
+pub(super) fn serve(mut answer: impl FnMut(&str, &Value) -> Value) {
     for line in std::io::stdin().lock().lines() {
         let request: Value = serde_json::from_str(&line.unwrap()).unwrap();
         let action = request["action"].as_str().unwrap();
@@ -41,9 +41,16 @@ fn serve(mut answer: impl FnMut(&str, &Value) -> Value) {
     }
 }
 
-/// An installation with its DM runtime serviced on its own thread, as the
-/// bridge does.
-pub fn installation() {
+/// One installation's node and DM runtime, the runtime serviced on its own
+/// thread as the bridge does.
+pub(super) struct Started {
+    pub store: Arc<Persistence>,
+    pub shared: Arc<SharedMossNode>,
+    pub node: Arc<MossNode>,
+    pub dm: Arc<Mutex<PrivateDmRuntime>>,
+}
+
+pub(super) fn start() -> Started {
     stdio::isolate_from_moss();
     let store = store();
     let dir = PathBuf::from(std::env::var("MOSH_LINK_TEST_DIR").unwrap());
@@ -52,19 +59,36 @@ pub fn installation() {
     let shared = SharedMossNode::new(moss);
     let node = shared.acquire(0, None).unwrap();
     let attachments = Arc::new(AttachmentStore::new(dir).unwrap());
-    let mut runtime = PrivateDmRuntime::from_shared_node(shared, attachments, Some(store));
+    let mut runtime =
+        PrivateDmRuntime::from_shared_node(shared.clone(), attachments, Some(store.clone()));
     runtime.rehydrate();
-    let runtime = Arc::new(Mutex::new(runtime));
-    let service = runtime.clone();
+    let dm = Arc::new(Mutex::new(runtime));
+    let service = dm.clone();
     std::thread::spawn(move || loop {
         service.lock().unwrap().service();
         // test-policy: wait MOSH-160 -- the worker services its runtime on a cadence, as the bridge thread does
         std::thread::sleep(Duration::from_millis(100));
     });
-    serve(|action, request| command(&mut runtime.lock().unwrap(), &node, action, request));
+    Started {
+        store,
+        shared,
+        node,
+        dm,
+    }
 }
 
-fn command(dm: &mut PrivateDmRuntime, node: &MossNode, action: &str, request: &Value) -> Value {
+/// An installation that answers contact and DM commands.
+pub fn installation() {
+    let Started { node, dm, .. } = start();
+    serve(|action, request| command(&mut dm.lock().unwrap(), &node, action, request));
+}
+
+pub(super) fn command(
+    dm: &mut PrivateDmRuntime,
+    node: &MossNode,
+    action: &str,
+    request: &Value,
+) -> Value {
     let text = |field: &str| request[field].as_str().unwrap_or_default().to_string();
     match action {
         "snapshot" | "dm_list" => result(dm.list_sessions()),

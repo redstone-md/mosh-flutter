@@ -12,6 +12,8 @@ mod contact_support;
     reason = "Reuse the independent-process harness without its device-link scenarios."
 )]
 mod link_support;
+#[path = "contact_scenarios/linked.rs"]
+mod linked;
 #[path = "contact_scenarios/reset.rs"]
 mod reset;
 
@@ -286,4 +288,11 @@ fn contact_installation_process() {
 #[ignore = "worker launched by the contact address scenarios"]
 fn contact_core_process() {
     contact_support::worker::core();
+}
+
+#[test]
+// test-policy: skip MOSH-165 -- a subprocess entry point the scenario launches, never a test of its own
+#[ignore = "worker launched by the linked-device contact scenarios"]
+fn contact_linked_process() {
+    contact_support::linked::installation();
 }
