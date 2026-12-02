@@ -302,13 +302,14 @@ retain both ownership signatures and legacy imports. See
 
 A contact address (контактный адрес) is the account's permanent
 `mosh://contact/` link (proposed). Its secret, generation and name sync over
-roster-authenticated device metadata. An opener publishes a sealed request on
-a route derived from the link. An online owner installation answers it with a
-hidden invitation targeted at the opener's Moss id, and admission then follows
-ADR 0042. The resulting chat is a message request (запрос на переписку) until
-the owner accepts it: no ringing, read receipts, typing, wake announcements or
-account roster reach the opener, and the request stays on the answering
-device. Delete and block decisions sync across linked devices.
+roster-authenticated device metadata. Owner installations host a Moss
+anonymous room derived from the link, and openers join it as guests, so
+neither side learns the other's Moss id or IP from the room. The opener's
+request and texts are sealed to the address and stored as a message request
+(запрос на переписку) on every owner device. Only Accept mints an invitation
+targeted at the opener's Moss id; admission then follows ADR 0042 and the
+request's texts move into the new chat. Requests, decisions and the blocklist
+live in the `contact_address` table and sync across linked devices.
 See [ADR 0056](ADR/0056-contact-address-and-message-requests.md).
 
 Image offers include a JPEG miniature bounded to 2 KiB of base64 and a separate
