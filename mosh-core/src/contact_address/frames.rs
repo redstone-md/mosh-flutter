@@ -84,10 +84,31 @@ impl OpenerFrame {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+/// A signed frame as sealed: the 64-byte Ed25519 signature, then the JSON
+/// body. Raw bytes keep a text at the 2,000-byte limit inside one 4 KiB
+/// frame.
 struct Signed {
     body: Vec<u8>,
     signature: Vec<u8>,
+}
+
+const SIGNATURE_BYTES: usize = 64;
+
+impl Signed {
+    fn to_bytes(&self) -> Vec<u8> {
+        [self.signature.as_slice(), &self.body].concat()
+    }
+
+    fn parse(mut bytes: Vec<u8>) -> Result<Self, String> {
+        if bytes.len() < SIGNATURE_BYTES {
+            return Err("signed frame too short".into());
+        }
+        let body = bytes.split_off(SIGNATURE_BYTES);
+        Ok(Self {
+            body,
+            signature: bytes,
+        })
+    }
 }
 
 fn context<'a>(room: &'a str, kind: &'a str) -> OrgContext<'a> {
@@ -142,7 +163,7 @@ pub(crate) fn open_opener(
     address: &AddressKeys,
     sealed: &[u8],
 ) -> Result<(OpenerFrame, OrgSigned), String> {
-    let signed: Signed = decode(&address.open(sealed)?)?;
+    let signed = Signed::parse(address.open(sealed)?)?;
     let frame = decode(&signed.body)?;
     Ok((
         frame,
@@ -199,7 +220,7 @@ pub(crate) fn open_owner(
     reply_private: &[u8],
     address_key: &[u8; 32],
 ) -> Result<OwnerFrame, String> {
-    let signed: Signed = decode(&keys::open(reply_private, address_key, sealed)?)?;
+    let signed = Signed::parse(keys::open(reply_private, address_key, sealed)?)?;
     let room = Route::of(address_key).room();
     org_envelope::verify(
         &OrgSigned {
@@ -220,7 +241,7 @@ fn sign<T: Serialize>(
 ) -> Result<Vec<u8>, String> {
     let body = serde_json::to_vec(frame).map_err(|error| error.to_string())?;
     let signature = org_envelope::sign(key, context, &body).sig;
-    serde_json::to_vec(&Signed { body, signature }).map_err(|error| error.to_string())
+    Ok(Signed { body, signature }.to_bytes())
 }
 
 fn decode<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Result<T, String> {

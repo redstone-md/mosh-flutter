@@ -2,8 +2,9 @@
 //! owner device acknowledges them, and join the chat the owner offers.
 use super::*;
 use crate::contact_address::{
-    open_owner, proof_context, proof_payload, reply_key_pair, seal_opener, truncate_name,
-    ContactLink, ContactOpened, OpenerFrame, OutgoingRequest, OwnerFrame, RequestIntro,
+    admits_text, open_owner, proof_context, proof_payload, reply_key_pair, seal_opener,
+    truncate_name, ContactLink, ContactOpened, OpenerFrame, OutgoingRequest, OwnerFrame,
+    RequestIntro, FRAME_BYTES_MAX,
 };
 use ed25519_dalek::SigningKey;
 
@@ -65,6 +66,14 @@ impl PrivateDmRuntime {
             body,
             sent_at_ms: now_ms(),
         };
+        let frame = OpenerFrame::Text {
+            request_id: id,
+            text: text.clone(),
+        };
+        let fits = seal(&request, &frame).is_ok_and(|sealed| sealed.len() <= FRAME_BYTES_MAX);
+        if !admits_text(&request.texts, &text) || !fits {
+            return Err(ContactAddressError::TextLimit);
+        }
         request.texts.push(text);
         self.contact_book()?.save_outgoing(request.clone())?;
         // A new text starts the back-off again: it is sent now and
@@ -192,19 +201,16 @@ impl PrivateDmRuntime {
     }
 
     fn send_frame(&self, request: &OutgoingRequest, frame: &OpenerFrame) {
-        let address = request.address();
-        let route = address.route();
-        let key = SigningKey::from_bytes(&request.request_seed);
-        let sent =
-            seal_opener(frame, &key, &address.address_key, &address.seal_key).and_then(|bytes| {
-                match self
-                    .transport
-                    .publish(&route.room(), &route.request_channel(), &bytes)
-                {
-                    Ok(()) | Err(PublishError::NoPeers(_)) => Ok(()),
-                    Err(PublishError::Other(error)) => Err(error),
-                }
-            });
+        let route = request.address().route();
+        let sent = seal(request, frame).and_then(|bytes| {
+            match self
+                .transport
+                .publish(&route.room(), &route.request_channel(), &bytes)
+            {
+                Ok(()) | Err(PublishError::NoPeers(_)) => Ok(()),
+                Err(PublishError::Other(error)) => Err(error),
+            }
+        });
         if let Err(error) = sent {
             dlog::write(
                 LogLevel::Warn,
@@ -341,6 +347,13 @@ impl PrivateDmRuntime {
         }
         Ok(())
     }
+}
+
+/// `frame` of `request`, sealed to its address.
+fn seal(request: &OutgoingRequest, frame: &OpenerFrame) -> Result<Vec<u8>, String> {
+    let address = request.address();
+    let key = SigningKey::from_bytes(&request.request_seed);
+    seal_opener(frame, &key, &address.address_key, &address.seal_key)
 }
 
 /// The opener only listens on its own reply channel: it publishes on the

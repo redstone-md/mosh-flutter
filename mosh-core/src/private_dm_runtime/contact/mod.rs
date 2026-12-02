@@ -3,13 +3,14 @@
 //! route, answers and repeats frames in its service step, and on Accept
 //! turns a request into an ordinary DM.
 mod decisions;
+mod intake;
 mod opener;
 mod owner;
 
 use super::*;
 use crate::contact_address::{
-    is_contact_channel, AddressBook, ContactAddressError, ContactRequestSnapshot, RequestText,
-    SharedBook,
+    is_contact_channel, AddressBook, ContactAddressError, ContactRequestSnapshot, RequestBucket,
+    RequestText, SharedBook,
 };
 use std::collections::BTreeMap;
 use std::sync::MutexGuard;
@@ -78,6 +79,10 @@ pub(super) struct ContactDesk {
     /// Accepted requests whose invitation is repeated until the opener is
     /// admitted, by request id.
     inviting: BTreeMap<[u8; 16], Repeats>,
+    /// New requests this device may still store.
+    bucket: RequestBucket,
+    /// Opener frames opened in the current service step.
+    opened: usize,
 }
 
 impl ContactDesk {
@@ -210,6 +215,10 @@ mod delivery_tests;
 
 #[cfg(test)]
 mod joining_tests;
+#[cfg(test)]
+mod limit_tests;
+#[cfg(test)]
+mod pending_limit_tests;
 
 #[cfg(test)]
 mod linked_tests;

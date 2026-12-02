@@ -13,11 +13,15 @@ pub(super) struct ContactSync {
     book: Option<SharedBook>,
     account: String,
     roster: String,
-    last_pull: Option<Instant>,
+    pub(super) last_pull: Option<Instant>,
     /// The digest each linked device last reported saving.
     digests: HashMap<String, String>,
     /// The page each linked device is asked for, by its request id.
     pending: HashMap<String, ([u8; 16], Option<String>)>,
+    /// Both digests when the last pull from each linked device finished.
+    /// Devices past the request limits may never match; they pull again
+    /// only once either side changed.
+    pulled: HashMap<String, (Option<String>, String)>,
 }
 
 fn page_request(after: Option<String>) -> ([u8; 16], Option<String>) {
@@ -66,7 +70,8 @@ impl DeviceLinkRuntime {
     }
 
     /// Asks every linked device whose saved digest differs from this one's
-    /// for its rows, from the first page.
+    /// for its rows, from the first page, unless neither changed since the
+    /// last pull from it.
     pub(super) fn sync_contact(&mut self) -> Result<()> {
         if self.identity.revoked()? || pulled_recently(self.contact_sync.last_pull, Instant::now())
         {
@@ -75,8 +80,11 @@ impl DeviceLinkRuntime {
         self.contact_sync.last_pull = Some(Instant::now());
         let digest = self.contact_book()?.sync_digest(now_ms());
         for device in self.identity.roster().devices()? {
+            let theirs = self.contact_sync.digests.get(&device.device_id).cloned();
             if device.device_id == self.identity.device().device_id
-                || self.contact_sync.digests.get(&device.device_id) == Some(&digest)
+                || theirs.as_ref() == Some(&digest)
+                || self.contact_sync.pulled.get(&device.device_id)
+                    == Some(&(theirs, digest.clone()))
             {
                 continue;
             }
@@ -141,15 +149,25 @@ impl DeviceLinkRuntime {
             }
             None => {
                 self.contact_sync.pending.remove(&sender.device_id);
-                self.send_contact_saved(sender)?;
+                let digest = self.send_contact_saved(sender)?;
+                let theirs = self.contact_sync.digests.get(&sender.device_id).cloned();
+                self.contact_sync
+                    .pulled
+                    .insert(sender.device_id.clone(), (theirs, digest));
             }
         }
         Ok(())
     }
 
-    fn send_contact_saved(&mut self, peer: &DeviceDescriptor) -> Result<()> {
+    /// Tells `peer` this device's digest and returns it.
+    fn send_contact_saved(&mut self, peer: &DeviceDescriptor) -> Result<String> {
         let digest = self.contact_book()?.sync_digest(now_ms());
-        self.send_names(peer, NameMessage::ContactSaved { digest });
-        Ok(())
+        self.send_names(
+            peer,
+            NameMessage::ContactSaved {
+                digest: digest.clone(),
+            },
+        );
+        Ok(digest)
     }
 }

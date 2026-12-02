@@ -2292,6 +2292,20 @@
   "contactErrorInvalidLink": "This contact link is damaged or forged.",
   "contactErrorOwnAddress": "This is your own address. Send it to the person who should write to you.",
   "contactErrorMissingRequest": "This request no longer exists.",
+  "contactErrorTextLimit": "This message does not fit in the request. Shorten it or write more once the request is accepted.",
+  "contactRequestTextsUsed": "You can write more once {name} accepts the request",
+  "@contactRequestTextsUsed": {
+    "description": "Disabled request composer once the opener sent as many texts as a request may carry before Accept.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactRequestTextTooLong": "This message is too long",
+  "@contactRequestTextTooLong": {
+    "description": "Under the request composer while the draft is longer than a request text may be."
+  },
   "contactErrorSyncing": "Your address is loading from your other device.",
   "@contactErrorSyncing": {
     "description": "Shown on the My address card while a linked device still fetches the account's address from its sibling devices."

@@ -6,6 +6,7 @@ mod decisions;
 mod frames;
 mod generations;
 mod keys;
+mod limits;
 mod link;
 mod records;
 mod shared;
@@ -19,6 +20,7 @@ pub(crate) use frames::{
     OpenerFrame, OwnerFrame, RequestIntro, RequestText,
 };
 pub(crate) use keys::{reply_key_pair, AddressKeys};
+pub(crate) use limits::{admits_text, RequestBucket, FRAMES_PER_STEP, FRAME_BYTES_MAX};
 pub(crate) use link::{truncate_name, ContactLink};
 pub(crate) use records::{Accepted, IncomingRequest, OutgoingRequest};
 pub(crate) use shared::{lock, shared_book, SharedBook};
@@ -42,6 +44,9 @@ pub enum ContactAddressError {
     /// The request does not exist (any more).
     MissingRequest,
     Failed(String),
+    /// The request already carries 10 texts, or this one is over 2,000
+    /// bytes or one frame; more can be written after Accept.
+    TextLimit,
     /// A linked device may already hold the account's address; it is being
     /// fetched before a new one would be created.
     Syncing,
@@ -55,6 +60,7 @@ impl std::fmt::Display for ContactAddressError {
             Self::OwnAddress => write!(formatter, "this is your own contact address"),
             Self::MissingRequest => write!(formatter, "message request is missing"),
             Self::Failed(message) => write!(formatter, "{message}"),
+            Self::TextLimit => write!(formatter, "message request text limit reached"),
             Self::Syncing => write!(formatter, "contact address is syncing from linked devices"),
         }
     }

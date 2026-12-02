@@ -8,6 +8,7 @@
 use super::book::{AddressBook, AddressState};
 use super::decisions::{Blocked, Tombstone};
 use super::generations::Retired;
+use super::limits::admits_text;
 use super::records::IncomingRequest;
 use crate::persistence::PersistenceError;
 use serde::{Deserialize, Serialize};
@@ -159,7 +160,7 @@ impl AddressBook {
                 session_id,
             } => self.merge_admitted(&request_id, &session_id),
             SyncItem::Blocked { moss_id, blocked } => self.merge_blocked(&moss_id, blocked),
-            SyncItem::Request(request) => self.merge_request(request, now),
+            SyncItem::Request(request) => self.merge_incoming(request, now).map(drop),
             SyncItem::Tombstone {
                 request_id,
                 tombstone,
@@ -176,30 +177,52 @@ impl AddressBook {
         self.admitted(id) || self.deleted(id, now) || self.blocks(&request.intro.opener)
     }
 
-    /// A linked device's copy of a request, or part of its texts. Texts
-    /// are united by id; the invitation this device minted stays.
-    fn merge_request(&mut self, remote: IncomingRequest, now: u64) -> Result<(), PersistenceError> {
+    /// Stores `remote`, a request or part of its texts from a linked device
+    /// or the opener, and returns the stored record. Texts are united by id
+    /// and the invitation this device minted stays. The intake limits hold
+    /// here too, so a sibling cannot store past them: `None` for a decided
+    /// request or a new one without room, and a text past the limits is
+    /// left out.
+    pub(crate) fn merge_incoming(
+        &mut self,
+        remote: IncomingRequest,
+        now: u64,
+    ) -> Result<Option<IncomingRequest>, PersistenceError> {
         if self.settled(&remote, now) {
-            return Ok(());
+            return Ok(None);
         }
-        let merged = match self.incoming_request(&remote.intro.request_id) {
-            None => remote,
-            Some(local) => {
-                let mut merged = local.clone();
-                for text in remote.texts {
-                    if !merged.texts.iter().any(|t| t.message_id == text.message_id) {
-                        merged.texts.push(text);
-                    }
-                }
-                merged.received_ms = merged.received_ms.min(remote.received_ms);
-                merged.accepted = merged.accepted.or(remote.accepted);
-                if &merged == local {
-                    return Ok(());
-                }
-                merged
+        let Some(local) = self.incoming_request(&remote.intro.request_id) else {
+            if !self.has_room_for(&remote.intro, &remote.address) {
+                return Ok(None);
             }
+            let request = IncomingRequest {
+                texts: Vec::new(),
+                ..remote.clone()
+            };
+            return self.merge_texts(request, remote);
         };
-        self.save_incoming(merged)
+        let local = local.clone();
+        self.merge_texts(local, remote)
+    }
+
+    fn merge_texts(
+        &mut self,
+        local: IncomingRequest,
+        remote: IncomingRequest,
+    ) -> Result<Option<IncomingRequest>, PersistenceError> {
+        let mut merged = local.clone();
+        for text in remote.texts {
+            let held = merged.texts.iter().any(|t| t.message_id == text.message_id);
+            if !held && admits_text(&merged.texts, &text) {
+                merged.texts.push(text);
+            }
+        }
+        merged.received_ms = merged.received_ms.min(remote.received_ms);
+        merged.accepted = merged.accepted.or(remote.accepted);
+        if merged != local || self.incoming_request(&merged.intro.request_id).is_none() {
+            self.save_incoming(merged.clone())?;
+        }
+        Ok(Some(merged))
     }
 
     fn merge_admitted(
@@ -258,13 +281,15 @@ fn admitted(id: &str, session: &str) -> SyncItem {
     }
 }
 
-/// A request split so each part carries about 8 KiB of its texts.
+/// A request split so each part carries about 8 KiB of its texts as sent.
+/// One text within the limits is at most 12 KB as JSON, so every part of a
+/// request the limits admit fits a page.
 fn request_chunks(request: &IncomingRequest) -> Vec<Keyed> {
     let mut chunks = Vec::new();
     let mut chunk = Vec::new();
     let mut bytes = 0;
     for text in &request.texts {
-        let size = text.body.len() + text.message_id.len();
+        let size = serde_json::to_vec(text).map_or(usize::MAX, |json| json.len());
         if bytes + size > CHUNK_BYTES && !chunk.is_empty() {
             chunks.push(std::mem::take(&mut chunk));
             bytes = 0;

@@ -78,13 +78,14 @@ fn linked_devices_share_one_address_its_requests_and_one_accepted_chat() {
         let accepted = accept(owner, &pending[0]["request_id"]);
         assert_eq!(accepted["status"], "accepting", "{accepted}");
     }
-    eventually("the opener joins a chat", || {
-        sessions(&mut opener).len() == 1
+    let mut named = None;
+    eventually("the opener's request names the chat it joined", || {
+        named = requests(&mut opener)[0]["chat_session_id"]
+            .as_str()
+            .map(str::to_string);
+        named.is_some()
     });
-    let chat = sessions(&mut opener)[0]["session_id"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let chat = named.unwrap();
     eventually("the chat is on both owner devices", || {
         has_chat(&mut first, &chat) && has_chat(&mut second, &chat)
     });

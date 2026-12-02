@@ -204,7 +204,7 @@ fn a_request_with_long_texts_travels_over_several_pages() {
     let mut second = device("mosh-contact-sync-long-second");
     first.book.show("Аня").unwrap();
     let address = first.book.current_address().unwrap();
-    let body = "\"цитата\"\n\u{1}".repeat(150);
+    let body = "\"цитата\"\n\u{1}".repeat(120);
     let texts: Vec<(String, u64)> = (0..10).map(|i| (format!("{i}{body}"), i)).collect();
     let texts: Vec<(&str, u64)> = texts.iter().map(|(b, t)| (b.as_str(), *t)).collect();
     first
@@ -215,6 +215,59 @@ fn a_request_with_long_texts_travels_over_several_pages() {
     exchange(&mut first, &mut second);
     assert_eq!(bodies(&second, 1), bodies(&first, 1));
     assert_eq!(bodies(&second, 1).len(), 10);
+}
+
+/// Texts made of characters JSON escapes six-fold still travel: a request
+/// at its limits never makes a part too large for a page.
+#[test]
+fn a_request_of_escaped_texts_at_its_limits_travels() {
+    let mut first = device("mosh-contact-sync-escaped-first");
+    let mut second = device("mosh-contact-sync-escaped-second");
+    first.book.show("Аня").unwrap();
+    let address = first.book.current_address().unwrap();
+    let mut escaped = request(1, &address, &[]);
+    escaped.texts = (0..10)
+        .map(|i| RequestText {
+            message_id: format!("text-{i}"),
+            body: "\u{1}".repeat(2_000),
+            sent_at_ms: i,
+        })
+        .collect();
+    first.book.save_incoming(escaped).unwrap();
+    exchange(&mut first, &mut second);
+    assert_eq!(bodies(&second, 1).len(), 10);
+}
+
+/// A sibling that stored past the intake limits (an older build, or a
+/// forged page) does not carry this device past them.
+#[test]
+fn a_sibling_cannot_store_past_the_request_limits() {
+    let mut first = device("mosh-contact-sync-limits-first");
+    let mut second = device("mosh-contact-sync-limits-second");
+    first.book.show("Аня").unwrap();
+    pull(&mut second, &first);
+    let address = first.book.current_address().unwrap();
+    let long = "я".repeat(1_001);
+    let mut texts: Vec<(String, u64)> = (0..12).map(|i| (format!("{i}"), i)).collect();
+    texts.insert(0, (long, 0));
+    let texts: Vec<(&str, u64)> = texts.iter().map(|(b, t)| (b.as_str(), *t)).collect();
+    first
+        .book
+        .save_incoming(request(1, &address, &texts))
+        .unwrap();
+    for id in 2..=60 {
+        first
+            .book
+            .save_incoming(request(id, &address, &[]))
+            .unwrap();
+    }
+
+    pull(&mut second, &first);
+
+    assert_eq!(second.book.incoming().count(), 50, "the pending cap holds");
+    let kept = bodies(&second, 1);
+    assert_eq!(kept.len(), 10, "ten texts per request");
+    assert!(kept.iter().all(|body| body.len() <= 2_000));
 }
 
 #[test]

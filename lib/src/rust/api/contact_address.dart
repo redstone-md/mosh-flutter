@@ -79,6 +79,10 @@ enum ContactAddressErrorKind {
   missingRequest,
   failed,
 
+  /// The request already carries as many texts as it may before Accept,
+  /// or this text is too long.
+  textLimit,
+
   /// The address is being fetched from a linked device; ask again shortly.
   syncing,
   ;

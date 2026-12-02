@@ -16,6 +16,9 @@ pub enum ContactAddressErrorKind {
     /// The request is gone.
     MissingRequest,
     Failed,
+    /// The request already carries as many texts as it may before Accept,
+    /// or this text is too long.
+    TextLimit,
     /// The address is being fetched from a linked device; ask again shortly.
     Syncing,
 }
@@ -39,6 +42,7 @@ impl From<ContactAddressError> for ContactAddressFailure {
             ContactAddressError::OwnAddress => ContactAddressErrorKind::OwnAddress,
             ContactAddressError::MissingRequest => ContactAddressErrorKind::MissingRequest,
             ContactAddressError::Failed(_) => ContactAddressErrorKind::Failed,
+            ContactAddressError::TextLimit => ContactAddressErrorKind::TextLimit,
             ContactAddressError::Syncing => ContactAddressErrorKind::Syncing,
         };
         Self {

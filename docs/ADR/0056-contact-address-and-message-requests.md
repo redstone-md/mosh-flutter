@@ -284,9 +284,16 @@ These are account limits; each device enforces them on what it stores:
 | Pending requests (`pending` + `accepting`) | 50 | New requests are neither stored nor acknowledged, and nothing is evicted. The opener's repeats are served once the owner accepts or deletes one. |
 | Requests per opener Moss id and address | 1 | A second request id is ignored while the first is undecided. |
 | Texts per request before Accept | 10, each at most 2,000 bytes of UTF-8 | The owner drops the rest unacknowledged. The opener's composer enforces the same limit. |
-| Request frame size | 4 KiB | The frame is dropped. |
+| Request frame size | 4 KiB | The frame is dropped. The opener refuses a text whose frame would be larger, such as one made mostly of characters JSON escapes. The signature and body are sealed as raw bytes, so any other text at 2,000 bytes fits. |
 | New requests stored per device | a bucket of 5, refilled one per minute | The request is dropped; its repeats are served later. |
 | Frames opened per service step | 32 | The rest are dropped, so a flood cannot stall the step that serves the owner's chats. |
+
+Requests that arrive from a linked device pass the same storage checks: the
+pending cap, one request per opener and address, and the text limits. Two
+devices that filled up apart may then hold different requests until one of
+them is decided; they pull from each other again only once either side
+changed. The bucket and the per-step frame count apply only to opener
+frames.
 
 A request now costs only a record, not a room or MLS state, so the cap can be
 higher than a list of live invitations. The worst case is 50 × 10 × 2 KB,

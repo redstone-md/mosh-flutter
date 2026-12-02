@@ -70,6 +70,7 @@ class ConversationActionError {
         ContactAddressErrorKind.invalidLink => l.contactErrorInvalidLink,
         ContactAddressErrorKind.ownAddress => l.contactErrorOwnAddress,
         ContactAddressErrorKind.missingRequest => l.contactErrorMissingRequest,
+        ContactAddressErrorKind.textLimit => l.contactErrorTextLimit,
         ContactAddressErrorKind.syncing => l.contactErrorSyncing,
       };
 }

@@ -142,3 +142,6 @@ fn an_existing_linked_device_obtains_and_persists_a_private_account_certificate(
     assert!(!proof.contains(&pair.right.identity.device().moss_peer_id));
     assert!(!proof.contains(&pair.left.identity.device().moss_peer_id));
 }
+
+#[path = "contact_sync_tests.rs"]
+mod contact_sync_tests;

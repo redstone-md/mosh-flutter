@@ -1,3 +1,4 @@
+use super::super::limits::{FRAME_BYTES_MAX, TEXT_BYTES_MAX};
 use super::*;
 
 struct Opener {
@@ -122,4 +123,21 @@ fn frames_do_not_cross_addresses_or_requests() {
     assert!(open_owner(&forged, &opener.reply_private, &address.address_public()).is_err());
     let bytes = seal_owner(&reply, &address, &opener.reply_key).unwrap();
     assert!(open_owner(&bytes, &elsewhere.reply_private, &address.address_public()).is_err());
+}
+
+#[test]
+fn a_text_at_the_byte_limit_fits_in_one_frame() {
+    let address = AddressKeys::derive(&[1; 32]);
+    let opener = opener(20);
+    let text = OpenerFrame::Text {
+        request_id: [9; 16],
+        text: RequestText {
+            message_id: crate::message_id::occurrence_id("message"),
+            body: "ж".repeat(TEXT_BYTES_MAX / 2),
+            sent_at_ms: u64::MAX,
+        },
+    };
+    let bytes = sealed(&text, &opener.request_key, &address);
+    assert!(bytes.len() <= FRAME_BYTES_MAX, "{} bytes", bytes.len());
+    assert_eq!(open_opener(&address, &bytes).unwrap().0, text);
 }
