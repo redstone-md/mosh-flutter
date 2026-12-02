@@ -106,6 +106,9 @@ fn persistence_and_identity_survive_restart() {
     let _guard = MOSS_TEST_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
+    // Both loads arm this test's store; the keystore armed before the test
+    // (the shared resources', or none) comes back at the end, even on panic.
+    let _keystore = crate::moss_ffi::preserve_test_keystore();
 
     let dir = unique_test_dir("identity");
     std::fs::create_dir_all(&dir).expect("test dir should create");
@@ -138,7 +141,7 @@ fn persistence_and_identity_survive_restart() {
     // existing DB AND the existing DEK in the keychain (it fail-closes if
     // the DEK is missing while the DB exists), then Moss must load -- not
     // mint -- the saved identity.
-    let (moss2, p2, identity_b) = load_identity_at(&dir, mesh_id, dek_key.as_str());
+    let (_moss2, p2, identity_b) = load_identity_at(&dir, mesh_id, dek_key.as_str());
 
     assert_eq!(
         identity_a, identity_b,
@@ -152,26 +155,8 @@ fn persistence_and_identity_survive_restart() {
         "persisted session record must round-trip and decrypt after reopen: {sessions:?}"
     );
 
-    // --- Teardown (restores the pre-test process state so unrelated Moss
-    // tests in this binary are not contaminated):
-    //   1. Uninstall the Go-side keystore callbacks. Moss_SetKeyStore is a
-    //      Go-process-global; once installed here it stays live for every
-    //      later init_node in the same test binary. Uninstalling reverts
-    //      Moss to its baseline "callbacks nil -> mint a fresh identity
-    //      per node" behavior. Without this, a later test that loads the
-    //      Rust MOSS_KEYSTORE global (e.g. the moss_ffi MemStore test, which
-    //      leaves a saved identity in the global and never clears it) would
-    //      feed that stale identity to every later node, collapsing all
-    //      their peer ids to one and failing connect-to-counterpart
-    //      assertions.
-    //   2. Clear the Rust keystore global (belt-and-suspenders; inert once
-    //      the Go callbacks are gone, but keeps the Rust state clean).
-    //   3. Remove the unique temp dir.
-    //
-    // This run's DEK is NOT listed: `TestDekKey` deletes it on drop, which
-    // also covers the panicking path this explicit teardown would skip.
-    let _ = moss2.uninstall_keystore();
-    clear_moss_keystore();
+    // This run's DEK is not removed here: `TestDekKey` deletes it on drop,
+    // which also covers the panicking path this teardown would skip.
     let _ = std::fs::remove_dir_all(&dir);
 }
 

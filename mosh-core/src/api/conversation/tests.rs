@@ -13,7 +13,7 @@ use super::{
     BridgeAttachmentPayload, BridgeConversationKind, BridgeConversationRef,
 };
 use crate::api::conversation_bridge::ConversationBridgeErrorKind;
-use crate::moss_ffi::{clear_moss_keystore, fail_next_test_publish_on, MOSS_TEST_LOCK};
+use crate::moss_ffi::{fail_next_test_publish_on, MOSS_TEST_LOCK};
 use crate::outbound_delivery::MessageDeliveryStatus;
 use crate::private_dm_runtime::StartSessionRequest;
 
@@ -235,15 +235,15 @@ fn send_attachment_rejects_an_undecodable_payload() {
 /// only against lookups that miss. Leaving at the end both proves the last
 /// action and cleans the session up.
 ///
-/// The shared resources this test constructs stay for the process lifetime
-/// (OnceLock singletons), but the keystore they arm is disarmed here, so a
-/// later node-init test still gets Moss's mint-a-fresh-identity baseline —
-/// the same courtesy `api::private_dm`'s persistence test extends.
+/// The shared resources this test may construct stay for the process
+/// lifetime (OnceLock singletons); the keystore they arm goes back to what
+/// it was before the test, so a later test's nodes are not handed it.
 #[test]
 fn the_shared_actions_drive_a_real_dm_session() {
     let _guard = MOSS_TEST_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _keystore = crate::moss_ffi::preserve_test_keystore();
 
     let invite = crate::api::private_dm::create_invite(StartSessionRequest {
         display_name: "Bridge Dispatch".to_string(),
@@ -279,8 +279,6 @@ fn the_shared_actions_drive_a_real_dm_session() {
     // The session is genuinely gone: the next send misses the lookup.
     let error = send(dm, "anyone there?".to_string()).unwrap_err();
     assert_eq!(error.kind, ConversationBridgeErrorKind::MissingConversation);
-
-    disarm_shared_keystore();
 }
 
 /// Marks the child process that runs the retry admission scenario.
@@ -342,13 +340,4 @@ fn retry_after_suspension() {
         "retry published on a suspended node: {:?}",
         message.delivery_error
     );
-}
-
-/// Disarms the keystore the shared resources armed, restoring the baseline
-/// for any later node-init test in this binary — the same courtesy
-/// `api::private_dm`'s persistence test extends at its teardown.
-fn disarm_shared_keystore() {
-    let moss = crate::moss_ffi::MossFfiRuntime::load_default().expect("library should load");
-    let _ = moss.uninstall_keystore();
-    clear_moss_keystore();
 }
