@@ -126,13 +126,16 @@ pub fn on_a_route(channels: &[String]) -> bool {
 }
 
 /// Polls `observe` until it holds, within the observation budget.
-pub fn eventually(what: &str, mut observe: impl FnMut() -> bool) {
-    let until = Instant::now() + OBSERVATION_BUDGET;
+pub fn eventually(what: &str, observe: impl FnMut() -> bool) {
+    eventually_within(what, OBSERVATION_BUDGET, observe);
+}
+
+/// Polls `observe` until it holds, within `budget`: for a step whose
+/// timing is itself the contract under test.
+pub fn eventually_within(what: &str, budget: Duration, mut observe: impl FnMut() -> bool) {
+    let until = Instant::now() + budget;
     while !observe() {
-        assert!(
-            Instant::now() < until,
-            "{what} within {OBSERVATION_BUDGET:?}"
-        );
+        assert!(Instant::now() < until, "{what} within {budget:?}");
         // test-policy: wait MOSH-160 -- polls peers in other processes; no event crosses that boundary
         std::thread::sleep(Duration::from_millis(200));
     }

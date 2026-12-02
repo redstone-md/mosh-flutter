@@ -19,6 +19,7 @@ mod reset;
 
 use contact_support::*;
 use link_support::{isolated_network_scenario, Peer};
+use std::time::Duration;
 
 /// An opener and the first text it writes before Accept.
 struct Opener {
@@ -186,8 +187,9 @@ fn a_request_and_its_accept_wait_for_the_other_side_to_come_online() {
 }
 
 /// An owner that restarts while a request waits for its decision keeps the
-/// request, and an opener that already reached it finds it again: a text
-/// written after the restart arrives, and Accept still leads to the chat.
+/// request, and an opener that already reached it finds it again without
+/// waiting out the 90 s record TTL: a text written after the restart
+/// arrives within 30 s, and Accept still leads to the chat.
 #[test]
 fn an_owner_restart_keeps_a_pending_request_reachable() {
     let _network = isolated_network_scenario();
@@ -207,11 +209,17 @@ fn an_owner_restart_keeps_a_pending_request_reachable() {
 
     owner.restart();
     write(&mut opener.peer, &request, "После перезапуска");
-    eventually("the text written after the restart arrives", || {
-        requests(&mut owner)
-            .first()
-            .is_some_and(|request| request["messages"].as_array().unwrap().len() == 2)
-    });
+    // test-policy: timeout MOSH-163 -- the opener must find the restarted host well before Moss's 90 s record TTL; this bound is the contract under test
+    let restart_bound = Duration::from_secs(30);
+    eventually_within(
+        "the text written after the restart arrives",
+        restart_bound,
+        || {
+            requests(&mut owner)
+                .first()
+                .is_some_and(|request| request["messages"].as_array().unwrap().len() == 2)
+        },
+    );
     let received = requests(&mut owner);
     accept(&mut owner, &received[0]["request_id"]);
     let chat = join_chat(&mut owner, &mut opener);
