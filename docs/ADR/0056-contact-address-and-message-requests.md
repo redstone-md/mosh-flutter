@@ -237,9 +237,13 @@ Opener side, one outgoing request per address key:
 | --- | --- | --- |
 | none | open the link | `sending` |
 | `sending` | any frame acknowledged | `delivered` |
-| `sending`, `delivered` | valid invitation | `joining` (ADR 0042 accept) |
-| `joining` | admitted | retired; the chat exists, texts imported |
+| `sending`, `delivered` | valid invitation | `joining` (ADR 0042 accept, texts imported, route left); the request names the chat |
+| `joining` | a read of the requests has shown the chat | retired |
+| `joining` | a restart before the first Welcome loses the chat | `delivered`; the route is joined again, and an owner still waiting for the opener sends the invitation again |
 | any | the user deletes it | removed; the route is left |
+
+The opener's request outlives the join until a read has shown the chat, so
+the app, which polls, can always open the chat the request became.
 
 Further rules for the owner side:
 
@@ -251,8 +255,9 @@ Further rules for the owner side:
 - **Block.** Blocking does what Delete does and adds the opener's Moss id to
   the account blocklist; later requests from a blocked Moss id are dropped
   unacknowledged. After Accept, Block on the chat lists the counterpart's
-  Moss id and MLS signer and closes the chat (native command; the chat
-  screen does not offer it yet).
+  Moss id and MLS signer and closes the chat. A personal chat's menu offers
+  it once the counterpart's Moss id is known, after the same kind of
+  confirmation as Delete.
 - **What the opener is told.** Nothing. The opener never learns whether a
   request is pending, deleted or blocked; it sees "Запрос отправлен, дойдёт,
   когда {имя} будет в сети" until acknowledged, then "Запрос доставлен".

@@ -17,22 +17,23 @@ impl PrivateDmRuntime {
     ) -> Result<ContactOpened, ContactAddressError> {
         let link = link.trim();
         let address = ContactLink::parse(link).map_err(|_| ContactAddressError::InvalidLink)?;
-        let chat = {
+        let (outgoing, chat) = {
             let book = self.contact_book()?;
             if book.owns(&address.address_key) {
                 return Err(ContactAddressError::OwnAddress);
             }
-            book.chat_with(&address.address_key).map(str::to_string)
+            let outgoing = book.outgoing_to(&address.address_key).cloned();
+            let chat = book
+                .chat_with(&address.address_key)
+                .map(str::to_string)
+                .or_else(|| outgoing.as_ref().and_then(|request| request.chat.clone()));
+            (outgoing, chat)
         };
         if let Some(chat) = chat.filter(|chat| self.sessions.holds(chat)) {
             return Ok(ContactOpened::Chat(chat));
         }
-        let known = self
-            .contact_book()?
-            .outgoing_to(&address.address_key)
-            .map(OutgoingRequest::snapshot);
-        if let Some(request) = known {
-            return Ok(ContactOpened::Request(request));
+        if let Some(request) = outgoing {
+            return Ok(ContactOpened::Request(request.snapshot()));
         }
         let request = self.new_request(link, &address, name)?;
         self.contact_book()?.save_outgoing(request.clone())?;
@@ -41,7 +42,8 @@ impl PrivateDmRuntime {
         Ok(ContactOpened::Request(request.snapshot()))
     }
 
-    /// Adds a text to an outgoing request and sends it.
+    /// Adds a text to an outgoing request and sends it. Once the request has
+    /// become a chat, the text goes to that chat.
     pub fn send_contact_request_text(
         &mut self,
         request_id: &str,
@@ -54,6 +56,10 @@ impl PrivateDmRuntime {
             .find(|request| request.intro.request_id == id)
             .cloned()
             .ok_or(ContactAddressError::MissingRequest)?;
+        if let Some(chat) = self.joined_chat(&request).map(str::to_string) {
+            self.send_message(&chat, body).map_err(failed)?;
+            return Ok(request.snapshot());
+        }
         let text = RequestText {
             message_id: crate::message_id::occurrence_id("message"),
             body,
@@ -138,6 +144,7 @@ impl PrivateDmRuntime {
             texts: Vec::new(),
             acked: Default::default(),
             created_ms: now_ms(),
+            chat: None,
         })
     }
 
@@ -158,13 +165,17 @@ impl PrivateDmRuntime {
 
     /// Repeats unacknowledged frames from 2 s, doubling to 60 s, and joins
     /// the routes of requests saved before a restart. After each join the
-    /// request frame is repeated too until an owner device answers.
+    /// request frame is repeated too until an owner device answers. A
+    /// request whose chat is held has nothing left to send.
     pub(super) fn repeat_outgoing(&mut self, now: u64) {
         let requests: Vec<OutgoingRequest> = match self.contact.opened() {
             Some(book) => book.outgoing().cloned().collect(),
             None => return,
         };
         for request in requests {
+            if self.joined_chat(&request).is_some() || self.forget_lost_chat(&request) {
+                continue;
+            }
             let address = hex::encode(request.address().address_key);
             let Some(guest) = self.contact.joined.get_mut(&address) else {
                 let _ = self.join_route(&request);
@@ -244,15 +255,60 @@ impl PrivateDmRuntime {
                 }
                 Ok(())
             }
-            OwnerFrame::Invite { invite_uri, .. } => self.join_offered_chat(&request, &invite_uri),
+            OwnerFrame::Invite { .. } if self.joined_chat(&request).is_some() => Ok(()),
+            OwnerFrame::Invite { invite_uri, .. } => self.join_offered_chat(request, &invite_uri),
         }
     }
 
+    /// The chat `request` was joined into, while this installation holds it.
+    fn joined_chat<'a>(&self, request: &'a OutgoingRequest) -> Option<&'a str> {
+        request
+            .chat
+            .as_deref()
+            .filter(|chat| self.sessions.holds(chat))
+    }
+
+    /// A join is only saved by its first Welcome, so a restart before it
+    /// loses the chat. The request then asks again, and the owner, still
+    /// waiting for the opener, answers with the invitation once more.
+    /// Returns whether the request had a lost chat to forget.
+    fn forget_lost_chat(&mut self, request: &OutgoingRequest) -> bool {
+        if request.chat.is_none() {
+            return false;
+        }
+        let mut asking = request.clone();
+        asking.chat = None;
+        let saved = self
+            .contact_book()
+            .and_then(|mut book| Ok(book.save_outgoing(asking)?));
+        if let Err(error) = saved {
+            dlog::write(
+                LogLevel::Warn,
+                kinds::PERSIST,
+                "contact request",
+                &format!("could not forget a lost chat: {error}"),
+            );
+        }
+        true
+    }
+
+    /// Retires the outgoing requests whose chat this read has shown.
+    pub(super) fn retire_joined_requests(&mut self) -> Result<(), ContactAddressError> {
+        let requests: Vec<OutgoingRequest> = self.contact_book()?.outgoing().cloned().collect();
+        for request in requests {
+            if let Some(chat) = self.joined_chat(&request).map(str::to_string) {
+                self.contact_book()?
+                    .retire_outgoing(&request.address().address_key, &chat)?;
+            }
+        }
+        Ok(())
+    }
+
     /// The first valid invitation wins: join the chat, carry the texts over
-    /// and leave the route.
+    /// and leave the route. The request names the chat until it retires.
     fn join_offered_chat(
         &mut self,
-        request: &OutgoingRequest,
+        mut request: OutgoingRequest,
         invite_uri: &str,
     ) -> Result<(), String> {
         let target = super::super::invite_ownership::target_peer(invite_uri)?;
@@ -271,15 +327,17 @@ impl PrivateDmRuntime {
             super::import_texts(session, &request.texts, &request.intro.name, true);
         }
         let address = request.address();
+        let channels = route_channels(&request);
+        request.chat = Some(joined.session_id);
         self.contact_book()
             .map_err(|error| error.to_string())?
-            .retire_outgoing(&address.address_key, &joined.session_id)
+            .save_outgoing(request)
             .map_err(|error| error.to_string())?;
         self.contact
             .joined
             .remove(&hex::encode(address.address_key));
         if let Some(rooms) = self.transport.anonymous_rooms() {
-            rooms.leave(&address.route().room(), &route_channels(request));
+            rooms.leave(&address.route().room(), &channels);
         }
         Ok(())
     }

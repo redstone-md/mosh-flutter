@@ -11,7 +11,7 @@ import 'package:mosh/src/features/conversation/conversation_details_panel.dart';
 import 'package:mosh/src/features/conversation/conversation_controller.dart';
 import 'package:mosh/src/features/conversation/conversation_helpers.dart'
     show kChatHeaderHeight, kConversationPanelWidth;
-import 'package:mosh/src/features/conversation/conversation_leave_prompt.dart';
+import 'package:mosh/src/features/conversation/conversation_exit.dart';
 import 'package:mosh/src/features/conversation/conversation_media.dart';
 import 'package:mosh/src/features/conversation/conversation_screen_body.dart';
 import 'package:mosh/src/features/conversation/conversation_screen_rules.dart';
@@ -23,7 +23,6 @@ import 'package:mosh/src/features/conversation/conversation_tools.dart';
 import 'package:mosh/src/features/shared/attachment_launcher.dart';
 import 'package:mosh/src/features/shared/attachment_open.dart';
 import 'package:mosh/src/features/shared/attachment_picker.dart';
-import 'package:mosh/src/features/shared/confirm_dialog.dart';
 import 'package:mosh/src/features/shared/toasts/toaster.dart';
 import 'package:mosh/src/gateway/conversation_target.dart';
 import 'package:mosh/src/routing/app_router.dart';
@@ -227,38 +226,6 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     context.toaster.show(message, kind: ToastKind.error);
   }
 
-  /// Asks first, then leaves.
-  Future<void> _requestLeave() async {
-    final l = AppLocalizations.of(context)!;
-    final prompt = ConversationLeavePrompt.of(
-      l,
-      _target,
-      ref.read(conversationSnapshotProvider(_target)).value,
-    );
-    final confirmed = await showConfirmDialog(
-      context: context,
-      title: prompt.title,
-      body: prompt.body,
-      confirmLabel: prompt.confirmLabel,
-      cancelLabel: l.dialogCancel,
-      destructive: prompt.destructive,
-    );
-    if (confirmed) await _leave();
-  }
-
-  Future<void> _leave() async {
-    // A failed leave keeps the conversation on screen, so it stays the
-    // active one until the leave has actually happened.
-    if (!await _controller.leave() || !mounted) return;
-    ref.read(activeConversationKeyProvider.notifier).clear();
-    widget.onLeft?.call();
-    // On a wide window the chat route shows the "start a conversation"
-    // panel; on a narrow one the rail is the way back.
-    context.go(
-      isMobileBreakpoint(context) ? AppRoutes.sessions : AppRoutes.chat,
-    );
-  }
-
   ConversationChrome get _chrome => ConversationChrome(
         search: _search,
         onSearch: (value) => setState(() => _search = value),
@@ -276,7 +243,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         showPeerStatus: _detailsOpen,
         onOpenPeerStatus: () => setState(() => _showPeerStatus = !_detailsOpen),
         onClosePeerStatus: () => setState(() => _showPeerStatus = false),
-        onRequestLeave: _requestLeave,
+        onRequestExit: (exit) => exitConversation(context, ref, _target, exit,
+            onLeft: widget.onLeft),
       );
 
   @override

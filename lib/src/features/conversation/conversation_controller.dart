@@ -340,12 +340,24 @@ class ConversationController extends Notifier<ConversationControllerState> {
   /// Closes the DM, leaves the channel, or closes the group. Returns whether
   /// it happened: the screen navigates away only then, and a failure stays
   /// in the banner.
-  Future<bool> leave() async {
+  Future<bool> leave() {
+    final gateway = ref.read(gatewayProvider);
+    return _close(() => gateway.leave(target));
+  }
+
+  /// Blocks a personal chat's counterpart from writing through the contact
+  /// address again, which closes the chat the way [leave] does.
+  Future<bool> block() {
+    final bridge = ref.read(bridgeFacadeProvider);
+    return _close(() => bridge.blockContactChat(sessionId: target.id));
+  }
+
+  /// Runs [close] once the sends in flight have gone out.
+  Future<bool> _close(Future<void> Function() close) async {
     state = state.copyWith(chatError: null);
     try {
-      final gateway = ref.read(gatewayProvider);
       final sends = ref.read(conversationTextSendsProvider(target).notifier);
-      if (!await sends.closeAfterPending(() => gateway.leave(target))) {
+      if (!await sends.closeAfterPending(close)) {
         return false;
       }
     } catch (error) {

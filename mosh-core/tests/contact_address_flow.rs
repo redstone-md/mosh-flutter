@@ -100,15 +100,19 @@ fn send_requests(owner: &mut Peer, openers: &mut [Opener; 2], link: &str) {
 }
 
 /// The opener joins the chat its request became, which holds the request
-/// text with the same id, author and time on both sides.
+/// text with the same id, author and time on both sides. The request names
+/// that chat in the first read after the join, then leaves.
 fn join_chat(owner: &mut Peer, opener: &mut Opener) -> String {
-    eventually("the opener joins its own chat", || {
-        sessions(&mut opener.peer).len() == 1 && requests(&mut opener.peer).is_empty()
+    let mut named = None;
+    eventually("the opener's request names the chat it joined", || {
+        named = requests(&mut opener.peer)[0]["chat_session_id"]
+            .as_str()
+            .map(str::to_string);
+        named.is_some()
     });
-    let chat = sessions(&mut opener.peer)[0]["session_id"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let chat = named.unwrap();
+    assert!(requests(&mut opener.peer).is_empty());
+    assert_eq!(sessions(&mut opener.peer)[0]["session_id"], chat.as_str());
     eventually("the owner's side holds the request text", || {
         has_text(owner, &chat, opener.first_text)
     });
