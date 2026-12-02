@@ -55,11 +55,15 @@ pub(super) struct Requests {
     /// Chats that came from an address, by address key, so opening the
     /// address again returns the chat.
     pub chats: BTreeMap<String, String>,
+    /// Chats that incoming requests became, by request id, so a late copy
+    /// of a request frame does not bring the request back.
+    pub admitted: BTreeMap<String, String>,
 }
 
 const INCOMING: &str = "in:";
 const OUTGOING: &str = "out:";
 const CHAT: &str = "chat:";
+const ADMITTED: &str = "admitted:";
 
 impl Requests {
     pub fn load(&mut self, key: &str, row: &[u8]) -> Result<(), PersistenceError> {
@@ -69,6 +73,8 @@ impl Requests {
             self.outgoing.insert(address.to_string(), decode(row)?);
         } else if let Some(address) = key.strip_prefix(CHAT) {
             self.chats.insert(address.to_string(), decode(row)?);
+        } else if let Some(id) = key.strip_prefix(ADMITTED) {
+            self.admitted.insert(id.to_string(), decode(row)?);
         }
         Ok(())
     }
@@ -97,6 +103,26 @@ impl AddressBook {
             .delete_contact_address_row(&format!("{INCOMING}{id}"))?;
         self.requests.incoming.remove(&id);
         Ok(())
+    }
+
+    /// Retires an incoming request into the chat it became.
+    pub fn retire_incoming(
+        &mut self,
+        request_id: &[u8; 16],
+        session_id: &str,
+    ) -> Result<(), PersistenceError> {
+        let id = hex::encode(request_id);
+        self.store
+            .put_contact_address_row(&format!("{ADMITTED}{id}"), &encode(&session_id)?)?;
+        self.requests.admitted.insert(id, session_id.to_string());
+        self.remove_incoming(request_id)
+    }
+
+    /// Whether this request already became a chat.
+    pub fn admitted(&self, request_id: &[u8; 16]) -> bool {
+        self.requests
+            .admitted
+            .contains_key(&hex::encode(request_id))
     }
 
     pub fn outgoing(&self) -> impl Iterator<Item = &OutgoingRequest> {

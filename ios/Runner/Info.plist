@@ -40,7 +40,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Mosh uses the camera for video calls and to scan the code that links a device.</string>
+	<string>Mosh uses the camera for video calls and to scan QR codes that link a device or start a chat.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Mosh uses the microphone for voice messages and calls.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

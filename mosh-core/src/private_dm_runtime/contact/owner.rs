@@ -174,6 +174,9 @@ impl PrivateDmRuntime {
             .generation_on(channel)
             .ok_or("no contact address on this route")?;
         let (frame, signed) = open_opener(&keys, payload)?;
+        if book.admitted(&frame.request_id()) {
+            return Ok(());
+        }
         let Some(mut request) = request_for(book, generation, &frame, now)? else {
             return Ok(());
         };
@@ -274,7 +277,7 @@ impl PrivateDmRuntime {
     }
 
     /// An accepted request retires once its opener is admitted: the chat
-    /// takes its texts.
+    /// takes its texts, and later copies of its frames are ignored.
     pub(super) fn finish_admitted_requests(&mut self) {
         let Some(book) = self.contact.book.as_ref() else {
             return;
@@ -297,7 +300,7 @@ impl PrivateDmRuntime {
             }
             self.contact.inviting.remove(&request.intro.request_id);
             if let Ok(book) = self.contact_book() {
-                let _ = book.remove_incoming(&request.intro.request_id);
+                let _ = book.retire_incoming(&request.intro.request_id, session_id);
             }
         }
     }

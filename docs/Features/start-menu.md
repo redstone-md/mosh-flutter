@@ -37,11 +37,16 @@ welcome beside four ways to begin, each opening its step in place.
   card. Every step stays mounted, so typed text and a created invite
   survive a trip to the menu. `/join` (deep links) shows the join step on
   its own page; its Back opens the menu.
-- **Private chat.** Create makes an invite on request, never on entry,
+- **Private chat.** "My address" leads: the full lasting link with Copy, QR
+  (the same string Copy copies) and Reset, which asks first and keeps chats
+  and requests already received. One-time invites follow below.
+  Create makes an invite on request, never on entry,
   because each invite adds a pending chat to the list. The result offers
   copy, a new link and Open chat. A new link makes a new pending chat; the
   old link keeps working. The footer says what the core enforces: until the
-  contact connects, anyone holding the link can use it.
+  contact connects, anyone holding the link can use it. Scan QR (Choose QR
+  image on a desktop) reads an address or invite and opens it in the join
+  step, as a pasted link does; any other QR is explained in place.
 - **Group.** The name is required. Create copies the invite; the result
   offers copy, Open group and "Create another group". There is no avatar
   or description: the core does not carry them.

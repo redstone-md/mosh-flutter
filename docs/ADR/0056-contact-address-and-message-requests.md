@@ -149,7 +149,10 @@ invitation, no DM, no MLS group.
   opener only that some owner device is online.
 - **Repeats.** The opener repeats every unacknowledged frame from 2 s, doubling
   to 60 s, across restarts, until it is acknowledged or the user deletes the
-  request. A publish refused for lack of peers only reschedules.
+  request. A publish refused for lack of peers only reschedules. After each
+  join of the route, including the rejoin after a restart, the request frame
+  is repeated as well until an owner device answers, so an owner that
+  accepted meanwhile learns at once that the opener is back.
 - **On the owner's devices.** Hosts store the request and its texts in the
   `contact_address` table and sync them to the account's other devices through
   device metadata. The request appears on every owner device. Because no DM
@@ -178,7 +181,8 @@ need a DM. The owner's notification says only "Новый запрос на пе
    attributed because the admitted counterpart's Moss id is the one the request
    key was bound to.
 6. The opener leaves the route. The owner's request record retires and becomes
-   an accepted fact in device metadata. The chat reaches the owner's other
+   an accepted fact in the table and in device metadata; a late copy of one of
+   its frames is ignored. The chat reaches the owner's other
    devices through linked DM admission (ADR 0030).
 
 Two owner devices may accept at once. The opener admits the first invitation,
@@ -331,9 +335,10 @@ in the node config, so every build must ship the same list:
   `anonymous_room_cores` at it.
 
 **QR codes.** The QR shows the same string the Copy button copies. In-app
-scanning reuses `DeviceQrScanner` on Android and adds an AVFoundation scanner
-on iOS, with no new dependency (MOSH-167). A system camera also opens the link
-through the registered `mosh` scheme.
+scanning reuses `DeviceQrScanner` on Android and iOS: the `camera` plugin
+already brings its AVFoundation implementation, so iOS needs no new
+dependency or native code (MOSH-167). Desktops read a QR image instead. A
+system camera also opens the link through the registered `mosh` scheme.
 
 ## Consequences
 

@@ -57,6 +57,14 @@ pub(crate) enum OwnerFrame {
     },
 }
 
+impl OwnerFrame {
+    pub fn request_id(&self) -> [u8; 16] {
+        match self {
+            Self::Ack { request_id, .. } | Self::Invite { request_id, .. } => *request_id,
+        }
+    }
+}
+
 /// The id an acknowledgement names for an opener frame.
 pub(crate) const REQUEST_FRAME_ID: &str = "request";
 

@@ -135,6 +135,53 @@ fn talk_both_ways(owner: &mut Peer, opener: &mut Opener, chat: &str) {
     assert!(!on_a_route(&channels), "the opener left the route");
 }
 
+/// Both sides offline in turn: a request written while the owner is offline
+/// survives the opener's restart and arrives when the owner comes online,
+/// and an Accept made while the opener is offline becomes the chat when the
+/// opener returns. Nothing arrives twice.
+#[test]
+fn a_request_and_its_accept_wait_for_the_other_side_to_come_online() {
+    let _network = isolated_network_scenario();
+    let _core = core();
+    let mut owner = installation();
+    let link = address(&mut owner, "Аня");
+    owner.stop();
+    let mut opener = Opener {
+        peer: installation(),
+        name: "Боря",
+        first_text: "Пока тебя нет",
+    };
+    let request = open(&mut opener.peer, &link, opener.name);
+    write(&mut opener.peer, &request, opener.first_text);
+    assert_eq!(requests(&mut opener.peer)[0]["status"], "sending");
+    opener.peer.restart();
+    let sent = requests(&mut opener.peer);
+    assert_eq!(sent[0]["status"], "sending");
+    assert_eq!(sent[0]["messages"].as_array().unwrap().len(), 1);
+
+    owner.restart();
+    eventually("the request reaches the owner once it is online", || {
+        requests(&mut owner).len() == 1
+    });
+    eventually("the opener sees its request delivered", || {
+        requests(&mut opener.peer)[0]["status"] == "delivered"
+    });
+    let received = requests(&mut owner);
+    assert_eq!(received[0]["messages"].as_array().unwrap().len(), 1);
+
+    opener.peer.stop();
+    let accepted = accept(&mut owner, &received[0]["request_id"]);
+    assert_eq!(accepted["status"], "accepting", "{accepted}");
+    opener.peer.restart();
+    let chat = join_chat(&mut owner, &mut opener);
+    eventually("the owner's request retires into the chat", || {
+        requests(&mut owner).is_empty()
+    });
+    for side in [&mut owner, &mut opener.peer] {
+        assert_eq!(texts(side, &chat).len(), 1, "the text arrives once");
+    }
+}
+
 #[test]
 // test-policy: skip MOSH-160 -- a subprocess entry point the scenario launches, never a test of its own
 #[ignore = "worker launched by the contact address scenarios"]
