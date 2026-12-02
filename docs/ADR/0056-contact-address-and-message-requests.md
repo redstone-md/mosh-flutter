@@ -213,12 +213,16 @@ Opener side, one outgoing request per address key:
 
 Further rules for the owner side:
 
-- **Delete.** Deleting closes a minted invitation. The opener may send a new
-  request later.
-- **Block.** Blocking adds the opener's Moss id to the account blocklist, and
-  later frames from a blocked Moss id are dropped unacknowledged. After Accept,
-  Block on the chat also lists the admitted MLS signer, as the existing chat
-  actions do.
+- **Delete.** Deleting closes a minted invitation and leaves a tombstone of
+  the request id: its frames are dropped unacknowledged for 30 days, so the
+  opener's repeats do not bring it back. The opener keeps repeating with the
+  60 s backoff until it withdraws the request. It may then send a new
+  request, with a new id.
+- **Block.** Blocking does what Delete does and adds the opener's Moss id to
+  the account blocklist; later requests from a blocked Moss id are dropped
+  unacknowledged. After Accept, Block on the chat lists the counterpart's
+  Moss id and MLS signer and closes the chat (native command; the chat
+  screen does not offer it yet).
 - **What the opener is told.** Nothing. The opener never learns whether a
   request is pending, deleted or blocked; it sees "Запрос отправлен, дойдёт,
   когда {имя} будет в сети" until acknowledged, then "Запрос доставлен".
