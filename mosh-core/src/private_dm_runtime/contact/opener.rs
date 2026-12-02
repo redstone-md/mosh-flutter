@@ -39,7 +39,8 @@ impl PrivateDmRuntime {
         Ok(ContactOpened::Request(request.snapshot()))
     }
 
-    /// Adds a text to an outgoing request and sends it.
+    /// Adds a text to an outgoing request and sends it. Once the request has
+    /// become a chat, the text goes to that chat.
     pub fn send_contact_request_text(
         &mut self,
         request_id: &str,
@@ -52,6 +53,10 @@ impl PrivateDmRuntime {
             .find(|request| request.intro.request_id == id)
             .cloned()
             .ok_or(ContactAddressError::MissingRequest)?;
+        if let Some(chat) = self.joined_chat(&request).map(str::to_string) {
+            self.send_message(&chat, body).map_err(failed)?;
+            return Ok(request.snapshot());
+        }
         let text = RequestText {
             message_id: crate::message_id::occurrence_id("message"),
             body,
@@ -269,8 +274,16 @@ impl PrivateDmRuntime {
         }
         let mut asking = request.clone();
         asking.chat = None;
-        if let Ok(book) = self.contact_book() {
-            let _ = book.save_outgoing(asking);
+        let saved = self
+            .contact_book()
+            .and_then(|book| Ok(book.save_outgoing(asking)?));
+        if let Err(error) = saved {
+            dlog::write(
+                LogLevel::Warn,
+                kinds::PERSIST,
+                "contact request",
+                &format!("could not forget a lost chat: {error}"),
+            );
         }
         true
     }
