@@ -20,4 +20,10 @@ mixin ContactAddressBridge {
   Future<ContactRequestSnapshot> acceptContactRequest(
           {required String requestId}) =>
       contact_api.acceptContactRequest(requestId: requestId);
+
+  Future<void> deleteContactRequest({required String requestId}) =>
+      contact_api.deleteContactRequest(requestId: requestId);
+
+  Future<void> blockContactRequest({required String requestId}) =>
+      contact_api.blockContactRequest(requestId: requestId);
 }

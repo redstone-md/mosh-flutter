@@ -74,6 +74,19 @@ mixin _BridgeContactAddress on _ScriptableBridgeState {
           status: ContactRequestStatus.accepting,
           messages: request.messages,
           createdMs: request.createdMs,
+          chatSessionId: 'chat-${request.requestId}',
         );
       });
+
+  @override
+  Future<void> deleteContactRequest({required String requestId}) => runScripted(
+      BridgeMethod.deleteContactRequest,
+      {'requestId': requestId},
+      () => contactRequests.remove(requestId));
+
+  @override
+  Future<void> blockContactRequest({required String requestId}) => runScripted(
+      BridgeMethod.blockContactRequest,
+      {'requestId': requestId},
+      () => contactRequests.remove(requestId));
 }

@@ -2261,6 +2261,26 @@
   },
   "contactRequestDelivered": "Request delivered",
   "contactRequestHint": "Write a message",
+  "contactRequestMark": "Request",
+  "contactRequestDelete": "Delete",
+  "contactRequestBlock": "Block",
+  "contactRequestBlockTitle": "Block {name}?",
+  "@contactRequestBlockTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactRequestBlockBody": "The request is deleted and {name} can no longer write to you through your address, without being told about the block.",
+  "@contactRequestBlockBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactRequestNotification": "New message request",
   "contactErrorUnavailable": "Contact addresses are unavailable in this build. Invite links still work.",
   "contactErrorInvalidLink": "This contact link is damaged or forged.",
   "contactErrorOwnAddress": "This is your own address. Send it to the person who should write to you.",

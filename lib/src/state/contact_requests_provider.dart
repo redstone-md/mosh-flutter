@@ -60,9 +60,16 @@ class ContactRequestsNotifier
   Future<void> accept(String requestId) =>
       _changed((bridge) => bridge.acceptContactRequest(requestId: requestId));
 
+  /// Removes a request for good; the opener is not told.
+  Future<void> delete(String requestId) =>
+      _changed((bridge) => bridge.deleteContactRequest(requestId: requestId));
+
+  /// Removes a request and refuses every later one from its opener.
+  Future<void> block(String requestId) =>
+      _changed((bridge) => bridge.blockContactRequest(requestId: requestId));
+
   Future<void> _changed(
-      Future<ContactRequestSnapshot> Function(BridgeFacade bridge)
-          action) async {
+      Future<void> Function(BridgeFacade bridge) action) async {
     final startedUnder = ref;
     await action(startedUnder.read(bridgeFacadeProvider));
     if (startedUnder.mounted) await refresh();

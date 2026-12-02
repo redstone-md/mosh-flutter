@@ -12,15 +12,18 @@ import 'package:mosh/src/gateway/conversation_target.dart'
     show ConversationKind;
 import 'package:mosh/src/routing/app_router.dart';
 import 'package:mosh/src/rust/contact_address/snapshot.dart';
+import 'package:mosh/src/state/contact_request_alerts_provider.dart';
 import 'package:mosh/src/state/contact_requests_provider.dart';
 
-/// The chat list's "Requests" section: one row per message request, which
-/// opens it. Empty when there are none.
+/// The chat list's "Requests" section: one row per message request, marked
+/// as one, which opens it. Empty when there are none. It also keeps the
+/// request notifications running for as long as the chat list lives.
 class ContactRequestRows extends ConsumerWidget {
   const ContactRequestRows({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(contactRequestAlertsProvider);
     final requests = ref.watch(contactRequestsProvider).value ?? const [];
     if (requests.isEmpty) return const SizedBox.shrink();
     final l = AppLocalizations.of(context)!;
@@ -40,6 +43,7 @@ class ContactRequestRows extends ConsumerWidget {
           kind: ConversationKind.dm,
           leading: Avatar(name: request.name, radius: 20),
           title: request.name,
+          mark: l.contactRequestMark,
           subtitle: _subtitle(l, request),
           onTap: () => context.go(AppRoutes.requestFor(request.requestId)),
         ),

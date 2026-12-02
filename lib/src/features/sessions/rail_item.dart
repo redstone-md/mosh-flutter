@@ -44,6 +44,7 @@ class RailItem extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.timestamp,
+    this.mark,
     this.unreadCount = 0,
     this.active = false,
     this.menuOpen = false,
@@ -55,6 +56,9 @@ class RailItem extends StatelessWidget {
   final String title;
   final String subtitle;
   final String? timestamp;
+
+  /// A short label beside the name, such as a message request's.
+  final String? mark;
   final int unreadCount;
   final bool active;
   final bool menuOpen;
@@ -68,7 +72,7 @@ class RailItem extends StatelessWidget {
       return CompactRailItem(
         leading: leading,
         tooltip: title,
-        label: [kindLabel ?? '', title, subtitle]
+        label: [kindLabel ?? '', title, mark ?? '', subtitle]
             .where((part) => part.isNotEmpty)
             .join('\n'),
         active: active,
@@ -120,6 +124,7 @@ class RailItem extends StatelessWidget {
                 title: title,
                 subtitle: subtitle,
                 timestamp: timestamp,
+                mark: mark,
                 unreadCount: unreadCount,
                 active: active,
               ),
@@ -136,6 +141,7 @@ class _RailText extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.timestamp,
+    required this.mark,
     required this.unreadCount,
     required this.active,
   });
@@ -143,6 +149,7 @@ class _RailText extends StatelessWidget {
   final String title;
   final String subtitle;
   final String? timestamp;
+  final String? mark;
   final int unreadCount;
   final bool active;
 
@@ -166,6 +173,10 @@ class _RailText extends StatelessWidget {
             spacing: MoshSpace.s2,
             children: [
               Expanded(child: _line(title, text.titleMedium!)),
+              if (mark case final label?)
+                Text(label,
+                    style: text.labelMedium!
+                        .copyWith(color: onFill ?? colors.primary)),
               if (timestamp case final time?)
                 Text(time,
                     style: text.labelMedium!

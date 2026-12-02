@@ -1,50 +1,5 @@
 part of 'unread_lifecycle_provider_test.dart';
 
-/// A recording fake of the notifications plugin: `show` records every call
-/// (id, title, body) so a test can assert the toast gate fired + the body
-/// text. `noSuchMethod` covers the rest so any unmocked call surfaces
-/// loudly (the notifications-provider-test convention).
-class _RecordingNotifications implements FlutterLocalNotificationsPlugin {
-  final List<
-      ({
-        int id,
-        String? title,
-        String? body,
-        String? payload,
-        NotificationDetails? details,
-      })> shows = [];
-
-  @override
-  Future<bool?> initialize({
-    required InitializationSettings settings,
-    DidReceiveNotificationResponseCallback? onDidReceiveNotificationResponse,
-    DidReceiveBackgroundNotificationResponseCallback?
-        onDidReceiveBackgroundNotificationResponse,
-  }) async =>
-      true;
-
-  @override
-  Future<void> show({
-    required int id,
-    String? title,
-    String? body,
-    NotificationDetails? notificationDetails,
-    String? payload,
-  }) async {
-    shows.add((
-      id: id,
-      title: title,
-      body: body,
-      payload: payload,
-      details: notificationDetails,
-    ));
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError(' ${invocation.memberName}');
-}
-
 /// The fixtures carry the unread count the core reports; their messages
 /// play no part in it.
 SessionSnapshot _dmSession({required String sessionId, int unread = 0}) =>
@@ -113,7 +68,7 @@ GroupSnapshot _group({required String groupId, int unread = 0}) =>
 class _Harness {
   final ProviderContainer container;
   final ScriptableBridge gateway;
-  final _RecordingNotifications notifications;
+  final RecordingNotifications notifications;
   final void Function(bool focused) setFocus;
 
   _Harness._internal(
@@ -122,7 +77,7 @@ class _Harness {
   factory _Harness(
       {bool notificationsReady = true, AndroidAppAccess? appAccess}) {
     final gateway = ScriptableBridge();
-    final notifications = _RecordingNotifications();
+    final notifications = RecordingNotifications();
     // The focus flag is mutable; the seam closure reads it each call so a
     // test can flip focus between polls.
     var focused = true;
