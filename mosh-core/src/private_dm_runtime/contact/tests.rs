@@ -114,7 +114,7 @@ fn a_request_and_its_texts_reach_the_owner_and_are_acknowledged() {
     let dir = TempDirectory::new("mosh-contact-request");
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let request = open(&mut opener, &link, "Боря");
     opener
         .runtime
@@ -153,7 +153,7 @@ fn accept_turns_each_request_into_its_own_chat_with_the_request_texts() {
     for opener in [&first, &second] {
         net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
     }
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let first_request = open(&mut first, &link, "Боря");
     let second_request = open(&mut second, &link, "Вера");
     first
@@ -234,7 +234,7 @@ fn reopening_returns_the_request_or_the_chat_and_the_own_address_is_refused() {
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
     net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     assert_eq!(
         owner.runtime.open_contact_address(&link, "Аня"),
         Err(ContactAddressError::OwnAddress)
@@ -266,7 +266,7 @@ fn without_anonymous_rooms_the_address_is_unavailable() {
     let dir = TempDirectory::new("mosh-contact-unavailable");
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     net.refuse_anonymous_rooms(&opener.peer);
     assert_eq!(
         opener.runtime.open_contact_address(&link, "Боря"),
@@ -276,7 +276,7 @@ fn without_anonymous_rooms_the_address_is_unavailable() {
     let mut restarted = restart(&net, 1, owner.store.clone());
     drop(owner);
     assert_eq!(
-        restarted.runtime.contact_address("Аня"),
+        restarted.runtime.ensure_contact_address("Аня"),
         Err(ContactAddressError::Unavailable)
     );
 }
@@ -288,7 +288,7 @@ fn a_restarted_owner_hosts_the_same_address_and_keeps_its_requests() {
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
     net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let request = open(&mut opener, &link, "Боря");
     service(&mut [&mut owner, &mut opener]);
     let store = owner.store.clone();
@@ -308,7 +308,7 @@ fn a_restarted_owner_hosts_the_same_address_and_keeps_its_requests() {
         .unwrap();
     service(&mut [&mut owner, &mut opener]);
     assert_eq!(opener.runtime.list_sessions().unwrap().sessions.len(), 1);
-    assert_eq!(owner.runtime.contact_address("Аня").unwrap(), link);
+    assert_eq!(owner.runtime.ensure_contact_address("Аня").unwrap(), link);
 }
 
 #[test]
@@ -318,7 +318,7 @@ fn an_invitation_the_opener_missed_is_repeated_until_it_joins() {
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
     net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     open(&mut opener, &link, "Боря");
     service(&mut [&mut owner, &mut opener]);
     let request = requests(&mut owner)[0].request_id.clone();

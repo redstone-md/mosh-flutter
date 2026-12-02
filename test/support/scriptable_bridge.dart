@@ -47,7 +47,7 @@ part 'scriptable_bridge_contact_address.dart';
 /// Every method on [BridgeFacade]. Tests name a method through this enum, so
 /// a typo is a compile error instead of a call that is never scripted.
 enum BridgeMethod {
-  contactAddress,
+  ensureContactAddress,
   openContactAddress,
   sendContactRequestText,
   listContactRequests,

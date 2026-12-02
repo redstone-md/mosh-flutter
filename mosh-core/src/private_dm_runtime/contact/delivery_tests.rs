@@ -51,7 +51,7 @@ fn a_request_written_while_the_owner_is_offline_arrives_when_it_returns() {
     let dir = TempDirectory::new("mosh-contact-owner-offline");
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     net.take_offline(&owner.peer);
     let request = open(&mut opener, &link, "Боря");
     write(&mut opener, &request, "Привет");
@@ -85,7 +85,7 @@ fn an_unanswered_request_is_repeated_from_2_s_doubling_to_60_s() {
     let dir = TempDirectory::new("mosh-contact-backoff");
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     net.take_offline(&owner.peer);
     let channel = ContactLink::parse(&link).unwrap().route().request_channel();
     let peer = opener.peer.clone();
@@ -176,7 +176,7 @@ fn pair(net: &Arc<MemoryNet>, dir: &TempDirectory) -> (Installation, Installatio
     let mut owner = installation(net, dir, 1);
     let opener = installation(net, dir, 2);
     net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     (owner, opener, link)
 }
 

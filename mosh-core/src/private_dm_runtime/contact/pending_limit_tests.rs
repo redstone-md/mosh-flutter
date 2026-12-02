@@ -18,7 +18,7 @@ pub(super) fn fill(
     start: u64,
 ) -> (String, Vec<Forged>, u64) {
     net.link_both(&owner.peer, &waiting.peer, PeerTransport::Direct);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let pending = open(waiting, &link, "Вера");
     step(&mut [&mut *owner, &mut *waiting], start);
     let flood: Vec<Forged> = (0..49)
@@ -41,7 +41,7 @@ fn past_50_pending_requests_a_new_one_waits_until_the_owner_decides() {
     let mut owner = installation(&net, &dir, 1);
     let mut waiting = installation(&net, &dir, 2);
     let (_, flood, now) = fill(&net, &mut owner, &mut waiting, now_ms());
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let late = Forged::new(&net, &link, 200, "Поздний");
     late.ask();
     step(&mut [&mut owner], now + MINUTE_MS);
@@ -68,7 +68,7 @@ fn at_50_pending_requests_the_ones_already_there_and_the_chats_keep_working() {
     let mut owner = installation(&net, &dir, 1);
     let mut friend = installation(&net, &dir, 2);
     let mut waiting = installation(&net, &dir, 3);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let start = now_ms();
     let chat = accepted_chat(&net, &mut owner, &mut friend, &link, start);
     let (pending, _, now) = fill(&net, &mut owner, &mut waiting, start);

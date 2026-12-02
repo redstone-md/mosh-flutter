@@ -32,7 +32,7 @@ fn after_a_reset_the_old_link_admits_no_one_new_while_its_chats_and_requests_go_
     for opener in [&chatting, &waiting, &late, &fresh] {
         net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
     }
-    let old = owner.runtime.contact_address("Аня").unwrap();
+    let old = owner.runtime.ensure_contact_address("Аня").unwrap();
     open(&mut chatting, &old, "Боря");
     service(&mut [&mut owner, &mut chatting]);
     let first = requests(&mut owner)[0].request_id.clone();
@@ -46,7 +46,7 @@ fn after_a_reset_the_old_link_admits_no_one_new_while_its_chats_and_requests_go_
 
     let new = owner.runtime.reset_contact_address().unwrap();
     assert_ne!(new, old);
-    assert_eq!(owner.runtime.contact_address("Аня").unwrap(), new);
+    assert_eq!(owner.runtime.ensure_contact_address("Аня").unwrap(), new);
     assert!(net.in_anonymous_room(&owner.peer, &room_of(&new)));
     assert!(
         net.in_anonymous_room(&owner.peer, &room_of(&old)),
@@ -94,7 +94,7 @@ fn a_request_received_before_a_reset_can_be_accepted_after_a_restart() {
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
     net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
-    let old = owner.runtime.contact_address("Аня").unwrap();
+    let old = owner.runtime.ensure_contact_address("Аня").unwrap();
     open(&mut opener, &old, "Боря");
     service(&mut [&mut owner, &mut opener]);
     let new = owner.runtime.reset_contact_address().unwrap();
@@ -104,7 +104,7 @@ fn a_request_received_before_a_reset_can_be_accepted_after_a_restart() {
     let mut owner = restart(&net, 1, store);
     service(&mut [&mut owner, &mut opener]);
     assert!(net.in_anonymous_room(&owner.peer, &room_of(&old)));
-    assert_eq!(owner.runtime.contact_address("Аня").unwrap(), new);
+    assert_eq!(owner.runtime.ensure_contact_address("Аня").unwrap(), new);
     let pending = requests(&mut owner);
     assert_eq!(pending.len(), 1);
     owner
@@ -121,7 +121,7 @@ fn a_reset_without_undecided_requests_leaves_the_old_room_at_once() {
     let net = MemoryNet::new();
     let dir = TempDirectory::new("mosh-contact-reset-idle");
     let mut owner = installation(&net, &dir, 1);
-    let old = owner.runtime.contact_address("Аня").unwrap();
+    let old = owner.runtime.ensure_contact_address("Аня").unwrap();
     let new = owner.runtime.reset_contact_address().unwrap();
     assert!(!net.in_anonymous_room(&owner.peer, &room_of(&old)));
     assert!(net.in_anonymous_room(&owner.peer, &room_of(&new)));
@@ -134,7 +134,7 @@ fn the_own_old_link_is_refused_while_its_room_still_serves_requests() {
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
     net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
-    let old = owner.runtime.contact_address("Аня").unwrap();
+    let old = owner.runtime.ensure_contact_address("Аня").unwrap();
     open(&mut opener, &old, "Боря");
     service(&mut [&mut owner, &mut opener]);
     owner.runtime.reset_contact_address().unwrap();
@@ -159,7 +159,7 @@ fn every_older_own_link_is_refused_after_its_room_is_gone_and_after_a_restart() 
     let net = MemoryNet::new();
     let dir = TempDirectory::new("mosh-contact-reset-past");
     let mut owner = installation(&net, &dir, 1);
-    let first = owner.runtime.contact_address("Аня").unwrap();
+    let first = owner.runtime.ensure_contact_address("Аня").unwrap();
     let second = owner.runtime.reset_contact_address().unwrap();
     owner.runtime.reset_contact_address().unwrap();
     let mut owner = restarted(&net, owner);

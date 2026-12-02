@@ -10,11 +10,11 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These functions are ignored because they are not marked as `pub`: `runtime`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`
 
-/// This account's contact link, created the first time it is shown and
-/// signed with `display_name`.
-Future<String> contactAddress({required String displayName}) =>
+/// This account's contact link signed with `display_name`. The address is
+/// created on the first call and the same one is returned afterwards.
+Future<String> ensureContactAddress({required String displayName}) =>
     RustLib.instance.api
-        .crateApiContactAddressContactAddress(displayName: displayName);
+        .crateApiContactAddressEnsureContactAddress(displayName: displayName);
 
 /// Opens a `mosh://contact/` link: the chat or request that already came
 /// from it, or a new request introduced as `display_name`.

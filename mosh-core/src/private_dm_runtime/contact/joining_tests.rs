@@ -35,7 +35,7 @@ fn accepted(dir: &TempDirectory) -> Accepted {
     let mut owner = installation(&net, dir, 1);
     let mut opener = installation(&net, dir, 2);
     net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let request = open(&mut opener, &link, "Боря");
     service(&mut [&mut owner, &mut opener]);
     let incoming = requests(&mut owner)[0].request_id.clone();

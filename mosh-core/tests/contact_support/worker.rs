@@ -95,7 +95,7 @@ pub(super) fn command(
         "network" => serde_json::from_str(&node.mesh_info_json().unwrap()).unwrap(),
         "dm_poll" => result(dm.poll_session(&text("session"))),
         "dm_send" => result(dm.send_message(&text("session"), text("body"))),
-        "address" => result(dm.contact_address(&text("name"))),
+        "address" => result(dm.ensure_contact_address(&text("name"))),
         "open" => result(dm.open_contact_address(&text("link"), &text("name"))),
         "text" => result(dm.send_contact_request_text(&text("request"), text("body"))),
         "requests" => result(dm.list_contact_requests()),

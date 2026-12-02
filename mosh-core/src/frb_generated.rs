@@ -50,7 +50,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1696135444;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 991060239;
 
 // Section: executor
 
@@ -1051,42 +1051,6 @@ fn wire__crate__api__plus__confirm_series_registered_impl(
         },
     )
 }
-fn wire__crate__api__contact_address__contact_address_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "contact_address",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_display_name = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            move |context| {
-                transform_result_sse::<_, crate::api::contact_address::ContactAddressFailure>(
-                    (move || {
-                        let output_ok =
-                            crate::api::contact_address::contact_address(api_display_name)?;
-                        Ok(output_ok)
-                    })(),
-                )
-            }
-        },
-    )
-}
 fn wire__crate__api__diagnostics__crash_reporting_salt_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1777,6 +1741,42 @@ fn wire__crate__api__diagnostics__enable_crash_reporting_impl(
                     let output_ok = crate::api::diagnostics::enable_crash_reporting()?;
                     Ok(output_ok)
                 })())
+            }
+        },
+    )
+}
+fn wire__crate__api__contact_address__ensure_contact_address_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ensure_contact_address",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_display_name = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::contact_address::ContactAddressFailure>(
+                    (move || {
+                        let output_ok =
+                            crate::api::contact_address::ensure_contact_address(api_display_name)?;
+                        Ok(output_ok)
+                    })(),
+                )
             }
         },
     )
@@ -8473,80 +8473,80 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        29 => wire__crate__api__contact_address__contact_address_impl(
+        29 => wire__crate__api__diagnostics__crash_reporting_salt_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        30 => wire__crate__api__diagnostics__crash_reporting_salt_impl(
+        30 => wire__crate__api__org__create_group_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__private_group__create_group_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__private_dm__create_invite_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__private_dm__create_pending_invite_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        31 => wire__crate__api__org__create_group_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__private_group__create_group_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__private_dm__create_invite_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__private_dm__create_pending_invite_impl(
+        35 => wire__crate__api__contact_address__delete_contact_request_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        36 => wire__crate__api__contact_address__delete_contact_request_impl(
+        36 => wire__crate__api__conversation__deletion__delete_messages_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        37 => wire__crate__api__conversation__deletion__delete_messages_impl(
+        37 => wire__crate__api__private_dm__delete_pending_invite_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        38 => wire__crate__api__private_dm__delete_pending_invite_impl(
+        38 => wire__crate__api__vpn__detect_vpn_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__diagnostics__disable_crash_reporting_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        39 => wire__crate__api__vpn__detect_vpn_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__diagnostics__disable_crash_reporting_impl(
+        40 => wire__crate__api__channel__dismiss_dm_offer_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__org__dismiss_dm_offer_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__private_group__dismiss_dm_offer_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        41 => wire__crate__api__channel__dismiss_dm_offer_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__org__dismiss_dm_offer_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__private_group__dismiss_dm_offer_impl(
+        43 => wire__crate__api__org__dismiss_group_offer_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__contact_address__dismiss_joined_contact_request_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        44 => wire__crate__api__org__dismiss_group_offer_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__contact_address__dismiss_joined_contact_request_impl(
+        45 => wire__crate__api__conversation__download_attachment_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        46 => wire__crate__api__conversation__download_attachment_impl(
+        46 => wire__crate__api__background__transfers__download_user_attachment_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        47 => wire__crate__api__background__transfers__download_user_attachment_impl(
+        47 => wire__crate__api__diagnostics__enable_crash_reporting_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        48 => wire__crate__api__diagnostics__enable_crash_reporting_impl(
+        48 => wire__crate__api__contact_address__ensure_contact_address_impl(
             port,
             ptr,
             rust_vec_len,
@@ -8799,7 +8799,7 @@ fn pde_ffi_dispatcher_sync_impl(
             rust_vec_len,
             data_len,
         ),
-        35 => wire__crate__api__native_call__default_camera_id_impl(ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__native_call__default_camera_id_impl(ptr, rust_vec_len, data_len),
         67 => {
             wire__crate__api__audio_devices__list_output_devices_impl(ptr, rust_vec_len, data_len)
         }

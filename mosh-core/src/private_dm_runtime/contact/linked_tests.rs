@@ -32,9 +32,9 @@ struct Account {
 fn account(net: &Arc<MemoryNet>, dir: &TempDirectory) -> Account {
     let mut first = installation(net, dir, 1);
     let mut second = installation(net, dir, 2);
-    let link = first.runtime.contact_address("Аня").unwrap();
+    let link = first.runtime.ensure_contact_address("Аня").unwrap();
     sync(&first, &second);
-    assert_eq!(second.runtime.contact_address("Аня").unwrap(), link);
+    assert_eq!(second.runtime.ensure_contact_address("Аня").unwrap(), link);
     Account {
         first,
         second,

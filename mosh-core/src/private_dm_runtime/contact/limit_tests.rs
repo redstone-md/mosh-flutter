@@ -171,7 +171,7 @@ fn new_requests_are_stored_five_at_once_then_one_a_minute() {
     let net = MemoryNet::new();
     let dir = TempDirectory::new("mosh-contact-bucket");
     let mut owner = installation(&net, &dir, 1);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let openers: Vec<Forged> = (0..7)
         .map(|index| Forged::new(&net, &link, 100 + index, &format!("Гость {index}")))
         .collect();
@@ -200,7 +200,7 @@ fn a_frame_over_4_kib_is_dropped() {
     let net = MemoryNet::new();
     let dir = TempDirectory::new("mosh-contact-frame-size");
     let mut owner = installation(&net, &dir, 1);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let oversized = Forged::new(&net, &link, 100, &"ж".repeat(2_100));
     let fitting = Forged::new(&net, &link, 101, "Вера");
     flood(&mut owner, &[oversized, fitting], now_ms());
@@ -212,7 +212,7 @@ fn a_request_keeps_10_texts_of_at_most_2000_bytes() {
     let net = MemoryNet::new();
     let dir = TempDirectory::new("mosh-contact-text-limits");
     let mut owner = installation(&net, &dir, 1);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let opener = Forged::new(&net, &link, 100, "Боря");
     opener.ask();
     opener.write("long", &"a".repeat(2_001));
@@ -249,7 +249,7 @@ fn the_opener_cannot_write_past_the_request_limits() {
     let dir = TempDirectory::new("mosh-contact-opener-limits");
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let request = open(&mut opener, &link, "Боря");
     let mut write = |body: String| opener.runtime.send_contact_request_text(&request, body);
     assert_eq!(
@@ -281,7 +281,7 @@ fn a_step_opens_32_frames_and_the_owners_chat_still_gets_its_message() {
     let dir = TempDirectory::new("mosh-contact-step-budget");
     let mut owner = installation(&net, &dir, 1);
     let mut friend = installation(&net, &dir, 2);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let now = now_ms();
     let chat = accepted_chat(&net, &mut owner, &mut friend, &link, now);
     let opener = Forged::new(&net, &link, 100, "Гость");

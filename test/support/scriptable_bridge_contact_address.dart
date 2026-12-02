@@ -15,10 +15,9 @@ mixin _BridgeContactAddress on _ScriptableBridgeState {
   }
 
   @override
-  Future<String> contactAddress({required String displayName}) => runScripted(
-      BridgeMethod.contactAddress,
-      {'displayName': displayName},
-      () => contactLink);
+  Future<String> ensureContactAddress({required String displayName}) =>
+      runScripted(BridgeMethod.ensureContactAddress,
+          {'displayName': displayName}, () => contactLink);
 
   @override
   Future<ContactOpenResult> openContactAddress(

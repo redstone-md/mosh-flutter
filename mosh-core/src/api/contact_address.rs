@@ -70,10 +70,10 @@ fn runtime() -> Result<
         .map_err(|error| ContactAddressError::Failed(error.to_string()).into())
 }
 
-/// This account's contact link, created the first time it is shown and
-/// signed with `display_name`.
-pub fn contact_address(display_name: String) -> Result<String, ContactAddressFailure> {
-    Ok(runtime()?.contact_address(&display_name)?)
+/// This account's contact link signed with `display_name`. The address is
+/// created on the first call and the same one is returned afterwards.
+pub fn ensure_contact_address(display_name: String) -> Result<String, ContactAddressFailure> {
+    Ok(runtime()?.ensure_contact_address(&display_name)?)
 }
 
 /// Opens a `mosh://contact/` link: the chat or request that already came

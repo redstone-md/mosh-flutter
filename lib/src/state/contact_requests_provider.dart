@@ -110,7 +110,9 @@ class ContactAddressNotifier extends AsyncNotifier<String> {
   Future<String> build() {
     final name =
         ref.watch(inviteFlowProvider.select((f) => f.senderDisplayName));
-    return ref.watch(bridgeFacadeProvider).contactAddress(displayName: name);
+    return ref
+        .watch(bridgeFacadeProvider)
+        .ensureContactAddress(displayName: name);
   }
 
   /// Replaces the address with a new one. A failure is thrown to the caller

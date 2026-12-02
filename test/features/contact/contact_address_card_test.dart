@@ -82,7 +82,7 @@ void main() {
   testWidgets(
       'a linked device that still fetches the address shows it once fetched',
       (tester) async {
-    bridge.failNext(BridgeMethod.contactAddress,
+    bridge.failNext(BridgeMethod.ensureContactAddress,
         error: const ContactAddressFailure(
             kind: ContactAddressErrorKind.syncing, message: 'syncing'),
         times: 2);
@@ -94,18 +94,18 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(find.text(_link), findsOneWidget);
-    expect(bridge.countOf(BridgeMethod.contactAddress), 3);
+    expect(bridge.countOf(BridgeMethod.ensureContactAddress), 3);
   });
 
   testWidgets('an unavailable address is said once, not retried',
       (tester) async {
-    bridge.failAlways(BridgeMethod.contactAddress,
+    bridge.failAlways(BridgeMethod.ensureContactAddress,
         error: const ContactAddressFailure(
             kind: ContactAddressErrorKind.unavailable, message: 'unavailable'));
     final l = await pumpCreateStep(tester);
     await tester.pump(const Duration(seconds: 5));
     expect(find.text(l.contactErrorUnavailable), findsOneWidget);
-    expect(bridge.countOf(BridgeMethod.contactAddress), 1);
+    expect(bridge.countOf(BridgeMethod.ensureContactAddress), 1);
   });
 
   testWidgets('a failed reset keeps the shown link and says why',

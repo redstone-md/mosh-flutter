@@ -36,7 +36,7 @@ fn a_deleted_request_does_not_come_back_from_repeats_or_after_restart() {
     let dir = TempDirectory::new("mosh-contact-delete");
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     // The owner's acknowledgements are lost, so the opener keeps repeating.
     net.refuse_publishes(&owner.peer, true);
     let request = open(&mut opener, &link, "Боря");
@@ -77,7 +77,7 @@ fn a_blocked_opener_cannot_ask_again_through_the_address_even_after_restart() {
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
     let mut other = installation(&net, &dir, 3);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let request = open(&mut opener, &link, "Боря");
     service(&mut [&mut owner, &mut opener]);
     let incoming = requests(&mut owner)[0].request_id.clone();
@@ -112,7 +112,7 @@ fn deleting_an_accepted_request_closes_its_invitation() {
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
     net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     open(&mut opener, &link, "Боря");
     service(&mut [&mut owner, &mut opener]);
     let incoming = requests(&mut owner)[0].request_id.clone();
@@ -139,7 +139,7 @@ fn blocking_an_accepted_chat_lists_its_counterpart_and_closes_the_chat() {
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
     net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     open(&mut opener, &link, "Боря");
     service(&mut [&mut owner, &mut opener]);
     let incoming = requests(&mut owner)[0].request_id.clone();
@@ -167,7 +167,7 @@ fn deciding_on_a_request_that_is_gone_says_so() {
     let net = MemoryNet::new();
     let dir = TempDirectory::new("mosh-contact-decide-missing");
     let mut owner = installation(&net, &dir, 1);
-    owner.runtime.contact_address("Аня").unwrap();
+    owner.runtime.ensure_contact_address("Аня").unwrap();
     let missing = "00".repeat(16);
     assert_eq!(
         owner.runtime.delete_contact_request(&missing),
@@ -186,7 +186,7 @@ fn a_chat_from_a_one_time_invitation_never_becomes_a_request() {
     let mut owner = installation(&net, &dir, 1);
     let mut guest = installation(&net, &dir, 2);
     net.link_both(&owner.peer, &guest.peer, PeerTransport::Direct);
-    owner.runtime.contact_address("Аня").unwrap();
+    owner.runtime.ensure_contact_address("Аня").unwrap();
     let invite = owner
         .runtime
         .create_invite(StartSessionRequest {
@@ -218,7 +218,7 @@ fn deciding_the_last_request_of_a_reset_address_closes_its_old_room() {
     let mut owner = installation(&net, &dir, 1);
     let mut deleted = installation(&net, &dir, 2);
     let mut blocked = installation(&net, &dir, 3);
-    let old = owner.runtime.contact_address("Аня").unwrap();
+    let old = owner.runtime.ensure_contact_address("Аня").unwrap();
     let room = crate::contact_address::ContactLink::parse(&old)
         .unwrap()
         .route()

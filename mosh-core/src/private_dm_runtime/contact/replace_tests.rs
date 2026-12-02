@@ -45,7 +45,7 @@ fn a_new_request_from_the_same_opener_replaces_its_pending_one() {
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
     net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let first = open(&mut opener, &link, "Боря");
     opener
         .runtime
@@ -85,7 +85,7 @@ fn a_new_request_from_the_same_opener_takes_over_its_accept() {
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
     net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     // The owner's answers are lost: the opener never learns of the Accept.
     net.refuse_publishes(&owner.peer, true);
     let first = open(&mut opener, &link, "Боря");
@@ -111,7 +111,7 @@ fn a_replacement_waits_for_the_bucket() {
     let net = MemoryNet::new();
     let dir = TempDirectory::new("mosh-contact-replace-bucket");
     let mut owner = installation(&net, &dir, 1);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let openers: Vec<Forged> = (0..5)
         .map(|index| Forged::new(&net, &link, 100 + index, &format!("Гость {index}")))
         .collect();
@@ -141,7 +141,7 @@ fn at_50_pending_requests_an_opener_may_still_ask_again() {
     let mut owner = installation(&net, &dir, 1);
     let mut waiting = installation(&net, &dir, 2);
     let (first, _, now) = fill(&net, &mut owner, &mut waiting, now_ms());
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
 
     let second = ask_again(&mut waiting, &link, &first, "после");
     step(&mut [&mut owner, &mut waiting], now + MINUTE_MS);
@@ -159,7 +159,7 @@ fn a_replaced_request_stays_out_for_a_day_and_a_deleted_one_for_30_days() {
     let dir = TempDirectory::new("mosh-contact-replace-expiry");
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
-    let link = owner.runtime.contact_address("Аня").unwrap();
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     let first = open(&mut opener, &link, "Боря");
     let start = now_ms();
     step(&mut [&mut owner, &mut opener], start);

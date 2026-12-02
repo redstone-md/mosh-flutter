@@ -233,7 +233,7 @@ void main() {
 
     testWidgets('an unavailable address leaves invitations working',
         (tester) async {
-      bridge.failAlways(BridgeMethod.contactAddress,
+      bridge.failAlways(BridgeMethod.ensureContactAddress,
           error: const ContactAddressFailure(
               kind: ContactAddressErrorKind.unavailable,
               message: 'unavailable'));
