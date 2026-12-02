@@ -90,6 +90,14 @@ mixin _BridgeContactAddress on _ScriptableBridgeState {
       {'requestId': requestId},
       () => contactRequests.remove(requestId));
 
+  /// Closes the chat the way the native runtime does after listing its
+  /// counterpart.
+  @override
+  Future<void> blockContactChat({required String sessionId}) => runScripted(
+      BridgeMethod.blockContactChat,
+      {'sessionId': sessionId},
+      () => conversations.sessions.remove(sessionId));
+
   /// Reset gives the address the next scripted link.
   String resetContactLink = 'mosh://contact/AgAB';
 

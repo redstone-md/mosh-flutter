@@ -1,5 +1,6 @@
-// The question asked before leaving a conversation: its words follow the
-// kind, and a conversation with no readable name never shows its raw id.
+// The question asked before leaving or blocking a conversation: its words
+// follow the kind, and a conversation with no readable name never shows its
+// raw id.
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -87,6 +88,31 @@ void main() {
       test('a group whose label is blank', () {
         expect(_prompt(_group, _groupWith('  ')),
             ('Leave this group?', _leaveGroupBody, 'Leave group', true));
+      });
+    });
+
+    group('block', () {
+      const body = 'The chat and its history are removed from this device. '
+          'This person can no longer write to you through your address and '
+          'is not told about the block.';
+      (String, String, String, bool) block(ConversationSnapshot? snapshot) {
+        final prompt = ConversationLeavePrompt.block(
+            lookupAppLocalizations(const Locale('en')), snapshot);
+        return (
+          prompt.title,
+          prompt.body,
+          prompt.confirmLabel,
+          prompt.destructive
+        );
+      }
+
+      test('names the contact', () {
+        expect(block(_dmWith('Maya')), ('Block Maya?', body, 'Block', true));
+      });
+
+      test('never shows the raw session id', () {
+        expect(block(_dmWith(_dm.id)),
+            ('Block this person?', body, 'Block', true));
       });
     });
   });

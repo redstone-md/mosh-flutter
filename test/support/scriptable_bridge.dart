@@ -54,6 +54,7 @@ enum BridgeMethod {
   acceptContactRequest,
   deleteContactRequest,
   blockContactRequest,
+  blockContactChat,
   resetContactAddress,
   personalNames,
   appDiagnostics,

@@ -39,6 +39,10 @@ pub(crate) struct OutgoingRequest {
     /// Frame ids some owner device acknowledged.
     pub acked: BTreeSet<String>,
     pub created_ms: u64,
+    /// The chat the owner's invitation was joined into. The request stays
+    /// until a read of the requests has shown it, so the app can open it.
+    #[serde(default)]
+    pub chat: Option<String>,
 }
 
 impl OutgoingRequest {

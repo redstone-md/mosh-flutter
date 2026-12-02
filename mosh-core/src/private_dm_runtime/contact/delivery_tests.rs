@@ -2,7 +2,7 @@
 //! "Repeats"): the opener repeats on a back-off across restarts, the owner
 //! answers every repeat, and nothing arrives twice. Time is the service
 //! step's clock, driven through `drain_inbound_at`.
-use super::tests::{bodies, installation, open, requests, restarted, Installation};
+use super::tests::{bodies, installation, joined_chat, open, requests, restarted, Installation};
 use super::*;
 use crate::contact_address::{
     seal_opener, ContactLink, ContactRequestSnapshot, ContactRequestStatus, OpenerFrame,
@@ -222,11 +222,9 @@ fn an_accept_outlives_an_owner_restart_and_a_late_request_frame_is_ignored() {
     let mut owner = restarted(&net, owner);
     net.refuse_publishes(&owner.peer, false);
     let now = run(&mut [&mut owner, &mut opener], now, 10);
-    let id = opener.runtime.list_sessions().unwrap().sessions[0]
-        .session_id
-        .clone();
+    let id = joined_chat(&mut opener);
+    assert!(requests(&mut owner).is_empty());
     for installation in [&mut owner, &mut opener] {
-        assert!(requests(installation).is_empty());
         assert_eq!(chat_texts(installation, &id), ["Привет"]);
     }
 
@@ -266,10 +264,7 @@ fn an_accept_made_while_the_opener_is_offline_becomes_the_chat_when_it_returns()
     // waiting for the owner's next repeat.
     let mut opener = restarted(&net, opener);
     step(&mut [&mut owner, &mut opener], now);
-    assert!(requests(&mut opener).is_empty());
-    let chat = opener.runtime.list_sessions().unwrap().sessions;
-    assert_eq!(chat.len(), 1);
-    let id = chat[0].session_id.clone();
+    let id = joined_chat(&mut opener);
     run(&mut [&mut owner, &mut opener], now, 10);
     assert!(requests(&mut owner).is_empty());
     for installation in [&mut owner, &mut opener] {

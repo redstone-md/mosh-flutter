@@ -44,7 +44,8 @@ class ContactRequestSnapshot {
   final List<ContactRequestMessage> messages;
   final BigInt createdMs;
 
-  /// The chat an accepted request becomes once the opener joins.
+  /// The chat an accepted request becomes: on the owner's side once it
+  /// accepts, on the opener's once it joins.
   final String? chatSessionId;
 
   const ContactRequestSnapshot({

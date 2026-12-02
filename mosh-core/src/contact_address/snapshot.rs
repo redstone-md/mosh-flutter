@@ -39,7 +39,8 @@ pub struct ContactRequestSnapshot {
     pub status: ContactRequestStatus,
     pub messages: Vec<ContactRequestMessage>,
     pub created_ms: u64,
-    /// The chat an accepted request becomes once the opener joins.
+    /// The chat an accepted request becomes: on the owner's side once it
+    /// accepts, on the opener's once it joins.
     pub chat_session_id: Option<String>,
 }
 
@@ -97,7 +98,7 @@ impl OutgoingRequest {
             },
             messages: messages(&self.texts, true),
             created_ms: self.created_ms,
-            chat_session_id: None,
+            chat_session_id: self.chat.clone(),
         }
     }
 }

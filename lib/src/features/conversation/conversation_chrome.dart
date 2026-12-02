@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:mosh/src/features/conversation/conversation_exit.dart'
+    show ConversationExit;
 import 'package:mosh/src/features/conversation/conversation_tools.dart'
     show ConversationFilter;
 
@@ -16,7 +18,7 @@ class ConversationChrome {
     required this.showPeerStatus,
     required this.onOpenPeerStatus,
     required this.onClosePeerStatus,
-    required this.onRequestLeave,
+    required this.onRequestExit,
   });
 
   final String search;
@@ -38,8 +40,9 @@ class ConversationChrome {
   final VoidCallback onOpenPeerStatus;
   final VoidCallback onClosePeerStatus;
 
-  /// Asks to leave the conversation. Shows the confirm dialog first.
-  final Future<void> Function() onRequestLeave;
+  /// Asks to leave or block the conversation. Shows the confirm dialog
+  /// first.
+  final Future<void> Function(ConversationExit exit) onRequestExit;
 }
 
 /// Builds a kind's app bar. Everything its buttons need is in [chrome].
