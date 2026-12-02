@@ -164,9 +164,10 @@ invitation, no DM, no MLS group.
 - **Starting a request.** Otherwise the opener saves an outgoing request: a
   random 16-byte request id, a one-time HPKE reply key pair, a one-time Ed25519
   request key, the link and the texts it writes. It joins the route as a guest
-  and subscribes to the request channel and its reply channel,
+  and subscribes only to its reply channel,
   `contact-<route>-reply-<hex of SHA-256("mosh-contact-reply-v1" || request
-  id)[0..16]>`.
+  id)[0..16]>`. It publishes on the request channel without subscribing to
+  it, so a frame on that channel never reaches another opener.
 - **Frames.** Every frame is HPKE-sealed to the sealing key, with the address
   key as `info`, and signed by the request key.
   - The first frame, the request, carries the request id, the opener's Moss id,
