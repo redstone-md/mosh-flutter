@@ -1,0 +1,148 @@
+//! Contact address requests between independent installations over real
+//! Moss anonymous rooms and OpenMLS (ADR 0056). One scenario covers two
+//! openers, Accept and owner restarts, so setup, attack and control stay
+//! together as ADR 0056 allows; its phases are the functions below.
+//!
+//! The owner restarts before openers exist and after the chats exist. A
+//! restart with a request still pending is covered on the memory network
+//! (`a_restarted_owner_hosts_the_same_address_and_keeps_its_requests`): over
+//! Moss, a guest that already reached the host does not look for the
+//! restarted host again within the observation budget, so that restart
+//! waits on a Moss fix.
+mod contact_support;
+#[allow(
+    dead_code,
+    reason = "Reuse the independent-process harness without its device-link scenarios."
+)]
+mod link_support;
+
+use contact_support::*;
+use link_support::{isolated_network_scenario, Peer};
+
+/// An opener and the first text it writes before Accept.
+struct Opener {
+    peer: Peer,
+    name: &'static str,
+    first_text: &'static str,
+}
+
+#[test]
+fn two_openers_become_two_independent_chats_that_keep_their_request_texts() {
+    let _network = isolated_network_scenario();
+    let _core = core();
+    let mut owner = installation();
+    let link = address(&mut owner, "Аня");
+    owner.restart();
+    assert_eq!(
+        address(&mut owner, "Аня"),
+        link,
+        "the address survives restart"
+    );
+    let mut openers =
+        [("Боря", "Привет от Бори"), ("Вера", "Привет от Веры")].map(|(name, first_text)| Opener {
+            peer: installation(),
+            name,
+            first_text,
+        });
+
+    send_requests(&mut owner, &mut openers, &link);
+    let pending = requests(&mut owner);
+    for request in &pending {
+        let accepted = accept(&mut owner, &request["request_id"]);
+        assert_eq!(accepted["status"], "accepting", "{accepted}");
+    }
+    let chats = openers
+        .each_mut()
+        .map(|opener| join_chat(&mut owner, opener));
+    assert_ne!(chats[0], chats[1]);
+    for (opener, chat) in openers.iter_mut().zip(&chats) {
+        talk_both_ways(&mut owner, opener, chat);
+    }
+    assert!(requests(&mut owner).is_empty());
+    let fingerprints: Vec<_> = sessions(&mut owner)
+        .iter()
+        .map(|chat| chat["fingerprint"].clone())
+        .collect();
+    assert_eq!(fingerprints.len(), 2);
+    assert_ne!(fingerprints[0], fingerprints[1], "independent MLS groups");
+
+    owner.restart();
+    for (opener, chat) in openers.iter().zip(&chats) {
+        assert!(has_text(&mut owner, chat, opener.first_text));
+    }
+}
+
+/// Both openers write before Accept, and the owner stores both requests.
+/// The route stays in anonymous rooms: neither the owner's nor an opener's
+/// own node ever joins it as a plain room.
+fn send_requests(owner: &mut Peer, openers: &mut [Opener; 2], link: &str) {
+    for opener in openers.iter_mut() {
+        let request = open(&mut opener.peer, link, opener.name);
+        write(&mut opener.peer, &request, opener.first_text);
+        assert_eq!(open(&mut opener.peer, link, opener.name), request);
+    }
+    eventually("both requests reach the owner with their texts", || {
+        let received = requests(owner);
+        received.len() == 2
+            && received
+                .iter()
+                .all(|request| request["messages"].as_array().unwrap().len() == 1)
+    });
+    assert!(!on_a_route(&node_channels(owner)));
+    for opener in openers.iter_mut() {
+        eventually("the opener sees its request delivered", || {
+            requests(&mut opener.peer)[0]["status"] == "delivered"
+        });
+        assert!(sessions(&mut opener.peer).is_empty());
+        assert!(!on_a_route(&node_channels(&mut opener.peer)));
+    }
+}
+
+/// The opener joins the chat its request became, which holds the request
+/// text with the same id, author and time on both sides.
+fn join_chat(owner: &mut Peer, opener: &mut Opener) -> String {
+    eventually("the opener joins its own chat", || {
+        sessions(&mut opener.peer).len() == 1 && requests(&mut opener.peer).is_empty()
+    });
+    let chat = sessions(&mut opener.peer)[0]["session_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    eventually("the owner's side holds the request text", || {
+        has_text(owner, &chat, opener.first_text)
+    });
+    let imported = texts(owner, &chat);
+    assert_eq!(imported, texts(&mut opener.peer, &chat));
+    assert_eq!(imported[0].0, opener.name);
+    assert_ne!(imported[0].3, 0, "the original send time is kept");
+    chat
+}
+
+/// Texts flow both ways after Accept, and the opener has only its own chat.
+fn talk_both_ways(owner: &mut Peer, opener: &mut Opener, chat: &str) {
+    let reply = format!("Ответ для {}", opener.name);
+    let answer = format!("{} пишет после Accept", opener.name);
+    send(owner, chat, &reply);
+    send(&mut opener.peer, chat, &answer);
+    eventually("texts flow both ways", || {
+        has_text(&mut opener.peer, chat, &reply) && has_text(owner, chat, &answer)
+    });
+    assert_eq!(sessions(&mut opener.peer).len(), 1);
+    let channels = node_channels(&mut opener.peer);
+    assert!(!channels.is_empty(), "the chat's channels are listed");
+    assert!(!on_a_route(&channels), "the opener left the route");
+}
+
+#[test]
+// test-policy: skip MOSH-160 -- a subprocess entry point the scenario launches, never a test of its own
+#[ignore = "worker launched by the contact address scenarios"]
+fn contact_installation_process() {
+    contact_support::worker::installation();
+}
+
+#[test]
+// test-policy: skip MOSH-160 -- a subprocess entry point the scenario launches, never a test of its own
+#[ignore = "worker launched by the contact address scenarios"]
+fn contact_core_process() {
+    contact_support::worker::core();
+}
