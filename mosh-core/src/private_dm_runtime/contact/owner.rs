@@ -1,10 +1,7 @@
 //! The owner's side: host the route, store and acknowledge requests, and
 //! turn an accepted request into a chat.
 use super::*;
-use crate::contact_address::{
-    open_opener, seal_owner, verify_opener, Accepted, AddressKeys, IncomingRequest, OpenerFrame,
-    OwnerFrame,
-};
+use crate::contact_address::{seal_owner, Accepted, AddressKeys, IncomingRequest, OwnerFrame};
 
 impl PrivateDmRuntime {
     /// This account's contact link, created the first time it is shown.
@@ -161,57 +158,6 @@ impl PrivateDmRuntime {
         Ok(())
     }
 
-    /// An opener frame on the request channel of one address generation. A
-    /// retired generation answers only the requests it already holds.
-    pub(super) fn receive_opener_frame(
-        &mut self,
-        channel: &str,
-        payload: &[u8],
-        now: u64,
-    ) -> Result<(), String> {
-        let book = self.contact_book().map_err(|error| error.to_string())?;
-        let (generation, keys) = book
-            .generation_on(channel)
-            .ok_or("no contact address on this route")?;
-        let (frame, signed) = open_opener(&keys, payload)?;
-        // Admitted, deleted and blocked requests stay closed, however often
-        // the opener repeats them: it re-sends its request after a restart.
-        let id = frame.request_id();
-        if book.admitted(&id) || book.deleted(&id, now) {
-            return Ok(());
-        }
-        let Some(mut request) = request_for(book, generation, &frame, now)? else {
-            return Ok(());
-        };
-        verify_opener(
-            &frame,
-            signed,
-            &request.intro.request_key,
-            &keys.address_public(),
-        )?;
-        if let OpenerFrame::Text { text, .. } = &frame {
-            if !request
-                .texts
-                .iter()
-                .any(|t| t.message_id == text.message_id)
-            {
-                request.texts.push(text.clone());
-            }
-        }
-        book.save_incoming(request.clone())
-            .map_err(|error| error.to_string())?;
-        self.reply(
-            &keys,
-            &request,
-            OwnerFrame::Ack {
-                request_id: request.intro.request_id,
-                frame_id: frame.frame_id().to_string(),
-            },
-        );
-        self.answer(&request);
-        Ok(())
-    }
-
     /// Repeats the invitation of every accepted request until its opener is
     /// admitted: the opener has no other way to learn of the Accept, and an
     /// invitation published while it was offline is lost.
@@ -237,7 +183,7 @@ impl PrivateDmRuntime {
     }
 
     /// Sends the invitation of an accepted request (again).
-    fn answer(&self, request: &IncomingRequest) {
+    pub(super) fn answer(&self, request: &IncomingRequest) {
         let (Some(accepted), Some(keys)) = (
             request.accepted.as_ref(),
             self.contact
@@ -257,7 +203,7 @@ impl PrivateDmRuntime {
         );
     }
 
-    fn reply(&self, keys: &AddressKeys, request: &IncomingRequest, frame: OwnerFrame) {
+    pub(super) fn reply(&self, keys: &AddressKeys, request: &IncomingRequest, frame: OwnerFrame) {
         let route = keys.route();
         let sent = seal_owner(&frame, keys, &request.intro.reply_key).and_then(|bytes| match self
             .transport
@@ -306,30 +252,5 @@ impl PrivateDmRuntime {
                 let _ = book.retire_incoming(&request.intro.request_id, session_id);
             }
         }
-    }
-}
-
-/// The record an opener frame belongs to, or `None` for a new request on a
-/// reset address: its opener sees what it would for an offline owner, no
-/// acknowledgement.
-fn request_for(
-    book: &AddressBook,
-    generation: u64,
-    frame: &OpenerFrame,
-    now: u64,
-) -> Result<Option<IncomingRequest>, String> {
-    match (book.incoming_request(&frame.request_id()), frame) {
-        (Some(known), _) if known.generation == generation => Ok(Some(known.clone())),
-        (Some(_), _) => Err("request of another address generation".into()),
-        (None, OpenerFrame::Request(_)) if book.generation() != Some(generation) => Ok(None),
-        (None, OpenerFrame::Request(intro)) if book.blocks(&intro.opener) => Ok(None),
-        (None, OpenerFrame::Request(intro)) => Ok(Some(IncomingRequest {
-            intro: intro.clone(),
-            texts: Vec::new(),
-            received_ms: now,
-            accepted: None,
-            generation,
-        })),
-        (None, OpenerFrame::Text { .. }) => Err("text before its request".into()),
     }
 }

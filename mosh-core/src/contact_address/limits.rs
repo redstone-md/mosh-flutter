@@ -1,0 +1,77 @@
+//! The limits that keep a flood of requests from filling memory, storage and
+//! the chat list (ADR 0056, "Limits"). Each device enforces them on what it
+//! stores; counters run on the service step's clock.
+use super::book::AddressBook;
+use super::frames::{RequestIntro, RequestText};
+
+/// Undecided requests (`pending` and `accepting`) an account keeps. Past it
+/// new requests are neither stored nor acknowledged, and nothing is evicted.
+pub(crate) const PENDING_MAX: usize = 50;
+/// Texts one request may carry before Accept.
+pub(crate) const TEXTS_MAX: usize = 10;
+/// UTF-8 bytes of one text written before Accept.
+pub(crate) const TEXT_BYTES_MAX: usize = 2_000;
+/// Bytes of one sealed opener frame; a larger one is dropped unopened.
+pub(crate) const FRAME_BYTES_MAX: usize = 4 * 1024;
+/// Opener frames opened in one service step; the rest are dropped, so a
+/// flood cannot stall the step that serves the owner's chats.
+pub(crate) const FRAMES_PER_STEP: usize = 32;
+
+const BUCKET_SIZE: u32 = 5;
+const REFILL_MS: u64 = 60_000;
+
+/// Whether `text` may join a request that already carries `written`.
+pub(crate) fn admits_text(written: &[RequestText], text: &RequestText) -> bool {
+    written.len() < TEXTS_MAX && text.body.len() <= TEXT_BYTES_MAX
+}
+
+/// New requests this device stores: a bucket of 5, refilled one a minute.
+/// It lives in memory; a restart starts with a full bucket, and the pending
+/// cap still bounds what is stored.
+pub(crate) struct RequestBucket {
+    tokens: u32,
+    refilled_ms: Option<u64>,
+}
+
+impl Default for RequestBucket {
+    fn default() -> Self {
+        Self {
+            tokens: BUCKET_SIZE,
+            refilled_ms: None,
+        }
+    }
+}
+
+impl RequestBucket {
+    /// Takes one token at `now`; false when the bucket is empty. A clock
+    /// that goes back refills nothing.
+    pub fn take(&mut self, now: u64) -> bool {
+        let since = *self.refilled_ms.get_or_insert(now);
+        let refills = now.saturating_sub(since) / REFILL_MS;
+        if refills > 0 {
+            self.tokens = (self.tokens as u64 + refills).min(BUCKET_SIZE as u64) as u32;
+            self.refilled_ms = Some(since + refills * REFILL_MS);
+        }
+        if self.tokens == 0 {
+            return false;
+        }
+        self.tokens -= 1;
+        true
+    }
+}
+
+impl AddressBook {
+    /// Whether a new request from `intro`'s opener may be stored for
+    /// `generation`: its opener has no undecided request there, and the
+    /// account holds fewer than [`PENDING_MAX`].
+    pub fn has_room_for(&self, intro: &RequestIntro, generation: u64) -> bool {
+        let mut pending = 0;
+        for request in self.incoming() {
+            if request.intro.opener == intro.opener && request.generation == generation {
+                return false;
+            }
+            pending += 1;
+        }
+        pending < PENDING_MAX
+    }
+}

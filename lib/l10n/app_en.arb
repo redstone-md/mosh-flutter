@@ -2290,6 +2290,7 @@
   "contactErrorInvalidLink": "This contact link is damaged or forged.",
   "contactErrorOwnAddress": "This is your own address. Send it to the person who should write to you.",
   "contactErrorMissingRequest": "This request no longer exists.",
+  "contactErrorTextLimit": "This message does not fit in the request. Shorten it or write more once the request is accepted.",
   "contactQrScan": "Scan QR",
   "@contactQrScan": {
     "description": "Button on Start a private chat that opens the camera to scan an address or invite QR."

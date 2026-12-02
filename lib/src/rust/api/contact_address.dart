@@ -78,6 +78,10 @@ enum ContactAddressErrorKind {
   /// The request is gone.
   missingRequest,
   failed,
+
+  /// The request already carries as many texts as it may before Accept,
+  /// or this text is too long.
+  textLimit,
   ;
 }
 

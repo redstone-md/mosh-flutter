@@ -16,6 +16,9 @@ pub enum ContactAddressErrorKind {
     /// The request is gone.
     MissingRequest,
     Failed,
+    /// The request already carries as many texts as it may before Accept,
+    /// or this text is too long.
+    TextLimit,
 }
 
 #[frb(non_opaque)]
@@ -37,6 +40,7 @@ impl From<ContactAddressError> for ContactAddressFailure {
             ContactAddressError::OwnAddress => ContactAddressErrorKind::OwnAddress,
             ContactAddressError::MissingRequest => ContactAddressErrorKind::MissingRequest,
             ContactAddressError::Failed(_) => ContactAddressErrorKind::Failed,
+            ContactAddressError::TextLimit => ContactAddressErrorKind::TextLimit,
         };
         Self {
             kind,
