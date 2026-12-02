@@ -271,12 +271,12 @@ impl PrivateDmRuntime {
     }
 }
 
+/// The opener only listens on its own reply channel: it publishes on the
+/// request channel without subscribing, so it never receives other openers'
+/// sealed frames.
 fn route_channels(request: &OutgoingRequest) -> Vec<String> {
     let route = request.address().route();
-    vec![
-        route.request_channel(),
-        route.reply_channel(&request.intro.request_id),
-    ]
+    vec![route.reply_channel(&request.intro.request_id)]
 }
 
 fn unacknowledged(request: &OutgoingRequest) -> Vec<OpenerFrame> {
