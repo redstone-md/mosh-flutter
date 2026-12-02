@@ -1,0 +1,54 @@
+use super::*;
+use crate::test_temp_directory::TempDirectory;
+
+fn store(directory: &TempDirectory) -> Arc<Persistence> {
+    Arc::new(Persistence::open_with_dek(&directory.path().join("history"), [5; 32]).unwrap())
+}
+
+#[test]
+fn the_address_is_created_on_first_show_and_survives_reopening() {
+    let directory = TempDirectory::new("mosh-contact-book");
+    let mut book = AddressBook::open(store(&directory)).unwrap();
+    assert!(book.link().is_none());
+    let link = book.show("Аня").unwrap();
+    assert_eq!(book.show("Аня").unwrap(), link);
+    drop(book);
+    let mut reopened = AddressBook::open(store(&directory)).unwrap();
+    assert_eq!(reopened.link().as_deref(), Some(link.as_str()));
+    assert_eq!(reopened.show("Аня").unwrap(), link);
+}
+
+#[test]
+fn a_rename_re_signs_the_link_with_the_same_keys() {
+    let directory = TempDirectory::new("mosh-contact-rename");
+    let mut book = AddressBook::open(store(&directory)).unwrap();
+    let before = ContactLink::parse(&book.show("Аня").unwrap()).unwrap();
+    let after = ContactLink::parse(&book.show("Анна").unwrap()).unwrap();
+    assert_eq!(after.name, "Анна");
+    assert_eq!(after.address_key, before.address_key);
+    assert_eq!(after.host_key, before.host_key);
+    drop(book);
+    let reopened = AddressBook::open(store(&directory)).unwrap();
+    assert_eq!(
+        ContactLink::parse(&reopened.link().unwrap()).unwrap().name,
+        "Анна"
+    );
+}
+
+#[test]
+fn two_installations_get_different_addresses() {
+    let first = TempDirectory::new("mosh-contact-first");
+    let second = TempDirectory::new("mosh-contact-second");
+    let a = AddressBook::open(store(&first))
+        .unwrap()
+        .show("Аня")
+        .unwrap();
+    let b = AddressBook::open(store(&second))
+        .unwrap()
+        .show("Аня")
+        .unwrap();
+    assert_ne!(
+        ContactLink::parse(&a).unwrap().address_key,
+        ContactLink::parse(&b).unwrap().address_key
+    );
+}

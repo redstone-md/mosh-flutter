@@ -8,6 +8,7 @@ mod attachment_refs;
 pub(crate) mod background_calls;
 pub(crate) mod background_delivery;
 mod chat_names;
+mod contact_address;
 mod conversation_records;
 mod crypto;
 mod database;
