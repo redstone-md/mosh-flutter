@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/gateway/bridge_facade.dart';
 import 'package:mosh/src/gateway/conversation_target.dart';
-import 'package:mosh/src/rust/api/contact_address.dart' show ContactOpenResult;
+import 'package:mosh/src/rust/api/contact_address.dart'
+    show ContactAddressErrorKind, ContactAddressFailure, ContactOpenResult;
 import 'package:mosh/src/rust/contact_address/snapshot.dart';
 import 'package:mosh/src/state/conversation_providers.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
@@ -78,12 +79,19 @@ class ContactRequestsNotifier
 
 /// This account's contact link, signed with the current display name. The
 /// first read creates the address; later reads return the same one. A
-/// failure is shown as it is rather than retried: an unavailable address
-/// stays unavailable until the screen is opened again.
+/// linked device may first fetch the account's address from its other
+/// devices, which the runtime reports as `syncing` for up to 10 s; that is
+/// read again every 2 s. Any other failure is shown as it is: an
+/// unavailable address stays unavailable until the screen is opened again.
 final contactAddressProvider =
     AsyncNotifierProvider.autoDispose<ContactAddressNotifier, String>(
   ContactAddressNotifier.new,
-  retry: (_, __) => null,
+  retry: (attempt, error) => switch (error) {
+    ContactAddressFailure(kind: ContactAddressErrorKind.syncing)
+        when attempt < 10 =>
+      const Duration(seconds: 2),
+    _ => null,
+  },
 );
 
 class ContactAddressNotifier extends AsyncNotifier<String> {
