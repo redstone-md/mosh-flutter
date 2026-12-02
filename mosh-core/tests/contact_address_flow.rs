@@ -134,11 +134,58 @@ fn talk_both_ways(owner: &mut Peer, opener: &mut Opener, chat: &str) {
     assert!(!on_a_route(&channels), "the opener left the route");
 }
 
-/// Delete and Block survive an owner restart. Afterwards the deleted opener
-/// may ask again, and its new request arrives; the blocked one asks again
-/// first and is never stored or acknowledged. The openers restart after
-/// the owner, as fresh guests, so they find the restarted host (see the
-/// module note).
+/// Both sides offline in turn: a request written while the owner is offline
+/// survives the opener's restart and arrives when the owner comes online,
+/// and an Accept made while the opener is offline becomes the chat when the
+/// opener returns. Nothing arrives twice.
+#[test]
+fn a_request_and_its_accept_wait_for_the_other_side_to_come_online() {
+    let _network = isolated_network_scenario();
+    let _core = core();
+    let mut owner = installation();
+    let link = address(&mut owner, "Аня");
+    owner.stop();
+    let mut opener = Opener {
+        peer: installation(),
+        name: "Боря",
+        first_text: "Пока тебя нет",
+    };
+    let request = open(&mut opener.peer, &link, opener.name);
+    write(&mut opener.peer, &request, opener.first_text);
+    assert_eq!(requests(&mut opener.peer)[0]["status"], "sending");
+    opener.peer.restart();
+    let sent = requests(&mut opener.peer);
+    assert_eq!(sent[0]["status"], "sending");
+    assert_eq!(sent[0]["messages"].as_array().unwrap().len(), 1);
+
+    owner.restart();
+    eventually("the request reaches the owner once it is online", || {
+        requests(&mut owner).len() == 1
+    });
+    eventually("the opener sees its request delivered", || {
+        requests(&mut opener.peer)[0]["status"] == "delivered"
+    });
+    let received = requests(&mut owner);
+    assert_eq!(received[0]["messages"].as_array().unwrap().len(), 1);
+
+    opener.peer.stop();
+    let accepted = accept(&mut owner, &received[0]["request_id"]);
+    assert_eq!(accepted["status"], "accepting", "{accepted}");
+    opener.peer.restart();
+    let chat = join_chat(&mut owner, &mut opener);
+    eventually("the owner's request retires into the chat", || {
+        requests(&mut owner).is_empty()
+    });
+    for side in [&mut owner, &mut opener.peer] {
+        assert_eq!(texts(side, &chat).len(), 1, "the text arrives once");
+    }
+}
+
+/// Delete and Block survive an owner restart. The openers restart after
+/// the owner and re-send their old requests on the way back; the blocked
+/// one also asks again with a new request. A later opener's request is the
+/// only one the owner stores, so all of those were dropped. The deleted
+/// opener may then ask again, and that new request arrives.
 #[test]
 fn deleted_and_blocked_requests_stay_out_after_the_owner_restarts() {
     let _network = isolated_network_scenario();
@@ -168,24 +215,32 @@ fn deleted_and_blocked_requests_stay_out_after_the_owner_restarts() {
 
     owner.restart();
     assert!(requests(&mut owner).is_empty(), "decisions survive restart");
-    for (opener, request) in [(&mut blocked, &spam), (&mut deleted, &first)] {
-        opener.restart();
-        decide(opener, "delete", request);
-    }
+    deleted.restart();
+    blocked.restart();
+    decide(&mut blocked, "delete", &spam);
     let again = open(&mut blocked, &link, "Вера");
     write(&mut blocked, &again, "Это снова я");
-    open(&mut deleted, &link, "Боря");
-    eventually("the deleted opener's new request arrives", || {
-        let received = requests(&mut owner);
-        received.len() == 1 && received[0]["name"] == "Боря"
+    let mut later = installation();
+    open(&mut later, &link, "Гена");
+    eventually("the later opener's request arrives", || {
+        requests(&mut owner)
+            .iter()
+            .any(|request| request["name"] == "Гена")
     });
-    eventually("the deleted opener sees it delivered", || {
-        requests(&mut deleted)[0]["status"] == "delivered"
-    });
-    assert!(requests(&mut owner)
+    let names: Vec<_> = requests(&mut owner)
         .iter()
-        .all(|request| request["name"] != "Вера"));
+        .map(|request| request["name"].clone())
+        .collect();
+    assert_eq!(names, ["Гена"], "repeats of decided requests are dropped");
     assert_eq!(requests(&mut blocked)[0]["status"], "sending");
+
+    decide(&mut deleted, "delete", &first);
+    open(&mut deleted, &link, "Боря");
+    eventually("the deleted opener may ask again", || {
+        requests(&mut owner)
+            .iter()
+            .any(|request| request["name"] == "Боря" && request["request_id"] != first.as_str())
+    });
 }
 
 #[test]

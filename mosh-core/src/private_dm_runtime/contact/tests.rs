@@ -11,6 +11,7 @@ pub(super) struct Installation {
     pub runtime: PrivateDmRuntime,
     pub peer: String,
     pub store: Arc<Persistence>,
+    seed: u8,
 }
 
 pub(super) fn installation(net: &Arc<MemoryNet>, dir: &TempDirectory, seed: u8) -> Installation {
@@ -29,7 +30,16 @@ pub(super) fn restart(net: &Arc<MemoryNet>, seed: u8, store: Arc<Persistence>) -
         runtime,
         peer,
         store,
+        seed,
     }
+}
+
+/// Stops `installation`'s process and starts it again from its store, with
+/// whatever it had in flight lost.
+pub(super) fn restarted(net: &Arc<MemoryNet>, installation: Installation) -> Installation {
+    net.take_offline(&installation.peer);
+    let Installation { seed, store, .. } = installation;
+    restart(net, seed, store)
 }
 
 pub(super) fn service(installations: &mut [&mut Installation]) {
@@ -53,7 +63,10 @@ pub(super) fn requests(
     installation.runtime.list_contact_requests().unwrap()
 }
 
-fn bodies(installation: &mut Installation, session: &str) -> Vec<(String, String, Option<String>)> {
+pub(super) fn bodies(
+    installation: &mut Installation,
+    session: &str,
+) -> Vec<(String, String, Option<String>)> {
     installation
         .runtime
         .poll_session(session)

@@ -131,7 +131,10 @@ impl PrivateDmRuntime {
         let book = self.contact_book().map_err(|error| error.to_string())?;
         let keys = book.keys().ok_or("no contact address")?;
         let (frame, signed) = open_opener(&keys, payload)?;
-        if book.deleted(&frame.request_id(), now) {
+        // Admitted, deleted and blocked requests stay closed, however often
+        // the opener repeats them: it re-sends its request after a restart.
+        let id = frame.request_id();
+        if book.admitted(&id) || book.deleted(&id, now) {
             return Ok(());
         }
         let known = book.incoming_request(&frame.request_id()).cloned();
@@ -240,7 +243,7 @@ impl PrivateDmRuntime {
     }
 
     /// An accepted request retires once its opener is admitted: the chat
-    /// takes its texts.
+    /// takes its texts, and later copies of its frames are ignored.
     pub(super) fn finish_admitted_requests(&mut self) {
         let Some(book) = self.contact.book.as_ref() else {
             return;
@@ -263,7 +266,7 @@ impl PrivateDmRuntime {
             }
             self.contact.inviting.remove(&request.intro.request_id);
             if let Ok(book) = self.contact_book() {
-                let _ = book.remove_incoming(&request.intro.request_id);
+                let _ = book.retire_incoming(&request.intro.request_id, session_id);
             }
         }
     }
