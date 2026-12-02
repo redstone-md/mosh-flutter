@@ -100,6 +100,8 @@ class _VpnConsentModalState extends ConsumerState<VpnConsentModal> {
       // onAccept relaunches; if it returns (test), stay saving so the
       // dialog does not flicker back to asking.
     } catch (err) {
+      debugPrint('VPN consent not applied: '
+          '${err is NetworkChoiceError ? err.cause : err}');
       if (!mounted) return;
       setState(() {
         _phase = VpnConsentPhase.asking;

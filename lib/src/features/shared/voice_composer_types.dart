@@ -29,8 +29,8 @@ const Duration minRecording = Duration(seconds: 1);
 /// Maximum recording length; the recording pauses itself here.
 const Duration maxRecording = Duration(minutes: 5);
 
-/// `m:ss`, shared by the composer's clocks and the voice-message card's
-/// time label. Negative input clamps to zero.
+/// `m:ss`, shared by the composer's clocks, the voice-message card's time
+/// label and the media viewer's. Negative input clamps to zero.
 String formatVoiceClock(int ms) {
   final total = ms < 0 ? 0 : ms ~/ 1000;
   final m = total ~/ 60;

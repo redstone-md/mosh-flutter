@@ -34,6 +34,12 @@ void main() {
     expect(text.style!.fontFeatures, contains(FontFeature.tabularFigures()));
   });
 
+  testWidgets('a position before the start reads as zero', (tester) async {
+    await pumpLabel(tester, const Duration(seconds: -5));
+
+    expect(find.text('0:00 / 1:05'), findsOneWidget);
+  });
+
   testWidgets('long durations stay on one line inside the 80px slot',
       (tester) async {
     // 2h13 / 2h15: "133:00 / 135:00" is wider than the fixed 80px slot; the

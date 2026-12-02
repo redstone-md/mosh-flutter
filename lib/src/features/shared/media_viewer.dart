@@ -26,6 +26,8 @@ import 'package:mosh/src/features/shared/media_player.dart';
 import 'package:mosh/src/features/shared/screen_awake.dart';
 import 'package:mosh/src/features/shared/system_player.dart';
 import 'package:mosh/src/features/shared/toasts/toaster.dart';
+import 'package:mosh/src/features/shared/voice_composer_types.dart'
+    show formatVoiceClock;
 import 'package:mosh/src/rust/conversation/attachments.dart';
 
 part 'media_viewer_controls.dart';

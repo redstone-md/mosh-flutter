@@ -80,12 +80,6 @@ class MediaTimeLabel extends StatelessWidget {
   final Duration position;
   final Duration duration;
 
-  String _fmt(Duration d) {
-    final m = d.inMinutes;
-    final s = d.inSeconds.remainder(60);
-    return '$m:${s.toString().padLeft(2, '0')}';
-  }
-
   @override
   Widget build(BuildContext context) {
     // Scale down instead of wrapping: the fixed 80px slot keeps the controls
@@ -94,7 +88,8 @@ class MediaTimeLabel extends StatelessWidget {
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(
-        '${_fmt(position)} / ${_fmt(duration)}',
+        '${formatVoiceClock(position.inMilliseconds)} / '
+        '${formatVoiceClock(duration.inMilliseconds)}',
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
             color: MoshColors.of(context).onSurfaceVariant,
             fontFeatures: kLiveNumberFontFeatures),

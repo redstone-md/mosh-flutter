@@ -9,8 +9,8 @@ enum PersistenceWarningKind { unavailable, error }
 
 /// Structured warning carried to the widget, which formats the localized
 /// title/body. `reason` is the raw string (persistence error for `unavailable`,
-/// thrown error message for `error`); the widget applies the leading-space
-/// " Reason: " / "Reason: " prefix.
+/// thrown error message for `error`); the widget appends it to either body
+/// as `" Reason: $reason"`, or nothing when it is null.
 class PersistenceWarning {
   const PersistenceWarning({required this.kind, this.reason});
   final PersistenceWarningKind kind;

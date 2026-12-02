@@ -720,9 +720,9 @@
   "@persistenceWarningErrorTitle": {
     "description": "Title of the persistence warning when the gateway threw (React useRuntimePersistenceStatus catch branch title)"
   },
-  "persistenceWarningErrorBody": "Mosh не смог подтвердить статус зашифрованной локальной истории. Причина: {reason}",
+  "persistenceWarningErrorBody": "Mosh не смог подтвердить статус зашифрованной локальной истории.{reason}",
   "@persistenceWarningErrorBody": {
-    "description": "Body of the persistence warning when the gateway threw (React useRuntimePersistenceStatus catch branch body; {reason} is the thrown error message)",
+    "description": "Body of the persistence warning when the gateway threw (React useRuntimePersistenceStatus catch branch body; {reason} is a leading space plus persistenceWarningReason, or empty)",
     "placeholders": {
       "reason": {
         "type": "String"

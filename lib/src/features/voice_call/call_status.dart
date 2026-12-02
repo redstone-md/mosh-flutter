@@ -7,10 +7,12 @@ import 'call_notice.dart';
 import 'call_view_state.dart';
 import 'call_who_line.dart';
 
-/// What a screen reader calls a call in [phase].
+/// What a screen reader calls a call in [phase]. An answer waiting for
+/// confirmation is still the incoming call; its status says what it waits for.
 String callLabel(CallViewPhase phase, AppLocalizations l) => switch (phase) {
-      CallViewPhase.incoming => l.callIncomingAriaLabel,
-      CallViewPhase.confirming => l.callAnswerPending,
+      CallViewPhase.incoming ||
+      CallViewPhase.confirming =>
+        l.callIncomingAriaLabel,
       CallViewPhase.outgoing => l.callOutgoingAriaLabel,
       CallViewPhase.active => l.callActiveAriaLabel,
     };
