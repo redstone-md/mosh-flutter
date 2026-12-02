@@ -1,7 +1,7 @@
 # ADR 0056: contact address and message requests
 
 Date: 2026-12-02
-Status: Proposed (MOSH-159, spec MOSH-153). Owner decisions of 2026-12-02 are
+Status: Accepted (MOSH-159, spec MOSH-153). Owner decisions of 2026-12-02 are
 included. Requires the Moss anonymous rooms of MOSH-166.
 Builds on [ADR 0030](0030-linked-desktop-dm-clients.md),
 [ADR 0038](0038-authenticated-group-senders-and-dm-offers.md),
