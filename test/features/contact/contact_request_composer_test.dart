@@ -40,7 +40,9 @@ void main() {
     final request = _request(texts);
     bridge.seedContactRequests([request]);
     await pumpScreen(
-        tester, Scaffold(body: ContactRequestComposer(request: request)),
+        tester,
+        Scaffold(
+            body: ContactRequestComposer(request: request, onDecided: () {})),
         overrides: [bridgeFacadeProvider.overrideWithValue(bridge)]);
     return AppLocalizations.of(
         tester.element(find.byType(ContactRequestComposer)))!;

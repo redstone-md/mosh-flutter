@@ -27,7 +27,8 @@ class ContactRequestScreen extends ConsumerStatefulWidget {
 }
 
 class _ContactRequestScreenState extends ConsumerState<ContactRequestScreen> {
-  /// Set by Delete and Block: the request goes without becoming a chat.
+  /// Set by Delete, Block and a withdrawal: the request goes without
+  /// becoming a chat.
   bool _decided = false;
 
   void _left(ContactRequestSnapshot before) {
@@ -70,7 +71,8 @@ class _ContactRequestScreenState extends ConsumerState<ContactRequestScreen> {
           child: request.incoming
               ? ContactRequestPanel(
                   request: request, onDecided: () => _decided = true)
-              : ContactRequestComposer(request: request),
+              : ContactRequestComposer(
+                  request: request, onDecided: () => _decided = true),
         ),
       ]),
     );

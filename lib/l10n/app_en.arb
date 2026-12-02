@@ -2285,6 +2285,12 @@
       }
     }
   },
+  "contactRequestWithdraw": "Withdraw request",
+  "@contactRequestWithdraw": {
+    "description": "The opener's action on a request it sent, and the confirming button."
+  },
+  "contactRequestWithdrawTitle": "Withdraw this request?",
+  "contactRequestWithdrawBody": "The request and your messages are removed from this device. To write again, open the link once more.",
   "chatBlockUnnamedTitle": "Block this person?",
   "chatBlockBody": "The chat and its history are removed from this device. This person can no longer write to you through your address and is not told about the block.",
   "contactRequestNotification": "New message request",

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
+import 'package:mosh/src/features/shared/confirm_dialog.dart';
 import 'package:mosh/src/features/shared/conversation_action_error.dart';
 import 'package:mosh/src/rust/contact_address/snapshot.dart';
 import 'package:mosh/src/state/contact_requests_provider.dart';
@@ -15,12 +16,15 @@ import 'package:mosh/src/state/contact_requests_provider.dart';
 const _textsMax = 10;
 const _textBytesMax = 2000;
 
-/// The opener's side of a request: where it stands, and more texts while
-/// the request may still carry them.
+/// The opener's side of a request: where it stands, more texts while the
+/// request may still carry them, and withdrawing it. [onDecided] runs before
+/// a withdrawal takes the request away, as the owner's panel does.
 class ContactRequestComposer extends ConsumerStatefulWidget {
-  const ContactRequestComposer({super.key, required this.request});
+  const ContactRequestComposer(
+      {super.key, required this.request, required this.onDecided});
 
   final ContactRequestSnapshot request;
+  final VoidCallback onDecided;
 
   @override
   ConsumerState<ContactRequestComposer> createState() =>
@@ -59,6 +63,28 @@ class _ContactRequestComposerState
     }
   }
 
+  /// Withdraws the request after a confirmation. Opening the link again
+  /// starts a new one.
+  Future<void> _withdraw() async {
+    final l = AppLocalizations.of(context)!;
+    final confirmed = await showConfirmDialog(
+      context: context,
+      title: l.contactRequestWithdrawTitle,
+      body: l.contactRequestWithdrawBody,
+      confirmLabel: l.contactRequestWithdraw,
+      cancelLabel: l.dialogCancel,
+    );
+    if (!confirmed || !mounted) return;
+    widget.onDecided();
+    try {
+      await ref
+          .read(contactRequestsProvider.notifier)
+          .delete(widget.request.requestId);
+    } catch (error) {
+      if (mounted) setState(() => _error = ConversationActionError.of(error));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -93,6 +119,11 @@ class _ContactRequestComposerState
             ),
           );
         },
+      ),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(
+            onPressed: _withdraw, child: Text(l.contactRequestWithdraw)),
       ),
     ]);
   }

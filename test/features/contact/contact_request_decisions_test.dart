@@ -176,6 +176,39 @@ void main() {
     expect(find.byType(ChatPaneWelcome), findsOneWidget);
   });
 
+  testWidgets('the opener withdraws its request only after confirming',
+      (tester) async {
+    bridge.seedContactRequests([
+      ContactRequestSnapshot(
+        requestId: 'out',
+        incoming: false,
+        name: 'Аня',
+        status: ContactRequestStatus.delivered,
+        messages: const [],
+        createdMs: BigInt.zero,
+      )
+    ]);
+    await pumpAt(tester, AppRoutes.requestFor('out'));
+    final l = strings(tester);
+
+    await tester.tap(onScreen(find.text(l.contactRequestWithdraw)));
+    await tester.pumpAndSettle();
+    expect(find.text(l.contactRequestWithdrawBody), findsOneWidget);
+    await tester.tap(find.text(l.dialogCancel));
+    await tester.pumpAndSettle();
+    expect(bridge.countOf(BridgeMethod.deleteContactRequest), 0);
+    expect(find.byType(ContactRequestScreen), findsOneWidget);
+
+    await tester.tap(onScreen(find.text(l.contactRequestWithdraw)));
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.widgetWithText(FilledButton, l.contactRequestWithdraw));
+    await tester.pumpAndSettle();
+    expect(bridge.countOf(BridgeMethod.deleteContactRequest), 1);
+    expect(find.byType(ContactRequestScreen), findsNothing);
+    expect(find.byType(ChatPaneWelcome), findsOneWidget);
+  });
+
   group('the request notification', () {
     ProviderContainer alerts(RecordingNotifications plugin,
             {required bool focused}) =>
