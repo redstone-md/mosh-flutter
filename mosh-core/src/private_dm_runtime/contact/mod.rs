@@ -15,6 +15,38 @@ use std::collections::BTreeMap;
 /// pass (a node that is still starting).
 const HOST_RETRY_MS: u64 = 5_000;
 
+const REPEAT_FIRST_MS: u64 = 2_000;
+const REPEAT_MAX_MS: u64 = 60_000;
+
+/// When a frame that has not had its effect yet is sent again: at once,
+/// then after 2 s, doubling to 60 s. Neither side can tell a lost frame from
+/// a slow one, so each repeats until the other side's answer arrives.
+pub(super) struct Repeats {
+    next_ms: u64,
+    gap_ms: u64,
+}
+
+impl Default for Repeats {
+    fn default() -> Self {
+        Self {
+            next_ms: 0,
+            gap_ms: REPEAT_FIRST_MS,
+        }
+    }
+}
+
+impl Repeats {
+    /// Whether to send now; if so, the next time is scheduled.
+    fn due(&mut self, now: u64) -> bool {
+        if now < self.next_ms {
+            return false;
+        }
+        self.next_ms = now + self.gap_ms;
+        self.gap_ms = (self.gap_ms * 2).min(REPEAT_MAX_MS);
+        true
+    }
+}
+
 /// The contact address state a running DM runtime keeps beside the table.
 #[derive(Default)]
 pub(super) struct ContactDesk {
@@ -26,7 +58,10 @@ pub(super) struct ContactDesk {
     host_retry_ms: u64,
     /// Outgoing requests whose route this installation joined, by address
     /// key, with their repeat schedule.
-    joined: BTreeMap<String, opener::Repeats>,
+    joined: BTreeMap<String, Repeats>,
+    /// Accepted requests whose invitation is repeated until the opener is
+    /// admitted, by request id.
+    inviting: BTreeMap<[u8; 16], Repeats>,
 }
 
 impl ContactDesk {
@@ -83,14 +118,15 @@ impl PrivateDmRuntime {
         }
     }
 
-    /// The contact part of a tick: host the route, repeat what the owner has
-    /// not acknowledged, and finish requests whose chat was admitted.
+    /// The contact part of a tick: host the route, repeat what the other
+    /// side has not answered, and finish requests whose chat was admitted.
     pub(super) fn pump_contacts(&mut self, now: u64) {
         if self.sessions.persistence().is_none() {
             return;
         }
         self.keep_hosting(now);
         self.repeat_outgoing(now);
+        self.repeat_invitations(now);
         self.finish_admitted_requests();
     }
 }

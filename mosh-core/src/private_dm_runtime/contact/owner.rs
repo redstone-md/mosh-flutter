@@ -37,7 +37,8 @@ impl PrivateDmRuntime {
             request.accepted = Some(self.mint_invitation(&request, owner)?);
             self.contact_book()?.save_incoming(request.clone())?;
         }
-        self.answer(&request);
+        self.contact.inviting.insert(id, Repeats::default());
+        self.repeat_invitations(now_ms());
         Ok(request.snapshot())
     }
 
@@ -170,6 +171,30 @@ impl PrivateDmRuntime {
         Ok(())
     }
 
+    /// Repeats the invitation of every accepted request until its opener is
+    /// admitted: the opener has no other way to learn of the Accept, and an
+    /// invitation published while it was offline is lost.
+    pub(super) fn repeat_invitations(&mut self, now: u64) {
+        let Some(book) = self.contact.book.as_ref() else {
+            return;
+        };
+        let accepted: Vec<IncomingRequest> = book
+            .incoming()
+            .filter(|request| request.accepted.is_some())
+            .cloned()
+            .collect();
+        for request in accepted {
+            let repeats = self
+                .contact
+                .inviting
+                .entry(request.intro.request_id)
+                .or_default();
+            if repeats.due(now) {
+                self.answer(&request);
+            }
+        }
+    }
+
     /// Sends the invitation of an accepted request (again).
     fn answer(&self, request: &IncomingRequest) {
         let (Some(accepted), Some(keys)) = (
@@ -232,6 +257,7 @@ impl PrivateDmRuntime {
             if let Some(session) = self.sessions.get_mut(session_id) {
                 super::import_texts(session, &request.texts, &request.intro.name, false);
             }
+            self.contact.inviting.remove(&request.intro.request_id);
             if let Ok(book) = self.contact_book() {
                 let _ = book.remove_incoming(&request.intro.request_id);
             }

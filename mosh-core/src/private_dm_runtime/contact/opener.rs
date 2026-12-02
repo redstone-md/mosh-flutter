@@ -7,15 +7,6 @@ use crate::contact_address::{
 };
 use ed25519_dalek::SigningKey;
 
-const REPEAT_FIRST_MS: u64 = 2_000;
-const REPEAT_MAX_MS: u64 = 60_000;
-
-/// When an outgoing request repeats its unacknowledged frames next.
-pub(super) struct Repeats {
-    next_ms: u64,
-    gap_ms: u64,
-}
-
 impl PrivateDmRuntime {
     /// Opens a contact link: the existing chat or request from this address,
     /// or a new request to it.
@@ -137,13 +128,9 @@ impl PrivateDmRuntime {
             .anonymous_rooms()
             .ok_or(ContactAddressError::Unavailable)?;
         rooms.join(&route.room(), &address.host_key, &route_channels(request))?;
-        self.contact.joined.insert(
-            hex::encode(address.address_key),
-            Repeats {
-                next_ms: 0,
-                gap_ms: REPEAT_FIRST_MS,
-            },
-        );
+        self.contact
+            .joined
+            .insert(hex::encode(address.address_key), Repeats::default());
         Ok(())
     }
 
@@ -160,11 +147,9 @@ impl PrivateDmRuntime {
                 let _ = self.join_route(&request);
                 continue;
             };
-            if now < repeats.next_ms {
+            if !repeats.due(now) {
                 continue;
             }
-            repeats.next_ms = now + repeats.gap_ms;
-            repeats.gap_ms = (repeats.gap_ms * 2).min(REPEAT_MAX_MS);
             for frame in unacknowledged(&request) {
                 self.send_frame(&request, &frame);
             }

@@ -276,3 +276,33 @@ fn a_restarted_owner_hosts_the_same_address_and_keeps_its_requests() {
     assert_eq!(opener.runtime.list_sessions().unwrap().sessions.len(), 1);
     assert_eq!(owner.runtime.contact_address("Аня").unwrap(), link);
 }
+
+#[test]
+fn an_invitation_the_opener_missed_is_repeated_until_it_joins() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-invite-repeat");
+    let mut owner = installation(&net, &dir, 1);
+    let mut opener = installation(&net, &dir, 2);
+    net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
+    let link = owner.runtime.contact_address("Аня").unwrap();
+    open(&mut opener, &link, "Боря");
+    service(&mut [&mut owner, &mut opener]);
+    let request = requests(&mut owner)[0].request_id.clone();
+
+    net.refuse_publishes(&owner.peer, true);
+    owner.runtime.accept_contact_request(&request).unwrap();
+    let now = now_ms();
+    for installation in [&mut owner, &mut opener] {
+        installation.runtime.drain_inbound_at(now);
+    }
+    assert!(opener.runtime.list_sessions().unwrap().sessions.is_empty());
+
+    net.refuse_publishes(&owner.peer, false);
+    for _ in 0..6 {
+        for installation in [&mut owner, &mut opener] {
+            installation.runtime.drain_inbound_at(now + 2_500);
+        }
+    }
+    assert_eq!(opener.runtime.list_sessions().unwrap().sessions.len(), 1);
+    assert!(requests(&mut opener).is_empty());
+}

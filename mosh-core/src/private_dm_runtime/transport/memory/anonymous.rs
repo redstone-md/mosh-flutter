@@ -75,6 +75,13 @@ impl MemoryTransport {
         } else {
             return None;
         };
+        let refused = state
+            .endpoints
+            .get(&self.peer_id)
+            .is_some_and(|endpoint| endpoint.refuse_publishes);
+        if refused {
+            return Some(Err(PublishError::NoPeers("publishes refused".into())));
+        }
         let targets: Vec<String> = recipients
             .iter()
             .filter(|(_, channels)| channels.contains(channel))
