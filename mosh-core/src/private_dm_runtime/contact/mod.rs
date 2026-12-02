@@ -126,7 +126,7 @@ impl PrivateDmRuntime {
             let book = self.contact_book()?;
             book.undecided(now_ms())
                 .map(|request| request.snapshot())
-                .chain(book.outgoing().map(|request| request.snapshot()))
+                .chain(book.requests.outgoing().map(|request| request.snapshot()))
                 .collect()
         };
         // A chat a restart lost before its first Welcome is asked for again

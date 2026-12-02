@@ -31,9 +31,9 @@ impl PrivateDmRuntime {
             let mut book = self.contact_book()?;
             // The newer record is saved first, so a crash never loses an
             // Accept.
-            book.save_incoming(newer.clone())?;
-            book.remove_incoming(&older_id)?;
-            book.tombstone_replaced(&older_id, now)?;
+            book.requests.save_incoming(newer.clone())?;
+            book.requests.remove_incoming(&older_id)?;
+            book.decisions.tombstone_replaced(&older_id, now)?;
         }
         self.contact.inviting.remove(&older_id);
         if let Some(session_id) = unused {
@@ -55,7 +55,7 @@ impl PrivateDmRuntime {
             let newer = self
                 .contact
                 .opened()
-                .and_then(|book| book.incoming_request(&newer_id).cloned());
+                .and_then(|book| book.requests.incoming_request(&newer_id).cloned());
             let Some(newer) = newer else { continue };
             if let Err(error) = self.replace_request(&older, newer, now) {
                 dlog::write(

@@ -139,6 +139,7 @@ pub(super) fn copy_of_request_frame(opener: &mut Installation) -> (ContactLink, 
         .runtime
         .contact_book()
         .unwrap()
+        .requests
         .outgoing()
         .next()
         .cloned()

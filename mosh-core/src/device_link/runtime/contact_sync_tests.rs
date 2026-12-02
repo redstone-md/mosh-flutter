@@ -77,11 +77,14 @@ fn devices_that_differ_past_the_limits_pull_again_only_after_a_change() {
     pair.right.reload_contact().unwrap();
     with_book(&pair.left, |book| book.show("Аня")).unwrap();
     pair.settle_contact();
-    let address = with_book(&pair.right, |book| book.current_address()).unwrap();
+    let address = with_book(&pair.right, |book| book.address.current()).unwrap();
     for id in 0..50 {
-        with_book(&pair.left, |book| book.save_incoming(request(id, &address))).unwrap();
+        with_book(&pair.left, |book| {
+            book.requests.save_incoming(request(id, &address))
+        })
+        .unwrap();
         with_book(&pair.right, |book| {
-            book.save_incoming(request(100 + id, &address))
+            book.requests.save_incoming(request(100 + id, &address))
         })
         .unwrap();
     }

@@ -50,17 +50,21 @@ impl PrivateDmRuntime {
         let (mut request, owner) = {
             let book = self.contact_book()?;
             let request = book
+                .requests
                 .incoming_request(&id)
                 .filter(|request| !book.settled(request, now_ms()))
                 .cloned()
                 .ok_or(ContactAddressError::MissingRequest)?;
-            (request, book.name().unwrap_or_default().to_string())
+            (request, book.address.name().unwrap_or_default().to_string())
         };
         if request.accepted.is_none() {
             let minted = self.mint_invitation(&request, owner)?;
             // The book was free while minting: a linked device may have
             // accepted or decided the request meanwhile.
-            let kept = self.contact_book()?.record_accept(&id, minted.clone())?;
+            let kept = self
+                .contact_book()?
+                .requests
+                .record_accept(&id, minted.clone())?;
             if kept.as_ref() != Some(&minted) {
                 let _ = self.delete_pending_invite(&minted.session_id);
             }
@@ -102,7 +106,7 @@ impl PrivateDmRuntime {
     /// which is not one of the user's saved invitations.
     pub(in crate::private_dm_runtime) fn minted_for_request(&self, session_id: &str) -> bool {
         self.contact.opened().is_some_and(|book| {
-            book.incoming().any(|request| {
+            book.requests.incoming().any(|request| {
                 request
                     .accepted
                     .as_ref()
@@ -182,6 +186,7 @@ impl PrivateDmRuntime {
     pub(super) fn repeat_invitations(&mut self, now: u64) {
         let accepted: Vec<IncomingRequest> = match self.contact.opened() {
             Some(book) => book
+                .requests
                 .incoming()
                 .filter(|request| request.accepted.is_some())
                 .cloned()
@@ -206,7 +211,7 @@ impl PrivateDmRuntime {
             request.accepted.as_ref(),
             self.contact
                 .opened()
-                .and_then(|book| book.keys_for(&request.address)),
+                .and_then(|book| book.address.keys_for(&request.address)),
         ) else {
             return;
         };
@@ -247,6 +252,7 @@ impl PrivateDmRuntime {
     pub(super) fn finish_admitted_requests(&mut self) {
         let admitted: Vec<IncomingRequest> = match self.contact.opened() {
             Some(book) => book
+                .requests
                 .incoming()
                 .filter(|request| {
                     request.accepted.as_ref().is_some_and(|accepted| {
@@ -266,7 +272,9 @@ impl PrivateDmRuntime {
             }
             self.contact.inviting.remove(&request.intro.request_id);
             if let Ok(mut book) = self.contact_book() {
-                let _ = book.retire_incoming(&request.intro.request_id, session_id);
+                let _ = book
+                    .requests
+                    .retire_incoming(&request.intro.request_id, session_id);
             }
         }
     }

@@ -1,7 +1,8 @@
 //! The account the address belongs to and its other devices, as the
 //! device-link runtime reports them (ADR 0056, "The address belongs to the
 //! account").
-use super::book::{encode, AddressBook, STATE};
+use super::address::ASKED;
+use super::book::AddressBook;
 use crate::persistence::PersistenceError;
 
 /// How long a linked device waits for its siblings' copy of the address
@@ -10,7 +11,7 @@ const SIBLING_WAIT_MS: u64 = 10_000;
 
 /// Rows that belong to this installation rather than to the account: its
 /// own outgoing requests, the chats they became and the name it asked for.
-const INSTALLATION_ROWS: [&str; 3] = ["out:", "chat:", "asked"];
+const INSTALLATION_ROWS: [&str; 3] = ["out:", "chat:", ASKED];
 
 #[derive(Default)]
 pub(crate) struct Siblings {
@@ -38,15 +39,10 @@ impl AddressBook {
             };
         }
         self.siblings.count = siblings;
-        match &mut self.state {
-            Some(state) if state.account.is_empty() => {
-                state.account = account.to_string();
-                let row = encode(state)?;
-                self.store.put_contact_address_row(STATE, &row)
-            }
-            Some(state) if state.account != account => self.discard_account_rows(),
-            _ => Ok(()),
+        if !self.address.bind(account)? {
+            self.discard_account_rows()?;
         }
+        Ok(())
     }
 
     /// A linked device answered a pull, with or without an address.
@@ -58,7 +54,7 @@ impl AddressBook {
     /// instead of creating one: the account has other devices, none has
     /// answered yet, and they have had less than 10 s since the first ask.
     pub fn awaits_siblings(&mut self, now: u64) -> bool {
-        if self.state.is_some() || self.siblings.count == 0 || self.siblings.heard {
+        if self.address.state.is_some() || self.siblings.count == 0 || self.siblings.heard {
             return false;
         }
         let first = *self.siblings.first_ask_ms.get_or_insert(now);
@@ -71,12 +67,9 @@ impl AddressBook {
                 self.store.delete_contact_address_row(&key)?;
             }
         }
-        self.state = None;
-        self.retired.clear();
-        self.past.clear();
-        self.decisions = Default::default();
-        self.requests.incoming.clear();
-        self.requests.admitted.clear();
+        self.address.clear();
+        self.decisions.clear();
+        self.requests.clear_account();
         Ok(())
     }
 }

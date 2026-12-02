@@ -5,10 +5,10 @@
 //! A merge only adds facts. It never closes an invitation or removes a
 //! request: the DM runtime does that in its service step, because only it
 //! holds the invitations Accept minted.
-use super::book::{AddressBook, AddressState};
+use super::address::AddressState;
+use super::book::AddressBook;
 use super::decisions::{Blocked, Tombstone};
 use super::generations::{address_of, Retired};
-use super::limits::admits_text;
 use super::records::IncomingRequest;
 use crate::persistence::PersistenceError;
 use serde::{Deserialize, Serialize};
@@ -66,7 +66,7 @@ impl AddressBook {
         let mut items = Vec::new();
         let mut bytes = 0;
         let mut next = None;
-        for keyed in self.sync_items(now) {
+        for keyed in sync_items(self, now) {
             if after.is_some_and(|after| keyed.key.as_str() <= after) {
                 continue;
             }
@@ -88,7 +88,7 @@ impl AddressBook {
     /// equal rows.
     pub fn sync_digest(&self, now: u64) -> String {
         let mut hash = Sha256::new();
-        for keyed in self.sync_items(now) {
+        for keyed in sync_items(self, now) {
             hash.update(serde_json::to_vec(&keyed).unwrap_or_default());
         }
         hex::encode(hash.finalize())
@@ -101,196 +101,133 @@ impl AddressBook {
             return Err("contact address page is too long".into());
         }
         for keyed in page.items {
-            self.merge_item(keyed.item, now)
-                .map_err(|error| error.to_string())?;
+            merge_item(self, keyed.item, now).map_err(|error| error.to_string())?;
         }
         if page.next.is_none() {
             self.heard_from_sibling();
         }
         Ok(page.next)
     }
+}
 
-    fn sync_items(&self, now: u64) -> Vec<Keyed> {
-        let mut items: Vec<Keyed> = self
-            .requests
-            .admitted
-            .iter()
-            .map(|(id, session)| keyed(format!("a:{id}"), admitted(id, session)))
-            .chain(self.blocked().map(|(moss_id, blocked)| {
-                keyed(
-                    format!("b:{moss_id}"),
-                    SyncItem::Blocked {
-                        moss_id: moss_id.clone(),
-                        blocked: blocked.clone(),
-                    },
-                )
-            }))
-            .chain(self.past().map(|address| {
-                keyed(
-                    format!("p:{address}"),
-                    SyncItem::Past {
-                        address: address.clone(),
-                    },
-                )
-            }))
-            .collect();
-        for request in self
-            .incoming()
-            .filter(|request| !self.settled(request, now))
-        {
-            items.extend(request_chunks(request));
-        }
-        items.extend(self.tombstones(now).map(|(id, tombstone)| {
-            keyed(
-                format!("t:{id}"),
-                SyncItem::Tombstone {
-                    request_id: id.clone(),
-                    tombstone: tombstone.clone(),
-                },
-            )
-        }));
-        items.extend(self.retired.iter().map(|(address, retired)| {
-            keyed(format!("x:{address}"), SyncItem::Retired(retired.clone()))
-        }));
-        items.extend(self.state.iter().map(|state| {
-            keyed(
-                "z".into(),
-                SyncItem::State(AddressState {
-                    account: String::new(),
-                    ..state.clone()
-                }),
-            )
-        }));
-        items
-    }
-
-    fn merge_item(&mut self, item: SyncItem, now: u64) -> Result<(), PersistenceError> {
-        match item {
-            SyncItem::Admitted {
-                request_id,
-                session_id,
-            } => self.merge_admitted(&request_id, &session_id),
-            SyncItem::Blocked { moss_id, blocked } => self.merge_blocked(&moss_id, blocked),
-            SyncItem::Past { address } => self.remember_past(address),
-            SyncItem::Request(request) => self.merge_incoming(request, now).map(drop),
-            SyncItem::Tombstone {
-                request_id,
-                tombstone,
-            } => self.merge_tombstone(&request_id, tombstone, now),
-            SyncItem::Retired(retired) => self.retire(retired),
-            SyncItem::State(state) => self.merge_state(state),
-        }
-    }
-
-    /// The incoming requests still waiting for a decision. A request that
-    /// was decided elsewhere stays in the book until the DM runtime settles
-    /// it, but is not offered again.
-    pub fn undecided(&self, now: u64) -> impl Iterator<Item = &IncomingRequest> {
-        self.incoming()
-            .filter(move |request| !self.settled(request, now))
-    }
-
-    /// Whether a request was decided on some device: it became a chat, was
-    /// deleted or its opener blocked. The DM runtime removes it.
-    pub fn settled(&self, request: &IncomingRequest, now: u64) -> bool {
-        let id = &request.intro.request_id;
-        self.admitted(id) || self.deleted(id, now) || self.blocks(&request.intro.opener)
-    }
-
-    /// Stores `remote`, a request or part of its texts from a linked device
-    /// or the opener, and returns the stored record. Texts are united by id
-    /// and the invitation this device minted stays. The intake limits hold
-    /// here too, so a sibling cannot store past them: `None` for a decided
-    /// request or a new one without room, and a text past the limits is
-    /// left out.
-    pub(crate) fn merge_incoming(
-        &mut self,
-        remote: IncomingRequest,
-        now: u64,
-    ) -> Result<Option<IncomingRequest>, PersistenceError> {
-        if self.settled(&remote, now) {
-            return Ok(None);
-        }
-        let Some(local) = self.incoming_request(&remote.intro.request_id) else {
-            if !self.has_room_for(&remote.intro, &remote.address) {
-                return Ok(None);
+fn merge_item(book: &mut AddressBook, item: SyncItem, now: u64) -> Result<(), PersistenceError> {
+    let current = book.address.current();
+    let requests = &book.requests;
+    match item {
+        SyncItem::Admitted {
+            request_id,
+            session_id,
+        } => match request_id_of(&request_id) {
+            Some(id) if !book.requests.admitted(&id) => {
+                book.requests.record_admitted(&id, &session_id)
             }
-            let request = IncomingRequest {
-                texts: Vec::new(),
-                ..remote.clone()
-            };
-            return self.merge_texts(request, remote);
-        };
-        let local = local.clone();
-        self.merge_texts(local, remote)
-    }
-
-    fn merge_texts(
-        &mut self,
-        local: IncomingRequest,
-        remote: IncomingRequest,
-    ) -> Result<Option<IncomingRequest>, PersistenceError> {
-        let mut merged = local.clone();
-        for text in remote.texts {
-            let held = merged.texts.iter().any(|t| t.message_id == text.message_id);
-            if !held && admits_text(&merged.texts, &text) {
-                merged.texts.push(text);
-            }
+            _ => Ok(()),
+        },
+        SyncItem::Blocked { moss_id, blocked } => book.decisions.merge_blocked(&moss_id, blocked),
+        SyncItem::Past { address } if is_address(&address) => book
+            .address
+            .generations
+            .remember(address, current.as_deref()),
+        SyncItem::Past { .. } => Ok(()),
+        SyncItem::Request(request) => book.merge_incoming(request, now).map(drop),
+        SyncItem::Tombstone {
+            request_id,
+            tombstone,
+        } => book.decisions.merge_tombstone(&request_id, tombstone, now),
+        SyncItem::Retired(retired) => {
+            book.address
+                .generations
+                .retire(retired, current.as_deref(), |address| {
+                    requests.has_requests(address)
+                })
         }
-        merged.received_ms = merged.received_ms.min(remote.received_ms);
-        merged.accepted = merged.accepted.or(remote.accepted);
-        if merged != local || self.incoming_request(&merged.intro.request_id).is_none() {
-            self.save_incoming(merged.clone())?;
-        }
-        Ok(Some(merged))
-    }
-
-    fn merge_admitted(
-        &mut self,
-        request_id: &str,
-        session_id: &str,
-    ) -> Result<(), PersistenceError> {
-        let Some(id) = hex::decode(request_id)
-            .ok()
-            .and_then(|bytes| <[u8; 16]>::try_from(bytes).ok())
-        else {
-            return Ok(());
-        };
-        if self.admitted(&id) {
-            return Ok(());
-        }
-        self.record_admitted(&id, session_id)
-    }
-
-    /// Takes a linked device's address when it ranks higher (ADR 0056): the
-    /// higher generation, the smaller secret hash, the higher name revision,
-    /// then the smaller name hash.
-    fn merge_state(&mut self, remote: AddressState) -> Result<(), PersistenceError> {
-        if remote.name.is_empty() || remote.name.len() > 128 {
-            return Ok(());
-        }
-        if self
-            .state
-            .as_ref()
-            .is_some_and(|local| rank(local) >= rank(&remote))
-        {
-            // The losing address was this account's too.
-            return self.remember(address_of(&remote.secret));
-        }
-        let account = self.siblings.account().to_string();
-        self.replace_state(AddressState { account, ..remote })
+        SyncItem::State(state) => merge_state(book, state),
     }
 }
 
-impl AddressBook {
-    /// Takes a past address a linked device names; anything but the hex of
-    /// a 32-byte key is ignored.
-    fn remember_past(&mut self, address: String) -> Result<(), PersistenceError> {
-        match hex::decode(&address) {
-            Ok(key) if key.len() == 32 => self.remember(address),
-            _ => Ok(()),
-        }
+/// Takes a linked device's address when it ranks higher (ADR 0056): the
+/// higher generation, the smaller secret hash, the higher name revision,
+/// then the smaller name hash. A losing address was the account's too.
+fn merge_state(book: &mut AddressBook, remote: AddressState) -> Result<(), PersistenceError> {
+    if remote.name.is_empty() || remote.name.len() > 128 {
+        return Ok(());
     }
+    if let Some(local) = book
+        .address
+        .state
+        .as_ref()
+        .filter(|local| rank(local) >= rank(&remote))
+    {
+        let current = address_of(&local.secret);
+        let lost = address_of(&remote.secret);
+        return book.address.generations.remember(lost, Some(&current));
+    }
+    let account = book.siblings.account().to_string();
+    let requests = &book.requests;
+    book.address
+        .replace(AddressState { account, ..remote }, |address| {
+            requests.has_requests(address)
+        })
+}
+
+/// Every row linked devices share, in key order: the keys order requests
+/// before the secrets that answer them, and the address state last.
+fn sync_items(book: &AddressBook, now: u64) -> Vec<Keyed> {
+    let mut items: Vec<Keyed> = book
+        .requests
+        .admitted_chats()
+        .map(|(id, session)| keyed(format!("a:{id}"), admitted(id, session)))
+        .collect();
+    items.extend(book.decisions.blocked().map(|(moss_id, blocked)| {
+        let item = SyncItem::Blocked {
+            moss_id: moss_id.clone(),
+            blocked: blocked.clone(),
+        };
+        keyed(format!("b:{moss_id}"), item)
+    }));
+    items.extend(book.address.generations.past().map(|address| {
+        let item = SyncItem::Past {
+            address: address.clone(),
+        };
+        keyed(format!("p:{address}"), item)
+    }));
+    for request in book.undecided(now) {
+        items.extend(request_chunks(request));
+    }
+    items.extend(book.decisions.tombstones(now).map(|(id, tombstone)| {
+        let item = SyncItem::Tombstone {
+            request_id: id.clone(),
+            tombstone: tombstone.clone(),
+        };
+        keyed(format!("t:{id}"), item)
+    }));
+    items.extend(
+        book.address
+            .generations
+            .retired()
+            .map(|(address, retired)| {
+                keyed(format!("x:{address}"), SyncItem::Retired(retired.clone()))
+            }),
+    );
+    items.extend(book.address.state.as_ref().map(|state| {
+        let shared = AddressState {
+            account: String::new(),
+            ..state.clone()
+        };
+        keyed("z".into(), SyncItem::State(shared))
+    }));
+    items
+}
+
+fn request_id_of(hex_id: &str) -> Option<[u8; 16]> {
+    hex::decode(hex_id)
+        .ok()
+        .and_then(|bytes| <[u8; 16]>::try_from(bytes).ok())
+}
+
+/// Whether a linked device's past address is the hex of a 32-byte key.
+fn is_address(address: &str) -> bool {
+    hex::decode(address).is_ok_and(|key| key.len() == 32)
 }
 
 fn rank(state: &AddressState) -> (u64, Reverse<[u8; 32]>, u64, Reverse<[u8; 32]>) {

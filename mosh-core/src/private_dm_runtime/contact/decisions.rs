@@ -11,7 +11,12 @@ impl PrivateDmRuntime {
     pub fn delete_contact_request(&mut self, request_id: &str) -> Result<(), ContactAddressError> {
         self.drain_inbound();
         let id = super::request_id(request_id)?;
-        if self.contact_book()?.incoming_request(&id).is_some() {
+        if self
+            .contact_book()?
+            .requests
+            .incoming_request(&id)
+            .is_some()
+        {
             self.close_request(&id, now_ms())?;
             return Ok(());
         }
@@ -25,6 +30,7 @@ impl PrivateDmRuntime {
         let id = super::request_id(request_id)?;
         let opener = self
             .contact_book()?
+            .requests
             .incoming_request(&id)
             .map(|request| request.intro.opener.clone())
             .ok_or(ContactAddressError::MissingRequest)?;
@@ -57,6 +63,7 @@ impl PrivateDmRuntime {
         let now = now_ms();
         let requests: Vec<[u8; 16]> = self
             .contact_book()?
+            .requests
             .incoming()
             .filter(|request| request.intro.opener == moss_id)
             .map(|request| request.intro.request_id)
@@ -64,7 +71,7 @@ impl PrivateDmRuntime {
         for id in requests {
             self.close_request(&id, now)?;
         }
-        self.contact_book()?.block(moss_id, signer, now)?;
+        self.contact_book()?.decisions.block(moss_id, signer, now)?;
         Ok(())
     }
 
@@ -77,10 +84,11 @@ impl PrivateDmRuntime {
         self.close_blocked_chats();
         let settled: Vec<(IncomingRequest, Option<String>)> = match self.contact.opened() {
             Some(book) => book
+                .requests
                 .incoming()
                 .filter(|request| book.settled(request, now))
                 .map(|request| {
-                    let chat = book.admitted_as(&request.intro.request_id);
+                    let chat = book.requests.admitted_as(&request.intro.request_id);
                     (request.clone(), chat.map(str::to_string))
                 })
                 .collect(),
@@ -123,10 +131,12 @@ impl PrivateDmRuntime {
             .filter(|own| own.session_id != chat)
         {
             // Saved first: withdrawing drains, which settles again.
-            self.contact_book()?.save_incoming(IncomingRequest {
-                accepted: None,
-                ..request.clone()
-            })?;
+            self.contact_book()?
+                .requests
+                .save_incoming(IncomingRequest {
+                    accepted: None,
+                    ..request.clone()
+                })?;
             self.withdraw_invitation(&own.session_id)?;
         }
         match self.sessions.get_mut(chat) {
@@ -136,7 +146,7 @@ impl PrivateDmRuntime {
             None if !request.waited_out(now) => return Ok(()),
             None => {}
         }
-        Ok(self.contact_book()?.remove_incoming(&id)?)
+        Ok(self.contact_book()?.requests.remove_incoming(&id)?)
     }
 
     /// Closes this device's copy of every chat whose counterpart a linked
@@ -144,7 +154,11 @@ impl PrivateDmRuntime {
     /// names that one chat, so a later chat with the same person stays.
     fn close_blocked_chats(&mut self) {
         let blocked: Vec<String> = match self.contact.opened() {
-            Some(book) => book.blocked_signers().map(str::to_string).collect(),
+            Some(book) => book
+                .decisions
+                .blocked_signers()
+                .map(str::to_string)
+                .collect(),
             None => return,
         };
         if blocked.is_empty() {
@@ -191,11 +205,12 @@ impl PrivateDmRuntime {
         let request = {
             let mut book = self.contact_book()?;
             let request = book
+                .requests
                 .incoming_request(id)
                 .cloned()
                 .ok_or(ContactAddressError::MissingRequest)?;
-            book.tombstone(id, now)?;
-            book.remove_incoming(id)?;
+            book.decisions.tombstone(id, now)?;
+            book.requests.remove_incoming(id)?;
             request
         };
         self.contact.inviting.remove(id);

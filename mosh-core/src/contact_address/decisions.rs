@@ -1,11 +1,12 @@
 //! The owner's lasting decisions in the `contact_address` table (ADR 0056):
 //! tombstones of deleted requests and the account blocklist. Each is one
 //! row, so device metadata can carry them to linked devices.
-use super::book::{decode, encode, AddressBook};
+use super::book::{decode, encode};
 use super::records::IncomingRequest;
-use crate::persistence::PersistenceError;
+use crate::persistence::{Persistence, PersistenceError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// How long a deleted request id stays refused.
 const TOMBSTONE_MS: u64 = 30 * 24 * 60 * 60 * 1000;
@@ -77,13 +78,29 @@ impl IncomingRequest {
     }
 }
 
-#[derive(Default)]
-pub(super) struct Decisions {
+/// The owner's decisions: tombstones by request id and the blocklist by
+/// Moss id.
+pub(crate) struct Decisions {
+    store: Arc<Persistence>,
     tombstones: BTreeMap<String, Tombstone>,
     blocked: BTreeMap<String, Blocked>,
 }
 
 impl Decisions {
+    pub fn new(store: Arc<Persistence>) -> Self {
+        Self {
+            store,
+            tombstones: BTreeMap::new(),
+            blocked: BTreeMap::new(),
+        }
+    }
+
+    /// Drops every decision from memory; the rows are gone already.
+    pub fn clear(&mut self) {
+        self.tombstones.clear();
+        self.blocked.clear();
+    }
+
     /// Takes a decision row; false when `key` names none.
     pub fn load(&mut self, key: &str, row: &[u8]) -> Result<bool, PersistenceError> {
         if let Some(id) = key.strip_prefix(TOMBSTONE) {
@@ -95,28 +112,24 @@ impl Decisions {
         }
         Ok(true)
     }
-}
 
-impl AddressBook {
     /// Whether frames of this request id are dropped: it was deleted within
     /// the last 30 days or replaced within the last day.
     pub fn deleted(&self, request_id: &[u8; 16], now: u64) -> bool {
-        self.decisions
-            .tombstones
+        self.tombstones
             .get(&hex::encode(request_id))
             .is_some_and(|tombstone| tombstone.holds_at(now))
     }
 
     /// Whether requests from this Moss id are dropped.
     pub fn blocks(&self, moss_id: &str) -> bool {
-        self.decisions.blocked.contains_key(moss_id)
+        self.blocked.contains_key(moss_id)
     }
 
     /// The MLS signers of counterparts blocked on an accepted chat. A
     /// linked device closes its copy of each such chat.
     pub fn blocked_signers(&self) -> impl Iterator<Item = &str> {
-        self.decisions
-            .blocked
+        self.blocked
             .values()
             .filter_map(|blocked| blocked.mls_signer.as_deref())
     }
@@ -150,8 +163,7 @@ impl AddressBook {
 
     /// The tombstones still in force at `now`, by request id.
     pub(super) fn tombstones(&self, now: u64) -> impl Iterator<Item = (&String, &Tombstone)> {
-        self.decisions
-            .tombstones
+        self.tombstones
             .iter()
             .filter(move |(_, tombstone)| tombstone.holds_at(now))
     }
@@ -164,7 +176,6 @@ impl AddressBook {
         now: u64,
     ) -> Result<(), PersistenceError> {
         let expired: Vec<String> = self
-            .decisions
             .tombstones
             .iter()
             .filter(|(_, tombstone)| !tombstone.holds_at(now))
@@ -173,9 +184,9 @@ impl AddressBook {
         for id in expired {
             self.store
                 .delete_contact_address_row(&format!("{TOMBSTONE}{id}"))?;
-            self.decisions.tombstones.remove(&id);
+            self.tombstones.remove(&id);
         }
-        let known = self.decisions.tombstones.get(id);
+        let known = self.tombstones.get(id);
         if !tombstone.holds_at(now)
             || known.is_some_and(|known| known.expires_ms() >= tombstone.expires_ms())
         {
@@ -183,7 +194,7 @@ impl AddressBook {
         }
         self.store
             .put_contact_address_row(&format!("{TOMBSTONE}{id}"), &encode(&tombstone)?)?;
-        self.decisions.tombstones.insert(id.to_string(), tombstone);
+        self.tombstones.insert(id.to_string(), tombstone);
         Ok(())
     }
 
@@ -205,7 +216,7 @@ impl AddressBook {
 
     /// The blocklist, by Moss id.
     pub(super) fn blocked(&self) -> impl Iterator<Item = (&String, &Blocked)> {
-        self.decisions.blocked.iter()
+        self.blocked.iter()
     }
 
     /// Takes a block a linked device made: the earlier time and any known
@@ -215,7 +226,7 @@ impl AddressBook {
         moss_id: &str,
         blocked: Blocked,
     ) -> Result<(), PersistenceError> {
-        let known = self.decisions.blocked.get(moss_id);
+        let known = self.blocked.get(moss_id);
         let blocked = Blocked {
             blocked_ms: known.map_or(blocked.blocked_ms, |known| {
                 known.blocked_ms.min(blocked.blocked_ms)
@@ -229,10 +240,9 @@ impl AddressBook {
         }
         self.store
             .put_contact_address_row(&format!("{BLOCKED}{moss_id}"), &encode(&blocked)?)?;
-        self.decisions.blocked.insert(moss_id.to_string(), blocked);
-        while self.decisions.blocked.len() > BLOCKLIST_MAX {
+        self.blocked.insert(moss_id.to_string(), blocked);
+        while self.blocked.len() > BLOCKLIST_MAX {
             let oldest = self
-                .decisions
                 .blocked
                 .iter()
                 .min_by_key(|(_, blocked)| blocked.blocked_ms)
@@ -240,7 +250,7 @@ impl AddressBook {
                 .expect("the list is not empty");
             self.store
                 .delete_contact_address_row(&format!("{BLOCKED}{oldest}"))?;
-            self.decisions.blocked.remove(&oldest);
+            self.blocked.remove(&oldest);
         }
         Ok(())
     }

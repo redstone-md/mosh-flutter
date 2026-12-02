@@ -28,16 +28,17 @@ impl PrivateDmRuntime {
         self.contact.opened += 1;
         let book = self.contact_book().map_err(|error| error.to_string())?;
         let (address, keys) = book
+            .address
             .generation_on(channel)
             .ok_or("no contact address on this route")?;
         let (frame, signed) = open_opener(&keys, payload)?;
         // Admitted, deleted and blocked requests stay closed, however often
         // the opener repeats them: it re-sends its request after a restart.
         let id = frame.request_id();
-        if book.admitted(&id) || book.deleted(&id, now) {
+        if book.requests.admitted(&id) || book.decisions.deleted(&id, now) {
             return Ok(());
         }
-        let new = book.incoming_request(&id).is_none();
+        let new = book.requests.incoming_request(&id).is_none();
         let request = request_for(&book, &address, &frame, now)?;
         drop(book);
         let Some(mut request) = request else {
@@ -72,6 +73,7 @@ impl PrivateDmRuntime {
         let old = self
             .contact_book()
             .map_err(|error| error.to_string())?
+            .requests
             .undecided_from(&request.intro, &request.address)
             .cloned();
         if let Some(old) = old {
@@ -142,16 +144,17 @@ fn request_for(
     frame: &OpenerFrame,
     now: u64,
 ) -> Result<Option<IncomingRequest>, String> {
-    match (book.incoming_request(&frame.request_id()), frame) {
+    match (book.requests.incoming_request(&frame.request_id()), frame) {
         // A linked device decided it; the service step removes it here.
         (Some(known), _) if book.settled(known, now) => Ok(None),
         (Some(known), _) if known.address == address => Ok(Some(known.clone())),
         (Some(_), _) => Err("request of another address generation".into()),
-        (None, OpenerFrame::Request(_)) if book.current_address().as_deref() != Some(address) => {
+        (None, OpenerFrame::Request(_)) if book.address.current().as_deref() != Some(address) => {
             Ok(None)
         }
         (None, OpenerFrame::Request(intro))
-            if book.blocks(&intro.opener) || !book.has_room_for(intro, address) =>
+            if book.decisions.blocks(&intro.opener)
+                || !book.requests.has_room_for(intro, address) =>
         {
             Ok(None)
         }

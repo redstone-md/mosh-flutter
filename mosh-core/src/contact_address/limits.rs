@@ -1,9 +1,8 @@
 //! The limits that keep a flood of requests from filling memory, storage and
 //! the chat list (ADR 0056, "Limits"). Each device enforces them on what it
 //! stores; counters run on the service step's clock.
-use super::book::AddressBook;
 use super::frames::{RequestIntro, RequestText};
-use super::records::IncomingRequest;
+use super::records::{IncomingRequest, Requests};
 use std::collections::BTreeMap;
 
 /// Undecided requests (`pending` and `accepting`) an account keeps. Past it
@@ -62,7 +61,7 @@ impl RequestBucket {
     }
 }
 
-impl AddressBook {
+impl Requests {
     /// The undecided request `intro`'s opener already has on `address`.
     /// An opener has one per address: a new request from it replaces this
     /// one.
@@ -74,29 +73,6 @@ impl AddressBook {
         })
     }
 
-    /// Undecided requests that a newer one of the same opener on the same
-    /// address supersedes, each with the id of the newest: the later
-    /// receive time wins, then the larger id.
-    pub fn superseded(&self, now: u64) -> Vec<(IncomingRequest, [u8; 16])> {
-        let mut by_opener: BTreeMap<(&str, &str), Vec<&IncomingRequest>> = BTreeMap::new();
-        for request in self.undecided(now) {
-            by_opener
-                .entry((request.intro.opener.as_str(), request.address.as_str()))
-                .or_default()
-                .push(request);
-        }
-        let mut superseded = Vec::new();
-        for mut requests in by_opener.into_values() {
-            requests.sort_by_key(|request| (request.received_ms, request.intro.request_id));
-            let Some(newest) = requests.pop() else {
-                continue;
-            };
-            let newest = newest.intro.request_id;
-            superseded.extend(requests.into_iter().map(|older| (older.clone(), newest)));
-        }
-        superseded
-    }
-
     /// Whether a new request from `intro`'s opener may be stored for
     /// `address`: it replaces its opener's undecided request there, or
     /// the account holds fewer than [`PENDING_MAX`].
@@ -106,4 +82,29 @@ impl AddressBook {
             .filter(|request| !self.admitted(&request.intro.request_id));
         self.undecided_from(intro, address).is_some() || undecided.count() < PENDING_MAX
     }
+}
+
+/// Of `undecided` requests, those a newer one of the same opener on the
+/// same address supersedes, each with the id of the newest: the later
+/// receive time wins, then the larger id.
+pub(crate) fn superseded<'a>(
+    undecided: impl Iterator<Item = &'a IncomingRequest>,
+) -> Vec<(IncomingRequest, [u8; 16])> {
+    let mut by_opener: BTreeMap<(&str, &str), Vec<&IncomingRequest>> = BTreeMap::new();
+    for request in undecided {
+        by_opener
+            .entry((request.intro.opener.as_str(), request.address.as_str()))
+            .or_default()
+            .push(request);
+    }
+    let mut superseded = Vec::new();
+    for mut requests in by_opener.into_values() {
+        requests.sort_by_key(|request| (request.received_ms, request.intro.request_id));
+        let Some(newest) = requests.pop() else {
+            continue;
+        };
+        let newest = newest.intro.request_id;
+        superseded.extend(requests.into_iter().map(|older| (older.clone(), newest)));
+    }
+    superseded
 }

@@ -1,127 +1,132 @@
-//! The `contact_address` table: the address state and the request records.
+//! The `contact_address` table of one installation: the address, the
+//! requests and the owner's decisions, each a part that owns its rows.
+use super::address::Address;
 use super::decisions::Decisions;
-use super::generations::{self, Retired};
 use super::keys::AddressKeys;
-use super::link::{truncate_name, ContactLink};
-use super::records::Requests;
+use super::limits::admits_text;
+use super::records::{IncomingRequest, Requests};
+use super::siblings::Siblings;
 use super::ContactAddressError;
 use crate::persistence::{Persistence, PersistenceError};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-pub(super) const STATE: &str = "state";
-/// The name this installation last asked the address to show. It stays on
-/// this installation: linked devices may go by different names.
-const ASKED: &str = "asked";
-
-/// The account's address (ADR 0056). Every key derives from `secret`; a reset
-/// draws a new one and increments `generation`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct AddressState {
-    pub secret: [u8; 32],
-    pub generation: u64,
-    pub name: String,
-    pub name_revision: u64,
-    /// The account the address belongs to, once a device-link runtime
-    /// named it; empty before. Linked devices never exchange it.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub account: String,
-}
-
-/// One installation's view of the table.
+/// One installation's view of the table. The parts are read and changed
+/// directly; the book itself holds what involves more than one of them.
 pub(crate) struct AddressBook {
     pub(super) store: Arc<Persistence>,
-    pub(super) state: Option<AddressState>,
-    pub(super) requests: Requests,
-    pub(super) decisions: Decisions,
-    /// Secrets of earlier generations that still have undecided requests,
-    /// by address.
-    pub(super) retired: BTreeMap<String, Retired>,
-    /// Addresses of every earlier generation, by the hex of their key.
-    pub(super) past: BTreeSet<String>,
-    asked: Option<String>,
-    pub(super) siblings: super::siblings::Siblings,
+    pub address: Address,
+    pub requests: Requests,
+    pub decisions: Decisions,
+    pub(super) siblings: Siblings,
 }
 
 impl AddressBook {
     pub fn open(store: Arc<Persistence>) -> Result<Self, PersistenceError> {
         let mut book = Self {
-            store: store.clone(),
-            state: None,
-            requests: Default::default(),
-            decisions: Default::default(),
-            retired: BTreeMap::new(),
-            past: BTreeSet::new(),
-            asked: None,
+            address: Address::new(store.clone()),
+            requests: Requests::new(store.clone()),
+            decisions: Decisions::new(store.clone()),
             siblings: Default::default(),
+            store: store.clone(),
         };
         for (key, row) in store.contact_address_rows()? {
-            if key == STATE {
-                book.state = Some(decode(&row)?);
-            } else if key == ASKED {
-                book.asked = Some(decode(&row)?);
-            } else if let Some(address) = generations::retired_address(&key) {
-                book.retired.insert(address.to_string(), decode(&row)?);
-            } else if let Some(address) = generations::past_address(&key) {
-                book.past.insert(address.to_string());
-            } else if !book.decisions.load(&key, &row)? {
+            if !book.address.load(&key, &row)? && !book.decisions.load(&key, &row)? {
                 book.requests.load(&key, &row)?;
             }
         }
         Ok(book)
     }
 
-    /// The owner name the link shows, once the address exists.
-    pub fn name(&self) -> Option<&str> {
-        self.state.as_ref().map(|state| state.name.as_str())
-    }
-
-    /// The link of the address, once it exists.
-    pub fn link(&self) -> Option<String> {
-        let state = self.state.as_ref()?;
-        ContactLink::render(&AddressKeys::derive(&state.secret), &state.name).ok()
-    }
-
-    /// The link to show for `name`: the address is created on its first
-    /// show. A name this installation did not ask for before is saved under
-    /// the next name revision; a name a linked device chose stays until this
-    /// installation's own name changes.
+    /// The link to show for `name`; the address is created on its first
+    /// show, for the account this installation belongs to.
     pub fn show(&mut self, name: &str) -> Result<String, ContactAddressError> {
-        let name = truncate_name(name.trim());
-        if name.is_empty() {
-            return Err(ContactAddressError::Failed(
-                "an address needs a name".into(),
-            ));
-        }
-        let renamed = self.asked.as_deref().is_some_and(|asked| asked != name);
-        let next = match &self.state {
-            Some(state) if state.name == name || !renamed => None,
-            Some(state) => Some(AddressState {
-                name: name.to_string(),
-                name_revision: state.name_revision + 1,
-                ..state.clone()
-            }),
-            None => Some(AddressState {
-                secret: rand::random(),
-                generation: 0,
-                name: name.to_string(),
-                name_revision: 0,
-                account: self.siblings.account().to_string(),
-            }),
-        };
-        if let Some(state) = next {
-            self.store
-                .put_contact_address_row(STATE, &encode(&state)?)?;
-            self.state = Some(state);
-        }
-        if self.asked.as_deref() != Some(name) {
-            self.store.put_contact_address_row(ASKED, &encode(&name)?)?;
-            self.asked = Some(name.to_string());
-        }
-        self.link()
-            .ok_or_else(|| ContactAddressError::Failed("unreadable address name".into()))
+        self.address.show(name, self.siblings.account())
     }
+
+    /// Replaces the address with a new one under the same name and returns
+    /// its link. The old one stays retired while its requests wait.
+    pub fn reset(&mut self) -> Result<String, ContactAddressError> {
+        let requests = &self.requests;
+        self.address.reset(|address| requests.has_requests(address))
+    }
+
+    /// The generations to host: the current one and every retired one with
+    /// undecided requests. Retired ones without requests are forgotten here,
+    /// however their last request was decided.
+    pub fn hosted_generations(&mut self) -> Result<Vec<AddressKeys>, PersistenceError> {
+        let requests = &self.requests;
+        self.address
+            .hosted(|address| requests.has_requests(address))
+    }
+
+    /// Whether a request was decided on some device: it became a chat, was
+    /// deleted or its opener blocked. The DM runtime removes it.
+    pub fn settled(&self, request: &IncomingRequest, now: u64) -> bool {
+        let id = &request.intro.request_id;
+        self.requests.admitted(id)
+            || self.decisions.deleted(id, now)
+            || self.decisions.blocks(&request.intro.opener)
+    }
+
+    /// The incoming requests still waiting for a decision. A request that
+    /// was decided elsewhere stays in the book until the DM runtime settles
+    /// it, but is not offered again.
+    pub fn undecided(&self, now: u64) -> impl Iterator<Item = &IncomingRequest> {
+        self.requests
+            .incoming()
+            .filter(move |request| !self.settled(request, now))
+    }
+
+    /// Stores `remote`, a request or part of its texts from a linked device
+    /// or the opener, and returns the stored record. Texts are united by id
+    /// and the invitation this device minted stays. The intake limits hold
+    /// here too, so a sibling cannot store past them: `None` for a decided
+    /// request or a new one without room, and a text past the limits is
+    /// left out.
+    pub(crate) fn merge_incoming(
+        &mut self,
+        remote: IncomingRequest,
+        now: u64,
+    ) -> Result<Option<IncomingRequest>, PersistenceError> {
+        if self.settled(&remote, now) {
+            return Ok(None);
+        }
+        let local = match self.requests.incoming_request(&remote.intro.request_id) {
+            Some(local) => local.clone(),
+            None if self.requests.has_room_for(&remote.intro, &remote.address) => IncomingRequest {
+                texts: Vec::new(),
+                ..remote.clone()
+            },
+            None => return Ok(None),
+        };
+        let merged = unite(local, remote);
+        if self.requests.incoming_request(&merged.intro.request_id) != Some(&merged) {
+            self.requests.save_incoming(merged.clone())?;
+        }
+        Ok(Some(merged))
+    }
+
+    /// Undecided requests a newer one of the same opener supersedes, each
+    /// with the id of the newest.
+    pub fn superseded(&self, now: u64) -> Vec<(IncomingRequest, [u8; 16])> {
+        super::limits::superseded(self.undecided(now))
+    }
+}
+
+/// `local` with `remote`'s texts it lacks, as far as the limits admit, the
+/// earlier receive time and either side's Accept.
+fn unite(local: IncomingRequest, remote: IncomingRequest) -> IncomingRequest {
+    let mut merged = local;
+    for text in remote.texts {
+        let held = merged.texts.iter().any(|t| t.message_id == text.message_id);
+        if !held && admits_text(&merged.texts, &text) {
+            merged.texts.push(text);
+        }
+    }
+    merged.received_ms = merged.received_ms.min(remote.received_ms);
+    merged.accepted = merged.accepted.or(remote.accepted);
+    merged
 }
 
 pub(super) fn encode<T: Serialize>(value: &T) -> Result<Vec<u8>, PersistenceError> {

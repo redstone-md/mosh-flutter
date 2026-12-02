@@ -171,7 +171,7 @@ fn a_replaced_request_stays_out_for_a_day_and_a_deleted_one_for_30_days() {
     let book = crate::contact_address::shared_book(&owner.store).unwrap();
     let book = crate::contact_address::lock(&book);
     let [first, second] = [&first, &second].map(|id| super::request_id(id).unwrap());
-    assert!(book.deleted(&first, replaced_at + DAY_MS - 1));
-    assert!(!book.deleted(&first, replaced_at + DAY_MS));
-    assert!(book.deleted(&second, start + 29 * DAY_MS));
+    assert!(book.decisions.deleted(&first, replaced_at + DAY_MS - 1));
+    assert!(!book.decisions.deleted(&first, replaced_at + DAY_MS));
+    assert!(book.decisions.deleted(&second, start + 29 * DAY_MS));
 }

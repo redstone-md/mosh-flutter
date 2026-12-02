@@ -1,4 +1,5 @@
 use super::*;
+use crate::contact_address::link::ContactLink;
 use crate::test_temp_directory::TempDirectory;
 
 fn store(directory: &TempDirectory) -> Arc<Persistence> {
@@ -9,12 +10,12 @@ fn store(directory: &TempDirectory) -> Arc<Persistence> {
 fn the_address_is_created_on_first_show_and_survives_reopening() {
     let directory = TempDirectory::new("mosh-contact-book");
     let mut book = AddressBook::open(store(&directory)).unwrap();
-    assert!(book.link().is_none());
+    assert!(book.address.link().is_none());
     let link = book.show("Аня").unwrap();
     assert_eq!(book.show("Аня").unwrap(), link);
     drop(book);
     let mut reopened = AddressBook::open(store(&directory)).unwrap();
-    assert_eq!(reopened.link().as_deref(), Some(link.as_str()));
+    assert_eq!(reopened.address.link().as_deref(), Some(link.as_str()));
     assert_eq!(reopened.show("Аня").unwrap(), link);
 }
 
@@ -30,7 +31,9 @@ fn a_rename_re_signs_the_link_with_the_same_keys() {
     drop(book);
     let reopened = AddressBook::open(store(&directory)).unwrap();
     assert_eq!(
-        ContactLink::parse(&reopened.link().unwrap()).unwrap().name,
+        ContactLink::parse(&reopened.address.link().unwrap())
+            .unwrap()
+            .name,
         "Анна"
     );
 }

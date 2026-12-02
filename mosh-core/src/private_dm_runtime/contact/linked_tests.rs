@@ -183,6 +183,8 @@ fn two_requests_of_one_opener_from_two_devices_merge_into_the_newer() {
         assert_eq!(pending.len(), 1, "{pending:?}");
         assert_eq!(pending[0].request_id, new);
         assert_eq!(pending[0].status, ContactRequestStatus::Accepting);
-        assert!(lock(&shared_book(&device.store).unwrap()).deleted(&old_id, now_ms()));
+        assert!(lock(&shared_book(&device.store).unwrap())
+            .decisions
+            .deleted(&old_id, now_ms()));
     }
 }

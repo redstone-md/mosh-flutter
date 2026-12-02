@@ -1,11 +1,12 @@
 //! Request records of the `contact_address` table (ADR 0056, "Request
 //! states"): the owner's incoming requests and the opener's outgoing ones.
-use super::book::{decode, encode, AddressBook};
+use super::book::{decode, encode};
 use super::frames::{RequestIntro, RequestText};
 use super::link::ContactLink;
-use crate::persistence::PersistenceError;
+use crate::persistence::{Persistence, PersistenceError};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 /// A request this account received: `pending` until Accept, `accepting`
 /// once the invitation is minted.
@@ -52,17 +53,18 @@ impl OutgoingRequest {
     }
 }
 
-/// The request rows, loaded with the address state.
-#[derive(Default)]
-pub(super) struct Requests {
-    pub incoming: BTreeMap<String, IncomingRequest>,
-    pub outgoing: BTreeMap<String, OutgoingRequest>,
+/// The request store: requests in both directions and the chats they
+/// became.
+pub(crate) struct Requests {
+    store: Arc<Persistence>,
+    incoming: BTreeMap<String, IncomingRequest>,
+    outgoing: BTreeMap<String, OutgoingRequest>,
     /// Chats that came from an address, by address key, so opening the
     /// address again returns the chat.
-    pub chats: BTreeMap<String, String>,
+    chats: BTreeMap<String, String>,
     /// Chats that incoming requests became, by request id, so a late copy
     /// of a request frame does not bring the request back.
-    pub admitted: BTreeMap<String, String>,
+    admitted: BTreeMap<String, String>,
 }
 
 const INCOMING: &str = "in:";
@@ -71,6 +73,35 @@ const CHAT: &str = "chat:";
 const ADMITTED: &str = "admitted:";
 
 impl Requests {
+    pub fn new(store: Arc<Persistence>) -> Self {
+        Self {
+            store,
+            incoming: BTreeMap::new(),
+            outgoing: BTreeMap::new(),
+            chats: BTreeMap::new(),
+            admitted: BTreeMap::new(),
+        }
+    }
+
+    /// Drops the account's requests from memory, keeping this
+    /// installation's own; the rows are gone already.
+    pub fn clear_account(&mut self) {
+        self.incoming.clear();
+        self.admitted.clear();
+    }
+
+    /// Whether requests came through `address`.
+    pub fn has_requests(&self, address: &str) -> bool {
+        self.incoming
+            .values()
+            .any(|request| request.address == address)
+    }
+
+    /// The chats incoming requests became, by request id.
+    pub(super) fn admitted_chats(&self) -> impl Iterator<Item = (&String, &String)> {
+        self.admitted.iter()
+    }
+
     pub fn load(&mut self, key: &str, row: &[u8]) -> Result<(), PersistenceError> {
         if let Some(id) = key.strip_prefix(INCOMING) {
             self.incoming.insert(id.to_string(), decode(row)?);
@@ -83,15 +114,13 @@ impl Requests {
         }
         Ok(())
     }
-}
 
-impl AddressBook {
     pub fn incoming(&self) -> impl Iterator<Item = &IncomingRequest> {
-        self.requests.incoming.values()
+        self.incoming.values()
     }
 
     pub fn incoming_request(&self, request_id: &[u8; 16]) -> Option<&IncomingRequest> {
-        self.requests.incoming.get(&hex::encode(request_id))
+        self.incoming.get(&hex::encode(request_id))
     }
 
     /// Saves a request with its texts in send order, the order every
@@ -103,7 +132,7 @@ impl AddressBook {
         let id = hex::encode(request.intro.request_id);
         self.store
             .put_contact_address_row(&format!("{INCOMING}{id}"), &encode(&request)?)?;
-        self.requests.incoming.insert(id, request);
+        self.incoming.insert(id, request);
         Ok(())
     }
 
@@ -111,7 +140,7 @@ impl AddressBook {
         let id = hex::encode(request_id);
         self.store
             .delete_contact_address_row(&format!("{INCOMING}{id}"))?;
-        self.requests.incoming.remove(&id);
+        self.incoming.remove(&id);
         Ok(())
     }
 
@@ -135,7 +164,7 @@ impl AddressBook {
         let id = hex::encode(request_id);
         self.store
             .put_contact_address_row(&format!("{ADMITTED}{id}"), &encode(&session_id)?)?;
-        self.requests.admitted.insert(id, session_id.to_string());
+        self.admitted.insert(id, session_id.to_string());
         Ok(())
     }
 
@@ -146,8 +175,7 @@ impl AddressBook {
 
     /// The chat this request became, on whichever device admitted it.
     pub fn admitted_as(&self, request_id: &[u8; 16]) -> Option<&str> {
-        self.requests
-            .admitted
+        self.admitted
             .get(&hex::encode(request_id))
             .map(String::as_str)
     }
@@ -172,18 +200,18 @@ impl AddressBook {
     }
 
     pub fn outgoing(&self) -> impl Iterator<Item = &OutgoingRequest> {
-        self.requests.outgoing.values()
+        self.outgoing.values()
     }
 
     pub fn outgoing_to(&self, address_key: &[u8; 32]) -> Option<&OutgoingRequest> {
-        self.requests.outgoing.get(&hex::encode(address_key))
+        self.outgoing.get(&hex::encode(address_key))
     }
 
     pub fn save_outgoing(&mut self, request: OutgoingRequest) -> Result<(), PersistenceError> {
         let address = hex::encode(request.address().address_key);
         self.store
             .put_contact_address_row(&format!("{OUTGOING}{address}"), &encode(&request)?)?;
-        self.requests.outgoing.insert(address, request);
+        self.outgoing.insert(address, request);
         Ok(())
     }
 
@@ -192,7 +220,7 @@ impl AddressBook {
         let address = hex::encode(address_key);
         self.store
             .delete_contact_address_row(&format!("{OUTGOING}{address}"))?;
-        self.requests.outgoing.remove(&address);
+        self.outgoing.remove(&address);
         Ok(())
     }
 
@@ -207,14 +235,13 @@ impl AddressBook {
             .put_contact_address_row(&format!("{CHAT}{address}"), &encode(&session_id)?)?;
         self.store
             .delete_contact_address_row(&format!("{OUTGOING}{address}"))?;
-        self.requests.outgoing.remove(&address);
-        self.requests.chats.insert(address, session_id.to_string());
+        self.outgoing.remove(&address);
+        self.chats.insert(address, session_id.to_string());
         Ok(())
     }
 
     pub fn chat_with(&self, address_key: &[u8; 32]) -> Option<&str> {
-        self.requests
-            .chats
+        self.chats
             .get(&hex::encode(address_key))
             .map(String::as_str)
     }
