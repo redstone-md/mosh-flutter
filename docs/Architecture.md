@@ -308,8 +308,11 @@ neither side learns the other's Moss id or IP from the room. The opener's
 request and texts are sealed to the address and stored as a message request
 (запрос на переписку) on every owner device. Only Accept mints an invitation
 targeted at the opener's Moss id; admission then follows ADR 0042 and the
-request's texts move into the new chat. Requests, decisions and the blocklist
-live in the `contact_address` table and sync across linked devices.
+request's texts move into the new chat. Delete leaves a 30-day tombstone and
+Block also lists the opener's Moss id; the owner drops their later frames
+without an acknowledgement, so the opener is told nothing. Requests, decisions
+and the blocklist live in the `contact_address` table and sync across linked
+devices.
 See [ADR 0056](ADR/0056-contact-address-and-message-requests.md).
 
 Image offers include a JPEG miniature bounded to 2 KiB of base64 and a separate
