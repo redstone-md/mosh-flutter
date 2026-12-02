@@ -13,10 +13,20 @@ pub(super) fn from_environment(config: String) -> String {
                 .parse()
                 .expect("MOSH_TEST_NETWORK_SCOPE must be a u64")
         });
-    configure(config, tracker.as_deref(), scope)
+    let core = tracker
+        .as_ref()
+        .and_then(|_| std::env::var("MOSH_TEST_ANONYMOUS_ROOM_CORE").ok());
+    configure(config, tracker.as_deref(), scope, core.as_deref())
 }
 
-fn configure(config: String, tracker: Option<&str>, scope: Option<u64>) -> String {
+/// An isolated run replaces the pinned anonymous room cores with the local
+/// test core, or with none, so no test ever dials a production core.
+fn configure(
+    config: String,
+    tracker: Option<&str>,
+    scope: Option<u64>,
+    core: Option<&str>,
+) -> String {
     let Some(tracker) = tracker else {
         return config;
     };
@@ -35,6 +45,7 @@ fn configure(config: String, tracker: Option<&str>, scope: Option<u64>) -> Strin
     config["announce_interval_sec"] = json!(1);
     config["announce_jitter_sec"] = json!(1);
     config["dht_enabled"] = json!(false);
+    config["anonymous_room_cores"] = json!(core.map(local_core).as_slice());
     config["lan_discovery_enabled"] = json!(false);
     // Real local carrier fixtures retain signed NAT/reachability validation;
     // only the production five-minute promotion delay is shortened.
@@ -48,6 +59,17 @@ fn configure(config: String, tracker: Option<&str>, scope: Option<u64>) -> Strin
         config["nat"][flag] = json!(false);
     }
     config.to_string()
+}
+
+fn local_core(core: &str) -> &str {
+    let address: std::net::SocketAddr = core
+        .parse()
+        .expect("MOSH_TEST_ANONYMOUS_ROOM_CORE must be 127.0.0.1:<port>");
+    assert!(
+        address.ip().is_loopback() && address.is_ipv4() && address.port() != 0,
+        "MOSH_TEST_ANONYMOUS_ROOM_CORE must be 127.0.0.1:<port>"
+    );
+    core
 }
 
 fn is_local_tracker(tracker: &Url) -> bool {
@@ -69,8 +91,8 @@ mod tests {
     #[test]
     fn absent_tracker_keeps_the_default_config_byte_identical() {
         let config = "{\"listen_port\":17, \"lan_discovery_enabled\":true}".to_owned();
-        assert_eq!(configure(config.clone(), None, None), config);
-        assert_eq!(configure(config.clone(), None, Some(17)), config);
+        assert_eq!(configure(config.clone(), None, None, None), config);
+        assert_eq!(configure(config.clone(), None, Some(17), None), config);
     }
 
     #[test]
@@ -84,6 +106,7 @@ mod tests {
         let configured: Value = serde_json::from_str(&configure(
             original.to_string(),
             Some("http://127.0.0.1:31876/announce"),
+            None,
             None,
         ))
         .unwrap();
@@ -117,6 +140,41 @@ mod tests {
     }
 
     #[test]
+    fn isolated_runs_never_dial_the_production_anonymous_room_cores() {
+        let production = json!({"anonymous_room_cores": ["87.58.197.134:4001"]}).to_string();
+        let tracker = Some("http://127.0.0.1:31876/announce");
+        let without_core: Value =
+            serde_json::from_str(&configure(production.clone(), tracker, Some(17), None)).unwrap();
+        assert_eq!(without_core["anonymous_room_cores"], json!([]));
+        let local: Value = serde_json::from_str(&configure(
+            production,
+            tracker,
+            Some(17),
+            Some("127.0.0.1:40001"),
+        ))
+        .unwrap();
+        assert_eq!(local["anonymous_room_cores"], json!(["127.0.0.1:40001"]));
+    }
+
+    #[test]
+    fn a_test_core_outside_loopback_is_rejected() {
+        for core in [
+            "87.58.197.134:4001",
+            "localhost:4001",
+            "127.0.0.1",
+            "127.0.0.1:0",
+        ] {
+            assert!(std::panic::catch_unwind(|| configure(
+                "{}".to_owned(),
+                Some("http://127.0.0.1:31876/announce"),
+                None,
+                Some(core)
+            ))
+            .is_err());
+        }
+    }
+
+    #[test]
     fn remote_and_malformed_trackers_are_rejected() {
         for tracker in [
             "",
@@ -130,10 +188,13 @@ mod tests {
             "http://127.0.0.1:31876/announce?x=1",
             "http://127.0.0.1:31876/announce#fragment",
         ] {
-            assert!(
-                std::panic::catch_unwind(|| configure("{}".to_owned(), Some(tracker), None))
-                    .is_err()
-            );
+            assert!(std::panic::catch_unwind(|| configure(
+                "{}".to_owned(),
+                Some(tracker),
+                None,
+                None
+            ))
+            .is_err());
         }
     }
 
@@ -144,6 +205,7 @@ mod tests {
                 "{}".to_owned(),
                 Some("http://127.0.0.1:31876/announce"),
                 Some(scope),
+                None,
             ))
             .unwrap()
         };
@@ -160,6 +222,7 @@ mod tests {
                 json!({"listen_port":port}).to_string(),
                 Some("http://127.0.0.1:31876/announce"),
                 Some(17),
+                None,
             ))
             .unwrap()
         };

@@ -314,6 +314,22 @@ an outgoing request. Bindings are regenerated with
 `mosh://invite/` in deep links, paste, join detection and the in-app QR
 scanner. Flutter only routes; the native parser verifies the signature.
 
+### Pinned cores
+
+Owner decision of 2026-12-02. Anonymous rooms attach only to the cores pinned
+in the node config, so every build must ship the same list:
+
+- **Production.** The project runs its own MossSpore core at
+  `87.58.197.134:4001`. Builds pass this list as `anonymous_room_cores`. It is
+  an IP literal because Moss matches seed addresses as strings. The list is one
+  constant beside the other Moss node settings in mosh-core.
+- **Isolated test runs.** Under the local test tracker the list is replaced by
+  the scenario's own core from `MOSH_TEST_ANONYMOUS_ROOM_CORE`, which must be a
+  `127.0.0.1` address, or by an empty list. No test dials the production core.
+- **Native scenarios.** The harness starts one Moss node per scenario in its
+  own process on loopback, configured to act as a relaying core, and points
+  `anonymous_room_cores` at it.
+
 **QR codes.** The QR shows the same string the Copy button copies. In-app
 scanning reuses `DeviceQrScanner` on Android and adds an AVFoundation scanner
 on iOS, with no new dependency (MOSH-167). A system camera also opens the link

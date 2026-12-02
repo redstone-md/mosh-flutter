@@ -1,3 +1,4 @@
+use super::config::shipping_config_json;
 use super::*;
 
 unsafe extern "C" fn no_public_key(_handle: MossHandle) -> *mut u8 {
@@ -338,6 +339,20 @@ fn node_config_debug_plane_is_env_gated() {
     assert!(
         debugged.contains(".mossrec"),
         "debug plane must record to the requested dir: {debugged}"
+    );
+}
+
+#[test]
+fn shipping_config_pins_the_project_anonymous_room_core() {
+    let config: serde_json::Value = serde_json::from_str(&shipping_config_json(&MossNodeConfig {
+        listen_port: 42424,
+        static_peer: None,
+        bind_interface: None,
+    }))
+    .unwrap();
+    assert_eq!(
+        config["anonymous_room_cores"],
+        serde_json::json!(["87.58.197.134:4001"])
     );
 }
 
