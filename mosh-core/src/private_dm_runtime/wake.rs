@@ -126,7 +126,8 @@ impl PrivateDmSession {
         dlog::write(LogLevel::Info, kinds::WAKE, &self.session_id, line);
     }
 
-    fn is_own_signer(&self, signer: &str) -> bool {
+    /// Whether `signer` is this installation or one of its linked devices.
+    pub(super) fn is_own_signer(&self, signer: &str) -> bool {
         *signer == hex::encode(self.crypto.signer_public())
             || self
                 .membership

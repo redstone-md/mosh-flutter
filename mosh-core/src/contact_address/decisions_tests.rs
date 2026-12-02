@@ -44,6 +44,5 @@ fn the_blocklist_keeps_the_newest_1000_openers() {
     assert!(book.blocks("peer-2"));
     assert!(book.blocks("peer-1000"));
     assert!(book.blocks("chat-peer"));
-    assert!(book.blocks_signer("signer"));
-    assert!(!book.blocks_signer("other"));
+    assert_eq!(book.blocked_signers().collect::<Vec<_>>(), ["signer"]);
 }

@@ -52,7 +52,8 @@ fn has_chat(peer: &mut Peer, chat: &str) -> bool {
 
 /// A request reaches whichever device is online and shows on both with its
 /// text. Accept pressed on both at once gives the opener one chat, and the
-/// chat reaches both devices.
+/// chat reaches both devices with that text. A Block on the chat closes it
+/// on both.
 #[test]
 fn linked_devices_share_one_address_its_requests_and_one_accepted_chat() {
     let _network = isolated_network_scenario();
@@ -101,6 +102,11 @@ fn linked_devices_share_one_address_its_requests_and_one_accepted_chat() {
     send(&mut opener, &chat, "Обоим");
     eventually("both owner devices read the chat", || {
         has_text(&mut first, &chat, "Обоим") && has_text(&mut second, &chat, "Обоим")
+    });
+
+    block_chat(&mut second, &chat);
+    eventually("a Block on one device closes the chat on the other", || {
+        !has_chat(&mut first, &chat)
     });
 }
 

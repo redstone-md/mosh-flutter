@@ -74,14 +74,13 @@ impl AddressBook {
         self.decisions.blocked.contains_key(moss_id)
     }
 
-    /// Whether this MLS signer was blocked on an accepted chat. Only the
-    /// stored row matters so far: linked devices receive it (MOSH-165).
-    #[cfg(test)]
-    pub fn blocks_signer(&self, signer: &str) -> bool {
+    /// The MLS signers of counterparts blocked on an accepted chat. A
+    /// linked device closes its copy of each such chat.
+    pub fn blocked_signers(&self) -> impl Iterator<Item = &str> {
         self.decisions
             .blocked
             .values()
-            .any(|blocked| blocked.mls_signer.as_deref() == Some(signer))
+            .filter_map(|blocked| blocked.mls_signer.as_deref())
     }
 
     /// Leaves a tombstone for a deleted request and drops expired ones.

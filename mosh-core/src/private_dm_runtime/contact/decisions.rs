@@ -74,6 +74,7 @@ impl PrivateDmRuntime {
     /// retires into that chat once it is here, and this device's own unused
     /// invitation is withdrawn.
     pub(super) fn settle_contact_requests(&mut self, now: u64) {
+        self.close_blocked_chats();
         let settled: Vec<(IncomingRequest, Option<String>)> = match self.contact.opened() {
             Some(book) => book
                 .incoming()
@@ -137,6 +138,40 @@ impl PrivateDmRuntime {
         Ok(self.contact_book()?.remove_incoming(&id)?)
     }
 
+    /// Closes this device's copy of every chat whose counterpart a linked
+    /// device blocked, as the Block there closed it. The blocked signer
+    /// names that one chat, so a later chat with the same person stays.
+    fn close_blocked_chats(&mut self) {
+        let blocked: Vec<String> = match self.contact.opened() {
+            Some(book) => book.blocked_signers().map(str::to_string).collect(),
+            None => return,
+        };
+        if blocked.is_empty() {
+            return;
+        }
+        let chats: Vec<String> = self
+            .sessions
+            .values()
+            .filter(|session| {
+                let members = session.crypto.member_signers();
+                blocked
+                    .iter()
+                    .any(|signer| members.contains(signer) && !session.is_own_signer(signer))
+            })
+            .map(|session| session.session_id.clone())
+            .collect();
+        for chat in chats {
+            if let Err(error) = self.close_session(&chat) {
+                dlog::write(
+                    LogLevel::Warn,
+                    kinds::ROOM,
+                    "contact address",
+                    &format!("could not close a blocked chat: {error}"),
+                );
+            }
+        }
+    }
+
     fn withdraw_invitation(&mut self, session_id: &str) -> Result<(), ContactAddressError> {
         match self.delete_pending_invite(session_id) {
             Ok(_) | Err(PrivateDmRuntimeError::MissingSession) => Ok(()),
@@ -168,18 +203,17 @@ impl PrivateDmRuntime {
 }
 
 /// The other side's MLS signer: the one its invitation admitted, or the
-/// group's other member.
+/// group's first member that is not this account's.
 fn counterpart_signer(session: &PrivateDmSession) -> Option<String> {
     let admitted = session
         .invitation
         .as_ref()
         .and_then(|invite| invite.admitted_signer.clone());
     admitted.or_else(|| {
-        let own = hex::encode(session.crypto.signer_public());
         session
             .crypto
             .member_signers()
             .into_iter()
-            .find(|signer| *signer != own)
+            .find(|signer| !session.is_own_signer(signer))
     })
 }

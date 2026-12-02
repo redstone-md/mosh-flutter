@@ -89,6 +89,14 @@ pub fn decide(peer: &mut Peer, decision: &str, request: &str) {
     );
 }
 
+/// Blocks the counterpart of a personal chat, which closes it.
+pub fn block_chat(peer: &mut Peer, session: &str) {
+    ok(
+        peer.ask(json!({"action":"block_chat", "session":session})),
+        "block chat",
+    );
+}
+
 pub fn sessions(peer: &mut Peer) -> Vec<Value> {
     peer.ask(json!({"action":"dm_list"}))["sessions"]
         .as_array()

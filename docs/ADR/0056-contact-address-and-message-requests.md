@@ -258,7 +258,7 @@ Further rules for the owner side:
 - **Block.** Blocking does what Delete does and adds the opener's Moss id to
   the account blocklist; later requests from a blocked Moss id are dropped
   unacknowledged. After Accept, Block on the chat lists the counterpart's
-  Moss id and MLS signer and closes the chat. A personal chat's menu offers
+  Moss id and MLS signer and closes the chat; each linked device closes its copy once the blocklist reaches it. A personal chat's menu offers
   it once the counterpart's Moss id is known, after the same kind of
   confirmation as Delete.
 - **What the opener is told.** Nothing. The opener never learns whether a
