@@ -88,33 +88,49 @@ fn an_unanswered_request_is_repeated_from_2_s_doubling_to_60_s() {
     let link = owner.runtime.contact_address("Аня").unwrap();
     net.take_offline(&owner.peer);
     let channel = ContactLink::parse(&link).unwrap().route().request_channel();
-    let start = now_ms();
+    let peer = opener.peer.clone();
+    let attempts = || net.publish_attempts(&peer, &channel);
+    let before = now_ms();
     open(&mut opener, &link, "Боря");
-    // Sends at 0, 2, 6, 14, 30, 62, 122 and 182 s after the open.
-    let schedule = [
-        (1, 1),
-        (2, 2),
-        (5, 2),
-        (6, 3),
-        (13, 3),
-        (14, 4),
-        (29, 4),
-        (30, 5),
-        (61, 5),
-        (62, 6),
-        (121, 6),
-        (122, 7),
-        (181, 7),
-        (182, 8),
-    ];
-    for (second, attempts) in schedule {
-        step(&mut [&mut opener], start + second * 1_000 + 500);
-        assert_eq!(
-            net.publish_attempts(&opener.peer, &channel),
-            attempts,
-            "after {second} s"
-        );
+    let after = now_ms();
+    assert_eq!(attempts(), 1, "the open sends at once");
+    step(&mut [&mut opener], before + 1_999);
+    assert_eq!(attempts(), 1);
+    let mut at = after + 2_000;
+    step(&mut [&mut opener], at);
+    assert_eq!(attempts(), 2, "the first repeat after 2 s");
+    for gap in [4, 8, 16, 32, 60, 60] {
+        let sent = attempts();
+        step(&mut [&mut opener], at + gap * 1_000 - 1);
+        assert_eq!(attempts(), sent, "not before {gap} s");
+        at += gap * 1_000;
+        step(&mut [&mut opener], at);
+        assert_eq!(attempts(), sent + 1, "again after {gap} s");
     }
+}
+
+#[test]
+fn a_text_written_after_a_long_wait_is_repeated_from_2_s_again() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-late-text");
+    let (mut owner, mut opener, link) = pair(&net, &dir);
+    let request = open(&mut opener, &link, "Боря");
+    // Idle repeats ran at 0, 2, 6, ... 182 and 242 s; the next is at 302 s.
+    let now = run(&mut [&mut owner, &mut opener], now_ms(), 270);
+    assert_eq!(
+        requests(&mut opener)[0].status,
+        ContactRequestStatus::Delivered
+    );
+    net.take_offline(&owner.peer);
+    let channel = ContactLink::parse(&link).unwrap().route().request_channel();
+    write(&mut opener, &request, "Ты тут?");
+    let sent = net.publish_attempts(&opener.peer, &channel);
+    step(&mut [&mut opener], now + 2_000);
+    assert_eq!(
+        net.publish_attempts(&opener.peer, &channel),
+        sent + 1,
+        "the new text is repeated 2 s later, not a minute"
+    );
 }
 
 /// A copy of `opener`'s request frame, as one still travelling the network.

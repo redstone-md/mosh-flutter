@@ -56,15 +56,15 @@ impl PrivateDmRuntime {
             body,
             sent_at_ms: now_ms(),
         };
-        request.texts.push(text.clone());
+        request.texts.push(text);
         self.contact_book()?.save_outgoing(request.clone())?;
-        self.send_frame(
-            &request,
-            &OpenerFrame::Text {
-                request_id: id,
-                text,
-            },
-        );
+        // A new text starts the back-off again: it is sent now and
+        // repeated from 2 s, not at the end of a long idle gap.
+        let address = hex::encode(request.address().address_key);
+        if let Some(guest) = self.contact.joined.get_mut(&address) {
+            guest.repeats = Repeats::default();
+        }
+        self.repeat_outgoing(now_ms());
         Ok(request.snapshot())
     }
 
