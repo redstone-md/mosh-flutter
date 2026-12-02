@@ -23,14 +23,37 @@ const _deniedCodes = {
 /// of the camera's picture to show where to hold the QR.
 const _finder = 240.0;
 
-/// The scanner owns camera lifecycle and permissions. URI validation stays native.
+/// What the scanner says around the camera, for the link it reads: where to
+/// point it, why it is off and the way back to the other ways in.
+typedef QrScanCopy = ({
+  String hint,
+  String denied,
+  String unavailable,
+  String fallback,
+});
+
+/// The scanner's words when it reads a device link.
+QrScanCopy deviceLinkScanCopy(AppLocalizations l) => (
+      hint: l.deviceLinkScanHint,
+      denied: l.deviceLinkCameraDenied,
+      unavailable: l.deviceLinkCameraUnavailable,
+      fallback: l.deviceLinkCameraFallback,
+    );
+
+/// The scanner owns camera lifecycle and permissions. It returns the first
+/// QR text it reads; the caller validates it.
 ///
-/// Frames come from the platform camera (CameraX on Android) and are decoded
-/// by zxing2, so the scanner needs no Google Play Services.
+/// Frames come from the platform camera (CameraX on Android, AVFoundation on
+/// iOS) and are decoded by zxing2, so the scanner needs no Google Play
+/// Services.
 class DeviceQrScanner extends StatefulWidget {
-  const DeviceQrScanner({super.key, this.decodeFrame = decodeQrFrame});
+  const DeviceQrScanner(
+      {super.key,
+      this.decodeFrame = decodeQrFrame,
+      this.copy = deviceLinkScanCopy});
 
   final Future<String?> Function(QrFrame frame) decodeFrame;
+  final QrScanCopy Function(AppLocalizations l) copy;
 
   @override
   State<DeviceQrScanner> createState() => _DeviceQrScannerState();
@@ -138,6 +161,7 @@ class _DeviceQrScannerState extends State<DeviceQrScanner>
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
+    final copy = widget.copy(l);
     final camera = _camera;
     return Scaffold(
       // The header's title names the route to a screen reader, as an app
@@ -156,22 +180,21 @@ class _DeviceQrScannerState extends State<DeviceQrScanner>
                 title: l.deviceLinkScanTitle,
                 onBack: () => Navigator.of(context).pop(),
                 backTooltip: l.onboardBack),
-            Expanded(child: _picture(l, camera)),
-            _foot(l, hint: _failure == null),
+            Expanded(child: _picture(l, copy, camera)),
+            _foot(copy, hint: _failure == null),
           ]),
         ),
       ),
     );
   }
 
-  Widget _picture(AppLocalizations l, CameraController? camera) =>
+  Widget _picture(
+          AppLocalizations l, QrScanCopy copy, CameraController? camera) =>
       switch (_failure) {
-        _CameraFailure.denied => _CameraOff(
-            title: l.deviceLinkCameraDeniedTitle,
-            line: l.deviceLinkCameraDenied),
+        _CameraFailure.denied =>
+          _CameraOff(title: l.deviceLinkCameraDeniedTitle, line: copy.denied),
         _CameraFailure.unavailable => _CameraOff(
-            title: l.deviceLinkCameraUnavailableTitle,
-            line: l.deviceLinkCameraUnavailable),
+            title: l.deviceLinkCameraUnavailableTitle, line: copy.unavailable),
         null => camera != null && camera.value.isInitialized
             ? _view(camera)
             : const SizedBox.expand(),
@@ -205,15 +228,15 @@ class _DeviceQrScannerState extends State<DeviceQrScanner>
 
   /// The way out to the other ways of reading the link and, with [hint],
   /// what to do with the camera while it is open.
-  Widget _foot(AppLocalizations l, {required bool hint}) => SettingsSurface(
+  Widget _foot(QrScanCopy copy, {required bool hint}) => SettingsSurface(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (hint) ...[
-            Text(l.deviceLinkScanHint, textAlign: TextAlign.center),
+            Text(copy.hint, textAlign: TextAlign.center),
             const SizedBox(height: MoshSpace.s1),
           ],
           TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(l.deviceLinkCameraFallback)),
+              child: Text(copy.fallback)),
         ]),
       );
 }

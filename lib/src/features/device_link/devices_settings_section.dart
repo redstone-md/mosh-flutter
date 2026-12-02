@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
@@ -49,17 +48,6 @@ class _DevicesSettingsSectionState
         .read(deviceLinkProvider.notifier)
         .joinFrom(acquire, _deviceName());
     if (joined && mounted) setState(() => _joining = false);
-  }
-
-  Future<String?> _importImage() async {
-    final file = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: ['png', 'jpg', 'jpeg', 'webp']);
-    if (file == null) return null;
-    if (file.size > 10 * 1024 * 1024) {
-      throw const FormatException('Invalid QR image');
-    }
-    return decodeDeviceQr(await file.readAsBytes());
   }
 
   Future<String?> _scan() => Navigator.of(context)
@@ -179,7 +167,7 @@ class _DevicesSettingsSectionState
             ? DeviceLinkImportForm(
                 busy: busy,
                 onSubmit: (uri) => _run(() => _join(() async => uri)),
-                onImage: () => _run(() => _join(_importImage)),
+                onImage: () => _run(() => _join(pickQrImage)),
                 onScan:
                     Platform.isAndroid ? () => _run(() => _join(_scan)) : null,
               )
