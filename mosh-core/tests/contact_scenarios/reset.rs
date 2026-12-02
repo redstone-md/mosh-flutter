@@ -4,11 +4,8 @@
 //! owner restart, so setup, attack and control stay together as ADR 0056
 //! allows.
 //!
-//! Nothing after the restart depends on a guest that reached the owner
-//! before it: over Moss such a guest does not look for the restarted host
-//! again within the observation budget (see the scenario file's header). A
-//! request still undecided across a restart is covered on the memory network
-//! (`a_request_received_before_a_reset_can_be_accepted_after_a_restart`).
+//! The request undecided at the reset is accepted only after the owner
+//! restarts, so the retired route must come back from storage.
 use super::contact_support::*;
 use super::link_support::{isolated_network_scenario, Peer};
 
@@ -100,10 +97,10 @@ fn a_reset_address_admits_no_one_new_while_its_chats_and_requests_go_on() {
     let sent = requests(&mut late);
     assert_eq!(sent[0]["status"], "sending", "{sent:?}");
     exchange(&mut owner, &mut chatting, &chat, "после сброса");
-    accept_into_chat(&mut owner, &mut waiting, "Вера");
 
     owner.restart();
     assert_eq!(address(&mut owner, "Аня"), new, "the new address survives");
+    accept_into_chat(&mut owner, &mut waiting, "Вера");
     let _after_restart = requested(&mut owner, &new, "Женя");
     exchange(&mut owner, &mut chatting, &chat, "после перезапуска");
 }
