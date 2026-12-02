@@ -7,20 +7,21 @@ use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::test_temp_directory::TempDirectory;
 use ed25519_dalek::SigningKey;
 
-struct Installation {
-    runtime: PrivateDmRuntime,
-    peer: String,
-    store: Arc<Persistence>,
+pub(super) struct Installation {
+    pub runtime: PrivateDmRuntime,
+    pub peer: String,
+    pub store: Arc<Persistence>,
+    seed: u8,
 }
 
-fn installation(net: &Arc<MemoryNet>, dir: &TempDirectory, seed: u8) -> Installation {
+pub(super) fn installation(net: &Arc<MemoryNet>, dir: &TempDirectory, seed: u8) -> Installation {
     let store = Arc::new(
         Persistence::open_with_dek(&dir.path().join(format!("store-{seed}")), [seed; 32]).unwrap(),
     );
     restart(net, seed, store)
 }
 
-fn restart(net: &Arc<MemoryNet>, seed: u8, store: Arc<Persistence>) -> Installation {
+pub(super) fn restart(net: &Arc<MemoryNet>, seed: u8, store: Arc<Persistence>) -> Installation {
     let endpoint = net.authenticated_endpoint(&SigningKey::from_bytes(&[seed; 32]));
     let peer = endpoint.local_peer_id().unwrap();
     let mut runtime = PrivateDmRuntime::with_transport(endpoint, temp_store(), Some(store.clone()));
@@ -29,10 +30,19 @@ fn restart(net: &Arc<MemoryNet>, seed: u8, store: Arc<Persistence>) -> Installat
         runtime,
         peer,
         store,
+        seed,
     }
 }
 
-fn service(installations: &mut [&mut Installation]) {
+/// Stops `installation`'s process and starts it again from its store, with
+/// whatever it had in flight lost.
+pub(super) fn restarted(net: &Arc<MemoryNet>, installation: Installation) -> Installation {
+    net.take_offline(&installation.peer);
+    let Installation { seed, store, .. } = installation;
+    restart(net, seed, store)
+}
+
+pub(super) fn service(installations: &mut [&mut Installation]) {
     for _ in 0..6 {
         for installation in installations.iter_mut() {
             installation.runtime.service();
@@ -40,20 +50,23 @@ fn service(installations: &mut [&mut Installation]) {
     }
 }
 
-fn open(opener: &mut Installation, link: &str, name: &str) -> String {
+pub(super) fn open(opener: &mut Installation, link: &str, name: &str) -> String {
     match opener.runtime.open_contact_address(link, name).unwrap() {
         ContactOpened::Request(request) => request.request_id,
         ContactOpened::Chat(id) => panic!("expected a request, got chat {id}"),
     }
 }
 
-fn requests(
+pub(super) fn requests(
     installation: &mut Installation,
 ) -> Vec<crate::contact_address::ContactRequestSnapshot> {
     installation.runtime.list_contact_requests().unwrap()
 }
 
-fn bodies(installation: &mut Installation, session: &str) -> Vec<(String, String, Option<String>)> {
+pub(super) fn bodies(
+    installation: &mut Installation,
+    session: &str,
+) -> Vec<(String, String, Option<String>)> {
     installation
         .runtime
         .poll_session(session)

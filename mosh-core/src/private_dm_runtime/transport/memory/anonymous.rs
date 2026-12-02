@@ -23,6 +23,20 @@ impl MemoryNet {
         }
     }
 
+    /// `peer`'s process stopped: it leaves every anonymous room, and frames
+    /// waiting in its inbox are lost, as Moss keeps nothing for an offline
+    /// node. A restart with the same identity starts from its own store.
+    pub fn take_offline(&self, peer: &str) {
+        let mut state = self.lock();
+        for members in state.anonymous.values_mut() {
+            members.hosts.remove(peer);
+            members.guests.remove(peer);
+        }
+        if let Some(endpoint) = state.endpoints.get_mut(peer) {
+            endpoint.inbox.clear();
+        }
+    }
+
     /// Whether `peer` currently hosts or joined `room`.
     pub fn in_anonymous_room(&self, peer: &str, room: &str) -> bool {
         self.lock().anonymous.get(room).is_some_and(|members| {
@@ -77,8 +91,11 @@ impl MemoryTransport {
         };
         let refused = state
             .endpoints
-            .get(&self.peer_id)
-            .is_some_and(|endpoint| endpoint.refuse_publishes);
+            .get_mut(&self.peer_id)
+            .is_some_and(|endpoint| {
+                *endpoint.publishes.entry(channel.to_string()).or_default() += 1;
+                endpoint.refuse_publishes
+            });
         if refused {
             return Some(Err(PublishError::NoPeers("publishes refused".into())));
         }

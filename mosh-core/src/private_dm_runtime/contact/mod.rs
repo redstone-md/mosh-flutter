@@ -47,6 +47,17 @@ impl Repeats {
     }
 }
 
+/// An outgoing request's stay on its route since this installation joined
+/// it. Until an owner device answers, the request frame is repeated even
+/// when it was acknowledged before: an owner that accepted meanwhile has no
+/// other way to learn the opener is back, and answers it with the
+/// invitation.
+#[derive(Default)]
+pub(super) struct Guest {
+    repeats: Repeats,
+    answered: bool,
+}
+
 /// The contact address state a running DM runtime keeps beside the table.
 #[derive(Default)]
 pub(super) struct ContactDesk {
@@ -57,8 +68,8 @@ pub(super) struct ContactDesk {
     unavailable: bool,
     host_retry_ms: u64,
     /// Outgoing requests whose route this installation joined, by address
-    /// key, with their repeat schedule.
-    joined: BTreeMap<String, Repeats>,
+    /// key.
+    joined: BTreeMap<String, Guest>,
     /// Accepted requests whose invitation is repeated until the opener is
     /// admitted, by request id.
     inviting: BTreeMap<[u8; 16], Repeats>,
@@ -171,3 +182,6 @@ fn request_id(hex_id: &str) -> Result<[u8; 16], ContactAddressError> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod delivery_tests;
