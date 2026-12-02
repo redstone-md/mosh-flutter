@@ -2,6 +2,8 @@
 //! anonymous room core per scenario, real Moss and OpenMLS.
 pub mod linked;
 pub mod worker;
+#[path = "../support/worker_process.rs"]
+mod worker_process;
 
 use crate::link_support::{use_anonymous_core, Peer, OBSERVATION_BUDGET};
 use serde_json::{json, Value};

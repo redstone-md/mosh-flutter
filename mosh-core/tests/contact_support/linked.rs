@@ -1,11 +1,11 @@
 //! An installation that can link to the account's other devices: the
 //! contact installation plus its device-link runtime, serviced on its own
 //! thread as the bridge does.
-use super::worker::{command, serve, start, Started};
+use super::worker::command;
+use super::worker_process::{keep_servicing, serve, start, Started};
 use mosh_core::device_link::DeviceLinkRuntime;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 pub fn installation() {
     let Started {
@@ -16,10 +16,8 @@ pub fn installation() {
     } = start();
     let link = Arc::new(Mutex::new(DeviceLinkRuntime::open(shared, store).unwrap()));
     let service = link.clone();
-    std::thread::spawn(move || loop {
+    keep_servicing(move || {
         let _ = service.lock().unwrap().service();
-        // test-policy: wait MOSH-165 -- the worker services its runtime on a cadence, as the bridge thread does
-        std::thread::sleep(Duration::from_millis(100));
     });
     serve(|action, request| {
         let argument = request["argument"].as_str().unwrap_or_default().to_string();

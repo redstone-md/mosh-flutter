@@ -1,4 +1,6 @@
 pub mod worker;
+#[path = "../support/worker_process.rs"]
+mod worker_process;
 
 use crate::link_support::Peer;
 use serde_json::{json, Value};
