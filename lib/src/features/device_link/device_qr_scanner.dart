@@ -11,6 +11,14 @@ import 'qr_image.dart';
 
 enum _CameraFailure { denied, unavailable }
 
+/// The camera plugin's errors for a camera Mosh may not use. iOS asks only
+/// once, then refuses without a prompt; Screen Time can restrict it.
+const _deniedCodes = {
+  'CameraAccessDenied',
+  'CameraAccessDeniedWithoutPrompt',
+  'CameraAccessRestricted',
+};
+
 /// The side of the Scanner card's finder: the square drawn over the middle
 /// of the camera's picture to show where to hold the QR.
 const _finder = 240.0;
@@ -94,7 +102,7 @@ class _DeviceQrScannerState extends State<DeviceQrScanner>
       if (camera == null || _camera == camera) {
         _camera = null;
         camera?.dispose();
-        _fail(error.code == 'CameraAccessDenied'
+        _fail(_deniedCodes.contains(error.code)
             ? _CameraFailure.denied
             : _CameraFailure.unavailable);
       }
