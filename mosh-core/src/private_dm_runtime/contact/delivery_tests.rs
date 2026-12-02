@@ -134,7 +134,7 @@ fn a_text_written_after_a_long_wait_is_repeated_from_2_s_again() {
 }
 
 /// A copy of `opener`'s request frame, as one still travelling the network.
-fn copy_of_request_frame(opener: &mut Installation) -> (ContactLink, Vec<u8>) {
+pub(super) fn copy_of_request_frame(opener: &mut Installation) -> (ContactLink, Vec<u8>) {
     let request = opener
         .runtime
         .contact_book()
@@ -155,7 +155,7 @@ fn copy_of_request_frame(opener: &mut Installation) -> (ContactLink, Vec<u8>) {
 }
 
 /// Delivers `sealed` to the hosts of `address` as `peer` would.
-fn deliver_late(net: &Arc<MemoryNet>, peer: &str, address: &ContactLink, sealed: &[u8]) {
+pub(super) fn deliver_late(net: &Arc<MemoryNet>, peer: &str, address: &ContactLink, sealed: &[u8]) {
     let route = address.route();
     let late = net.endpoint(peer);
     late.join(&route.room(), &address.host_key, &[]).unwrap();

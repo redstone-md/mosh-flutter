@@ -1,10 +1,8 @@
-//! The pending limits (ADR 0056, "Limits"): 50 undecided requests per
-//! account without eviction, and one per opener Moss id and address. The
-//! requests and chats already there keep working.
+//! The pending cap (ADR 0056, "Limits"): 50 undecided requests per account
+//! without eviction. The requests and chats already there keep working.
 use super::limit_tests::{accepted_chat, names, step, Forged};
 use super::tests::{bodies, installation, open, requests, Installation};
 use super::*;
-use crate::contact_address::ContactRequestStatus;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::test_temp_directory::TempDirectory;
 
@@ -13,7 +11,7 @@ const MINUTE_MS: u64 = 60_000;
 /// `waiting`'s request and 49 forged ones bring `owner` to 50 pending
 /// requests, one a minute from `start` to stay within the bucket. Returns
 /// the request id of `waiting`, the forged openers and the clock.
-fn fill(
+pub(super) fn fill(
     net: &Arc<MemoryNet>,
     owner: &mut Installation,
     waiting: &mut Installation,
@@ -96,38 +94,4 @@ fn at_50_pending_requests_the_ones_already_there_and_the_chats_keep_working() {
     owner.runtime.accept_contact_request(&pending).unwrap();
     step(&mut [&mut owner, &mut waiting], now);
     assert_eq!(waiting.runtime.list_sessions().unwrap().sessions.len(), 1);
-}
-
-#[test]
-fn an_opener_has_one_undecided_request_per_address() {
-    let net = MemoryNet::new();
-    let dir = TempDirectory::new("mosh-contact-one-per-opener");
-    let mut owner = installation(&net, &dir, 1);
-    let mut opener = installation(&net, &dir, 2);
-    let link = owner.runtime.contact_address("Аня").unwrap();
-    let first = open(&mut opener, &link, "Боря");
-    let start = now_ms();
-    step(&mut [&mut owner, &mut opener], start);
-    opener.runtime.delete_contact_request(&first).unwrap();
-    let second = open(&mut opener, &link, "Боря");
-    let other = Forged::new(&net, &link, 100, "Вера");
-    other.ask();
-
-    step(&mut [&mut owner, &mut opener], start + MINUTE_MS);
-    let held: Vec<String> = requests(&mut owner)
-        .into_iter()
-        .map(|request| request.request_id)
-        .collect();
-    assert_eq!(held.len(), 2, "another opener is still served");
-    assert!(held.contains(&first) && !held.contains(&second));
-    assert_eq!(
-        requests(&mut opener)[0].status,
-        ContactRequestStatus::Sending
-    );
-
-    owner.runtime.delete_contact_request(&first).unwrap();
-    step(&mut [&mut owner, &mut opener], start + 3 * MINUTE_MS);
-    assert!(requests(&mut owner)
-        .iter()
-        .any(|request| request.request_id == second));
 }

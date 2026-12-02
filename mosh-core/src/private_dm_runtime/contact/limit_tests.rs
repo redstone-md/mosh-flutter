@@ -64,13 +64,32 @@ impl Forged {
     pub fn new(net: &Arc<MemoryNet>, link: &str, seed: u8, name: &str) -> Self {
         let endpoint = net.authenticated_endpoint(&SigningKey::from_bytes(&[seed; 32]));
         let address = ContactLink::parse(link).unwrap();
+        let route = address.route();
+        endpoint
+            .join(&route.room(), &address.host_key, &[])
+            .unwrap();
+        Self::asking(endpoint, address, seed, name)
+    }
+
+    /// The same opener asking again under a new request id, as after it
+    /// withdrew this request.
+    pub fn reask(&self) -> Self {
+        let seed = self.intro.request_id[0].wrapping_add(128);
+        Self::asking(
+            self.endpoint.clone(),
+            self.address.clone(),
+            seed,
+            &self.intro.name,
+        )
+    }
+
+    fn asking(endpoint: Arc<MemoryTransport>, address: ContactLink, seed: u8, name: &str) -> Self {
         let request_id = [seed; 16];
         let (_, reply_key) = reply_key_pair(&[seed; 32]);
         let request_seed = [seed.wrapping_add(1); 32];
         let request_key = SigningKey::from_bytes(&request_seed)
             .verifying_key()
             .to_bytes();
-        let route = address.route();
         let payload = proof_payload(
             &address.address_key,
             &request_id,
@@ -79,12 +98,9 @@ impl Forged {
             name,
         );
         let proof = endpoint
-            .sign_as_installation(&proof_context(&route.room()), &payload)
+            .sign_as_installation(&proof_context(&address.route().room()), &payload)
             .unwrap()
             .sig;
-        endpoint
-            .join(&route.room(), &address.host_key, &[])
-            .unwrap();
         let intro = RequestIntro {
             request_id,
             opener: endpoint.local_peer_id().unwrap(),
