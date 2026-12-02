@@ -3,6 +3,7 @@
 //! stores; counters run on the service step's clock.
 use super::book::AddressBook;
 use super::frames::{RequestIntro, RequestText};
+use super::records::IncomingRequest;
 
 /// Undecided requests (`pending` and `accepting`) an account keeps. Past it
 /// new requests are neither stored nor acknowledged, and nothing is evicted.
@@ -61,17 +62,18 @@ impl RequestBucket {
 }
 
 impl AddressBook {
+    /// The undecided request `intro`'s opener already has on `address`.
+    /// An opener has one per address: a new request from it replaces this
+    /// one.
+    pub fn undecided_from(&self, intro: &RequestIntro, address: &str) -> Option<&IncomingRequest> {
+        self.incoming()
+            .find(|request| request.intro.opener == intro.opener && request.address == address)
+    }
+
     /// Whether a new request from `intro`'s opener may be stored for
-    /// `address`: its opener has no undecided request there, and the
-    /// account holds fewer than [`PENDING_MAX`].
+    /// `address`: it replaces its opener's undecided request there, or
+    /// the account holds fewer than [`PENDING_MAX`].
     pub fn has_room_for(&self, intro: &RequestIntro, address: &str) -> bool {
-        let mut pending = 0;
-        for request in self.incoming() {
-            if request.intro.opener == intro.opener && request.address == address {
-                return false;
-            }
-            pending += 1;
-        }
-        pending < PENDING_MAX
+        self.undecided_from(intro, address).is_some() || self.incoming().count() < PENDING_MAX
     }
 }

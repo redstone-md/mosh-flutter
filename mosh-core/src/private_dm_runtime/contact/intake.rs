@@ -52,12 +52,45 @@ impl PrivateDmRuntime {
         if new && !self.contact.bucket.take(now) {
             return Ok(());
         }
+        if new {
+            self.take_over_undecided(&mut request, now)?;
+        }
         if let OpenerFrame::Text { text, .. } = &frame {
             if !take_text(&mut request, text) {
                 return Ok(());
             }
         }
         self.store_and_acknowledge(&keys, request, frame.frame_id(), now)
+    }
+
+    /// A new request replaces its opener's undecided one on the address,
+    /// as after the opener withdrew that one and asked again. The old one
+    /// goes with its texts and leaves a tombstone, so late copies of it
+    /// stay out. Its Accept carries over: the invitation admits only the
+    /// opener's Moss id, which the new request proved too, and is sent to
+    /// the new reply key from now on.
+    fn take_over_undecided(
+        &mut self,
+        request: &mut IncomingRequest,
+        now: u64,
+    ) -> Result<(), String> {
+        let mut book = self.contact_book().map_err(|error| error.to_string())?;
+        let Some(old) = book
+            .undecided_from(&request.intro, &request.address)
+            .cloned()
+        else {
+            return Ok(());
+        };
+        request.accepted = old.accepted;
+        let old_id = old.intro.request_id;
+        // The new record is saved first, so a crash never loses an Accept.
+        book.save_incoming(request.clone())
+            .and_then(|()| book.remove_incoming(&old_id))
+            .and_then(|()| book.tombstone(&old_id, now))
+            .map_err(|error| error.to_string())?;
+        drop(book);
+        self.contact.inviting.remove(&old_id);
+        Ok(())
     }
 
     /// Saves `request` and tells its opener the frame `frame_id` is stored;

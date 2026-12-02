@@ -230,6 +230,7 @@ Owner side, one record per request id:
 | `accepting` | the opener is admitted | retired; the chat exists, texts imported |
 | `pending`, `accepting` | Delete | removed, tombstone |
 | `pending`, `accepting` | Block | removed, tombstone, opener on the blocklist |
+| `pending`, `accepting` | a new request from the same opener | replaced, tombstone; an Accept carries over |
 
 Opener side, one outgoing request per address key:
 
@@ -282,7 +283,7 @@ These are account limits; each device enforces them on what it stores:
 | Limit | Value | When it is reached |
 | --- | --- | --- |
 | Pending requests (`pending` + `accepting`) | 50 | New requests are neither stored nor acknowledged, and nothing is evicted. The opener's repeats are served once the owner accepts or deletes one. |
-| Requests per opener Moss id and address | 1 | A second request id is ignored while the first is undecided. |
+| Requests per opener Moss id and address | 1 | A new request id from the same proven Moss id replaces the undecided one, as after the opener withdrew it and asked again. A `pending` one goes with its texts; an `accepting` one passes its Accept on, and the invitation, which admits only that Moss id, goes to the new reply key. The old id leaves a tombstone. A replacement takes a bucket token but no pending slot. |
 | Texts per request before Accept | 10, each at most 2,000 bytes of UTF-8 | The owner drops the rest unacknowledged. The opener's composer enforces the same limit. |
 | Request frame size | 4 KiB | The frame is dropped. The opener refuses a text whose frame would be larger, such as one made mostly of characters JSON escapes. The signature and body are sealed as raw bytes, so any other text at 2,000 bytes fits. |
 | New requests stored per device | a bucket of 5, refilled one per minute | The request is dropped; its repeats are served later. |

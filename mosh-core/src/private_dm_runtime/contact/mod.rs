@@ -219,6 +219,8 @@ mod joining_tests;
 mod limit_tests;
 #[cfg(test)]
 mod pending_limit_tests;
+#[cfg(test)]
+mod replace_tests;
 
 #[cfg(test)]
 mod linked_tests;
