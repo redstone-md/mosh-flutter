@@ -137,8 +137,10 @@ Two details make the merge behave:
 
 ## Size exception
 
-`ConversationController` is about 295 lines, over the 200-line type limit in
-AGENTS.md. Merging the three controllers is the point of this ADR, and the
+`ConversationController` is about 320 lines, over the 200-line type limit in
+AGENTS.md. Block on a personal chat (MOSH-161) added about 20 of them: it
+closes the chat through the same wait for sends in flight as leaving, so it
+stays beside leave rather than in a second place. Merging the three controllers is the point of this ADR, and the
 class has one responsibility: what one conversation screen is doing. Every
 plausible split -- sends here, attachments there -- would put one screen's
 work back in two places, which is what this change removed.
