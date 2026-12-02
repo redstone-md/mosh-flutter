@@ -5,7 +5,7 @@ use super::book::{decode, encode};
 use super::records::IncomingRequest;
 use crate::persistence::{Persistence, PersistenceError};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// How long a deleted request id stays refused.
@@ -62,12 +62,30 @@ impl Tombstone {
 }
 
 /// A blocked opener, by the Moss id it proved. Block on an accepted chat
-/// also lists the counterpart's MLS signer.
+/// also lists the counterpart's MLS signer in that chat, one per chat.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Blocked {
     blocked_ms: u64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    mls_signers: BTreeSet<String>,
+    /// The single signer of rows saved before an opener could list more;
+    /// taken into `mls_signers` as the row is read.
+    #[serde(default, skip_serializing)]
     mls_signer: Option<String>,
+}
+
+impl Blocked {
+    fn new(blocked_ms: u64, mls_signers: impl IntoIterator<Item = String>) -> Self {
+        Self {
+            blocked_ms,
+            mls_signers: mls_signers.into_iter().collect(),
+            mls_signer: None,
+        }
+    }
+
+    fn signers(self) -> impl Iterator<Item = String> {
+        self.mls_signers.into_iter().chain(self.mls_signer)
+    }
 }
 
 impl IncomingRequest {
@@ -106,7 +124,9 @@ impl Decisions {
         if let Some(id) = key.strip_prefix(TOMBSTONE) {
             self.tombstones.insert(id.to_string(), decode(row)?);
         } else if let Some(moss_id) = key.strip_prefix(BLOCKED) {
-            self.blocked.insert(moss_id.to_string(), decode(row)?);
+            let blocked: Blocked = decode(row)?;
+            let blocked = Blocked::new(blocked.blocked_ms, blocked.signers());
+            self.blocked.insert(moss_id.to_string(), blocked);
         } else {
             return Ok(false);
         }
@@ -131,7 +151,7 @@ impl Decisions {
     pub fn blocked_signers(&self) -> impl Iterator<Item = &str> {
         self.blocked
             .values()
-            .filter_map(|blocked| blocked.mls_signer.as_deref())
+            .flat_map(|blocked| blocked.mls_signers.iter().map(String::as_str))
     }
 
     /// Leaves a tombstone for a deleted request and drops expired ones.
@@ -205,13 +225,7 @@ impl Decisions {
         mls_signer: Option<String>,
         now: u64,
     ) -> Result<(), PersistenceError> {
-        self.merge_blocked(
-            moss_id,
-            Blocked {
-                blocked_ms: now,
-                mls_signer,
-            },
-        )
+        self.merge_blocked(moss_id, Blocked::new(now, mls_signer))
     }
 
     /// The blocklist, by Moss id.
@@ -219,7 +233,7 @@ impl Decisions {
         self.blocked.iter()
     }
 
-    /// Takes a block a linked device made: the earlier time and any known
+    /// Takes a block a linked device made: the earlier time and every known
     /// MLS signer are kept, and the list keeps its newest 1000 entries.
     pub(super) fn merge_blocked(
         &mut self,
@@ -227,14 +241,15 @@ impl Decisions {
         blocked: Blocked,
     ) -> Result<(), PersistenceError> {
         let known = self.blocked.get(moss_id);
-        let blocked = Blocked {
-            blocked_ms: known.map_or(blocked.blocked_ms, |known| {
+        let blocked = Blocked::new(
+            known.map_or(blocked.blocked_ms, |known| {
                 known.blocked_ms.min(blocked.blocked_ms)
             }),
-            mls_signer: known
-                .and_then(|known| known.mls_signer.clone())
-                .or(blocked.mls_signer),
-        };
+            known
+                .into_iter()
+                .flat_map(|known| known.mls_signers.iter().cloned())
+                .chain(blocked.signers()),
+        );
         if known == Some(&blocked) {
             return Ok(());
         }

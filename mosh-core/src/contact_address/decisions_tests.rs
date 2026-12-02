@@ -57,6 +57,39 @@ fn the_blocklist_keeps_the_newest_1000_openers() {
 }
 
 #[test]
+fn an_opener_blocked_from_two_chats_lists_both_signers() {
+    let directory = TempDirectory::new("mosh-contact-blocked-twice");
+    let mut book = reopen(&directory);
+    book.decisions
+        .block("opener", Some("first-chat".into()), 1)
+        .unwrap();
+    book.decisions
+        .block("opener", Some("second-chat".into()), 2)
+        .unwrap();
+    drop(book);
+    let book = reopen(&directory);
+    assert_eq!(
+        book.decisions.blocked_signers().collect::<Vec<_>>(),
+        ["first-chat", "second-chat"]
+    );
+}
+
+#[test]
+fn a_block_saved_with_one_signer_keeps_it() {
+    let directory = TempDirectory::new("mosh-contact-blocked-legacy");
+    let store = Persistence::open_with_dek(&directory.path().join("history"), [5; 32]).unwrap();
+    store
+        .put_contact_address_row("block:opener", br#"{"blocked_ms":1,"mls_signer":"chat"}"#)
+        .unwrap();
+    drop(store);
+    let book = reopen(&directory);
+    assert_eq!(
+        book.decisions.blocked_signers().collect::<Vec<_>>(),
+        ["chat"]
+    );
+}
+
+#[test]
 fn a_replaced_request_is_refused_for_a_day_and_the_later_expiry_wins() {
     let directory = TempDirectory::new("mosh-contact-replaced-tombstone");
     let mut book = reopen(&directory);
