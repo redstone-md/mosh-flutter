@@ -114,15 +114,21 @@ impl NetState {
         payload: &[u8],
     ) -> Option<Result<(), PublishError>> {
         let targets = self.anonymous.get(room)?.recipients(from, channel)?;
-        let refused = self.endpoints.get_mut(from).is_some_and(|endpoint| {
-            *endpoint.publishes.entry(channel.to_string()).or_default() += 1;
-            endpoint.refuse_publishes
-        });
+        let (refused, failed) = self
+            .endpoints
+            .get_mut(from)
+            .map_or((false, false), |endpoint| {
+                *endpoint.publishes.entry(channel.to_string()).or_default() += 1;
+                (endpoint.refuse_publishes, endpoint.fail_publishes)
+            });
         if refused {
             return Some(Err(PublishError::NoPeers("publishes refused".into())));
         }
         if targets.is_empty() {
             return Some(Err(PublishError::NoPeers("no host or guest yet".into())));
+        }
+        if failed {
+            return Some(Err(PublishError::Other("publish failed".into())));
         }
         for peer in targets {
             if let Some(endpoint) = self.endpoints.get_mut(&peer) {

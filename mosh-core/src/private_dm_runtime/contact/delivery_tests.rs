@@ -272,3 +272,23 @@ fn an_accept_made_while_the_opener_is_offline_becomes_the_chat_when_it_returns()
         assert_eq!(chat_texts(installation, &id), ["Привет"]);
     }
 }
+
+#[test]
+fn a_request_whose_publishes_fail_arrives_once_they_succeed() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-publish-fault");
+    let (mut owner, mut opener, link) = pair(&net, &dir);
+    net.fail_publishes(&opener.peer, true);
+    let request = open(&mut opener, &link, "Боря");
+    write(&mut opener, &request, "Привет");
+    let now = run(&mut [&mut owner, &mut opener], now_ms(), 10);
+    assert!(requests(&mut owner).is_empty());
+    assert_eq!(
+        requests(&mut opener)[0].status,
+        ContactRequestStatus::Sending
+    );
+
+    net.fail_publishes(&opener.peer, false);
+    run(&mut [&mut owner, &mut opener], now, 60);
+    assert_eq!(texts(&requests(&mut owner)[0]), ["Привет"]);
+}
