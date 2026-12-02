@@ -56,15 +56,15 @@ impl PrivateDmRuntime {
             body,
             sent_at_ms: now_ms(),
         };
-        request.texts.push(text.clone());
+        request.texts.push(text);
         self.contact_book()?.save_outgoing(request.clone())?;
-        self.send_frame(
-            &request,
-            &OpenerFrame::Text {
-                request_id: id,
-                text,
-            },
-        );
+        // A new text starts the back-off again: it is sent now and
+        // repeated from 2 s, not at the end of a long idle gap.
+        let address = hex::encode(request.address().address_key);
+        if let Some(guest) = self.contact.joined.get_mut(&address) {
+            guest.repeats = Repeats::default();
+        }
+        self.repeat_outgoing(now_ms());
         Ok(request.snapshot())
     }
 
@@ -130,12 +130,13 @@ impl PrivateDmRuntime {
         rooms.join(&route.room(), &address.host_key, &route_channels(request))?;
         self.contact
             .joined
-            .insert(hex::encode(address.address_key), Repeats::default());
+            .insert(hex::encode(address.address_key), Guest::default());
         Ok(())
     }
 
     /// Repeats unacknowledged frames from 2 s, doubling to 60 s, and joins
-    /// the routes of requests saved before a restart.
+    /// the routes of requests saved before a restart. After each join the
+    /// request frame is repeated too until an owner device answers.
     pub(super) fn repeat_outgoing(&mut self, now: u64) {
         let Some(book) = self.contact.book.as_ref() else {
             return;
@@ -143,14 +144,15 @@ impl PrivateDmRuntime {
         let requests: Vec<OutgoingRequest> = book.outgoing().cloned().collect();
         for request in requests {
             let address = hex::encode(request.address().address_key);
-            let Some(repeats) = self.contact.joined.get_mut(&address) else {
+            let Some(guest) = self.contact.joined.get_mut(&address) else {
                 let _ = self.join_route(&request);
                 continue;
             };
-            if !repeats.due(now) {
+            if !guest.repeats.due(now) {
                 continue;
             }
-            for frame in unacknowledged(&request) {
+            let answered = guest.answered;
+            for frame in unanswered(&request, answered) {
                 self.send_frame(&request, &frame);
             }
         }
@@ -198,24 +200,28 @@ impl PrivateDmRuntime {
             .cloned()
             .ok_or("reply for no request")?;
         let address = request.address();
-        match open_owner(payload, &request.reply_private, &address.address_key)? {
-            OwnerFrame::Ack {
-                request_id,
-                frame_id,
-            } if request_id == request.intro.request_id => {
+        let frame = open_owner(payload, &request.reply_private, &address.address_key)?;
+        if frame.request_id() != request.intro.request_id {
+            return Err("reply names another request".into());
+        }
+        if let Some(guest) = self
+            .contact
+            .joined
+            .get_mut(&hex::encode(address.address_key))
+        {
+            guest.answered = true;
+        }
+        match frame {
+            OwnerFrame::Ack { frame_id, .. } => {
                 if request.acked.insert(frame_id) {
-                    book.save_outgoing(request)
+                    self.contact_book()
+                        .map_err(|error| error.to_string())?
+                        .save_outgoing(request)
                         .map_err(|error| error.to_string())?;
                 }
                 Ok(())
             }
-            OwnerFrame::Invite {
-                request_id,
-                invite_uri,
-            } if request_id == request.intro.request_id => {
-                self.join_offered_chat(&request, &invite_uri)
-            }
-            _ => Err("reply names another request".into()),
+            OwnerFrame::Invite { invite_uri, .. } => self.join_offered_chat(&request, &invite_uri),
         }
     }
 
@@ -264,12 +270,17 @@ fn route_channels(request: &OutgoingRequest) -> Vec<String> {
     vec![route.reply_channel(&request.intro.request_id)]
 }
 
-fn unacknowledged(request: &OutgoingRequest) -> Vec<OpenerFrame> {
+/// The frames to repeat: every unacknowledged one, and the request frame
+/// while no owner device has `answered` since the route was joined.
+fn unanswered(request: &OutgoingRequest, answered: bool) -> Vec<OpenerFrame> {
     std::iter::once(OpenerFrame::Request(request.intro.clone()))
         .chain(request.texts.iter().map(|text| OpenerFrame::Text {
             request_id: request.intro.request_id,
             text: text.clone(),
         }))
-        .filter(|frame| !request.acked.contains(frame.frame_id()))
+        .filter(|frame| {
+            let hello = !answered && matches!(frame, OpenerFrame::Request(_));
+            hello || !request.acked.contains(frame.frame_id())
+        })
         .collect()
 }
