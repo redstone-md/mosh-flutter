@@ -10,7 +10,8 @@ minutes. Keep it private.
 
 The Android scanner reads CameraX frames through the `camera` plugin and decodes
 them with zxing2, so scanning needs neither Google Play Services nor a model
-download. Camera permission is requested only when opening the scanner;
+download. The same widget scans contact addresses on Android and on iOS,
+where the plugin uses AVFoundation. Camera permission is requested only when opening the scanner;
 returning to the form always leaves image/link import available. The scanner
 releases the camera when Mosh leaves the foreground and reopens it on return. Desktop uses
 image/link import. No platform or online status is inferred from device names.

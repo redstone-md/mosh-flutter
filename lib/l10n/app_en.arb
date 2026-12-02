@@ -2284,5 +2284,29 @@
   "contactErrorUnavailable": "Contact addresses are unavailable in this build. Invite links still work.",
   "contactErrorInvalidLink": "This contact link is damaged or forged.",
   "contactErrorOwnAddress": "This is your own address. Send it to the person who should write to you.",
-  "contactErrorMissingRequest": "This request no longer exists."
+  "contactErrorMissingRequest": "This request no longer exists.",
+  "contactQrScan": "Scan QR",
+  "@contactQrScan": {
+    "description": "Button on Start a private chat that opens the camera to scan an address or invite QR."
+  },
+  "contactQrScanHint": "Point the camera at an address or invite QR",
+  "@contactQrScanHint": {
+    "description": "Under the camera while scanning an address or invite QR."
+  },
+  "contactQrCameraDenied": "Allow camera access in your phone's settings, or paste the link in Join with a link",
+  "@contactQrCameraDenied": {
+    "description": "Why the address scanner shows no camera: access is denied."
+  },
+  "contactQrCameraUnavailable": "Paste the link in Join with a link",
+  "@contactQrCameraUnavailable": {
+    "description": "The address scanner's way on when the phone has no usable camera."
+  },
+  "contactQrNotMosh": "This QR holds no Mosh link to an address or invite.",
+  "@contactQrNotMosh": {
+    "description": "A scanned or picked QR is not a Mosh address or invite."
+  },
+  "contactQrUnreadable": "No QR found in this image. Choose another one.",
+  "@contactQrUnreadable": {
+    "description": "A picked image holds no readable QR."
+  }
 }

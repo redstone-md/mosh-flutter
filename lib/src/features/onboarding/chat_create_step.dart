@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/contact/contact_address_card.dart';
+import 'package:mosh/src/features/contact/contact_qr_scan.dart';
 import 'package:mosh/src/features/shared/inline_error.dart';
 import 'package:mosh/src/features/shared/toasts/toaster.dart';
 import 'package:mosh/src/features/onboarding/pending_invitation_card.dart';
@@ -128,6 +129,8 @@ class _ChatCreateStepState extends ConsumerState<ChatCreateStep> {
                   : () =>
                       _run(ref.read(pendingInvitesProvider.notifier).refresh),
               child: Text(l.sessionsRetry)),
+        const SizedBox(height: 12),
+        const ContactQrScan(),
         if (invites.isNotEmpty) ..._savedInvitations(l, invites),
         const SizedBox(height: 20),
         const ContactAddressCard(),

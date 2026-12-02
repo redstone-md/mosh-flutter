@@ -41,4 +41,7 @@ class _PickedFile extends PlatformFile {
 
   @override
   XFile get xFile => XFile.fromData(data, path: '/picked/$name', length: size);
+
+  @override
+  Future<Uint8List> readAsBytes() async => data;
 }

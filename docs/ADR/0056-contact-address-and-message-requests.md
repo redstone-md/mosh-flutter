@@ -331,9 +331,10 @@ in the node config, so every build must ship the same list:
   `anonymous_room_cores` at it.
 
 **QR codes.** The QR shows the same string the Copy button copies. In-app
-scanning reuses `DeviceQrScanner` on Android and adds an AVFoundation scanner
-on iOS, with no new dependency (MOSH-167). A system camera also opens the link
-through the registered `mosh` scheme.
+scanning reuses `DeviceQrScanner` on Android and iOS: the `camera` plugin
+already brings its AVFoundation implementation, so iOS needs no new
+dependency or native code (MOSH-167). Desktops read a QR image instead. A
+system camera also opens the link through the registered `mosh` scheme.
 
 ## Consequences
 
