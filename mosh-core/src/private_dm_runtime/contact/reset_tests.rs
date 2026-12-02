@@ -153,3 +153,22 @@ fn the_own_old_link_is_refused_while_its_room_still_serves_requests() {
     service(&mut [&mut owner, &mut opener]);
     assert_eq!(opener.runtime.list_sessions().unwrap().sessions.len(), 1);
 }
+
+#[test]
+fn every_older_own_link_is_refused_after_its_room_is_gone_and_after_a_restart() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-reset-past");
+    let mut owner = installation(&net, &dir, 1);
+    let first = owner.runtime.contact_address("Аня").unwrap();
+    let second = owner.runtime.reset_contact_address().unwrap();
+    owner.runtime.reset_contact_address().unwrap();
+    let mut owner = restarted(&net, owner);
+
+    for old in [&first, &second] {
+        assert!(!net.in_anonymous_room(&owner.peer, &room_of(old)));
+        assert_eq!(
+            owner.runtime.open_contact_address(old, "Аня"),
+            Err(ContactAddressError::OwnAddress)
+        );
+    }
+}

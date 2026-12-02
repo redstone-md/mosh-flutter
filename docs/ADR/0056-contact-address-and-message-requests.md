@@ -86,15 +86,17 @@ How the sync works (MOSH-165):
   share one address book per store, behind its own lock. Each takes it while
   holding its own lock; the book calls neither.
 - **Pages.** A page carries keyed rows in this order: admitted facts, the
-  blocklist, requests with their texts, tombstones, retired secrets and the
-  state. A request's texts are split into chunks of about 8 KiB, and a page
+  blocklist, past addresses, requests with their texts, tombstones, retired
+  secrets and the state. A request's texts are split into chunks of about 8 KiB, and a page
   stays below 16 KiB. Equal digests mean equal rows: texts are kept in send
   order, a request keeps its earliest receive time, expired tombstones are
   left out, and the account binding is not sent.
 - **Generations are named by their address key,** not by the counter. Two
   devices that reset at once hold two secrets of one generation until they
   merge. A request records the address it came through, and a losing state is
-  kept as retired while it still has requests.
+  kept as retired while it still has requests. The address key of every
+  earlier generation, a losing state's included, is kept for good as a past
+  address, so the account still recognises any of its old links as its own.
 - **A merge only adds facts.** The DM runtime's service step settles requests
   a sibling decided, because only it holds the invitations Accept minted. It
   removes tombstoned and blocked requests with the invitation this device
@@ -264,8 +266,8 @@ Further rules for the owner side:
   когда {имя} будет в сети" until acknowledged, then "Запрос доставлен".
 
 Device metadata carries the address state, pending requests with their texts,
-Accept, admitted facts, tombstones (kept 30 days) and the blocklist (at most
-1000 entries, the oldest dropped first). An Accept learned from a sibling does
+Accept, admitted facts, past addresses, tombstones (kept 30 days) and the
+blocklist (at most 1000 entries, the oldest dropped first). An Accept learned from a sibling does
 not mint a second invitation.
 
 ### Reset
@@ -274,7 +276,10 @@ Reset hosts the new route at once. A retired generation keeps its room only
 while it still has `pending` or `accepting` requests: it answers those request
 ids and ignores new ones. The old link therefore admits no one new, chats
 continue, and requests already received can still be accepted. The opener of a
-reset address sees the same waiting status as for an offline owner.
+reset address sees the same waiting status as for an offline owner. The
+account keeps the 32-byte address key of every earlier generation, so opening
+one of its own old links is refused as its own address, however long ago the
+reset was.
 
 ### Limits
 

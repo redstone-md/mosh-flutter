@@ -2,6 +2,7 @@
 //! do over device metadata.
 use super::*;
 use crate::contact_address::frames::{RequestIntro, RequestText};
+use crate::contact_address::link::ContactLink;
 use crate::contact_address::records::Accepted;
 use crate::persistence::Persistence;
 use crate::test_temp_directory::TempDirectory;
@@ -116,6 +117,12 @@ fn two_addresses_created_apart_merge_into_one_and_a_reset_beats_both() {
     let reset = second.book.reset().unwrap();
     exchange(&mut first, &mut second);
     assert_eq!(first.book.link().as_deref(), Some(reset.as_str()));
+    for link in links.iter().chain([&reset]) {
+        let address = ContactLink::parse(link).unwrap().address_key;
+        for device in [&first, &second] {
+            assert!(device.book.owns(&address), "every past link stays own");
+        }
+    }
 }
 
 #[test]

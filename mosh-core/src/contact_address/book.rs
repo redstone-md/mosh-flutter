@@ -7,7 +7,7 @@ use super::records::Requests;
 use super::ContactAddressError;
 use crate::persistence::{Persistence, PersistenceError};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 pub(super) const STATE: &str = "state";
@@ -38,6 +38,8 @@ pub(crate) struct AddressBook {
     /// Secrets of earlier generations that still have undecided requests,
     /// by address.
     pub(super) retired: BTreeMap<String, Retired>,
+    /// Addresses of every earlier generation, by the hex of their key.
+    pub(super) past: BTreeSet<String>,
     asked: Option<String>,
     pub(super) siblings: super::siblings::Siblings,
 }
@@ -50,6 +52,7 @@ impl AddressBook {
             requests: Default::default(),
             decisions: Default::default(),
             retired: BTreeMap::new(),
+            past: BTreeSet::new(),
             asked: None,
             siblings: Default::default(),
         };
@@ -60,6 +63,8 @@ impl AddressBook {
                 book.asked = Some(decode(&row)?);
             } else if let Some(address) = generations::retired_address(&key) {
                 book.retired.insert(address.to_string(), decode(&row)?);
+            } else if let Some(address) = generations::past_address(&key) {
+                book.past.insert(address.to_string());
             } else if !book.decisions.load(&key, &row)? {
                 book.requests.load(&key, &row)?;
             }

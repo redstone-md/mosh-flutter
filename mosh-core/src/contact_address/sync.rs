@@ -7,7 +7,7 @@
 //! holds the invitations Accept minted.
 use super::book::{AddressBook, AddressState};
 use super::decisions::{Blocked, Tombstone};
-use super::generations::Retired;
+use super::generations::{address_of, Retired};
 use super::limits::admits_text;
 use super::records::IncomingRequest;
 use crate::persistence::PersistenceError;
@@ -46,6 +46,9 @@ enum SyncItem {
     Blocked {
         moss_id: String,
         blocked: Blocked,
+    },
+    Past {
+        address: String,
     },
     Request(IncomingRequest),
     Tombstone {
@@ -122,6 +125,14 @@ impl AddressBook {
                     },
                 )
             }))
+            .chain(self.past().map(|address| {
+                keyed(
+                    format!("p:{address}"),
+                    SyncItem::Past {
+                        address: address.clone(),
+                    },
+                )
+            }))
             .collect();
         for request in self
             .incoming()
@@ -160,6 +171,7 @@ impl AddressBook {
                 session_id,
             } => self.merge_admitted(&request_id, &session_id),
             SyncItem::Blocked { moss_id, blocked } => self.merge_blocked(&moss_id, blocked),
+            SyncItem::Past { address } => self.remember_past(address),
             SyncItem::Request(request) => self.merge_incoming(request, now).map(drop),
             SyncItem::Tombstone {
                 request_id,
@@ -262,10 +274,22 @@ impl AddressBook {
             .as_ref()
             .is_some_and(|local| rank(local) >= rank(&remote))
         {
-            return Ok(());
+            // The losing address was this account's too.
+            return self.remember(address_of(&remote.secret));
         }
         let account = self.siblings.account().to_string();
         self.replace_state(AddressState { account, ..remote })
+    }
+}
+
+impl AddressBook {
+    /// Takes a past address a linked device names; anything but the hex of
+    /// a 32-byte key is ignored.
+    fn remember_past(&mut self, address: String) -> Result<(), PersistenceError> {
+        match hex::decode(&address) {
+            Ok(key) if key.len() == 32 => self.remember(address),
+            _ => Ok(()),
+        }
     }
 }
 

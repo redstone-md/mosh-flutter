@@ -13,6 +13,7 @@ use crate::persistence::PersistenceError;
 use serde::{Deserialize, Serialize};
 
 const RETIRED: &str = "retired:";
+const PAST: &str = "past:";
 
 /// A secret that is no longer the address but still has requests.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,6 +25,11 @@ pub(super) struct Retired {
 /// The address a retired secret's row key names.
 pub(super) fn retired_address(key: &str) -> Option<&str> {
     key.strip_prefix(RETIRED)
+}
+
+/// The address a past generation's row key names.
+pub(super) fn past_address(key: &str) -> Option<&str> {
+    key.strip_prefix(PAST)
 }
 
 fn retired_key(address: &str) -> String {
@@ -58,6 +64,7 @@ impl AddressBook {
     pub(super) fn replace_state(&mut self, next: AddressState) -> Result<(), PersistenceError> {
         if let Some(state) = self.state.take() {
             if state.secret != next.secret {
+                self.remember(address_of(&state.secret))?;
                 self.retire(Retired {
                     generation: state.generation,
                     secret: state.secret,
@@ -77,10 +84,11 @@ impl AddressBook {
     /// Keeps a secret that still has requests; one without is forgotten.
     pub(super) fn retire(&mut self, retired: Retired) -> Result<(), PersistenceError> {
         let address = address_of(&retired.secret);
-        if self.current_address().as_deref() == Some(address.as_str())
-            || !self.has_requests(&address)
-            || self.retired.contains_key(&address)
-        {
+        if self.current_address().as_deref() == Some(address.as_str()) {
+            return Ok(());
+        }
+        self.remember(address.clone())?;
+        if !self.has_requests(&address) || self.retired.contains_key(&address) {
             return Ok(());
         }
         self.store
@@ -101,10 +109,31 @@ impl AddressBook {
             .map(|(_, keys)| keys)
     }
 
-    /// Whether `address_key` is this account's address, current or retired.
+    /// Whether `address_key` is this account's address, current or of any
+    /// earlier generation.
     pub fn owns(&self, address_key: &[u8; 32]) -> bool {
-        self.generations()
-            .any(|(_, keys)| keys.address_public() == *address_key)
+        self.past.contains(&hex::encode(address_key))
+            || self
+                .generations()
+                .any(|(_, keys)| keys.address_public() == *address_key)
+    }
+
+    /// Keeps the name of an address this account no longer uses, so its
+    /// links stay recognised as its own. Each is one small row, kept for
+    /// good and synced to linked devices.
+    pub(super) fn remember(&mut self, address: String) -> Result<(), PersistenceError> {
+        if self.past.contains(&address) || self.current_address().as_ref() == Some(&address) {
+            return Ok(());
+        }
+        self.store
+            .put_contact_address_row(&format!("{PAST}{address}"), &encode(&())?)?;
+        self.past.insert(address);
+        Ok(())
+    }
+
+    /// The addresses of earlier generations.
+    pub(super) fn past(&self) -> impl Iterator<Item = &String> {
+        self.past.iter()
     }
 
     /// The generation whose request channel is `channel`, with its keys.

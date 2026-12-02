@@ -73,6 +73,7 @@ impl AddressBook {
         }
         self.state = None;
         self.retired.clear();
+        self.past.clear();
         self.decisions = Default::default();
         self.requests.incoming.clear();
         self.requests.admitted.clear();
