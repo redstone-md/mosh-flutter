@@ -99,16 +99,20 @@ impl PrivateDmRuntime {
     }
 
     /// Requests waiting for a decision and requests this installation sent.
+    /// A sent request that became a chat is listed with it once, in this
+    /// read, and retires after it.
     pub fn list_contact_requests(
         &mut self,
     ) -> Result<Vec<ContactRequestSnapshot>, ContactAddressError> {
         self.drain_inbound();
         let book = self.contact_book()?;
-        Ok(book
+        let requests = book
             .incoming()
             .map(|request| request.snapshot())
             .chain(book.outgoing().map(|request| request.snapshot()))
-            .collect())
+            .collect();
+        self.retire_joined_requests()?;
+        Ok(requests)
     }
 
     /// A contact frame from the inbox: opener frames on the request
@@ -188,3 +192,5 @@ mod tests;
 
 #[cfg(test)]
 mod delivery_tests;
+#[cfg(test)]
+mod joining_tests;

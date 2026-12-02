@@ -63,6 +63,22 @@ pub(super) fn requests(
     installation.runtime.list_contact_requests().unwrap()
 }
 
+/// The chat an opener's request became: the next read names it once, the
+/// read after has no request left, and the chat is the opener's only one.
+pub(super) fn joined_chat(opener: &mut Installation) -> String {
+    let sent = requests(opener);
+    assert_eq!(sent.len(), 1);
+    let chat = sent[0]
+        .chat_session_id
+        .clone()
+        .expect("the request names its chat");
+    assert!(requests(opener).is_empty(), "shown once, then retired");
+    let held = opener.runtime.list_sessions().unwrap().sessions;
+    assert_eq!(held.len(), 1);
+    assert_eq!(held[0].session_id, chat);
+    chat
+}
+
 pub(super) fn bodies(
     installation: &mut Installation,
     session: &str,
@@ -167,10 +183,7 @@ fn accept_turns_each_request_into_its_own_chat_with_the_request_texts() {
         (&mut first, "Боря", "от Бори"),
         (&mut second, "Вера", "от Веры"),
     ] {
-        assert!(requests(opener).is_empty());
-        let chat = opener.runtime.list_sessions().unwrap().sessions;
-        assert_eq!(chat.len(), 1);
-        let id = chat[0].session_id.clone();
+        let id = joined_chat(opener);
         let theirs = bodies(&mut owner, &id);
         let mine = bodies(opener, &id);
         assert_eq!(theirs.len(), 1);
@@ -316,8 +329,7 @@ fn an_invitation_the_opener_missed_is_repeated_until_it_joins() {
             installation.runtime.drain_inbound_at(now + 2_500);
         }
     }
-    assert_eq!(opener.runtime.list_sessions().unwrap().sessions.len(), 1);
-    assert!(requests(&mut opener).is_empty());
+    joined_chat(&mut opener);
 }
 
 #[path = "reset_tests.rs"]

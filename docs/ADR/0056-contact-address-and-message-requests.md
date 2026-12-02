@@ -207,9 +207,13 @@ Opener side, one outgoing request per address key:
 | --- | --- | --- |
 | none | open the link | `sending` |
 | `sending` | any frame acknowledged | `delivered` |
-| `sending`, `delivered` | valid invitation | `joining` (ADR 0042 accept) |
-| `joining` | admitted | retired; the chat exists, texts imported |
+| `sending`, `delivered` | valid invitation | `joining` (ADR 0042 accept, texts imported, route left); the request names the chat |
+| `joining` | a read of the requests has shown the chat | retired |
+| `joining` | a restart before the first Welcome loses the chat | `delivered`; the route is joined again, and an owner still waiting for the opener sends the invitation again |
 | any | the user deletes it | removed; the route is left |
+
+The opener's request outlives the join until a read has shown the chat, so
+the app, which polls, can always open the chat the request became.
 
 Further rules for the owner side:
 
