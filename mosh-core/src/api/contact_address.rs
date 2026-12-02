@@ -109,3 +109,10 @@ pub fn accept_contact_request(
 ) -> Result<ContactRequestSnapshot, ContactAddressFailure> {
     Ok(runtime()?.accept_contact_request(&request_id)?)
 }
+
+/// Replaces this account's contact address with a new one under the same
+/// name and returns its link. Chats keep working and requests already
+/// received can still be decided; the old link admits no one new.
+pub fn reset_contact_address() -> Result<String, ContactAddressFailure> {
+    Ok(runtime()?.reset_contact_address()?)
+}

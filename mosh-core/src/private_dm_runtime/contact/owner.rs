@@ -15,7 +15,21 @@ impl PrivateDmRuntime {
         }
         let link = self.contact_book()?.show(name)?;
         self.contact.unavailable = false;
-        self.host_route()?;
+        self.host_routes()?;
+        Ok(link)
+    }
+
+    /// Replaces the address with a new one under the same name and hosts it
+    /// at once. The old route stays only while its requests wait for a
+    /// decision. A hosting failure after the switch is retried by the
+    /// service step, so the new link is returned either way.
+    pub fn reset_contact_address(&mut self) -> Result<String, ContactAddressError> {
+        if self.transport.anonymous_rooms().is_none() {
+            return Err(ContactAddressError::Unavailable);
+        }
+        let link = self.contact_book()?.reset()?;
+        self.contact.host_retry_ms = 0;
+        self.keep_hosting(now_ms());
         Ok(link)
     }
 
@@ -82,16 +96,13 @@ impl PrivateDmRuntime {
         })
     }
 
+    /// Hosts the current route and every retired one that still has
+    /// undecided requests, and leaves the rest.
     pub(super) fn keep_hosting(&mut self, now: u64) {
-        let has_address = self.contact_book().is_ok_and(|book| book.keys().is_some());
-        if !has_address
-            || self.contact.unavailable
-            || self.contact.hosted.is_some()
-            || now < self.contact.host_retry_ms
-        {
+        if self.contact.unavailable || now < self.contact.host_retry_ms {
             return;
         }
-        if let Err(error) = self.host_route() {
+        if let Err(error) = self.host_routes() {
             self.contact.host_retry_ms = now + HOST_RETRY_MS;
             dlog::write(
                 LogLevel::Warn,
@@ -102,45 +113,69 @@ impl PrivateDmRuntime {
         }
     }
 
-    fn host_route(&mut self) -> Result<(), ContactAddressError> {
-        let Some(keys) = self.contact_book()?.keys() else {
-            return Ok(());
-        };
-        let route = keys.route();
-        if self.contact.hosted.as_deref() == Some(route.room().as_str()) {
+    fn host_routes(&mut self) -> Result<(), ContactAddressError> {
+        let wanted: BTreeMap<String, AddressKeys> = self
+            .contact_book()?
+            .hosted_generations()?
+            .into_iter()
+            .map(|keys| (keys.route().room(), keys))
+            .collect();
+        let stale: Vec<(String, String)> = self
+            .contact
+            .hosted
+            .iter()
+            .filter(|(room, _)| !wanted.contains_key(*room))
+            .map(|(room, channel)| (room.clone(), channel.clone()))
+            .collect();
+        let fresh: Vec<AddressKeys> = wanted
+            .into_iter()
+            .filter(|(room, _)| !self.contact.hosted.contains_key(room))
+            .map(|(_, keys)| keys)
+            .collect();
+        if stale.is_empty() && fresh.is_empty() {
             return Ok(());
         }
         let rooms = self
             .transport
             .anonymous_rooms()
             .ok_or(ContactAddressError::Unavailable)?;
-        let hosted = rooms.host(
-            &route.room(),
-            &keys.host.to_bytes(),
-            &[route.request_channel()],
-        );
-        if hosted == Err(ContactAddressError::Unavailable) {
-            self.contact.unavailable = true;
+        for (room, channel) in stale {
+            rooms.leave(&room, &[channel]);
+            self.contact.hosted.remove(&room);
         }
-        hosted?;
-        self.contact.hosted = Some(route.room());
+        for keys in fresh {
+            let route = keys.route();
+            let hosted = rooms.host(
+                &route.room(),
+                &keys.host.to_bytes(),
+                &[route.request_channel()],
+            );
+            if hosted == Err(ContactAddressError::Unavailable) {
+                self.contact.unavailable = true;
+            }
+            hosted?;
+            self.contact
+                .hosted
+                .insert(route.room(), route.request_channel());
+        }
         Ok(())
     }
 
-    pub(super) fn receive_opener_frame(&mut self, payload: &[u8], now: u64) -> Result<(), String> {
+    /// An opener frame on the request channel of one address generation. A
+    /// retired generation answers only the requests it already holds.
+    pub(super) fn receive_opener_frame(
+        &mut self,
+        channel: &str,
+        payload: &[u8],
+        now: u64,
+    ) -> Result<(), String> {
         let book = self.contact_book().map_err(|error| error.to_string())?;
-        let keys = book.keys().ok_or("no contact address")?;
+        let (generation, keys) = book
+            .generation_on(channel)
+            .ok_or("no contact address on this route")?;
         let (frame, signed) = open_opener(&keys, payload)?;
-        let known = book.incoming_request(&frame.request_id()).cloned();
-        let mut request = match (known, &frame) {
-            (Some(known), _) => known,
-            (None, OpenerFrame::Request(intro)) => IncomingRequest {
-                intro: intro.clone(),
-                texts: Vec::new(),
-                received_ms: now,
-                accepted: None,
-            },
-            (None, OpenerFrame::Text { .. }) => return Err("text before its request".into()),
+        let Some(mut request) = request_for(book, generation, &frame, now)? else {
+            return Ok(());
         };
         verify_opener(
             &frame,
@@ -199,7 +234,10 @@ impl PrivateDmRuntime {
     fn answer(&self, request: &IncomingRequest) {
         let (Some(accepted), Some(keys)) = (
             request.accepted.as_ref(),
-            self.contact.book.as_ref().and_then(AddressBook::keys),
+            self.contact
+                .book
+                .as_ref()
+                .and_then(|book| book.keys_of(request.generation)),
         ) else {
             return;
         };
@@ -262,5 +300,29 @@ impl PrivateDmRuntime {
                 let _ = book.remove_incoming(&request.intro.request_id);
             }
         }
+    }
+}
+
+/// The record an opener frame belongs to, or `None` for a new request on a
+/// reset address: its opener sees what it would for an offline owner, no
+/// acknowledgement.
+fn request_for(
+    book: &AddressBook,
+    generation: u64,
+    frame: &OpenerFrame,
+    now: u64,
+) -> Result<Option<IncomingRequest>, String> {
+    match (book.incoming_request(&frame.request_id()), frame) {
+        (Some(known), _) if known.generation == generation => Ok(Some(known.clone())),
+        (Some(_), _) => Err("request of another address generation".into()),
+        (None, OpenerFrame::Request(_)) if book.generation() != Some(generation) => Ok(None),
+        (None, OpenerFrame::Request(intro)) => Ok(Some(IncomingRequest {
+            intro: intro.clone(),
+            texts: Vec::new(),
+            received_ms: now,
+            accepted: None,
+            generation,
+        })),
+        (None, OpenerFrame::Text { .. }) => Err("text before its request".into()),
     }
 }

@@ -40,6 +40,12 @@ Future<ContactRequestSnapshot> acceptContactRequest(
     RustLib.instance.api
         .crateApiContactAddressAcceptContactRequest(requestId: requestId);
 
+/// Replaces this account's contact address with a new one under the same
+/// name and returns its link. Chats keep working and requests already
+/// received can still be decided; the old link admits no one new.
+Future<String> resetContactAddress() =>
+    RustLib.instance.api.crateApiContactAddressResetContactAddress();
+
 /// What the caller can do about a failed contact address action.
 enum ContactAddressErrorKind {
   /// This build cannot host or open addresses; invitations still work.

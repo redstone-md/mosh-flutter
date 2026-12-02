@@ -15,6 +15,8 @@ mod contact_support;
     reason = "Reuse the independent-process harness without its device-link scenarios."
 )]
 mod link_support;
+#[path = "contact_scenarios/reset.rs"]
+mod reset;
 
 use contact_support::*;
 use link_support::{isolated_network_scenario, Peer};

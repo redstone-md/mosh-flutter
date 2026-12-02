@@ -36,6 +36,29 @@ fn a_rename_re_signs_the_link_with_the_same_keys() {
 }
 
 #[test]
+fn a_reset_keeps_the_name_under_new_keys_and_survives_reopening() {
+    let directory = TempDirectory::new("mosh-contact-reset-book");
+    let mut book = AddressBook::open(store(&directory)).unwrap();
+    assert!(
+        book.reset().is_err(),
+        "nothing to reset before the first show"
+    );
+    let before = ContactLink::parse(&book.show("Аня").unwrap()).unwrap();
+    let after = ContactLink::parse(&book.reset().unwrap()).unwrap();
+    assert_eq!(after.name, "Аня");
+    assert_ne!(after.address_key, before.address_key);
+    assert_ne!(after.host_key, before.host_key);
+    drop(book);
+    let mut reopened = AddressBook::open(store(&directory)).unwrap();
+    assert_eq!(
+        ContactLink::parse(&reopened.show("Аня").unwrap())
+            .unwrap()
+            .address_key,
+        after.address_key
+    );
+}
+
+#[test]
 fn two_installations_get_different_addresses() {
     let first = TempDirectory::new("mosh-contact-first");
     let second = TempDirectory::new("mosh-contact-second");
