@@ -74,6 +74,9 @@ impl AddressBook {
     /// `address`: it replaces its opener's undecided request there, or
     /// the account holds fewer than [`PENDING_MAX`].
     pub fn has_room_for(&self, intro: &RequestIntro, address: &str) -> bool {
-        self.undecided_from(intro, address).is_some() || self.incoming().count() < PENDING_MAX
+        let undecided = self
+            .incoming()
+            .filter(|request| !self.admitted(&request.intro.request_id));
+        self.undecided_from(intro, address).is_some() || undecided.count() < PENDING_MAX
     }
 }

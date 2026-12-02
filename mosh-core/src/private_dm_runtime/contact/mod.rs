@@ -124,7 +124,7 @@ impl PrivateDmRuntime {
         self.settle_contact_requests(now_ms());
         let requests = {
             let book = self.contact_book()?;
-            book.incoming()
+            book.undecided(now_ms())
                 .map(|request| request.snapshot())
                 .chain(book.outgoing().map(|request| request.snapshot()))
                 .collect()

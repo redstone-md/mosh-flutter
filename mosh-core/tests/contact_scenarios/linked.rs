@@ -89,6 +89,10 @@ fn linked_devices_share_one_address_its_requests_and_one_accepted_chat() {
     eventually("the chat is on both owner devices", || {
         has_chat(&mut first, &chat) && has_chat(&mut second, &chat)
     });
+    eventually(
+        "the text written before Accept is in the chat on both",
+        || has_text(&mut first, &chat, "Привет") && has_text(&mut second, &chat, "Привет"),
+    );
     eventually("both owner devices retire the request", || {
         requests(&mut first).is_empty() && requests(&mut second).is_empty()
     });

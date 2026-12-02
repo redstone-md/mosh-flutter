@@ -51,6 +51,7 @@ impl PrivateDmRuntime {
             let book = self.contact_book()?;
             let request = book
                 .incoming_request(&id)
+                .filter(|request| !book.settled(request, now_ms()))
                 .cloned()
                 .ok_or(ContactAddressError::MissingRequest)?;
             (request, book.name().unwrap_or_default().to_string())

@@ -71,7 +71,8 @@ impl PrivateDmRuntime {
     /// Applies what linked devices decided. A request deleted or blocked
     /// there goes here too, with the invitation this device minted for it.
     /// A request that became a chat through another device's invitation
-    /// retires, and this device's own unused invitation is withdrawn.
+    /// retires into that chat once it is here, and this device's own unused
+    /// invitation is withdrawn.
     pub(super) fn settle_contact_requests(&mut self, now: u64) {
         let settled: Vec<(IncomingRequest, Option<String>)> = match self.contact.opened() {
             Some(book) => book
@@ -87,7 +88,7 @@ impl PrivateDmRuntime {
         for (request, chat) in settled {
             let settled = match chat {
                 None => self.close_request(&request.intro.request_id, now),
-                Some(chat) => self.retire_elsewhere(&request, &chat),
+                Some(chat) => self.retire_elsewhere(&request, &chat, now),
             };
             if let Err(error) = settled {
                 dlog::write(
@@ -100,18 +101,40 @@ impl PrivateDmRuntime {
         }
     }
 
+    /// A request that became `chat` through another device's invitation.
+    /// This device's own invitation is withdrawn at once. The chat reaches
+    /// this device through linked admission (ADR 0030) on its own schedule,
+    /// so the request waits for it and hands it its texts before it
+    /// retires; a chat that has not come within the tombstone period is not
+    /// waited for any longer.
     fn retire_elsewhere(
         &mut self,
         request: &IncomingRequest,
         chat: &str,
+        now: u64,
     ) -> Result<(), ContactAddressError> {
         let id = request.intro.request_id;
         self.contact.inviting.remove(&id);
-        self.contact_book()?.remove_incoming(&id)?;
-        match &request.accepted {
-            Some(own) if own.session_id != chat => self.withdraw_invitation(&own.session_id),
-            _ => Ok(()),
+        if let Some(own) = request
+            .accepted
+            .as_ref()
+            .filter(|own| own.session_id != chat)
+        {
+            // Saved first: withdrawing drains, which settles again.
+            self.contact_book()?.save_incoming(IncomingRequest {
+                accepted: None,
+                ..request.clone()
+            })?;
+            self.withdraw_invitation(&own.session_id)?;
         }
+        match self.sessions.get_mut(chat) {
+            Some(session) => {
+                super::import_texts(session, &request.texts, &request.intro.name, false)
+            }
+            None if !request.waited_out(now) => return Ok(()),
+            None => {}
+        }
+        Ok(self.contact_book()?.remove_incoming(&id)?)
     }
 
     fn withdraw_invitation(&mut self, session_id: &str) -> Result<(), ContactAddressError> {

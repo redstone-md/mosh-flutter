@@ -170,6 +170,14 @@ impl AddressBook {
         }
     }
 
+    /// The incoming requests still waiting for a decision. A request that
+    /// was decided elsewhere stays in the book until the DM runtime settles
+    /// it, but is not offered again.
+    pub fn undecided(&self, now: u64) -> impl Iterator<Item = &IncomingRequest> {
+        self.incoming()
+            .filter(move |request| !self.settled(request, now))
+    }
+
     /// Whether a request was decided on some device: it became a chat, was
     /// deleted or its opener blocked. The DM runtime removes it.
     pub fn settled(&self, request: &IncomingRequest, now: u64) -> bool {

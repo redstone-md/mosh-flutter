@@ -2,6 +2,7 @@
 //! tombstones of deleted requests and the account blocklist. Each is one
 //! row, so device metadata can carry them to linked devices.
 use super::book::{decode, encode, AddressBook};
+use super::records::IncomingRequest;
 use crate::persistence::PersistenceError;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -28,6 +29,14 @@ pub(super) struct Blocked {
     blocked_ms: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     mls_signer: Option<String>,
+}
+
+impl IncomingRequest {
+    /// Whether a request that became a chat on another device has waited
+    /// as long as a tombstone lasts for that chat to reach this one.
+    pub fn waited_out(&self, now: u64) -> bool {
+        now >= self.received_ms + TOMBSTONE_MS
+    }
 }
 
 #[derive(Default)]
