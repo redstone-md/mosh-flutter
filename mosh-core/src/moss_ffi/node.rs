@@ -17,6 +17,7 @@ impl MossNode {
     pub fn leave_room(&self, mesh_id: &str) -> Result<(), MossFfiError> {
         self.call_string("leave_room", self.runtime.leave_room, mesh_id, |r| {
             r.rooms.remove(mesh_id);
+            r.anonymous.remove(mesh_id);
             r.subscriptions.retain(|(room, _)| room != mesh_id);
             r.discovery.remove(mesh_id);
         })
