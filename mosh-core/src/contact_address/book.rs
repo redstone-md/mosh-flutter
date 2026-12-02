@@ -1,6 +1,7 @@
 //! The `contact_address` table: the address state and the request records.
 use super::keys::AddressKeys;
 use super::link::{truncate_name, ContactLink};
+use super::records::Requests;
 use super::ContactAddressError;
 use crate::persistence::{Persistence, PersistenceError};
 use serde::{Deserialize, Serialize};
@@ -20,19 +21,27 @@ struct AddressState {
 
 /// One installation's view of the table.
 pub(crate) struct AddressBook {
-    store: Arc<Persistence>,
+    pub(super) store: Arc<Persistence>,
     state: Option<AddressState>,
+    pub(super) requests: Requests,
 }
 
 impl AddressBook {
     pub fn open(store: Arc<Persistence>) -> Result<Self, PersistenceError> {
-        let state = store
-            .contact_address_rows()?
-            .into_iter()
-            .find(|(key, _)| key == STATE)
-            .map(|(_, row)| decode(&row))
-            .transpose()?;
-        Ok(Self { store, state })
+        let mut state = None;
+        let mut requests = Requests::default();
+        for (key, row) in store.contact_address_rows()? {
+            if key == STATE {
+                state = Some(decode(&row)?);
+            } else {
+                requests.load(&key, &row)?;
+            }
+        }
+        Ok(Self {
+            store,
+            state,
+            requests,
+        })
     }
 
     /// The keys of the address, once it exists.
@@ -40,6 +49,11 @@ impl AddressBook {
         self.state
             .as_ref()
             .map(|state| AddressKeys::derive(&state.secret))
+    }
+
+    /// The owner name the link shows, once the address exists.
+    pub fn name(&self) -> Option<&str> {
+        self.state.as_ref().map(|state| state.name.as_str())
     }
 
     /// The link of the address, once it exists.
@@ -78,10 +92,6 @@ impl AddressBook {
         }
         self.link()
             .ok_or_else(|| ContactAddressError::Failed("unreadable address name".into()))
-    }
-
-    pub(super) fn store(&self) -> &Persistence {
-        &self.store
     }
 }
 
