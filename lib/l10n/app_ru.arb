@@ -1308,5 +1308,11 @@
   "contactErrorUnavailable": "Адреса контактов недоступны в этой сборке. Ссылки-приглашения работают.",
   "contactErrorInvalidLink": "Ссылка на контакт повреждена или подделана.",
   "contactErrorOwnAddress": "Это ваш собственный адрес. Отправьте его тому, кто должен вам написать.",
-  "contactErrorMissingRequest": "Этого запроса больше нет."
+  "contactErrorMissingRequest": "Этого запроса больше нет.",
+  "contactQrScan": "Сканировать QR",
+  "contactQrScanHint": "Наведите камеру на QR адреса или приглашения",
+  "contactQrCameraDenied": "Разрешите доступ к камере в настройках телефона или вставьте ссылку в «Присоединиться по ссылке»",
+  "contactQrCameraUnavailable": "Вставьте ссылку в «Присоединиться по ссылке»",
+  "contactQrNotMosh": "В этом QR нет ссылки Mosh на адрес или приглашение.",
+  "contactQrUnreadable": "На картинке не найден QR. Выберите другую."
 }

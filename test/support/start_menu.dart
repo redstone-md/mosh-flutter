@@ -15,13 +15,15 @@ import 'scriptable_gateway.dart';
 /// Pumps the app at the start menu on a desktop window and opens the step
 /// whose card reads [title]. Pass [bridge] (and a [gateway] sharing its
 /// conversations when the test follows a created conversation), or a
-/// [container] that already overrides them.
+/// [container] that already overrides them. [observers] watch the root
+/// navigator.
 Future<GoRouter> pumpStartStep(
   WidgetTester tester,
   String title, {
   BridgeFacade? bridge,
   ScriptableGateway? gateway,
   ProviderContainer? container,
+  List<NavigatorObserver> observers = const [],
 }) async {
   tester.view
     ..physicalSize = const Size(1280, 900)
@@ -31,6 +33,7 @@ Future<GoRouter> pumpStartStep(
     tester,
     AppRoutes.chat,
     container: container,
+    observers: observers,
     overrides: [
       if (bridge != null) bridgeFacadeProvider.overrideWithValue(bridge),
       gatewayProvider.overrideWithValue(gateway ?? ScriptableGateway()),

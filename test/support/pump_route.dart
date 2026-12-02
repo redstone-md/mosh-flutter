@@ -20,6 +20,7 @@ import 'pump_scope.dart';
 /// router is returned so a test can read where it ended up; it is a fresh
 /// one per pump, so tests do not leak a location into each other.
 /// Remounting replaces the widget tree but retains a caller-owned [container].
+/// [observers] watch the root navigator beside the app's lock observer.
 /// The helper disposes each returned router at test teardown.
 Future<GoRouter> pumpRoute(
   WidgetTester tester,
@@ -28,13 +29,14 @@ Future<GoRouter> pumpRoute(
   ProviderContainer? container,
   bool settle = true,
   TransitionBuilder? builder,
+  List<NavigatorObserver> observers = const [],
 }) async {
   // The production lock observer can belong to only one live Navigator.
   await tester.pumpWidget(const SizedBox.shrink());
   appLockRouteObserver.setLocked(false);
   final router = GoRouter(
     initialLocation: location,
-    observers: [appLockRouteObserver],
+    observers: [appLockRouteObserver, ...observers],
     routes: appRouter.configuration.routes,
   );
   addTearDown(() async {

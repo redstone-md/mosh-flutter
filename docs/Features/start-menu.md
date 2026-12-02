@@ -41,7 +41,9 @@ welcome beside four ways to begin, each opening its step in place.
   because each invite adds a pending chat to the list. The result offers
   copy, a new link and Open chat. A new link makes a new pending chat; the
   old link keeps working. The footer says what the core enforces: until the
-  contact connects, anyone holding the link can use it.
+  contact connects, anyone holding the link can use it. Scan QR (Choose QR
+  image on a desktop) reads an address or invite and opens it in the join
+  step, as a pasted link does; any other QR is explained in place.
 - **Group.** The name is required. Create copies the invite; the result
   offers copy, Open group and "Create another group". There is no avatar
   or description: the core does not carry them.
