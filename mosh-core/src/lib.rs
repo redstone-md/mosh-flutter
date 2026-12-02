@@ -5,6 +5,7 @@ pub mod audio_devices;
 pub mod channel_runtime;
 pub mod chat_names;
 pub mod commit_sequencer;
+pub mod contact_address;
 pub mod conversation;
 pub mod crash_reporting;
 pub mod device_link;

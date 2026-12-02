@@ -1,0 +1,150 @@
+//! Everything an address derives from its 32-byte secret (ADR 0056): the
+//! link-signing key, the sealing key pair, the Moss host key and the route.
+use ed25519_dalek::SigningKey;
+use openmls_rust_crypto::RustCrypto;
+use openmls_traits::crypto::OpenMlsCrypto;
+use openmls_traits::types::{
+    HashType, HpkeAeadType, HpkeCiphertext, HpkeConfig, HpkeKdfType, HpkeKemType,
+};
+use sha2::{Digest, Sha256};
+
+/// The DM ciphersuite's HPKE: DHKEM-X25519, HKDF-SHA256, AES-128-GCM.
+const HPKE: HpkeConfig = HpkeConfig(
+    HpkeKemType::DhKem25519,
+    HpkeKdfType::HkdfSha256,
+    HpkeAeadType::AesGcm128,
+);
+
+/// The keys one address secret yields. Two devices holding the same secret
+/// derive byte-identical keys, so they render byte-identical links.
+pub(crate) struct AddressKeys {
+    pub sign: SigningKey,
+    pub host: SigningKey,
+    seal_private: Vec<u8>,
+    pub seal_public: [u8; 32],
+}
+
+impl AddressKeys {
+    pub fn derive(secret: &[u8; 32]) -> Self {
+        let crypto = RustCrypto::default();
+        let prk = crypto
+            .hkdf_extract(HashType::Sha2_256, &[], secret)
+            .expect("HKDF-SHA256 extract");
+        let expand = |info: &[u8]| -> [u8; 32] {
+            crypto
+                .hkdf_expand(HashType::Sha2_256, prk.as_slice(), info, 32)
+                .expect("HKDF-SHA256 expand")
+                .as_slice()
+                .try_into()
+                .expect("32 expanded bytes")
+        };
+        let seal = crypto
+            .derive_hpke_keypair(HPKE, &expand(b"mosh-contact-seal-v1"))
+            .expect("X25519 key pair");
+        Self {
+            sign: SigningKey::from_bytes(&expand(b"mosh-contact-sign-v1")),
+            host: SigningKey::from_bytes(&expand(b"mosh-contact-host-v1")),
+            seal_public: seal
+                .public
+                .as_slice()
+                .try_into()
+                .expect("X25519 public key"),
+            seal_private: seal.private.to_vec(),
+        }
+    }
+
+    pub fn address_public(&self) -> [u8; 32] {
+        self.sign.verifying_key().to_bytes()
+    }
+
+    pub fn route(&self) -> Route {
+        Route::of(&self.address_public())
+    }
+
+    /// Opens a frame sealed to this address with [`seal`].
+    pub fn open(&self, sealed: &[u8]) -> Result<Vec<u8>, String> {
+        open(&self.seal_private, &self.address_public(), sealed)
+    }
+}
+
+/// The anonymous room and channels of one address key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Route {
+    hex: String,
+}
+
+impl Route {
+    pub fn of(address_public: &[u8; 32]) -> Self {
+        Self {
+            hex: hex_prefix(b"mosh-contact-route-v1", address_public),
+        }
+    }
+
+    pub fn room(&self) -> String {
+        format!("contact-{}", self.hex)
+    }
+
+    pub fn request_channel(&self) -> String {
+        format!("contact-{}-req", self.hex)
+    }
+
+    /// The channel only this request's opener knows: its name travels only
+    /// inside the sealed request, because a host's publish reaches every
+    /// guest subscribed to the channel.
+    pub fn reply_channel(&self, request_id: &[u8; 16]) -> String {
+        format!(
+            "contact-{}-reply-{}",
+            self.hex,
+            hex_prefix(b"mosh-contact-reply-v1", request_id)
+        )
+    }
+}
+
+fn hex_prefix(label: &[u8], value: &[u8]) -> String {
+    let digest = Sha256::new()
+        .chain_update(label)
+        .chain_update(value)
+        .finalize();
+    hex::encode(&digest[..16])
+}
+
+/// A one-time X25519 key pair, used by an opener for the replies to one
+/// request.
+pub(crate) fn reply_key_pair(ikm: &[u8; 32]) -> (Vec<u8>, [u8; 32]) {
+    let pair = RustCrypto::default()
+        .derive_hpke_keypair(HPKE, ikm)
+        .expect("X25519 key pair");
+    let public = pair
+        .public
+        .as_slice()
+        .try_into()
+        .expect("X25519 public key");
+    (pair.private.to_vec(), public)
+}
+
+/// HPKE-seals `plaintext` to `public`, bound to `info`.
+pub(crate) fn seal(public: &[u8; 32], info: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, String> {
+    let sealed = RustCrypto::default()
+        .hpke_seal(HPKE, public, info, &[], plaintext)
+        .map_err(|error| format!("{error:?}"))?;
+    let kem = sealed.kem_output.as_slice();
+    let mut out = Vec::with_capacity(32 + sealed.ciphertext.as_slice().len());
+    out.extend_from_slice(kem);
+    out.extend_from_slice(sealed.ciphertext.as_slice());
+    Ok(out)
+}
+
+/// The inverse of [`seal`] for the holder of `private`.
+pub(crate) fn open(private: &[u8], info: &[u8], sealed: &[u8]) -> Result<Vec<u8>, String> {
+    if sealed.len() < 32 {
+        return Err("sealed frame too short".into());
+    }
+    let (kem, ciphertext) = sealed.split_at(32);
+    let input = HpkeCiphertext {
+        kem_output: kem.to_vec().into(),
+        ciphertext: ciphertext.to_vec().into(),
+    };
+    RustCrypto::default()
+        .hpke_open(HPKE, &input, private, info, &[])
+        .map_err(|error| format!("{error:?}"))
+}
