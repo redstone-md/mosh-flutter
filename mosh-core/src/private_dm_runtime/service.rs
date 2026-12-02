@@ -42,6 +42,9 @@ impl PrivateDmRuntime {
     /// "secret deleted to preserve forward secrecy". That is expected, so the
     /// frame is dropped and the drain keeps going.
     pub(super) fn route_frame(&mut self, message: MossReceivedMessage) {
+        if crate::contact_address::is_contact_channel(&message.channel) {
+            return self.route_contact_frame(&message, now_ms());
+        }
         if message.channel == devices::DEVICE_CHANNEL {
             if let Err(error) = self.receive_device_packet(&message.payload) {
                 dlog::write(LogLevel::Warn, kinds::VERIFY, KIND, &error.to_string());
@@ -98,6 +101,7 @@ impl PrivateDmRuntime {
             dirty.extend(changed.map(|message_id| (session_id.clone(), message_id)));
         }
         self.run_outboxes(dirty, ready, now);
+        self.pump_contacts(now);
         self.pump_devices(now);
         self.reconcile_call_authority();
         self.save_tails();

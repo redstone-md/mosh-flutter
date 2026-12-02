@@ -1,0 +1,290 @@
+//! The opener's side: open a link, send the request and its texts until an
+//! owner device acknowledges them, and join the chat the owner offers.
+use super::*;
+use crate::contact_address::{
+    open_owner, proof_context, proof_payload, reply_key_pair, seal_opener, truncate_name,
+    ContactLink, ContactOpened, OpenerFrame, OutgoingRequest, OwnerFrame, RequestIntro,
+};
+use ed25519_dalek::SigningKey;
+
+const REPEAT_FIRST_MS: u64 = 2_000;
+const REPEAT_MAX_MS: u64 = 60_000;
+
+/// When an outgoing request repeats its unacknowledged frames next.
+pub(super) struct Repeats {
+    next_ms: u64,
+    gap_ms: u64,
+}
+
+impl PrivateDmRuntime {
+    /// Opens a contact link: the existing chat or request from this address,
+    /// or a new request to it.
+    pub fn open_contact_address(
+        &mut self,
+        link: &str,
+        name: &str,
+    ) -> Result<ContactOpened, ContactAddressError> {
+        let link = link.trim();
+        let address = ContactLink::parse(link).map_err(|_| ContactAddressError::InvalidLink)?;
+        let book = self.contact_book()?;
+        if book
+            .keys()
+            .is_some_and(|keys| keys.address_public() == address.address_key)
+        {
+            return Err(ContactAddressError::OwnAddress);
+        }
+        let chat = book.chat_with(&address.address_key).map(str::to_string);
+        if let Some(chat) = chat.filter(|chat| self.sessions.holds(chat)) {
+            return Ok(ContactOpened::Chat(chat));
+        }
+        if let Some(request) = self.contact_book()?.outgoing_to(&address.address_key) {
+            return Ok(ContactOpened::Request(request.snapshot()));
+        }
+        let request = self.new_request(link, &address, name)?;
+        self.contact_book()?.save_outgoing(request.clone())?;
+        self.join_route(&request)?;
+        self.repeat_outgoing(now_ms());
+        Ok(ContactOpened::Request(request.snapshot()))
+    }
+
+    /// Adds a text to an outgoing request and sends it.
+    pub fn send_contact_request_text(
+        &mut self,
+        request_id: &str,
+        body: String,
+    ) -> Result<ContactRequestSnapshot, ContactAddressError> {
+        let id = super::request_id(request_id)?;
+        let mut request = self
+            .contact_book()?
+            .outgoing()
+            .find(|request| request.intro.request_id == id)
+            .cloned()
+            .ok_or(ContactAddressError::MissingRequest)?;
+        let text = RequestText {
+            message_id: crate::message_id::occurrence_id("message"),
+            body,
+            sent_at_ms: now_ms(),
+        };
+        request.texts.push(text.clone());
+        self.contact_book()?.save_outgoing(request.clone())?;
+        self.send_frame(
+            &request,
+            &OpenerFrame::Text {
+                request_id: id,
+                text,
+            },
+        );
+        Ok(request.snapshot())
+    }
+
+    fn new_request(
+        &self,
+        link: &str,
+        address: &ContactLink,
+        name: &str,
+    ) -> Result<OutgoingRequest, ContactAddressError> {
+        let rooms = self
+            .transport
+            .anonymous_rooms()
+            .ok_or(ContactAddressError::Unavailable)?;
+        let opener = self
+            .transport
+            .local_peer_id()
+            .ok_or_else(|| failed("Moss identity unavailable"))?;
+        let name = truncate_name(name.trim()).to_string();
+        let request_id: [u8; 16] = rand::random();
+        let (reply_private, reply_key) = reply_key_pair(&rand::random());
+        let request_seed: [u8; 32] = rand::random();
+        let request_key = SigningKey::from_bytes(&request_seed)
+            .verifying_key()
+            .to_bytes();
+        let payload = proof_payload(
+            &address.address_key,
+            &request_id,
+            &reply_key,
+            &request_key,
+            &name,
+        );
+        let room = address.route().room();
+        let proof = rooms
+            .sign_as_installation(&proof_context(&room), &payload)
+            .map_err(failed)?
+            .sig;
+        Ok(OutgoingRequest {
+            link: link.to_string(),
+            intro: RequestIntro {
+                request_id,
+                opener,
+                name,
+                reply_key,
+                request_key,
+                proof,
+            },
+            reply_private,
+            request_seed,
+            texts: Vec::new(),
+            acked: Default::default(),
+            created_ms: now_ms(),
+        })
+    }
+
+    /// Joins the route as a guest; the next repeat sends every frame.
+    fn join_route(&mut self, request: &OutgoingRequest) -> Result<(), ContactAddressError> {
+        let address = request.address();
+        let route = address.route();
+        let rooms = self
+            .transport
+            .anonymous_rooms()
+            .ok_or(ContactAddressError::Unavailable)?;
+        rooms.join(&route.room(), &address.host_key, &route_channels(request))?;
+        self.contact.joined.insert(
+            hex::encode(address.address_key),
+            Repeats {
+                next_ms: 0,
+                gap_ms: REPEAT_FIRST_MS,
+            },
+        );
+        Ok(())
+    }
+
+    /// Repeats unacknowledged frames from 2 s, doubling to 60 s, and joins
+    /// the routes of requests saved before a restart.
+    pub(super) fn repeat_outgoing(&mut self, now: u64) {
+        let Some(book) = self.contact.book.as_ref() else {
+            return;
+        };
+        let requests: Vec<OutgoingRequest> = book.outgoing().cloned().collect();
+        for request in requests {
+            let address = hex::encode(request.address().address_key);
+            let Some(repeats) = self.contact.joined.get_mut(&address) else {
+                let _ = self.join_route(&request);
+                continue;
+            };
+            if now < repeats.next_ms {
+                continue;
+            }
+            repeats.next_ms = now + repeats.gap_ms;
+            repeats.gap_ms = (repeats.gap_ms * 2).min(REPEAT_MAX_MS);
+            for frame in unacknowledged(&request) {
+                self.send_frame(&request, &frame);
+            }
+        }
+    }
+
+    fn send_frame(&self, request: &OutgoingRequest, frame: &OpenerFrame) {
+        let address = request.address();
+        let route = address.route();
+        let key = SigningKey::from_bytes(&request.request_seed);
+        let sent =
+            seal_opener(frame, &key, &address.address_key, &address.seal_key).and_then(|bytes| {
+                match self
+                    .transport
+                    .publish(&route.room(), &route.request_channel(), &bytes)
+                {
+                    Ok(()) | Err(PublishError::NoPeers(_)) => Ok(()),
+                    Err(PublishError::Other(error)) => Err(error),
+                }
+            });
+        if let Err(error) = sent {
+            dlog::write(
+                LogLevel::Warn,
+                kinds::FRAME,
+                "contact request",
+                &format!("could not send: {error}"),
+            );
+        }
+    }
+
+    pub(super) fn receive_owner_frame(
+        &mut self,
+        channel: &str,
+        payload: &[u8],
+    ) -> Result<(), String> {
+        let book = self.contact_book().map_err(|error| error.to_string())?;
+        let mut request = book
+            .outgoing()
+            .find(|request| {
+                request
+                    .address()
+                    .route()
+                    .reply_channel(&request.intro.request_id)
+                    == channel
+            })
+            .cloned()
+            .ok_or("reply for no request")?;
+        let address = request.address();
+        match open_owner(payload, &request.reply_private, &address.address_key)? {
+            OwnerFrame::Ack {
+                request_id,
+                frame_id,
+            } if request_id == request.intro.request_id => {
+                if request.acked.insert(frame_id) {
+                    book.save_outgoing(request)
+                        .map_err(|error| error.to_string())?;
+                }
+                Ok(())
+            }
+            OwnerFrame::Invite {
+                request_id,
+                invite_uri,
+            } if request_id == request.intro.request_id => {
+                self.join_offered_chat(&request, &invite_uri)
+            }
+            _ => Err("reply names another request".into()),
+        }
+    }
+
+    /// The first valid invitation wins: join the chat, carry the texts over
+    /// and leave the route.
+    fn join_offered_chat(
+        &mut self,
+        request: &OutgoingRequest,
+        invite_uri: &str,
+    ) -> Result<(), String> {
+        let target = super::super::invite_ownership::target_peer(invite_uri)?;
+        if target.is_none() || target != self.transport.local_peer_id() {
+            return Err("invitation is not for this installation".into());
+        }
+        let joined = self
+            .accept_invite(AcceptInviteRequest {
+                invite_uri: invite_uri.to_string(),
+                display_name: request.intro.name.clone(),
+                listen_port: 0,
+                static_peer: None,
+            })
+            .map_err(|error| error.to_string())?;
+        if let Some(session) = self.sessions.get_mut(&joined.session_id) {
+            super::import_texts(session, &request.texts, &request.intro.name, true);
+        }
+        let address = request.address();
+        self.contact_book()
+            .map_err(|error| error.to_string())?
+            .retire_outgoing(&address.address_key, &joined.session_id)
+            .map_err(|error| error.to_string())?;
+        self.contact
+            .joined
+            .remove(&hex::encode(address.address_key));
+        if let Some(rooms) = self.transport.anonymous_rooms() {
+            rooms.leave(&address.route().room(), &route_channels(request));
+        }
+        Ok(())
+    }
+}
+
+fn route_channels(request: &OutgoingRequest) -> Vec<String> {
+    let route = request.address().route();
+    vec![
+        route.request_channel(),
+        route.reply_channel(&request.intro.request_id),
+    ]
+}
+
+fn unacknowledged(request: &OutgoingRequest) -> Vec<OpenerFrame> {
+    std::iter::once(OpenerFrame::Request(request.intro.clone()))
+        .chain(request.texts.iter().map(|text| OpenerFrame::Text {
+            request_id: request.intro.request_id,
+            text: text.clone(),
+        }))
+        .filter(|frame| !request.acked.contains(frame.frame_id()))
+        .collect()
+}

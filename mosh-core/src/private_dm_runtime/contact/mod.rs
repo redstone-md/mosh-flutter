@@ -1,0 +1,137 @@
+//! Message requests through a contact address, inside the DM runtime
+//! (ADR 0056). The address module owns the records; this runtime hosts the
+//! route, answers and repeats frames in its service step, and on Accept
+//! turns a request into an ordinary DM.
+mod opener;
+mod owner;
+
+use super::*;
+use crate::contact_address::{
+    is_contact_channel, AddressBook, ContactAddressError, ContactRequestSnapshot, RequestText,
+};
+use std::collections::BTreeMap;
+
+/// How long the owner waits before hosting again after a failure that may
+/// pass (a node that is still starting).
+const HOST_RETRY_MS: u64 = 5_000;
+
+/// The contact address state a running DM runtime keeps beside the table.
+#[derive(Default)]
+pub(super) struct ContactDesk {
+    book: Option<AddressBook>,
+    /// The route room this installation hosts.
+    hosted: Option<String>,
+    /// No anonymous rooms on this transport; nothing is retried.
+    unavailable: bool,
+    host_retry_ms: u64,
+    /// Outgoing requests whose route this installation joined, by address
+    /// key, with their repeat schedule.
+    joined: BTreeMap<String, opener::Repeats>,
+}
+
+impl ContactDesk {
+    /// The table, opened on first use.
+    fn book(
+        &mut self,
+        store: Option<&Arc<Persistence>>,
+    ) -> Result<&mut AddressBook, ContactAddressError> {
+        if self.book.is_none() {
+            let store = store.ok_or_else(|| {
+                ContactAddressError::Failed("contact address needs the history store".into())
+            })?;
+            self.book = Some(AddressBook::open(store.clone())?);
+        }
+        Ok(self.book.as_mut().expect("opened above"))
+    }
+}
+
+impl PrivateDmRuntime {
+    fn contact_book(&mut self) -> Result<&mut AddressBook, ContactAddressError> {
+        let store = self.sessions.persistence().cloned();
+        self.contact.book(store.as_ref())
+    }
+
+    /// Requests waiting for a decision and requests this installation sent.
+    pub fn list_contact_requests(
+        &mut self,
+    ) -> Result<Vec<ContactRequestSnapshot>, ContactAddressError> {
+        self.drain_inbound();
+        let book = self.contact_book()?;
+        Ok(book
+            .incoming()
+            .map(|request| request.snapshot())
+            .chain(book.outgoing().map(|request| request.snapshot()))
+            .collect())
+    }
+
+    /// A contact frame from the inbox: opener frames on the request
+    /// channel, owner replies on a reply channel.
+    pub(super) fn route_contact_frame(&mut self, message: &MossReceivedMessage, now: u64) {
+        debug_assert!(is_contact_channel(&message.channel));
+        let routed = if message.channel.ends_with("-req") {
+            self.receive_opener_frame(&message.payload, now)
+        } else {
+            self.receive_owner_frame(&message.channel, &message.payload)
+        };
+        if let Err(error) = routed {
+            dlog::write(
+                LogLevel::Warn,
+                kinds::FRAME,
+                "contact address",
+                &format!("dropping frame: {error}"),
+            );
+        }
+    }
+
+    /// The contact part of a tick: host the route, repeat what the owner has
+    /// not acknowledged, and finish requests whose chat was admitted.
+    pub(super) fn pump_contacts(&mut self, now: u64) {
+        if self.sessions.persistence().is_none() {
+            return;
+        }
+        self.keep_hosting(now);
+        self.repeat_outgoing(now);
+        self.finish_admitted_requests();
+    }
+}
+
+/// Adds the texts written before Accept to the new chat with their ids,
+/// authors and times.
+fn import_texts(session: &mut PrivateDmSession, texts: &[RequestText], author: &str, own: bool) {
+    for text in texts {
+        let message = session.messages.stamp(ChatMessage {
+            metadata: Some(crate::message_deletion::MessageMetadata {
+                is_own: Some(own),
+                ..Default::default()
+            }),
+            from_device: author.to_string(),
+            body: text.body.clone(),
+            message_id: Some(text.message_id.clone()),
+            sent_at_ms: Some(text.sent_at_ms),
+            attachment: None,
+            call_event: None,
+            delivery_status: own.then_some(MessageDeliveryStatus::Delivered),
+            delivery_error: None,
+            retryable: None,
+            retry_count: None,
+            read: None,
+        });
+        if !session.messages.holds_copy_of(&message) {
+            session.messages.push(message);
+        }
+    }
+}
+
+fn failed(error: impl std::fmt::Display) -> ContactAddressError {
+    ContactAddressError::Failed(error.to_string())
+}
+
+fn request_id(hex_id: &str) -> Result<[u8; 16], ContactAddressError> {
+    hex::decode(hex_id)
+        .ok()
+        .and_then(|bytes| bytes.try_into().ok())
+        .ok_or(ContactAddressError::MissingRequest)
+}
+
+#[cfg(test)]
+mod tests;

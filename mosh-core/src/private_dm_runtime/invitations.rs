@@ -131,6 +131,7 @@ impl PrivateDmRuntime {
             .sessions
             .values()
             .filter(|session| session.is_pending_invite())
+            .filter(|session| !self.minted_for_request(&session.session_id))
             .collect();
         pending.sort_by(|a, b| {
             b.invitation_created_ms()
