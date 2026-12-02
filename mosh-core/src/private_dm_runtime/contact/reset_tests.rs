@@ -20,16 +20,26 @@ fn incoming_names(owner: &mut Installation) -> Vec<String> {
     names
 }
 
-#[test]
-fn after_a_reset_the_old_link_admits_no_one_new_while_its_chats_and_requests_go_on() {
+/// An owner that reset its address while Боря chats through the old link
+/// and Вера's request through it waits.
+struct Reset {
+    net: Arc<MemoryNet>,
+    dir: TempDirectory,
+    owner: Installation,
+    chatting: Installation,
+    waiting: Installation,
+    chat: String,
+    old: String,
+    new: String,
+}
+
+fn reset_with_a_chat_and_a_waiting_request(name: &str) -> Reset {
     let net = MemoryNet::new();
-    let dir = TempDirectory::new("mosh-contact-reset");
+    let dir = TempDirectory::new(name);
     let mut owner = installation(&net, &dir, 1);
     let mut chatting = installation(&net, &dir, 2);
     let mut waiting = installation(&net, &dir, 3);
-    let mut late = installation(&net, &dir, 4);
-    let mut fresh = installation(&net, &dir, 5);
-    for opener in [&chatting, &waiting, &late, &fresh] {
+    for opener in [&chatting, &waiting] {
         net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
     }
     let old = owner.runtime.ensure_contact_address("Аня").unwrap();
@@ -43,8 +53,30 @@ fn after_a_reset_the_old_link_admits_no_one_new_while_its_chats_and_requests_go_
         .clone();
     open(&mut waiting, &old, "Вера");
     service(&mut [&mut owner, &mut waiting]);
-
     let new = owner.runtime.reset_contact_address().unwrap();
+    Reset {
+        net,
+        dir,
+        owner,
+        chatting,
+        waiting,
+        chat,
+        old,
+        new,
+    }
+}
+
+#[test]
+fn after_a_reset_the_old_link_admits_no_one_new() {
+    let Reset {
+        net,
+        dir,
+        mut owner,
+        mut waiting,
+        old,
+        new,
+        ..
+    } = reset_with_a_chat_and_a_waiting_request("mosh-contact-reset");
     assert_ne!(new, old);
     assert_eq!(owner.runtime.ensure_contact_address("Аня").unwrap(), new);
     assert!(net.in_anonymous_room(&owner.peer, &room_of(&new)));
@@ -52,7 +84,11 @@ fn after_a_reset_the_old_link_admits_no_one_new_while_its_chats_and_requests_go_
         net.in_anonymous_room(&owner.peer, &room_of(&old)),
         "the old room stays while Вера waits"
     );
-
+    let mut late = installation(&net, &dir, 4);
+    let mut fresh = installation(&net, &dir, 5);
+    for opener in [&late, &fresh] {
+        net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
+    }
     open(&mut late, &old, "Гоша");
     open(&mut fresh, &new, "Даша");
     service(&mut [&mut owner, &mut waiting, &mut late, &mut fresh]);
@@ -62,7 +98,16 @@ fn after_a_reset_the_old_link_admits_no_one_new_while_its_chats_and_requests_go_
         requests(&mut fresh)[0].status,
         ContactRequestStatus::Delivered
     );
+}
 
+#[test]
+fn a_chat_that_came_through_the_old_link_goes_on_after_a_reset() {
+    let Reset {
+        mut owner,
+        mut chatting,
+        chat,
+        ..
+    } = reset_with_a_chat_and_a_waiting_request("mosh-contact-reset-chat");
     owner
         .runtime
         .send_message(&chat, "после сброса".into())
@@ -71,20 +116,26 @@ fn after_a_reset_the_old_link_admits_no_one_new_while_its_chats_and_requests_go_
     assert!(bodies(&mut chatting, &chat)
         .iter()
         .any(|(_, body, _)| body == "после сброса"));
+}
 
-    let vera = requests(&mut owner)
-        .into_iter()
-        .find(|request| request.name == "Вера")
-        .unwrap()
-        .request_id;
+#[test]
+fn the_old_room_closes_once_its_last_waiting_request_is_accepted() {
+    let Reset {
+        net,
+        mut owner,
+        mut waiting,
+        old,
+        ..
+    } = reset_with_a_chat_and_a_waiting_request("mosh-contact-reset-close");
+    let vera = requests(&mut owner)[0].request_id.clone();
     owner.runtime.accept_contact_request(&vera).unwrap();
-    service(&mut [&mut owner, &mut waiting, &mut late]);
+    service(&mut [&mut owner, &mut waiting]);
     assert_eq!(waiting.runtime.list_sessions().unwrap().sessions.len(), 1);
     assert!(
         !net.in_anonymous_room(&owner.peer, &room_of(&old)),
         "the old room closes with its last undecided request"
     );
-    assert_eq!(incoming_names(&mut owner), ["Даша"]);
+    assert!(incoming_names(&mut owner).is_empty());
 }
 
 #[test]

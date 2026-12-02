@@ -79,6 +79,11 @@ fn request(id: u8, address: &str, texts: &[(&str, u64)]) -> IncomingRequest {
     }
 }
 
+/// Saves `request` on `device` as received from the opener.
+fn store(device: &mut Device, request: IncomingRequest) {
+    device.book.requests.save_incoming(request).unwrap();
+}
+
 fn bodies(device: &Device, id: u8) -> Vec<String> {
     device
         .book
@@ -142,11 +147,7 @@ fn a_reset_on_one_device_keeps_the_old_generation_only_for_its_requests() {
     first.book.show("Аня").unwrap();
     pull(&mut second, &first);
     let old = first.book.address.current().unwrap();
-    first
-        .book
-        .requests
-        .save_incoming(request(1, &old, &[("Привет", 1)]))
-        .unwrap();
+    store(&mut first, request(1, &old, &[("Привет", 1)]));
     pull(&mut second, &first);
 
     second.book.reset().unwrap();
@@ -177,21 +178,9 @@ fn texts_unite_and_a_decision_on_one_device_settles_the_request_on_both() {
     first.book.show("Аня").unwrap();
     pull(&mut second, &first);
     let address = first.book.address.current().unwrap();
-    first
-        .book
-        .requests
-        .save_incoming(request(1, &address, &[("раз", 1)]))
-        .unwrap();
-    second
-        .book
-        .requests
-        .save_incoming(request(1, &address, &[("два", 2)]))
-        .unwrap();
-    second
-        .book
-        .requests
-        .save_incoming(request(2, &address, &[("спам", 3)]))
-        .unwrap();
+    store(&mut first, request(1, &address, &[("раз", 1)]));
+    store(&mut second, request(1, &address, &[("два", 2)]));
+    store(&mut second, request(2, &address, &[("спам", 3)]));
     exchange(&mut first, &mut second);
     assert_eq!(bodies(&first, 1), ["раз", "два"]);
     assert_eq!(bodies(&second, 1), ["раз", "два"]);
@@ -232,11 +221,7 @@ fn a_request_with_long_texts_travels_over_several_pages() {
     let body = "\"цитата\"\n\u{1}".repeat(120);
     let texts: Vec<(String, u64)> = (0..10).map(|i| (format!("{i}{body}"), i)).collect();
     let texts: Vec<(&str, u64)> = texts.iter().map(|(b, t)| (b.as_str(), *t)).collect();
-    first
-        .book
-        .requests
-        .save_incoming(request(1, &address, &texts))
-        .unwrap();
+    store(&mut first, request(1, &address, &texts));
     assert!(first.book.export_sync(None, NOW).next.is_some());
     exchange(&mut first, &mut second);
     assert_eq!(bodies(&second, 1), bodies(&first, 1));
@@ -259,7 +244,7 @@ fn a_request_of_escaped_texts_at_its_limits_travels() {
             sent_at_ms: i,
         })
         .collect();
-    first.book.requests.save_incoming(escaped).unwrap();
+    store(&mut first, escaped);
     exchange(&mut first, &mut second);
     assert_eq!(bodies(&second, 1).len(), 10);
 }
@@ -277,17 +262,9 @@ fn a_sibling_cannot_store_past_the_request_limits() {
     let mut texts: Vec<(String, u64)> = (0..12).map(|i| (format!("{i}"), i)).collect();
     texts.insert(0, (long, 0));
     let texts: Vec<(&str, u64)> = texts.iter().map(|(b, t)| (b.as_str(), *t)).collect();
-    first
-        .book
-        .requests
-        .save_incoming(request(1, &address, &texts))
-        .unwrap();
+    store(&mut first, request(1, &address, &texts));
     for id in 2..=60 {
-        first
-            .book
-            .requests
-            .save_incoming(request(id, &address, &[]))
-            .unwrap();
+        store(&mut first, request(id, &address, &[]));
     }
 
     pull(&mut second, &first);
@@ -309,26 +286,16 @@ fn concurrent_accepts_keep_each_devices_own_invitation() {
     let mut third = device("mosh-contact-sync-accept-third");
     first.book.show("Аня").unwrap();
     let address = first.book.address.current().unwrap();
-    first
-        .book
-        .requests
-        .save_incoming(request(1, &address, &[]))
-        .unwrap();
+    store(&mut first, request(1, &address, &[]));
     pull(&mut second, &first);
     let accepted = |session: &str| Accepted {
         session_id: session.into(),
         invite_uri: format!("mosh://invite/{session}"),
     };
-    first
-        .book
-        .requests
-        .record_accept(&[1; 16], accepted("first"))
-        .unwrap();
-    second
-        .book
-        .requests
-        .record_accept(&[1; 16], accepted("second"))
-        .unwrap();
+    for (device, session) in [(&mut first, "first"), (&mut second, "second")] {
+        let requests = &mut device.book.requests;
+        requests.record_accept(&[1; 16], accepted(session)).unwrap();
+    }
     pull(&mut first, &second);
     pull(&mut second, &first);
     pull(&mut third, &first);

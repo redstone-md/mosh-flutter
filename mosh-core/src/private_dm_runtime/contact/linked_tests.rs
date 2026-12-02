@@ -50,6 +50,15 @@ fn pending_ids(device: &mut Installation) -> Vec<String> {
         .collect()
 }
 
+/// Accepts `request`, which `device` holds as its only one, and returns the
+/// chat it minted.
+fn accept(device: &mut Installation, request: &str) -> String {
+    assert_eq!(pending_ids(device), [request]);
+    let accepted = device.runtime.accept_contact_request(request).unwrap();
+    assert_eq!(accepted.status, ContactRequestStatus::Accepting);
+    accepted.chat_session_id.unwrap()
+}
+
 #[test]
 fn accepting_on_both_devices_at_once_gives_the_opener_one_chat_and_closes_the_other_invitation() {
     let net = MemoryNet::new();
@@ -65,14 +74,7 @@ fn accepting_on_both_devices_at_once_gives_the_opener_one_chat_and_closes_the_ot
     }
     let request = open(&mut opener, &link, "Боря");
     service(&mut [&mut first, &mut second, &mut opener]);
-    assert_eq!(pending_ids(&mut first), std::slice::from_ref(&request));
-    assert_eq!(pending_ids(&mut second), std::slice::from_ref(&request));
-
-    let minted = [&mut first, &mut second].map(|device| {
-        let accepted = device.runtime.accept_contact_request(&request).unwrap();
-        assert_eq!(accepted.status, ContactRequestStatus::Accepting);
-        accepted.chat_session_id.unwrap()
-    });
+    let minted = [&mut first, &mut second].map(|device| accept(device, &request));
     assert_ne!(minted[0], minted[1]);
     for _ in 0..3 {
         service(&mut [&mut opener, &mut first, &mut second]);

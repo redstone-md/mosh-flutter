@@ -143,10 +143,20 @@ fn a_request_and_its_texts_reach_the_owner_and_are_acknowledged() {
     assert!(owner.runtime.list_pending_invites().unwrap().is_empty());
 }
 
-#[test]
-fn accept_turns_each_request_into_its_own_chat_with_the_request_texts() {
+/// An owner and two openers, Боря and Вера, whose requests with one text
+/// each the owner accepted, served until both joined.
+struct Accepted {
+    net: Arc<MemoryNet>,
+    _dir: TempDirectory,
+    link: String,
+    owner: Installation,
+    first: Installation,
+    second: Installation,
+}
+
+fn two_accepted_requests(name: &str) -> Accepted {
     let net = MemoryNet::new();
-    let dir = TempDirectory::new("mosh-contact-accept");
+    let dir = TempDirectory::new(name);
     let mut owner = installation(&net, &dir, 1);
     let mut first = installation(&net, &dir, 2);
     let mut second = installation(&net, &dir, 3);
@@ -154,16 +164,16 @@ fn accept_turns_each_request_into_its_own_chat_with_the_request_texts() {
         net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
     }
     let link = owner.runtime.ensure_contact_address("Аня").unwrap();
-    let first_request = open(&mut first, &link, "Боря");
-    let second_request = open(&mut second, &link, "Вера");
-    first
-        .runtime
-        .send_contact_request_text(&first_request, "от Бори".into())
-        .unwrap();
-    second
-        .runtime
-        .send_contact_request_text(&second_request, "от Веры".into())
-        .unwrap();
+    for (opener, name, body) in [
+        (&mut first, "Боря", "от Бори"),
+        (&mut second, "Вера", "от Веры"),
+    ] {
+        let request = open(opener, &link, name);
+        opener
+            .runtime
+            .send_contact_request_text(&request, body.into())
+            .unwrap();
+    }
     service(&mut [&mut owner, &mut first, &mut second]);
     let pending = requests(&mut owner);
     assert_eq!(pending.len(), 2);
@@ -174,8 +184,29 @@ fn accept_turns_each_request_into_its_own_chat_with_the_request_texts() {
             .unwrap();
     }
     assert!(owner.runtime.list_pending_invites().unwrap().is_empty());
-    service(&mut [&mut owner, &mut first, &mut second]);
-    service(&mut [&mut owner, &mut first, &mut second]);
+    for _ in 0..2 {
+        service(&mut [&mut owner, &mut first, &mut second]);
+    }
+    Accepted {
+        net,
+        _dir: dir,
+        link,
+        owner,
+        first,
+        second,
+    }
+}
+
+#[test]
+fn accept_turns_each_request_into_its_own_chat_with_the_request_texts() {
+    let Accepted {
+        net,
+        link,
+        mut owner,
+        mut first,
+        mut second,
+        ..
+    } = two_accepted_requests("mosh-contact-accept");
     assert!(requests(&mut owner).is_empty());
     let room = crate::contact_address::ContactLink::parse(&link)
         .unwrap()
@@ -193,10 +224,22 @@ fn accept_turns_each_request_into_its_own_chat_with_the_request_texts() {
     ] {
         let id = joined_chat(opener);
         let theirs = bodies(&mut owner, &id);
-        let mine = bodies(opener, &id);
         assert_eq!(theirs.len(), 1);
         assert_eq!((theirs[0].0.as_str(), theirs[0].1.as_str()), (name, body));
-        assert_eq!(theirs, mine);
+        assert_eq!(theirs, bodies(opener, &id));
+    }
+}
+
+#[test]
+fn each_accepted_chat_carries_messages_both_ways_and_only_its_own() {
+    let Accepted {
+        mut owner,
+        mut first,
+        mut second,
+        ..
+    } = two_accepted_requests("mosh-contact-accept-talk");
+    for (opener, name) in [(&mut first, "Боря"), (&mut second, "Вера")] {
+        let id = joined_chat(opener);
         owner
             .runtime
             .send_message(&id, format!("ответ {name}"))
@@ -204,26 +247,19 @@ fn accept_turns_each_request_into_its_own_chat_with_the_request_texts() {
         opener.runtime.send_message(&id, "спасибо".into()).unwrap();
     }
     service(&mut [&mut owner, &mut first, &mut second]);
-    for opener in [&mut first, &mut second] {
+    for (opener, name) in [(&mut first, "Боря"), (&mut second, "Вера")] {
         let id = opener.runtime.list_sessions().unwrap().sessions[0]
             .session_id
             .clone();
-        let texts: Vec<String> = bodies(opener, &id)
+        let answers: Vec<String> = bodies(opener, &id)
             .into_iter()
             .map(|(_, body, _)| body)
+            .filter(|body| body.starts_with("ответ"))
             .collect();
-        assert!(texts.iter().any(|body| body.starts_with("ответ")));
+        assert_eq!(answers, [format!("ответ {name}")], "only its own chat");
         assert!(bodies(&mut owner, &id)
             .iter()
             .any(|(_, body, _)| body == "спасибо"));
-        assert_eq!(
-            texts
-                .iter()
-                .filter(|body| body.starts_with("ответ"))
-                .count(),
-            1,
-            "each opener sees only its own chat"
-        );
     }
 }
 
