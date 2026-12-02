@@ -300,6 +300,17 @@ retain both ownership signatures and legacy imports. See
 [invitations](Features/invitations.md) and
 [ADR 0042](ADR/0042-durable-compact-dm-invitations.md).
 
+A contact address (контактный адрес) is the account's permanent
+`mosh://contact/` link (proposed). Its secret, generation and name sync over
+roster-authenticated device metadata. An opener publishes a sealed request on
+a route derived from the link. An online owner installation answers it with a
+hidden invitation targeted at the opener's Moss id, and admission then follows
+ADR 0042. The resulting chat is a message request (запрос на переписку) until
+the owner accepts it: no ringing, read receipts, typing, wake announcements or
+account roster reach the opener, and the request stays on the answering
+device. Delete and block decisions sync across linked devices.
+See [ADR 0056](ADR/0056-contact-address-and-message-requests.md).
+
 Image offers include a JPEG miniature bounded to 2 KiB of base64 and a separate
 signed preview descriptor. The shared transfer owner automatically downloads
 clear previews with bounded concurrency, independently of original downloads.
