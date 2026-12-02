@@ -42,7 +42,6 @@ pub struct ContactRequestSnapshot {
 }
 
 /// What opening a contact link led to.
-#[frb(non_opaque)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ContactOpened {

@@ -10,6 +10,7 @@ import 'api/background/call_actions.dart';
 import 'api/background/transfers.dart';
 import 'api/background/types.dart';
 import 'api/channel.dart';
+import 'api/contact_address.dart';
 import 'api/conversation.dart';
 import 'api/conversation/deletion.dart';
 import 'api/conversation/names.dart';
@@ -31,6 +32,7 @@ import 'attachment_runtime.dart';
 import 'channel_runtime.dart';
 import 'channel_runtime/types.dart';
 import 'chat_names/types.dart';
+import 'contact_address/snapshot.dart';
 import 'conversation/attachments.dart';
 import 'conversation/dm_offers.dart';
 import 'conversation/mesh.dart';
@@ -218,6 +220,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ConnectOutcome dco_decode_box_autoadd_connect_outcome(dynamic raw);
 
   @protected
+  ContactRequestSnapshot dco_decode_box_autoadd_contact_request_snapshot(
+      dynamic raw);
+
+  @protected
   CreateGroupRequest dco_decode_box_autoadd_create_group_request(dynamic raw);
 
   @protected
@@ -369,6 +375,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ConnectOutcome dco_decode_connect_outcome(dynamic raw);
 
   @protected
+  ContactAddressErrorKind dco_decode_contact_address_error_kind(dynamic raw);
+
+  @protected
+  ContactAddressFailure dco_decode_contact_address_failure(dynamic raw);
+
+  @protected
+  ContactOpenResult dco_decode_contact_open_result(dynamic raw);
+
+  @protected
+  ContactRequestMessage dco_decode_contact_request_message(dynamic raw);
+
+  @protected
+  ContactRequestSnapshot dco_decode_contact_request_snapshot(dynamic raw);
+
+  @protected
+  ContactRequestStatus dco_decode_contact_request_status(dynamic raw);
+
+  @protected
   ConversationBridgeError dco_decode_conversation_bridge_error(dynamic raw);
 
   @protected
@@ -504,6 +528,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ChatNameEntry> dco_decode_list_chat_name_entry(dynamic raw);
+
+  @protected
+  List<ContactRequestMessage> dco_decode_list_contact_request_message(
+      dynamic raw);
+
+  @protected
+  List<ContactRequestSnapshot> dco_decode_list_contact_request_snapshot(
+      dynamic raw);
 
   @protected
   List<Device> dco_decode_list_device(dynamic raw);
@@ -653,6 +685,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ConnectOutcome? dco_decode_opt_box_autoadd_connect_outcome(dynamic raw);
+
+  @protected
+  ContactRequestSnapshot? dco_decode_opt_box_autoadd_contact_request_snapshot(
+      dynamic raw);
 
   @protected
   DeletionMarker? dco_decode_opt_box_autoadd_deletion_marker(dynamic raw);
@@ -1035,6 +1071,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       SseDeserializer deserializer);
 
   @protected
+  ContactRequestSnapshot sse_decode_box_autoadd_contact_request_snapshot(
+      SseDeserializer deserializer);
+
+  @protected
   CreateGroupRequest sse_decode_box_autoadd_create_group_request(
       SseDeserializer deserializer);
 
@@ -1210,6 +1250,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ConnectOutcome sse_decode_connect_outcome(SseDeserializer deserializer);
 
   @protected
+  ContactAddressErrorKind sse_decode_contact_address_error_kind(
+      SseDeserializer deserializer);
+
+  @protected
+  ContactAddressFailure sse_decode_contact_address_failure(
+      SseDeserializer deserializer);
+
+  @protected
+  ContactOpenResult sse_decode_contact_open_result(
+      SseDeserializer deserializer);
+
+  @protected
+  ContactRequestMessage sse_decode_contact_request_message(
+      SseDeserializer deserializer);
+
+  @protected
+  ContactRequestSnapshot sse_decode_contact_request_snapshot(
+      SseDeserializer deserializer);
+
+  @protected
+  ContactRequestStatus sse_decode_contact_request_status(
+      SseDeserializer deserializer);
+
+  @protected
   ConversationBridgeError sse_decode_conversation_bridge_error(
       SseDeserializer deserializer);
 
@@ -1361,6 +1425,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ChatNameEntry> sse_decode_list_chat_name_entry(
+      SseDeserializer deserializer);
+
+  @protected
+  List<ContactRequestMessage> sse_decode_list_contact_request_message(
+      SseDeserializer deserializer);
+
+  @protected
+  List<ContactRequestSnapshot> sse_decode_list_contact_request_snapshot(
       SseDeserializer deserializer);
 
   @protected
@@ -1534,6 +1606,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ConnectOutcome? sse_decode_opt_box_autoadd_connect_outcome(
+      SseDeserializer deserializer);
+
+  @protected
+  ContactRequestSnapshot? sse_decode_opt_box_autoadd_contact_request_snapshot(
       SseDeserializer deserializer);
 
   @protected
@@ -1955,6 +2031,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       ConnectOutcome self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_contact_request_snapshot(
+      ContactRequestSnapshot self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_create_group_request(
       CreateGroupRequest self, SseSerializer serializer);
 
@@ -2142,6 +2222,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       ConnectOutcome self, SseSerializer serializer);
 
   @protected
+  void sse_encode_contact_address_error_kind(
+      ContactAddressErrorKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_contact_address_failure(
+      ContactAddressFailure self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_contact_open_result(
+      ContactOpenResult self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_contact_request_message(
+      ContactRequestMessage self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_contact_request_snapshot(
+      ContactRequestSnapshot self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_contact_request_status(
+      ContactRequestStatus self, SseSerializer serializer);
+
+  @protected
   void sse_encode_conversation_bridge_error(
       ConversationBridgeError self, SseSerializer serializer);
 
@@ -2308,6 +2412,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_chat_name_entry(
       List<ChatNameEntry> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_contact_request_message(
+      List<ContactRequestMessage> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_contact_request_snapshot(
+      List<ContactRequestSnapshot> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_device(List<Device> self, SseSerializer serializer);
@@ -2489,6 +2601,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_connect_outcome(
       ConnectOutcome? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_contact_request_snapshot(
+      ContactRequestSnapshot? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_deletion_marker(

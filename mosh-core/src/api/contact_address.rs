@@ -1,0 +1,111 @@
+//! The contact address bridge (ADR 0056). Every command runs on the DM
+//! runtime, which hosts the address and turns accepted requests into chats.
+use crate::contact_address::{ContactAddressError, ContactOpened, ContactRequestSnapshot};
+use flutter_rust_bridge::frb;
+
+/// What the caller can do about a failed contact address action.
+#[frb(non_opaque)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContactAddressErrorKind {
+    /// This build cannot host or open addresses; invitations still work.
+    Unavailable,
+    /// The link is damaged, forged or not a contact link.
+    InvalidLink,
+    /// The link is this account's own address.
+    OwnAddress,
+    /// The request is gone.
+    MissingRequest,
+    Failed,
+}
+
+#[frb(non_opaque)]
+#[frb(dart_code = "
+    @override
+    String toString() => message;
+")]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContactAddressFailure {
+    pub kind: ContactAddressErrorKind,
+    pub message: String,
+}
+
+impl From<ContactAddressError> for ContactAddressFailure {
+    fn from(error: ContactAddressError) -> Self {
+        let kind = match &error {
+            ContactAddressError::Unavailable => ContactAddressErrorKind::Unavailable,
+            ContactAddressError::InvalidLink => ContactAddressErrorKind::InvalidLink,
+            ContactAddressError::OwnAddress => ContactAddressErrorKind::OwnAddress,
+            ContactAddressError::MissingRequest => ContactAddressErrorKind::MissingRequest,
+            ContactAddressError::Failed(_) => ContactAddressErrorKind::Failed,
+        };
+        Self {
+            kind,
+            message: error.to_string(),
+        }
+    }
+}
+
+/// What opening a link led to: exactly one of the two is set.
+#[frb(non_opaque)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContactOpenResult {
+    /// A new or the existing request to this address.
+    pub request: Option<ContactRequestSnapshot>,
+    /// The chat an earlier request to this address became.
+    pub chat_session_id: Option<String>,
+}
+
+fn runtime() -> Result<
+    std::sync::MutexGuard<'static, crate::private_dm_runtime::PrivateDmRuntime>,
+    ContactAddressFailure,
+> {
+    super::private_dm::ensure_runtime()
+        .map_err(|error| ContactAddressError::Failed(error.to_string()).into())
+}
+
+/// This account's contact link, created the first time it is shown and
+/// signed with `display_name`.
+pub fn contact_address(display_name: String) -> Result<String, ContactAddressFailure> {
+    Ok(runtime()?.contact_address(&display_name)?)
+}
+
+/// Opens a `mosh://contact/` link: the chat or request that already came
+/// from it, or a new request introduced as `display_name`.
+pub fn open_contact_address(
+    link: String,
+    display_name: String,
+) -> Result<ContactOpenResult, ContactAddressFailure> {
+    Ok(
+        match runtime()?.open_contact_address(&link, &display_name)? {
+            ContactOpened::Request(request) => ContactOpenResult {
+                request: Some(request),
+                chat_session_id: None,
+            },
+            ContactOpened::Chat(session_id) => ContactOpenResult {
+                request: None,
+                chat_session_id: Some(session_id),
+            },
+        },
+    )
+}
+
+/// Writes one more text in an outgoing request.
+pub fn send_contact_request_text(
+    request_id: String,
+    body: String,
+) -> Result<ContactRequestSnapshot, ContactAddressFailure> {
+    Ok(runtime()?.send_contact_request_text(&request_id, body)?)
+}
+
+/// Incoming requests waiting for a decision and this installation's
+/// outgoing requests.
+pub fn list_contact_requests() -> Result<Vec<ContactRequestSnapshot>, ContactAddressFailure> {
+    Ok(runtime()?.list_contact_requests()?)
+}
+
+/// Accepts an incoming request; the chat appears once the opener joins.
+pub fn accept_contact_request(
+    request_id: String,
+) -> Result<ContactRequestSnapshot, ContactAddressFailure> {
+    Ok(runtime()?.accept_contact_request(&request_id)?)
+}

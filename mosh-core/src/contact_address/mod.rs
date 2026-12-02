@@ -6,7 +6,7 @@ mod frames;
 mod keys;
 mod link;
 mod records;
-mod snapshot;
+pub mod snapshot;
 
 pub(crate) use book::AddressBook;
 pub(crate) use frames::{
@@ -20,11 +20,9 @@ pub use snapshot::{
     ContactOpened, ContactRequestMessage, ContactRequestSnapshot, ContactRequestStatus,
 };
 
-use flutter_rust_bridge::frb;
 pub(crate) use keys::is_contact_channel;
 
 /// Why a contact address action failed.
-#[frb(non_opaque)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ContactAddressError {
     /// This build's Moss has no anonymous rooms; one-time invitations still
