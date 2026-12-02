@@ -11,7 +11,7 @@ use crate::contact_address::{
 impl PrivateDmRuntime {
     /// Starts a service step: the frames it may open are counted afresh.
     pub(in crate::private_dm_runtime) fn start_contact_step(&mut self) {
-        self.contact.opened = 0;
+        self.contact.frames_opened_this_step = 0;
     }
 
     /// An opener frame on the request channel of one address generation. A
@@ -22,10 +22,12 @@ impl PrivateDmRuntime {
         payload: &[u8],
         now: u64,
     ) -> Result<(), String> {
-        if payload.len() > FRAME_BYTES_MAX || self.contact.opened >= FRAMES_PER_STEP {
+        if payload.len() > FRAME_BYTES_MAX
+            || self.contact.frames_opened_this_step >= FRAMES_PER_STEP
+        {
             return Ok(());
         }
-        self.contact.opened += 1;
+        self.contact.frames_opened_this_step += 1;
         let book = self.contact_book().map_err(|error| error.to_string())?;
         let (address, keys) = book
             .address

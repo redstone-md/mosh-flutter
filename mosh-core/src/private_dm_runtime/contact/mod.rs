@@ -84,7 +84,7 @@ pub(super) struct ContactDesk {
     /// New requests this device may still store.
     bucket: RequestBucket,
     /// Opener frames opened in the current service step.
-    opened: usize,
+    frames_opened_this_step: usize,
 }
 
 impl ContactDesk {
