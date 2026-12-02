@@ -43,6 +43,10 @@ impl Persistence {
         self.refuse_table_writes(CHAT_NAMES)
     }
 
+    pub(crate) fn refuse_contact_address_writes(self: &Arc<Self>) -> TableFault {
+        self.refuse_table_writes(CONTACT_ADDRESS)
+    }
+
     pub(crate) fn refuse_deletion_reads(self: &Arc<Self>) -> TableFault {
         self.refuse_table_writes(MESSAGE_DELETIONS)
     }

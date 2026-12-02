@@ -62,6 +62,35 @@ fn a_reset_keeps_the_name_under_new_keys_and_survives_reopening() {
 }
 
 #[test]
+fn a_reset_that_cannot_be_saved_keeps_the_address() {
+    let directory = TempDirectory::new("mosh-contact-reset-unsaved");
+    let store = store(&directory);
+    let mut book = AddressBook::open(store.clone()).unwrap();
+    let link = book.show("Аня").unwrap();
+    let fault = store.refuse_contact_address_writes();
+    assert!(book.reset().is_err());
+    drop(fault);
+    assert_eq!(book.address.link(), Some(link));
+}
+
+#[test]
+fn a_binding_that_cannot_be_saved_binds_no_account() {
+    let directory = TempDirectory::new("mosh-contact-bind-unsaved");
+    let store = store(&directory);
+    let mut book = AddressBook::open(store.clone()).unwrap();
+    let link = book.show("Аня").unwrap();
+    let fault = store.refuse_contact_address_writes();
+    assert!(book.bind_account("first", 0).is_err());
+    drop(fault);
+    book.bind_account("second", 0).unwrap();
+    assert_eq!(
+        book.address.link(),
+        Some(link),
+        "an address storage holds unbound is not another account's"
+    );
+}
+
+#[test]
 fn two_installations_get_different_addresses() {
     let first = TempDirectory::new("mosh-contact-first");
     let second = TempDirectory::new("mosh-contact-second");

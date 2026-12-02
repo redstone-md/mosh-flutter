@@ -149,9 +149,11 @@ impl Address {
         has_requests: impl Fn(&str) -> bool,
     ) -> Result<(), PersistenceError> {
         let address = address_of(&next.secret);
+        // The old state stays until the new one is saved, so a failed write
+        // leaves the running account with its address.
         if let Some(state) = self
             .state
-            .take()
+            .as_ref()
             .filter(|state| state.secret != next.secret)
         {
             let retired = Retired {
@@ -168,11 +170,13 @@ impl Address {
     /// Names the account an address without one belongs to. Returns false
     /// when the address belongs to another account.
     pub fn bind(&mut self, account: &str) -> Result<bool, PersistenceError> {
-        match &mut self.state {
+        match &self.state {
             Some(state) if state.account.is_empty() => {
-                state.account = account.to_string();
-                let state = state.clone();
-                self.save(state)?;
+                let bound = AddressState {
+                    account: account.to_string(),
+                    ..state.clone()
+                };
+                self.save(bound)?;
                 Ok(true)
             }
             Some(state) => Ok(state.account == account),
