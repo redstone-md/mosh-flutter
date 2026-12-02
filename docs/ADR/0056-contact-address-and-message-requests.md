@@ -80,6 +80,36 @@ compares, in order:
 Reset draws a new secret and increments the generation. A device that adopts
 another account discards the old account's address, as Mosh+ rebinds.
 
+How the sync works (MOSH-165):
+
+- **One book per installation.** The DM runtime and the device-link runtime
+  share one address book per store, behind its own lock. Each takes it while
+  holding its own lock; the book calls neither.
+- **Pages.** A page carries keyed rows in this order: admitted facts, the
+  blocklist, requests with their texts, tombstones, retired secrets and the
+  state. A request's texts are split into chunks of about 8 KiB, and a page
+  stays below 16 KiB. Equal digests mean equal rows: texts are kept in send
+  order, a request keeps its earliest receive time, expired tombstones are
+  left out, and the account binding is not sent.
+- **Generations are named by their address key,** not by the counter. Two
+  devices that reset at once hold two secrets of one generation until they
+  merge. A request records the address it came through, and a losing state is
+  kept as retired while it still has requests.
+- **A merge only adds facts.** The DM runtime's service step settles requests
+  a sibling decided, because only it holds the invitations Accept minted. It
+  removes tombstoned and blocked requests with the invitation this device
+  minted. It retires a request admitted through another device's invitation
+  and withdraws this device's own one.
+- **Accept.** Each device keeps the invitation it minted. A device that has
+  none takes a sibling's and mints no second one.
+- **The first show on a linked device.** While no sibling has answered a
+  pull, the address reports `syncing` for up to 10 s instead of creating a
+  state. The card asks again every 2 s.
+- **The name.** Only a change of this installation's own display name
+  re-signs the link, so linked devices with different local names show the
+  same link.
+- **Old builds.** They fail to read the new variants and drop the packet.
+
 ### Link format
 
 `mosh://contact/<base64url>`, unpadded canonical Base64URL like
