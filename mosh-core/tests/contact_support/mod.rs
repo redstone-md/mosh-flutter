@@ -66,6 +66,15 @@ pub fn accept(peer: &mut Peer, request: &Value) -> Value {
     )
 }
 
+/// Takes the owner's `decision`, "delete" or "block", on a request. An
+/// opener's "delete" withdraws its own request.
+pub fn decide(peer: &mut Peer, decision: &str, request: &str) {
+    ok(
+        peer.ask(json!({"action":decision, "request":request})),
+        decision,
+    );
+}
+
 pub fn sessions(peer: &mut Peer) -> Vec<Value> {
     peer.ask(json!({"action":"dm_list"}))["sessions"]
         .as_array()

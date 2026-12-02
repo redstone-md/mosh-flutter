@@ -2,6 +2,7 @@
 //! (ADR 0056). The address module owns the records; this runtime hosts the
 //! route, answers and repeats frames in its service step, and on Accept
 //! turns a request into an ordinary DM.
+mod decisions;
 mod opener;
 mod owner;
 
@@ -169,5 +170,7 @@ fn request_id(hex_id: &str) -> Result<[u8; 16], ContactAddressError> {
         .ok_or(ContactAddressError::MissingRequest)
 }
 
+#[cfg(test)]
+mod decision_tests;
 #[cfg(test)]
 mod tests;

@@ -1,4 +1,5 @@
 //! The `contact_address` table: the address state and the request records.
+use super::decisions::Decisions;
 use super::keys::AddressKeys;
 use super::link::{truncate_name, ContactLink};
 use super::records::Requests;
@@ -24,16 +25,18 @@ pub(crate) struct AddressBook {
     pub(super) store: Arc<Persistence>,
     state: Option<AddressState>,
     pub(super) requests: Requests,
+    pub(super) decisions: Decisions,
 }
 
 impl AddressBook {
     pub fn open(store: Arc<Persistence>) -> Result<Self, PersistenceError> {
         let mut state = None;
         let mut requests = Requests::default();
+        let mut decisions = Decisions::default();
         for (key, row) in store.contact_address_rows()? {
             if key == STATE {
                 state = Some(decode(&row)?);
-            } else {
+            } else if !decisions.load(&key, &row)? {
                 requests.load(&key, &row)?;
             }
         }
@@ -41,6 +44,7 @@ impl AddressBook {
             store,
             state,
             requests,
+            decisions,
         })
     }
 

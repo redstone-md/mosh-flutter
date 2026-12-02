@@ -109,3 +109,21 @@ pub fn accept_contact_request(
 ) -> Result<ContactRequestSnapshot, ContactAddressFailure> {
     Ok(runtime()?.accept_contact_request(&request_id)?)
 }
+
+/// Deletes a request: an incoming one does not come back from repeats, an
+/// outgoing one is withdrawn. The opener is told nothing.
+pub fn delete_contact_request(request_id: String) -> Result<(), ContactAddressFailure> {
+    Ok(runtime()?.delete_contact_request(&request_id)?)
+}
+
+/// Deletes an incoming request and drops every later request from its
+/// opener.
+pub fn block_contact_request(request_id: String) -> Result<(), ContactAddressFailure> {
+    Ok(runtime()?.block_contact_request(&request_id)?)
+}
+
+/// Blocks the counterpart of a personal chat from writing through the
+/// address again and closes the chat.
+pub fn block_contact_chat(session_id: String) -> Result<(), ContactAddressFailure> {
+    Ok(runtime()?.block_contact_chat(&session_id)?)
+}

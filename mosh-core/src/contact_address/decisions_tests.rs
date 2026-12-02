@@ -1,0 +1,49 @@
+use super::*;
+use crate::persistence::Persistence;
+use crate::test_temp_directory::TempDirectory;
+use std::sync::Arc;
+
+const DAY_MS: u64 = 24 * 60 * 60 * 1000;
+
+fn reopen(directory: &TempDirectory) -> AddressBook {
+    let store = Persistence::open_with_dek(&directory.path().join("history"), [5; 32]).unwrap();
+    AddressBook::open(Arc::new(store)).unwrap()
+}
+
+#[test]
+fn a_tombstone_refuses_its_request_for_30_days_and_is_then_dropped() {
+    let directory = TempDirectory::new("mosh-contact-tombstones");
+    let mut book = reopen(&directory);
+    book.tombstone(&[1; 16], 0).unwrap();
+    drop(book);
+    let mut book = reopen(&directory);
+    assert!(book.deleted(&[1; 16], 29 * DAY_MS));
+    assert!(!book.deleted(&[1; 16], 30 * DAY_MS));
+    assert!(!book.deleted(&[2; 16], 0));
+
+    book.tombstone(&[2; 16], 31 * DAY_MS).unwrap();
+    drop(book);
+    let book = reopen(&directory);
+    assert!(!book.deleted(&[1; 16], 0), "the expired row is gone");
+    assert!(book.deleted(&[2; 16], 31 * DAY_MS));
+}
+
+#[test]
+fn the_blocklist_keeps_the_newest_1000_openers() {
+    let directory = TempDirectory::new("mosh-contact-blocklist");
+    let mut book = reopen(&directory);
+    for index in 0..=1000u64 {
+        book.block(&format!("peer-{index}"), None, index).unwrap();
+    }
+    book.block("chat-peer", Some("signer".into()), 2_000)
+        .unwrap();
+    drop(book);
+    let book = reopen(&directory);
+    assert!(!book.blocks("peer-0"));
+    assert!(!book.blocks("peer-1"));
+    assert!(book.blocks("peer-2"));
+    assert!(book.blocks("peer-1000"));
+    assert!(book.blocks("chat-peer"));
+    assert!(book.blocks_signer("signer"));
+    assert!(!book.blocks_signer("other"));
+}

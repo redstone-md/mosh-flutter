@@ -1,7 +1,8 @@
 //! Contact address requests between independent installations over real
 //! Moss anonymous rooms and OpenMLS (ADR 0056). One scenario covers two
 //! openers, Accept and owner restarts, so setup, attack and control stay
-//! together as ADR 0056 allows; its phases are the functions below.
+//! together as ADR 0056 allows; its phases are the functions below. A
+//! second one covers Delete and Block across an owner restart.
 //!
 //! The owner restarts before openers exist and after the chats exist. A
 //! restart with a request still pending is covered on the memory network
@@ -131,6 +132,60 @@ fn talk_both_ways(owner: &mut Peer, opener: &mut Opener, chat: &str) {
     let channels = node_channels(&mut opener.peer);
     assert!(!channels.is_empty(), "the chat's channels are listed");
     assert!(!on_a_route(&channels), "the opener left the route");
+}
+
+/// Delete and Block survive an owner restart. Afterwards the deleted opener
+/// may ask again, and its new request arrives; the blocked one asks again
+/// first and is never stored or acknowledged. The openers restart after
+/// the owner, as fresh guests, so they find the restarted host (see the
+/// module note).
+#[test]
+fn deleted_and_blocked_requests_stay_out_after_the_owner_restarts() {
+    let _network = isolated_network_scenario();
+    let _core = core();
+    let mut owner = installation();
+    let link = address(&mut owner, "Аня");
+    let mut deleted = installation();
+    let mut blocked = installation();
+    let first = open(&mut deleted, &link, "Боря");
+    let spam = open(&mut blocked, &link, "Вера");
+    eventually("both requests reach the owner", || {
+        requests(&mut owner).len() == 2
+    });
+    for request in requests(&mut owner) {
+        let decision = if request["name"] == "Боря" {
+            "delete"
+        } else {
+            "block"
+        };
+        decide(
+            &mut owner,
+            decision,
+            request["request_id"].as_str().unwrap(),
+        );
+    }
+    assert!(requests(&mut owner).is_empty());
+
+    owner.restart();
+    assert!(requests(&mut owner).is_empty(), "decisions survive restart");
+    for (opener, request) in [(&mut blocked, &spam), (&mut deleted, &first)] {
+        opener.restart();
+        decide(opener, "delete", request);
+    }
+    let again = open(&mut blocked, &link, "Вера");
+    write(&mut blocked, &again, "Это снова я");
+    open(&mut deleted, &link, "Боря");
+    eventually("the deleted opener's new request arrives", || {
+        let received = requests(&mut owner);
+        received.len() == 1 && received[0]["name"] == "Боря"
+    });
+    eventually("the deleted opener sees it delivered", || {
+        requests(&mut deleted)[0]["status"] == "delivered"
+    });
+    assert!(requests(&mut owner)
+        .iter()
+        .all(|request| request["name"] != "Вера"));
+    assert_eq!(requests(&mut blocked)[0]["status"], "sending");
 }
 
 #[test]

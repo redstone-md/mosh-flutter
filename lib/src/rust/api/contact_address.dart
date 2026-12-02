@@ -40,6 +40,24 @@ Future<ContactRequestSnapshot> acceptContactRequest(
     RustLib.instance.api
         .crateApiContactAddressAcceptContactRequest(requestId: requestId);
 
+/// Deletes a request: an incoming one does not come back from repeats, an
+/// outgoing one is withdrawn. The opener is told nothing.
+Future<void> deleteContactRequest({required String requestId}) =>
+    RustLib.instance.api
+        .crateApiContactAddressDeleteContactRequest(requestId: requestId);
+
+/// Deletes an incoming request and drops every later request from its
+/// opener.
+Future<void> blockContactRequest({required String requestId}) =>
+    RustLib.instance.api
+        .crateApiContactAddressBlockContactRequest(requestId: requestId);
+
+/// Blocks the counterpart of a personal chat from writing through the
+/// address again and closes the chat.
+Future<void> blockContactChat({required String sessionId}) =>
+    RustLib.instance.api
+        .crateApiContactAddressBlockContactChat(sessionId: sessionId);
+
 /// What the caller can do about a failed contact address action.
 enum ContactAddressErrorKind {
   /// This build cannot host or open addresses; invitations still work.

@@ -68,6 +68,25 @@ impl PrivateDmRuntime {
         Ok(request.snapshot())
     }
 
+    /// Withdraws an outgoing request and leaves its route.
+    pub(super) fn withdraw_outgoing(&mut self, id: &[u8; 16]) -> Result<(), ContactAddressError> {
+        let request = self
+            .contact_book()?
+            .outgoing()
+            .find(|request| request.intro.request_id == *id)
+            .cloned()
+            .ok_or(ContactAddressError::MissingRequest)?;
+        let address = request.address();
+        self.contact_book()?.remove_outgoing(&address.address_key)?;
+        self.contact
+            .joined
+            .remove(&hex::encode(address.address_key));
+        if let Some(rooms) = self.transport.anonymous_rooms() {
+            rooms.leave(&address.route().room(), &route_channels(&request));
+        }
+        Ok(())
+    }
+
     fn new_request(
         &self,
         link: &str,

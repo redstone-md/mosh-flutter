@@ -44,6 +44,9 @@ class ContactRequestSnapshot {
   final List<ContactRequestMessage> messages;
   final BigInt createdMs;
 
+  /// The chat an accepted request becomes once the opener joins.
+  final String? chatSessionId;
+
   const ContactRequestSnapshot({
     required this.requestId,
     required this.incoming,
@@ -51,6 +54,7 @@ class ContactRequestSnapshot {
     required this.status,
     required this.messages,
     required this.createdMs,
+    this.chatSessionId,
   });
 
   @override
@@ -60,7 +64,8 @@ class ContactRequestSnapshot {
       name.hashCode ^
       status.hashCode ^
       messages.hashCode ^
-      createdMs.hashCode;
+      createdMs.hashCode ^
+      chatSessionId.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -72,7 +77,8 @@ class ContactRequestSnapshot {
           name == other.name &&
           status == other.status &&
           messages == other.messages &&
-          createdMs == other.createdMs;
+          createdMs == other.createdMs &&
+          chatSessionId == other.chatSessionId;
 }
 
 /// Where a request stands (ADR 0056, "Request states").

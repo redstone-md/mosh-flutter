@@ -131,9 +131,13 @@ impl PrivateDmRuntime {
         let book = self.contact_book().map_err(|error| error.to_string())?;
         let keys = book.keys().ok_or("no contact address")?;
         let (frame, signed) = open_opener(&keys, payload)?;
+        if book.deleted(&frame.request_id(), now) {
+            return Ok(());
+        }
         let known = book.incoming_request(&frame.request_id()).cloned();
         let mut request = match (known, &frame) {
             (Some(known), _) => known,
+            (None, OpenerFrame::Request(intro)) if book.blocks(&intro.opener) => return Ok(()),
             (None, OpenerFrame::Request(intro)) => IncomingRequest {
                 intro: intro.clone(),
                 texts: Vec::new(),

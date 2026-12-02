@@ -39,6 +39,8 @@ pub struct ContactRequestSnapshot {
     pub status: ContactRequestStatus,
     pub messages: Vec<ContactRequestMessage>,
     pub created_ms: u64,
+    /// The chat an accepted request becomes once the opener joins.
+    pub chat_session_id: Option<String>,
 }
 
 /// What opening a contact link led to.
@@ -75,6 +77,10 @@ impl IncomingRequest {
             },
             messages: messages(&self.texts, false),
             created_ms: self.received_ms,
+            chat_session_id: self
+                .accepted
+                .as_ref()
+                .map(|accepted| accepted.session_id.clone()),
         }
     }
 }
@@ -91,6 +97,7 @@ impl OutgoingRequest {
             },
             messages: messages(&self.texts, true),
             created_ms: self.created_ms,
+            chat_session_id: None,
         }
     }
 }

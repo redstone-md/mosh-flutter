@@ -111,6 +111,15 @@ impl AddressBook {
         Ok(())
     }
 
+    /// Drops an outgoing request the opener withdrew.
+    pub fn remove_outgoing(&mut self, address_key: &[u8; 32]) -> Result<(), PersistenceError> {
+        let address = hex::encode(address_key);
+        self.store
+            .delete_contact_address_row(&format!("{OUTGOING}{address}"))?;
+        self.requests.outgoing.remove(&address);
+        Ok(())
+    }
+
     /// Retires an outgoing request into the chat it became.
     pub fn retire_outgoing(
         &mut self,
