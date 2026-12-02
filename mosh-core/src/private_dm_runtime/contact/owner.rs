@@ -63,8 +63,7 @@ impl PrivateDmRuntime {
             // accepted or decided the request meanwhile.
             let kept = self
                 .contact_book()?
-                .requests
-                .record_accept(&id, minted.clone())?;
+                .record_accept(&id, minted.clone(), now_ms())?;
             if kept.as_ref() != Some(&minted) {
                 let _ = self.delete_pending_invite(&minted.session_id);
             }

@@ -171,9 +171,10 @@ impl Requests {
             .map(String::as_str)
     }
 
-    /// Records the invitation Accept minted, unless a linked device decided
-    /// the request meanwhile or accepted it first. Returns the invitation
-    /// the request keeps, or `None` once the request is gone.
+    /// Records the invitation Accept minted, unless a linked device accepted
+    /// the request first. Returns the invitation the request keeps, or
+    /// `None` once the request is gone. Decisions are checked by
+    /// [`super::AddressBook::record_accept`], which the runtime calls.
     pub fn record_accept(
         &mut self,
         request_id: &[u8; 16],

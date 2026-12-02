@@ -325,3 +325,31 @@ fn concurrent_accepts_keep_each_devices_own_invitation() {
         "an Accept learned from a sibling does not keep a second invitation"
     );
 }
+
+#[test]
+fn an_accept_after_a_sibling_decided_the_request_keeps_no_invitation() {
+    let mut first = device("mosh-contact-sync-decided-first");
+    let mut second = device("mosh-contact-sync-decided-second");
+    first.book.show("Аня").unwrap();
+    let address = first.book.address.current().unwrap();
+    store(&mut first, request(1, &address, &[]));
+    store(&mut first, request(2, &address, &[]));
+    pull(&mut second, &first);
+    first.book.decisions.tombstone(&[1; 16], NOW).unwrap();
+    first
+        .book
+        .requests
+        .retire_incoming(&[2; 16], "chat")
+        .unwrap();
+    pull(&mut second, &first);
+
+    for id in [[1; 16], [2; 16]] {
+        let minted = Accepted {
+            session_id: "second".into(),
+            invite_uri: "mosh://invite/second".into(),
+        };
+        assert_eq!(second.book.record_accept(&id, minted, NOW).unwrap(), None);
+        let kept = second.book.requests.incoming_request(&id).unwrap();
+        assert_eq!(kept.accepted, None, "the decided request stays unaccepted");
+    }
+}

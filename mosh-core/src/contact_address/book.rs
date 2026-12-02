@@ -4,7 +4,7 @@
 use super::address::Address;
 use super::decisions::Decisions;
 use super::keys::AddressKeys;
-use super::records::{IncomingRequest, Requests};
+use super::records::{Accepted, IncomingRequest, Requests};
 use super::sent::Sent;
 use super::siblings::Siblings;
 use super::ContactAddressError;
@@ -99,6 +99,23 @@ impl AddressBook {
             return Ok(None);
         }
         self.requests.merge(remote)
+    }
+
+    /// Records the invitation Accept minted, unless some device decided the
+    /// request meanwhile or a linked device accepted it first. Returns the
+    /// invitation the request keeps, or `None` once it is decided or gone.
+    pub fn record_accept(
+        &mut self,
+        request_id: &[u8; 16],
+        minted: Accepted,
+        now: u64,
+    ) -> Result<Option<Accepted>, PersistenceError> {
+        match self.requests.incoming_request(request_id) {
+            Some(request) if !self.settled(request, now) => {
+                self.requests.record_accept(request_id, minted)
+            }
+            _ => Ok(None),
+        }
     }
 
     /// Undecided requests a newer one of the same opener supersedes, each
