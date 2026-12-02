@@ -214,11 +214,13 @@ fn an_accept_outlives_an_owner_restart_and_a_late_request_frame_is_ignored() {
         assert_eq!(chat_texts(installation, &id), ["Привет"]);
     }
 
+    let mut owner = restarted(&net, owner);
+    step(&mut [&mut owner], now);
     deliver_late(&net, &opener.peer, &address, &late_copy);
     run(&mut [&mut owner], now, 5);
     assert!(
         requests(&mut owner).is_empty(),
-        "a late request frame does not bring the request back"
+        "a late request frame does not bring the request back, even after a restart"
     );
     assert_eq!(owner.runtime.list_sessions().unwrap().sessions.len(), 1);
 }
