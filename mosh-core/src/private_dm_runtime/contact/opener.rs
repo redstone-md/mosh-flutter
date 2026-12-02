@@ -25,9 +25,9 @@ impl PrivateDmRuntime {
             if book.address.owns(&address.address_key) {
                 return Err(ContactAddressError::OwnAddress);
             }
-            let outgoing = book.requests.outgoing_to(&address.address_key).cloned();
+            let outgoing = book.sent.outgoing_to(&address.address_key).cloned();
             let chat = book
-                .requests
+                .sent
                 .chat_with(&address.address_key)
                 .map(str::to_string)
                 .or_else(|| outgoing.as_ref().and_then(|request| request.chat.clone()));
@@ -40,9 +40,7 @@ impl PrivateDmRuntime {
             return Ok(ContactOpened::Request(request.snapshot()));
         }
         let request = self.new_request(link, &address, name)?;
-        self.contact_book()?
-            .requests
-            .save_outgoing(request.clone())?;
+        self.contact_book()?.sent.save_outgoing(request.clone())?;
         self.join_route(&request)?;
         self.repeat_outgoing(now_ms());
         Ok(ContactOpened::Request(request.snapshot()))
@@ -58,7 +56,7 @@ impl PrivateDmRuntime {
         let id = super::request_id(request_id)?;
         let mut request = self
             .contact_book()?
-            .requests
+            .sent
             .outgoing()
             .find(|request| request.intro.request_id == id)
             .cloned()
@@ -81,9 +79,7 @@ impl PrivateDmRuntime {
             return Err(ContactAddressError::TextLimit);
         }
         request.texts.push(text);
-        self.contact_book()?
-            .requests
-            .save_outgoing(request.clone())?;
+        self.contact_book()?.sent.save_outgoing(request.clone())?;
         // A new text starts the back-off again: it is sent now and
         // repeated from 2 s, not at the end of a long idle gap.
         let address = hex::encode(request.address().address_key);
@@ -98,14 +94,14 @@ impl PrivateDmRuntime {
     pub(super) fn withdraw_outgoing(&mut self, id: &[u8; 16]) -> Result<(), ContactAddressError> {
         let request = self
             .contact_book()?
-            .requests
+            .sent
             .outgoing()
             .find(|request| request.intro.request_id == *id)
             .cloned()
             .ok_or(ContactAddressError::MissingRequest)?;
         let address = request.address();
         self.contact_book()?
-            .requests
+            .sent
             .remove_outgoing(&address.address_key)?;
         self.contact
             .joined
@@ -179,7 +175,7 @@ impl PrivateDmRuntime {
     /// request whose chat is held has nothing left to send.
     pub(super) fn repeat_outgoing(&mut self, now: u64) {
         let requests: Vec<OutgoingRequest> = match self.contact.opened() {
-            Some(book) => book.requests.outgoing().cloned().collect(),
+            Some(book) => book.sent.outgoing().cloned().collect(),
             None => return,
         };
         for request in requests {
@@ -230,7 +226,7 @@ impl PrivateDmRuntime {
         let mut request = self
             .contact_book()
             .map_err(|error| error.to_string())?
-            .requests
+            .sent
             .outgoing()
             .find(|request| {
                 request
@@ -258,7 +254,7 @@ impl PrivateDmRuntime {
                 if request.acked.insert(frame_id) {
                     self.contact_book()
                         .map_err(|error| error.to_string())?
-                        .requests
+                        .sent
                         .save_outgoing(request)
                         .map_err(|error| error.to_string())?;
                 }

@@ -24,7 +24,7 @@ impl PrivateDmRuntime {
         asking.chat = None;
         let saved = self
             .contact_book()
-            .and_then(|mut book| Ok(book.requests.save_outgoing(asking)?));
+            .and_then(|mut book| Ok(book.sent.save_outgoing(asking)?));
         if let Err(error) = saved {
             dlog::write(
                 LogLevel::Warn,
@@ -46,7 +46,7 @@ impl PrivateDmRuntime {
         let id = super::request_id(request_id)?;
         let request = self
             .contact_book()?
-            .requests
+            .sent
             .outgoing()
             .find(|request| request.intro.request_id == id)
             .cloned();
@@ -55,7 +55,7 @@ impl PrivateDmRuntime {
         };
         if let Some(chat) = self.joined_chat(&request).map(str::to_string) {
             self.contact_book()?
-                .requests
+                .sent
                 .retire_outgoing(&request.address().address_key, &chat)?;
         }
         Ok(())
@@ -88,7 +88,7 @@ impl PrivateDmRuntime {
         request.chat = Some(joined.session_id);
         self.contact_book()
             .map_err(|error| error.to_string())?
-            .requests
+            .sent
             .save_outgoing(request)
             .map_err(|error| error.to_string())?;
         self.contact

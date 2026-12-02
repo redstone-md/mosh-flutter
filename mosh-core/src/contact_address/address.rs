@@ -28,6 +28,37 @@ pub(super) struct AddressState {
     pub account: String,
 }
 
+impl AddressState {
+    /// A new address of `account`, shown under `name`.
+    fn new(name: &str, account: &str) -> Self {
+        Self {
+            secret: rand::random(),
+            generation: 0,
+            name: name.to_string(),
+            name_revision: 0,
+            account: account.to_string(),
+        }
+    }
+
+    /// The same address under `name`, as its next name revision.
+    fn renamed(&self, name: &str) -> Self {
+        Self {
+            name: name.to_string(),
+            name_revision: self.name_revision + 1,
+            ..self.clone()
+        }
+    }
+
+    /// A new secret under the same name, as the next generation.
+    fn next_generation(&self) -> Self {
+        Self {
+            secret: rand::random(),
+            generation: self.generation + 1,
+            ..self.clone()
+        }
+    }
+}
+
 /// The address with its earlier generations.
 pub(crate) struct Address {
     store: Arc<Persistence>,
@@ -82,18 +113,8 @@ impl Address {
         let renamed = self.asked.as_deref().is_some_and(|asked| asked != name);
         let next = match &self.state {
             Some(state) if state.name == name || !renamed => None,
-            Some(state) => Some(AddressState {
-                name: name.to_string(),
-                name_revision: state.name_revision + 1,
-                ..state.clone()
-            }),
-            None => Some(AddressState {
-                secret: rand::random(),
-                generation: 0,
-                name: name.to_string(),
-                name_revision: 0,
-                account: account.to_string(),
-            }),
+            Some(state) => Some(state.renamed(name)),
+            None => Some(AddressState::new(name, account)),
         };
         if let Some(state) = next {
             self.save(state)?;
@@ -111,15 +132,11 @@ impl Address {
         &mut self,
         has_requests: impl Fn(&str) -> bool,
     ) -> Result<String, ContactAddressError> {
-        let state = self
+        let next = self
             .state
-            .clone()
-            .ok_or_else(|| ContactAddressError::Failed("no contact address to reset".into()))?;
-        let next = AddressState {
-            secret: rand::random(),
-            generation: state.generation + 1,
-            ..state
-        };
+            .as_ref()
+            .ok_or_else(|| ContactAddressError::Failed("no contact address to reset".into()))?
+            .next_generation();
         self.replace(next, has_requests)?;
         self.shown_link()
     }

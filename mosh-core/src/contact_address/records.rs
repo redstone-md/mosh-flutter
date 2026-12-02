@@ -53,23 +53,17 @@ impl OutgoingRequest {
     }
 }
 
-/// The request store: requests in both directions and the chats they
-/// became.
+/// The account's incoming requests and the chats they became. Linked
+/// devices share them.
 pub(crate) struct Requests {
     store: Arc<Persistence>,
     incoming: BTreeMap<String, IncomingRequest>,
-    outgoing: BTreeMap<String, OutgoingRequest>,
-    /// Chats that came from an address, by address key, so opening the
-    /// address again returns the chat.
-    chats: BTreeMap<String, String>,
     /// Chats that incoming requests became, by request id, so a late copy
     /// of a request frame does not bring the request back.
     admitted: BTreeMap<String, String>,
 }
 
 const INCOMING: &str = "in:";
-const OUTGOING: &str = "out:";
-const CHAT: &str = "chat:";
 const ADMITTED: &str = "admitted:";
 
 impl Requests {
@@ -77,8 +71,6 @@ impl Requests {
         Self {
             store,
             incoming: BTreeMap::new(),
-            outgoing: BTreeMap::new(),
-            chats: BTreeMap::new(),
             admitted: BTreeMap::new(),
         }
     }
@@ -102,17 +94,16 @@ impl Requests {
         self.admitted.iter()
     }
 
-    pub fn load(&mut self, key: &str, row: &[u8]) -> Result<(), PersistenceError> {
+    /// Takes a request row; false when `key` names none.
+    pub fn load(&mut self, key: &str, row: &[u8]) -> Result<bool, PersistenceError> {
         if let Some(id) = key.strip_prefix(INCOMING) {
             self.incoming.insert(id.to_string(), decode(row)?);
-        } else if let Some(address) = key.strip_prefix(OUTGOING) {
-            self.outgoing.insert(address.to_string(), decode(row)?);
-        } else if let Some(address) = key.strip_prefix(CHAT) {
-            self.chats.insert(address.to_string(), decode(row)?);
         } else if let Some(id) = key.strip_prefix(ADMITTED) {
             self.admitted.insert(id.to_string(), decode(row)?);
+        } else {
+            return Ok(false);
         }
-        Ok(())
+        Ok(true)
     }
 
     pub fn incoming(&self) -> impl Iterator<Item = &IncomingRequest> {
@@ -197,52 +188,5 @@ impl Requests {
         request.accepted = Some(minted.clone());
         self.save_incoming(request)?;
         Ok(Some(minted))
-    }
-
-    pub fn outgoing(&self) -> impl Iterator<Item = &OutgoingRequest> {
-        self.outgoing.values()
-    }
-
-    pub fn outgoing_to(&self, address_key: &[u8; 32]) -> Option<&OutgoingRequest> {
-        self.outgoing.get(&hex::encode(address_key))
-    }
-
-    pub fn save_outgoing(&mut self, request: OutgoingRequest) -> Result<(), PersistenceError> {
-        let address = hex::encode(request.address().address_key);
-        self.store
-            .put_contact_address_row(&format!("{OUTGOING}{address}"), &encode(&request)?)?;
-        self.outgoing.insert(address, request);
-        Ok(())
-    }
-
-    /// Drops an outgoing request the opener withdrew.
-    pub fn remove_outgoing(&mut self, address_key: &[u8; 32]) -> Result<(), PersistenceError> {
-        let address = hex::encode(address_key);
-        self.store
-            .delete_contact_address_row(&format!("{OUTGOING}{address}"))?;
-        self.outgoing.remove(&address);
-        Ok(())
-    }
-
-    /// Retires an outgoing request into the chat it became.
-    pub fn retire_outgoing(
-        &mut self,
-        address_key: &[u8; 32],
-        session_id: &str,
-    ) -> Result<(), PersistenceError> {
-        let address = hex::encode(address_key);
-        self.store
-            .put_contact_address_row(&format!("{CHAT}{address}"), &encode(&session_id)?)?;
-        self.store
-            .delete_contact_address_row(&format!("{OUTGOING}{address}"))?;
-        self.outgoing.remove(&address);
-        self.chats.insert(address, session_id.to_string());
-        Ok(())
-    }
-
-    pub fn chat_with(&self, address_key: &[u8; 32]) -> Option<&str> {
-        self.chats
-            .get(&hex::encode(address_key))
-            .map(String::as_str)
     }
 }

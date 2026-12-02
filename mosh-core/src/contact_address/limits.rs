@@ -3,6 +3,7 @@
 //! stores; counters run on the service step's clock.
 use super::frames::{RequestIntro, RequestText};
 use super::records::{IncomingRequest, Requests};
+use crate::persistence::PersistenceError;
 use std::collections::BTreeMap;
 
 /// Undecided requests (`pending` and `accepting`) an account keeps. Past it
@@ -82,6 +83,43 @@ impl Requests {
             .filter(|request| !self.admitted(&request.intro.request_id));
         self.undecided_from(intro, address).is_some() || undecided.count() < PENDING_MAX
     }
+
+    /// Stores `remote` united with the record held for it, within the
+    /// limits: `None` for a new request without room, and a text past the
+    /// limits is left out.
+    pub(super) fn merge(
+        &mut self,
+        remote: IncomingRequest,
+    ) -> Result<Option<IncomingRequest>, PersistenceError> {
+        let local = match self.incoming_request(&remote.intro.request_id) {
+            Some(local) => local.clone(),
+            None if self.has_room_for(&remote.intro, &remote.address) => IncomingRequest {
+                texts: Vec::new(),
+                ..remote.clone()
+            },
+            None => return Ok(None),
+        };
+        let merged = unite(local, remote);
+        if self.incoming_request(&merged.intro.request_id) != Some(&merged) {
+            self.save_incoming(merged.clone())?;
+        }
+        Ok(Some(merged))
+    }
+}
+
+/// `local` with `remote`'s texts it lacks, as far as the limits admit, the
+/// earlier receive time and either side's Accept.
+fn unite(local: IncomingRequest, remote: IncomingRequest) -> IncomingRequest {
+    let mut merged = local;
+    for text in remote.texts {
+        let held = merged.texts.iter().any(|t| t.message_id == text.message_id);
+        if !held && admits_text(&merged.texts, &text) {
+            merged.texts.push(text);
+        }
+    }
+    merged.received_ms = merged.received_ms.min(remote.received_ms);
+    merged.accepted = merged.accepted.or(remote.accepted);
+    merged
 }
 
 /// Of `undecided` requests, those a newer one of the same opener on the

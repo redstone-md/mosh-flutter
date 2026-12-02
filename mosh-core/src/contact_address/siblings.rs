@@ -3,6 +3,7 @@
 //! account").
 use super::address::ASKED;
 use super::book::AddressBook;
+use super::sent::{CHAT, OUTGOING};
 use crate::persistence::PersistenceError;
 
 /// How long a linked device waits for its siblings' copy of the address
@@ -11,7 +12,7 @@ const SIBLING_WAIT_MS: u64 = 10_000;
 
 /// Rows that belong to this installation rather than to the account: its
 /// own outgoing requests, the chats they became and the name it asked for.
-const INSTALLATION_ROWS: [&str; 3] = ["out:", "chat:", ASKED];
+const INSTALLATION_ROWS: [&str; 3] = [OUTGOING, CHAT, ASKED];
 
 #[derive(Default)]
 pub(crate) struct Siblings {
