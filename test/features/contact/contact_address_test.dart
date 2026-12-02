@@ -33,6 +33,7 @@ ContactRequestSnapshot _request({
   required bool incoming,
   ContactRequestStatus status = ContactRequestStatus.sending,
   List<String> texts = const [],
+  String? chat,
 }) =>
     ContactRequestSnapshot(
       requestId: 'r1',
@@ -48,6 +49,7 @@ ContactRequestSnapshot _request({
               own: !incoming),
       ],
       createdMs: BigInt.zero,
+      chatSessionId: chat,
     );
 
 void main() {
@@ -160,21 +162,35 @@ void main() {
         findsWidgets);
   });
 
-  testWidgets('a request that became a chat leaves its screen for the list',
+  testWidgets('the opener\'s request that became a chat opens that chat',
       (tester) async {
-    bridge.seedContactRequests([_request(incoming: false)]);
+    const delivered = ContactRequestStatus.delivered;
+    bridge.seedContactRequests([_request(incoming: false, status: delivered)]);
     await pumpAt(tester, AppRoutes.requestFor('r1'));
-    expect(find.byType(ContactRequestScreen), findsOneWidget);
-
-    bridge.contactRequests.clear();
-    await ProviderScope.containerOf(
+    final requests = ProviderScope.containerOf(
             tester.element(find.byType(ContactRequestScreen)))
-        .read(contactRequestsProvider.notifier)
-        .refresh();
+        .read(contactRequestsProvider.notifier);
+
+    // The poll after the join names the chat; the next has no request.
+    gateway.conversations.seedSessions([
+      fakeSession(
+          sessionId: 'chat-r1',
+          displayName: 'Аня',
+          role: 'invitee',
+          inviteUri: '',
+          fingerprint: 'AABBCCDDEEFF0011')
+    ]);
+    bridge.seedContactRequests(
+        [_request(incoming: false, status: delivered, chat: 'chat-r1')]);
+    await requests.refresh(background: true);
+    await tester.pumpAndSettle();
+    expect(find.byType(ContactRequestScreen), findsOneWidget);
+    bridge.contactRequests.clear();
+    await requests.refresh(background: true);
     await tester.pumpAndSettle();
 
-    expect(find.byType(ContactRequestScreen), findsNothing);
-    expect(find.byType(ChatPaneWelcome), findsOneWidget);
+    expect(find.byType(DmScreen), findsOneWidget);
+    expect(find.byType(ChatPaneWelcome), findsNothing);
   });
 
   testWidgets('the opener\'s request turns delivered once the owner has it',
