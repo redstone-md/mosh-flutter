@@ -98,7 +98,7 @@ fn linked_devices_share_one_address_its_requests_and_one_accepted_chat() {
         requests(&mut first).is_empty() && requests(&mut second).is_empty()
     });
     assert_eq!(sessions(&mut opener).len(), 1, "exactly one chat");
-    assert!(requests(&mut opener).is_empty());
+    dismiss_joined(&mut opener);
     send(&mut opener, &chat, "Обоим");
     eventually("both owner devices read the chat", || {
         has_text(&mut first, &chat, "Обоим") && has_text(&mut second, &chat, "Обоим")

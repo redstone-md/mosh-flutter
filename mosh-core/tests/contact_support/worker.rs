@@ -102,6 +102,7 @@ pub(super) fn command(
         "accept" => result(dm.accept_contact_request(&text("request"))),
         "delete" => result(dm.delete_contact_request(&text("request"))),
         "block" => result(dm.block_contact_request(&text("request"))),
+        "dismiss" => result(dm.dismiss_joined_contact_request(&text("request"))),
         "block_chat" => result(dm.block_contact_chat(&text("session"))),
         "reset" => result(dm.reset_contact_address()),
         _ => panic!("unknown contact command {action}"),

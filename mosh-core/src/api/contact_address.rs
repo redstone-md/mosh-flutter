@@ -105,9 +105,15 @@ pub fn send_contact_request_text(
 }
 
 /// Incoming requests waiting for a decision and this installation's
-/// outgoing requests.
+/// outgoing requests. A read changes nothing.
 pub fn list_contact_requests() -> Result<Vec<ContactRequestSnapshot>, ContactAddressFailure> {
     Ok(runtime()?.list_contact_requests()?)
+}
+
+/// The app opened the chat a sent request became: the request leaves the
+/// list. Until then every read names that chat.
+pub fn dismiss_joined_contact_request(request_id: String) -> Result<(), ContactAddressFailure> {
+    Ok(runtime()?.dismiss_joined_contact_request(&request_id)?)
 }
 
 /// Accepts an incoming request; the chat appears once the opener joins.

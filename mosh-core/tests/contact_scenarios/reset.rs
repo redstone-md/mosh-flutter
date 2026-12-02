@@ -31,8 +31,9 @@ fn accept_into_chat(owner: &mut Peer, opener: &mut Peer, name: &str) -> String {
         .expect("the request is pending");
     accept(owner, &request["request_id"]);
     eventually("the opener joins its chat", || {
-        sessions(opener).len() == 1 && requests(opener).is_empty()
+        sessions(opener).len() == 1 && requests(opener)[0]["chat_session_id"].is_string()
     });
+    dismiss_joined(opener);
     sessions(opener)[0]["session_id"]
         .as_str()
         .unwrap()

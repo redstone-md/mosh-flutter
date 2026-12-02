@@ -14,8 +14,9 @@ import 'package:mosh/src/state/contact_requests_provider.dart';
 
 /// A message request before Accept (ADR 0056). The owner reads the texts
 /// and decides; the opener sees whether the request arrived and may keep
-/// writing. Once the chat exists the request is gone and the screen opens
-/// the chat. A request deleted or blocked here gives way to the chat list.
+/// writing. Once the chat exists the screen opens it: the owner's request is
+/// gone by then, and the opener's is dismissed after the chat opens. A
+/// request deleted, blocked or withdrawn here gives way to the chat list.
 class ContactRequestScreen extends ConsumerStatefulWidget {
   const ContactRequestScreen({super.key, required this.requestId});
 
@@ -30,6 +31,37 @@ class _ContactRequestScreenState extends ConsumerState<ContactRequestScreen> {
   /// Set by Delete, Block and a withdrawal: the request goes without
   /// becoming a chat.
   bool _decided = false;
+  bool _joining = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual<ContactRequestSnapshot?>(
+        contactRequestProvider(widget.requestId), _changed,
+        fireImmediately: true);
+  }
+
+  void _changed(ContactRequestSnapshot? before, ContactRequestSnapshot? next) {
+    if (next?.joinedChat case final chat?) {
+      _openJoined(chat);
+    } else if (before != null && next == null && !_joining) {
+      _left(before);
+    }
+  }
+
+  /// Opens the chat a sent request became, after the frame that showed it,
+  /// and dismisses the request. A dismissal that fails leaves the request,
+  /// which leads to the same chat when it is opened again.
+  void _openJoined(String chat) {
+    if (_joining) return;
+    _joining = true;
+    final requests = ref.read(contactRequestsProvider.notifier);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.go(AppRoutes.dmFor(chat));
+      requests.dismissJoined(widget.requestId).ignore();
+    });
+  }
 
   void _left(ContactRequestSnapshot before) {
     if (before.chatSessionId case final chat? when !_decided) {
@@ -43,9 +75,6 @@ class _ContactRequestScreenState extends ConsumerState<ContactRequestScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(contactRequestProvider(widget.requestId), (before, next) {
-      if (before != null && next == null) _left(before);
-    });
     final request = ref.watch(contactRequestProvider(widget.requestId));
     if (request == null) return const Scaffold();
     return Scaffold(

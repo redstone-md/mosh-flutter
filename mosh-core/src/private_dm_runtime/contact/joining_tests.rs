@@ -1,6 +1,6 @@
 //! The opener's side of Accept on the memory network: its request names the
-//! chat it became until a read of the requests has shown that chat, so the
-//! app can open the chat instead of losing the request.
+//! chat it became until the app dismisses it, so the app can open the chat
+//! instead of losing the request.
 use super::tests::{
     bodies, installation, joined_chat, open, requests, restarted, service, Installation,
 };
@@ -50,7 +50,7 @@ fn accepted(dir: &TempDirectory) -> Accepted {
 }
 
 #[test]
-fn the_opener_request_names_its_chat_once_before_it_leaves() {
+fn the_opener_request_names_its_chat_until_the_app_dismisses_it() {
     let dir = TempDirectory::new("mosh-contact-joining");
     let Accepted {
         mut owner,
@@ -58,6 +58,12 @@ fn the_opener_request_names_its_chat_once_before_it_leaves() {
         link,
         ..
     } = accepted(&dir);
+    let pending = requests(&mut opener);
+    opener
+        .runtime
+        .dismiss_joined_contact_request(&pending[0].request_id)
+        .unwrap();
+    assert_eq!(requests(&mut opener), pending, "only a joined one goes");
     service(&mut [&mut owner, &mut opener]);
 
     let chat = joined_chat(&mut opener);
@@ -139,7 +145,11 @@ fn a_join_a_restart_lost_before_its_welcome_asks_again() {
     let mut opener = restarted(&net, opener);
     net.refuse_publishes(&opener.peer, false);
     assert!(chats(&mut opener).is_empty());
-    assert_eq!(requests(&mut opener)[0].chat_session_id, None);
+    assert_eq!(
+        requests(&mut opener)[0].chat_session_id,
+        None,
+        "a chat this installation does not hold is not named"
+    );
 
     service(&mut [&mut owner, &mut opener]);
     assert_eq!(joined_chat(&mut opener), lost[0]);

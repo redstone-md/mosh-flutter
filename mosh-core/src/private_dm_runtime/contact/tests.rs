@@ -63,8 +63,9 @@ pub(super) fn requests(
     installation.runtime.list_contact_requests().unwrap()
 }
 
-/// The chat an opener's request became: the next read names it once, the
-/// read after has no request left, and the chat is the opener's only one.
+/// The chat an opener's request became: every read names it, so a read the
+/// app loses costs nothing, until the app dismisses the request. The chat
+/// is the opener's only one.
 pub(super) fn joined_chat(opener: &mut Installation) -> String {
     let sent = requests(opener);
     assert_eq!(sent.len(), 1);
@@ -72,7 +73,14 @@ pub(super) fn joined_chat(opener: &mut Installation) -> String {
         .chat_session_id
         .clone()
         .expect("the request names its chat");
-    assert!(requests(opener).is_empty(), "shown once, then retired");
+    assert_eq!(requests(opener), sent, "a read retires nothing");
+    for _ in 0..2 {
+        opener
+            .runtime
+            .dismiss_joined_contact_request(&sent[0].request_id)
+            .unwrap();
+        assert!(requests(opener).is_empty(), "dismissed, and again");
+    }
     let held = opener.runtime.list_sessions().unwrap().sessions;
     assert_eq!(held.len(), 1);
     assert_eq!(held[0].session_id, chat);

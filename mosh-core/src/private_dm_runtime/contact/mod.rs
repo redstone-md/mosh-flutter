@@ -116,21 +116,30 @@ impl PrivateDmRuntime {
     }
 
     /// Requests waiting for a decision and requests this installation sent.
-    /// A sent request that became a chat is listed with it once, in this
-    /// read, and retires after it.
+    /// A read changes nothing: the service step takes frames in and settles
+    /// requests. A sent request that became a chat names it in every read
+    /// until the app dismisses it.
     pub fn list_contact_requests(
         &mut self,
     ) -> Result<Vec<ContactRequestSnapshot>, ContactAddressError> {
-        self.drain_inbound();
-        self.settle_contact_requests(now_ms());
-        let requests = {
+        let mut requests: Vec<ContactRequestSnapshot> = {
             let book = self.contact_book()?;
             book.undecided(now_ms())
                 .map(|request| request.snapshot())
                 .chain(book.outgoing().map(|request| request.snapshot()))
                 .collect()
         };
-        self.retire_joined_requests()?;
+        // A chat a restart lost before its first Welcome is asked for again
+        // by the next service step; it is not named meanwhile.
+        for request in requests.iter_mut().filter(|request| !request.incoming) {
+            if !request
+                .chat_session_id
+                .as_ref()
+                .is_some_and(|chat| self.sessions.holds(chat))
+            {
+                request.chat_session_id = None;
+            }
+        }
         Ok(requests)
     }
 

@@ -242,12 +242,15 @@ Opener side, one outgoing request per address key:
 | none | open the link | `sending` |
 | `sending` | any frame acknowledged | `delivered` |
 | `sending`, `delivered` | valid invitation | `joining` (ADR 0042 accept, texts imported, route left); the request names the chat |
-| `joining` | a read of the requests has shown the chat | retired |
+| `joining` | the app opened the chat and dismissed the request | retired |
 | `joining` | a restart before the first Welcome loses the chat | `delivered`; the route is joined again, and an owner still waiting for the opener sends the invitation again |
 | any | the user deletes it | removed; the route is left |
 
-The opener's request outlives the join until a read has shown the chat, so
-the app, which polls, can always open the chat the request became.
+The opener's request outlives the join until the app dismisses it after
+opening the chat, so the app, which polls, can always open the chat the
+request became. Listing requests changes nothing: frames are taken in and
+requests settled by the DM runtime's service step, so a read whose result
+the app drops loses nothing.
 
 Further rules for the owner side:
 
@@ -365,6 +368,7 @@ A small native address module owns the table, with its own lock.
 - open an address;
 - send a text in an outgoing request;
 - list requests;
+- dismiss a sent request once the app opened the chat it became;
 - accept, delete and block a request.
 
 Request snapshots appear in the personal chat list, flagged as an incoming or

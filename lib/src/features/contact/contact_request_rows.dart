@@ -45,19 +45,38 @@ class ContactRequestRows extends ConsumerWidget {
           title: request.name,
           mark: l.contactRequestMark,
           subtitle: _subtitle(l, request),
-          onTap: () => context.go(AppRoutes.requestFor(request.requestId)),
+          onTap: () => _open(context, ref, request),
         ),
       const RailDivider(),
     ]);
   }
 
+  /// A sent request that became a chat opens that chat and leaves the
+  /// list; any other opens the request.
+  void _open(
+      BuildContext context, WidgetRef ref, ContactRequestSnapshot request) {
+    final chat = request.joinedChat;
+    if (chat == null) {
+      context.go(AppRoutes.requestFor(request.requestId));
+      return;
+    }
+    context.go(AppRoutes.dmFor(chat));
+    ref
+        .read(contactRequestsProvider.notifier)
+        .dismissJoined(request.requestId)
+        .ignore();
+  }
+
   String _subtitle(AppLocalizations l, ContactRequestSnapshot request) =>
-      switch (request.status) {
-        ContactRequestStatus.sending => l.contactRequestSending(request.name),
-        ContactRequestStatus.delivered => l.contactRequestDelivered,
-        ContactRequestStatus.accepting =>
-          l.contactRequestAccepting(request.name),
-        ContactRequestStatus.pending =>
-          request.messages.lastOrNull?.body ?? l.chatListRequests,
-      };
+      request.joinedChat != null
+          ? l.contactRequestJoined
+          : switch (request.status) {
+              ContactRequestStatus.sending =>
+                l.contactRequestSending(request.name),
+              ContactRequestStatus.delivered => l.contactRequestDelivered,
+              ContactRequestStatus.accepting =>
+                l.contactRequestAccepting(request.name),
+              ContactRequestStatus.pending =>
+                request.messages.lastOrNull?.body ?? l.chatListRequests,
+            };
 }

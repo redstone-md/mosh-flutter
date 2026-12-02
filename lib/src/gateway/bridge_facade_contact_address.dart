@@ -17,6 +17,9 @@ mixin ContactAddressBridge {
   Future<List<ContactRequestSnapshot>> listContactRequests() =>
       contact_api.listContactRequests();
 
+  Future<void> dismissJoinedContactRequest({required String requestId}) =>
+      contact_api.dismissJoinedContactRequest(requestId: requestId);
+
   Future<ContactRequestSnapshot> acceptContactRequest(
           {required String requestId}) =>
       contact_api.acceptContactRequest(requestId: requestId);

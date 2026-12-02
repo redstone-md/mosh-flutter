@@ -9,8 +9,9 @@ import 'package:mosh/src/state/gateway_provider.dart';
 import 'package:mosh/src/state/session_providers.dart' show inviteFlowProvider;
 
 /// Message requests (ADR 0056): incoming ones waiting for Accept and the
-/// ones this installation sent. The app's poll refreshes it; a request
-/// leaves the list once its chat exists.
+/// ones this installation sent. The app's poll refreshes it. An incoming
+/// request leaves the list once its chat exists; a sent one names its chat
+/// until the app has opened that chat and dismissed it.
 final contactRequestsProvider = AsyncNotifierProvider<ContactRequestsNotifier,
     List<ContactRequestSnapshot>>(ContactRequestsNotifier.new);
 
@@ -21,6 +22,12 @@ final contactRequestProvider = Provider.family<ContactRequestSnapshot?, String>(
         .value
         ?.where((request) => request.requestId == requestId)
         .firstOrNull);
+
+extension JoinedContactRequest on ContactRequestSnapshot {
+  /// The chat a request this installation sent became, once it joined.
+  /// An incoming request names its chat from Accept on, before it exists.
+  String? get joinedChat => incoming ? null : chatSessionId;
+}
 
 class ContactRequestsNotifier
     extends AsyncNotifier<List<ContactRequestSnapshot>> {
@@ -57,6 +64,10 @@ class ContactRequestsNotifier
 
   Future<void> write(String requestId, String body) => _changed((bridge) =>
       bridge.sendContactRequestText(requestId: requestId, body: body));
+
+  /// The chat a sent request became is open: the request leaves the list.
+  Future<void> dismissJoined(String requestId) => _changed(
+      (bridge) => bridge.dismissJoinedContactRequest(requestId: requestId));
 
   Future<void> accept(String requestId) =>
       _changed((bridge) => bridge.acceptContactRequest(requestId: requestId));

@@ -89,6 +89,18 @@ pub fn decide(peer: &mut Peer, decision: &str, request: &str) {
     );
 }
 
+/// Dismisses the opener's one request once it names its chat, as the app
+/// does after opening the chat; the request is gone afterwards.
+pub fn dismiss_joined(peer: &mut Peer) {
+    let sent = requests(peer);
+    assert!(sent[0]["chat_session_id"].is_string(), "{sent:?}");
+    ok(
+        peer.ask(json!({"action":"dismiss", "request":sent[0]["request_id"]})),
+        "dismiss",
+    );
+    assert!(requests(peer).is_empty());
+}
+
 /// Blocks the counterpart of a personal chat, which closes it.
 pub fn block_chat(peer: &mut Peer, session: &str) {
     ok(

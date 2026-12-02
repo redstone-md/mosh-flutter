@@ -112,7 +112,7 @@ fn join_chat(owner: &mut Peer, opener: &mut Opener) -> String {
         named.is_some()
     });
     let chat = named.unwrap();
-    assert!(requests(&mut opener.peer).is_empty());
+    dismiss_joined(&mut opener.peer);
     assert_eq!(sessions(&mut opener.peer)[0]["session_id"], chat.as_str());
     eventually("the owner's side holds the request text", || {
         has_text(owner, &chat, opener.first_text)

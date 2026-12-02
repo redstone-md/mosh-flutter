@@ -2264,6 +2264,10 @@
       }
     }
   },
+  "contactRequestJoined": "Request accepted",
+  "@contactRequestJoined": {
+    "description": "In the chat list, on a request this user sent once the other side accepted it and the chat exists."
+  },
   "contactRequestDelivered": "Request delivered",
   "contactRequestHint": "Write a message",
   "contactRequestMark": "Request",

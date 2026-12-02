@@ -51,6 +51,7 @@ enum BridgeMethod {
   openContactAddress,
   sendContactRequestText,
   listContactRequests,
+  dismissJoinedContactRequest,
   acceptContactRequest,
   deleteContactRequest,
   blockContactRequest,

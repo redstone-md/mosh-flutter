@@ -62,6 +62,11 @@ mixin _BridgeContactAddress on _ScriptableBridgeState {
       () => contactRequests.values.toList());
 
   @override
+  Future<void> dismissJoinedContactRequest({required String requestId}) =>
+      runScripted(BridgeMethod.dismissJoinedContactRequest,
+          {'requestId': requestId}, () => contactRequests.remove(requestId));
+
+  @override
   Future<ContactRequestSnapshot> acceptContactRequest(
           {required String requestId}) =>
       runScripted(BridgeMethod.acceptContactRequest, {'requestId': requestId},

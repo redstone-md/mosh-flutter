@@ -162,7 +162,8 @@ void main() {
         findsWidgets);
   });
 
-  testWidgets('the opener\'s request that became a chat opens that chat',
+  testWidgets(
+      'the opener\'s request that became a chat opens it, then is dismissed',
       (tester) async {
     const delivered = ContactRequestStatus.delivered;
     bridge.seedContactRequests([_request(incoming: false, status: delivered)]);
@@ -171,7 +172,7 @@ void main() {
             tester.element(find.byType(ContactRequestScreen)))
         .read(contactRequestsProvider.notifier);
 
-    // The poll after the join names the chat; the next has no request.
+    // The poll after the join names the chat until the app dismisses it.
     gateway.conversations.seedSessions([
       fakeSession(
           sessionId: 'chat-r1',
@@ -184,13 +185,11 @@ void main() {
         [_request(incoming: false, status: delivered, chat: 'chat-r1')]);
     await requests.refresh(background: true);
     await tester.pumpAndSettle();
-    expect(find.byType(ContactRequestScreen), findsOneWidget);
-    bridge.contactRequests.clear();
-    await requests.refresh(background: true);
-    await tester.pumpAndSettle();
 
     expect(find.byType(DmScreen), findsOneWidget);
     expect(find.byType(ChatPaneWelcome), findsNothing);
+    expect(bridge.countOf(BridgeMethod.dismissJoinedContactRequest), 1);
+    expect(bridge.contactRequests, isEmpty);
   });
 
   testWidgets('the opener\'s request turns delivered once the owner has it',

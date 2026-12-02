@@ -42,6 +42,17 @@ ContactRequestSnapshot _incoming(String id,
       chatSessionId: chat,
     );
 
+ContactRequestSnapshot _outgoing(String id, {String? chat}) =>
+    ContactRequestSnapshot(
+      requestId: id,
+      incoming: false,
+      name: 'Аня',
+      status: ContactRequestStatus.delivered,
+      messages: const [],
+      createdMs: BigInt.zero,
+      chatSessionId: chat,
+    );
+
 /// The app set to Russian, whatever the locale of the machine running it.
 class _Russian extends LocaleNotifier {
   @override
@@ -178,16 +189,7 @@ void main() {
 
   testWidgets('the opener withdraws its request only after confirming',
       (tester) async {
-    bridge.seedContactRequests([
-      ContactRequestSnapshot(
-        requestId: 'out',
-        incoming: false,
-        name: 'Аня',
-        status: ContactRequestStatus.delivered,
-        messages: const [],
-        createdMs: BigInt.zero,
-      )
-    ]);
+    bridge.seedContactRequests([_outgoing('out')]);
     await pumpAt(tester, AppRoutes.requestFor('out'));
     final l = strings(tester);
 
@@ -207,6 +209,38 @@ void main() {
     expect(bridge.countOf(BridgeMethod.deleteContactRequest), 1);
     expect(find.byType(ContactRequestScreen), findsNothing);
     expect(find.byType(ChatPaneWelcome), findsOneWidget);
+  });
+
+  group('a sent request that became a chat', () {
+    setUp(() => gateway.conversations.seedSessions([
+          fakeSession(
+              sessionId: 'chat-out',
+              displayName: 'Аня',
+              role: 'invitee',
+              inviteUri: '',
+              fingerprint: 'AABBCCDDEEFF0011')
+        ]));
+
+    testWidgets('a screen opened on it goes straight to the chat',
+        (tester) async {
+      bridge.seedContactRequests([_outgoing('out', chat: 'chat-out')]);
+      await pumpAt(tester, AppRoutes.requestFor('out'));
+
+      expect(find.byType(DmScreen), findsOneWidget);
+      expect(bridge.countOf(BridgeMethod.dismissJoinedContactRequest), 1);
+    });
+
+    testWidgets('opens the chat from the list and is then dismissed',
+        (tester) async {
+      bridge.seedContactRequests([_outgoing('out', chat: 'chat-out')]);
+      await pumpAt(tester, AppRoutes.sessions);
+
+      await tester.tap(find.text(strings(tester).contactRequestJoined));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DmScreen), findsOneWidget);
+      expect(bridge.countOf(BridgeMethod.dismissJoinedContactRequest), 1);
+    });
   });
 
   group('the request notification', () {

@@ -1309,6 +1309,7 @@
   "contactRequestAccepting": "Принято. Чат откроется, когда {name} будет в сети.",
   "contactRequestSending": "Запрос отправлен, дойдёт, когда {name} будет в сети",
   "contactRequestDelivered": "Запрос доставлен",
+  "contactRequestJoined": "Запрос принят",
   "contactRequestHint": "Напишите сообщение",
   "contactRequestMark": "Запрос",
   "contactRequestDelete": "Удалить",

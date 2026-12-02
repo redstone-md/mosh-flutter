@@ -30,9 +30,15 @@ Future<ContactRequestSnapshot> sendContactRequestText(
         requestId: requestId, body: body);
 
 /// Incoming requests waiting for a decision and this installation's
-/// outgoing requests.
+/// outgoing requests. A read changes nothing.
 Future<List<ContactRequestSnapshot>> listContactRequests() =>
     RustLib.instance.api.crateApiContactAddressListContactRequests();
+
+/// The app opened the chat a sent request became: the request leaves the
+/// list. Until then every read names that chat.
+Future<void> dismissJoinedContactRequest({required String requestId}) => RustLib
+    .instance.api
+    .crateApiContactAddressDismissJoinedContactRequest(requestId: requestId);
 
 /// Accepts an incoming request; the chat appears once the opener joins.
 Future<ContactRequestSnapshot> acceptContactRequest(

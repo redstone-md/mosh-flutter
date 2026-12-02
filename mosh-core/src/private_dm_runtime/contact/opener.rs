@@ -298,14 +298,25 @@ impl PrivateDmRuntime {
         true
     }
 
-    /// Retires the outgoing requests whose chat this read has shown.
-    pub(super) fn retire_joined_requests(&mut self) -> Result<(), ContactAddressError> {
-        let requests: Vec<OutgoingRequest> = self.contact_book()?.outgoing().cloned().collect();
-        for request in requests {
-            if let Some(chat) = self.joined_chat(&request).map(str::to_string) {
-                self.contact_book()?
-                    .retire_outgoing(&request.address().address_key, &chat)?;
-            }
+    /// The app has opened the chat a sent request became: the request
+    /// retires, and opening its link again leads to the chat. A request
+    /// that is gone or has not become a chat is left as it is.
+    pub fn dismiss_joined_contact_request(
+        &mut self,
+        request_id: &str,
+    ) -> Result<(), ContactAddressError> {
+        let id = super::request_id(request_id)?;
+        let request = self
+            .contact_book()?
+            .outgoing()
+            .find(|request| request.intro.request_id == id)
+            .cloned();
+        let Some(request) = request else {
+            return Ok(());
+        };
+        if let Some(chat) = self.joined_chat(&request).map(str::to_string) {
+            self.contact_book()?
+                .retire_outgoing(&request.address().address_key, &chat)?;
         }
         Ok(())
     }
