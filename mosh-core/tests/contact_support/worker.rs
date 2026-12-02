@@ -78,6 +78,7 @@ fn command(dm: &mut PrivateDmRuntime, node: &MossNode, action: &str, request: &V
         "accept" => result(dm.accept_contact_request(&text("request"))),
         "delete" => result(dm.delete_contact_request(&text("request"))),
         "block" => result(dm.block_contact_request(&text("request"))),
+        "reset" => result(dm.reset_contact_address()),
         _ => panic!("unknown contact command {action}"),
     }
 }

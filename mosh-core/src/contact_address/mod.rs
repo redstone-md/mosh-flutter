@@ -4,6 +4,7 @@
 mod book;
 mod decisions;
 mod frames;
+mod generations;
 mod keys;
 mod link;
 mod records;

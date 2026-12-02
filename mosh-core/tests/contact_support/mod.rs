@@ -33,6 +33,14 @@ pub fn address(peer: &mut Peer, name: &str) -> String {
     .to_string()
 }
 
+/// Resets the address and returns its new link.
+pub fn reset(peer: &mut Peer) -> String {
+    ok(peer.ask(json!({"action":"reset"})), "reset")
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
 /// Opens `link` and returns the request id it led to.
 pub fn open(peer: &mut Peer, link: &str, name: &str) -> String {
     let opened = ok(

@@ -210,3 +210,35 @@ fn a_chat_from_a_one_time_invitation_never_becomes_a_request() {
         assert!(requests(side).is_empty());
     }
 }
+
+#[test]
+fn deciding_the_last_request_of_a_reset_address_closes_its_old_room() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-decide-reset");
+    let mut owner = installation(&net, &dir, 1);
+    let mut deleted = installation(&net, &dir, 2);
+    let mut blocked = installation(&net, &dir, 3);
+    let old = owner.runtime.contact_address("Аня").unwrap();
+    let room = crate::contact_address::ContactLink::parse(&old)
+        .unwrap()
+        .route()
+        .room();
+    open(&mut deleted, &old, "Боря");
+    open(&mut blocked, &old, "Вера");
+    service(&mut [&mut owner, &mut deleted, &mut blocked]);
+    owner.runtime.reset_contact_address().unwrap();
+    let pending = requests(&mut owner);
+
+    owner
+        .runtime
+        .delete_contact_request(&pending[0].request_id)
+        .unwrap();
+    service(&mut [&mut owner]);
+    assert!(net.in_anonymous_room(&owner.peer, &room), "one still waits");
+    owner
+        .runtime
+        .block_contact_request(&pending[1].request_id)
+        .unwrap();
+    service(&mut [&mut owner]);
+    assert!(!net.in_anonymous_room(&owner.peer, &room));
+}

@@ -1,21 +1,19 @@
 //! Contact address requests between independent installations over real
-//! Moss anonymous rooms and OpenMLS (ADR 0056). One scenario covers two
-//! openers, Accept and owner restarts, so setup, attack and control stay
-//! together as ADR 0056 allows; its phases are the functions below. A
-//! second one covers Delete and Block across an owner restart.
+//! Moss anonymous rooms and OpenMLS (ADR 0056). Each scenario keeps setup,
+//! attack and control together as ADR 0056 allows; the first one's phases
+//! are the functions below it.
 //!
-//! The owner restarts before openers exist and after the chats exist. A
-//! restart with a request still pending is covered on the memory network
-//! (`a_restarted_owner_hosts_the_same_address_and_keeps_its_requests`): over
-//! Moss, a guest that already reached the host does not look for the
-//! restarted host again within the observation budget, so that restart
-//! waits on a Moss fix.
+//! The owner restarts before openers exist, after the chats exist, and
+//! with a request still pending; either side may be offline while the other
+//! sends or accepts.
 mod contact_support;
 #[allow(
     dead_code,
     reason = "Reuse the independent-process harness without its device-link scenarios."
 )]
 mod link_support;
+#[path = "contact_scenarios/reset.rs"]
+mod reset;
 
 use contact_support::*;
 use link_support::{isolated_network_scenario, Peer};
@@ -179,6 +177,39 @@ fn a_request_and_its_accept_wait_for_the_other_side_to_come_online() {
     for side in [&mut owner, &mut opener.peer] {
         assert_eq!(texts(side, &chat).len(), 1, "the text arrives once");
     }
+}
+
+/// An owner that restarts while a request waits for its decision keeps the
+/// request, and an opener that already reached it finds it again: a text
+/// written after the restart arrives, and Accept still leads to the chat.
+#[test]
+fn an_owner_restart_keeps_a_pending_request_reachable() {
+    let _network = isolated_network_scenario();
+    let _core = core();
+    let mut owner = installation();
+    let link = address(&mut owner, "Аня");
+    let mut opener = Opener {
+        peer: installation(),
+        name: "Боря",
+        first_text: "До перезапуска",
+    };
+    let request = open(&mut opener.peer, &link, opener.name);
+    write(&mut opener.peer, &request, opener.first_text);
+    eventually("the opener sees its request delivered", || {
+        requests(&mut opener.peer)[0]["status"] == "delivered"
+    });
+
+    owner.restart();
+    write(&mut opener.peer, &request, "После перезапуска");
+    eventually("the text written after the restart arrives", || {
+        requests(&mut owner)
+            .first()
+            .is_some_and(|request| request["messages"].as_array().unwrap().len() == 2)
+    });
+    let received = requests(&mut owner);
+    accept(&mut owner, &received[0]["request_id"]);
+    let chat = join_chat(&mut owner, &mut opener);
+    assert_eq!(texts(&mut owner, &chat).len(), 2);
 }
 
 /// Delete and Block survive an owner restart. The openers restart after

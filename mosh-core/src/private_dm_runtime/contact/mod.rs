@@ -63,8 +63,8 @@ pub(super) struct Guest {
 #[derive(Default)]
 pub(super) struct ContactDesk {
     book: Option<AddressBook>,
-    /// The route room this installation hosts.
-    hosted: Option<String>,
+    /// The route rooms this installation hosts, with their request channels.
+    hosted: BTreeMap<String, String>,
     /// No anonymous rooms on this transport; nothing is retried.
     unavailable: bool,
     host_retry_ms: u64,
@@ -116,7 +116,7 @@ impl PrivateDmRuntime {
     pub(super) fn route_contact_frame(&mut self, message: &MossReceivedMessage, now: u64) {
         debug_assert!(is_contact_channel(&message.channel));
         let routed = if message.channel.ends_with("-req") {
-            self.receive_opener_frame(&message.payload, now)
+            self.receive_opener_frame(&message.channel, &message.payload, now)
         } else {
             self.receive_owner_frame(&message.channel, &message.payload)
         };

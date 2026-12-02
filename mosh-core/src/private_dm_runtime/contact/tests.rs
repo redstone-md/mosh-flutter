@@ -319,3 +319,6 @@ fn an_invitation_the_opener_missed_is_repeated_until_it_joins() {
     assert_eq!(opener.runtime.list_sessions().unwrap().sessions.len(), 1);
     assert!(requests(&mut opener).is_empty());
 }
+
+#[path = "reset_tests.rs"]
+mod reset;

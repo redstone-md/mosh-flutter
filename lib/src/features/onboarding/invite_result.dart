@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mosh/src/features/shared/link_field.dart';
 import 'package:mosh/src/features/shared/mosh_notice.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
@@ -44,7 +45,7 @@ class InviteResult extends StatelessWidget {
         _ReadyNote(title: l.onboardInviteReadyTitle, note: note),
         const SizedBox(height: 20),
       ],
-      _LinkField(
+      LinkField(
           label: l.onboardInviteLinkLabel,
           uri: uri,
           onCopy: busy ? null : onCopy),
@@ -144,56 +145,4 @@ class _ReadyNote extends StatelessWidget {
         title: title,
         detail: note,
       );
-}
-
-/// The link in full, selectable, with a copy button inside the field.
-class _LinkField extends StatelessWidget {
-  const _LinkField(
-      {required this.label, required this.uri, required this.onCopy});
-
-  final String label;
-  final String uri;
-  final VoidCallback? onCopy;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = MoshColors.of(context);
-    final l = AppLocalizations.of(context)!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: Theme.of(context)
-                .textTheme
-                .labelMedium
-                ?.copyWith(color: colors.onSurfaceVariant)),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 6, 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            color: colors.surfaceContainerLowest,
-            border: Border.all(color: colors.outlineVariant),
-          ),
-          child: Row(children: [
-            Expanded(
-              child: SelectableText(
-                uri,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall!
-                    .copyWith(color: colors.onSurface),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton(
-              onPressed: onCopy,
-              tooltip: l.onboardCopyLink,
-              icon: const Icon(MoshIcons.copy, size: 18),
-            ),
-          ]),
-        ),
-      ],
-    );
-  }
 }

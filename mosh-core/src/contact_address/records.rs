@@ -15,6 +15,10 @@ pub(crate) struct IncomingRequest {
     pub texts: Vec<RequestText>,
     pub received_ms: u64,
     pub accepted: Option<Accepted>,
+    /// The address generation the request came through; its replies are
+    /// signed with that generation's keys, on that generation's route.
+    #[serde(default)]
+    pub generation: u64,
 }
 
 /// The invitation Accept minted for a request.

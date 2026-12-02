@@ -110,9 +110,12 @@ class _ChatCreateStepState extends ConsumerState<ChatCreateStep> {
           final error? => ConversationActionError.of(error),
           _ => null,
         };
+    // The lasting address leads; one-time invitations follow it.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const ContactAddressCard(),
+        const SizedBox(height: 24),
         _createButton(l, hasInvites: invites.isNotEmpty),
         if (error != null) ...[
           const SizedBox(height: 12),
@@ -132,8 +135,6 @@ class _ChatCreateStepState extends ConsumerState<ChatCreateStep> {
         const SizedBox(height: 12),
         const ContactQrScan(),
         if (invites.isNotEmpty) ..._savedInvitations(l, invites),
-        const SizedBox(height: 20),
-        const ContactAddressCard(),
       ],
     );
   }

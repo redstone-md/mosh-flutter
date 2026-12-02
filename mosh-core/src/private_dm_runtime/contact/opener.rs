@@ -18,10 +18,7 @@ impl PrivateDmRuntime {
         let link = link.trim();
         let address = ContactLink::parse(link).map_err(|_| ContactAddressError::InvalidLink)?;
         let book = self.contact_book()?;
-        if book
-            .keys()
-            .is_some_and(|keys| keys.address_public() == address.address_key)
-        {
+        if book.owns(&address.address_key) {
             return Err(ContactAddressError::OwnAddress);
         }
         let chat = book.chat_with(&address.address_key).map(str::to_string);

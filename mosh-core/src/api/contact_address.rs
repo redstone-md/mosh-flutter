@@ -127,3 +127,10 @@ pub fn block_contact_request(request_id: String) -> Result<(), ContactAddressFai
 pub fn block_contact_chat(session_id: String) -> Result<(), ContactAddressFailure> {
     Ok(runtime()?.block_contact_chat(&session_id)?)
 }
+
+/// Replaces this account's contact address with a new one under the same
+/// name and returns its link. Chats keep working and requests already
+/// received can still be decided; the old link admits no one new.
+pub fn reset_contact_address() -> Result<String, ContactAddressFailure> {
+    Ok(runtime()?.reset_contact_address()?)
+}

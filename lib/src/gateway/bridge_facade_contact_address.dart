@@ -26,4 +26,6 @@ mixin ContactAddressBridge {
 
   Future<void> blockContactRequest({required String requestId}) =>
       contact_api.blockContactRequest(requestId: requestId);
+
+  Future<String> resetContactAddress() => contact_api.resetContactAddress();
 }

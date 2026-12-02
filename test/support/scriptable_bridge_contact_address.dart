@@ -89,4 +89,13 @@ mixin _BridgeContactAddress on _ScriptableBridgeState {
       BridgeMethod.blockContactRequest,
       {'requestId': requestId},
       () => contactRequests.remove(requestId));
+
+  /// Reset gives the address the next scripted link.
+  String resetContactLink = 'mosh://contact/AgAB';
+
+  @override
+  Future<String> resetContactAddress() => runScripted(
+      BridgeMethod.resetContactAddress,
+      const {},
+      () => contactLink = resetContactLink);
 }

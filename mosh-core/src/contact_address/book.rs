@@ -1,31 +1,36 @@
 //! The `contact_address` table: the address state and the request records.
 use super::decisions::Decisions;
+use super::generations;
 use super::keys::AddressKeys;
 use super::link::{truncate_name, ContactLink};
 use super::records::Requests;
 use super::ContactAddressError;
 use crate::persistence::{Persistence, PersistenceError};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
-const STATE: &str = "state";
+pub(super) const STATE: &str = "state";
 
 /// The account's address (ADR 0056). Every key derives from `secret`; a reset
 /// draws a new one and increments `generation`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct AddressState {
-    secret: [u8; 32],
-    generation: u64,
-    name: String,
-    name_revision: u64,
+pub(super) struct AddressState {
+    pub secret: [u8; 32],
+    pub generation: u64,
+    pub name: String,
+    pub name_revision: u64,
 }
 
 /// One installation's view of the table.
 pub(crate) struct AddressBook {
     pub(super) store: Arc<Persistence>,
-    state: Option<AddressState>,
+    pub(super) state: Option<AddressState>,
     pub(super) requests: Requests,
     pub(super) decisions: Decisions,
+    /// Secrets of earlier generations that still have undecided requests,
+    /// by generation.
+    pub(super) retired: BTreeMap<u64, [u8; 32]>,
 }
 
 impl AddressBook {
@@ -33,9 +38,12 @@ impl AddressBook {
         let mut state = None;
         let mut requests = Requests::default();
         let mut decisions = Decisions::default();
+        let mut retired = BTreeMap::new();
         for (key, row) in store.contact_address_rows()? {
             if key == STATE {
                 state = Some(decode(&row)?);
+            } else if let Some(generation) = generations::retired_generation(&key) {
+                retired.insert(generation, decode(&row)?);
             } else if !decisions.load(&key, &row)? {
                 requests.load(&key, &row)?;
             }
@@ -45,6 +53,7 @@ impl AddressBook {
             state,
             requests,
             decisions,
+            retired,
         })
     }
 
