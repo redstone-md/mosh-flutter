@@ -9,8 +9,10 @@ mod owner;
 use super::*;
 use crate::contact_address::{
     is_contact_channel, AddressBook, ContactAddressError, ContactRequestSnapshot, RequestText,
+    SharedBook,
 };
 use std::collections::BTreeMap;
+use std::sync::MutexGuard;
 
 /// How long the owner waits before hosting again after a failure that may
 /// pass (a node that is still starting).
@@ -62,7 +64,9 @@ pub(super) struct Guest {
 /// The contact address state a running DM runtime keeps beside the table.
 #[derive(Default)]
 pub(super) struct ContactDesk {
-    book: Option<AddressBook>,
+    /// The installation's address book, shared with its device-link
+    /// runtime.
+    book: Option<SharedBook>,
     /// The route rooms this installation hosts, with their request channels.
     hosted: BTreeMap<String, String>,
     /// No anonymous rooms on this transport; nothing is retried.
@@ -81,19 +85,26 @@ impl ContactDesk {
     fn book(
         &mut self,
         store: Option<&Arc<Persistence>>,
-    ) -> Result<&mut AddressBook, ContactAddressError> {
+    ) -> Result<MutexGuard<'_, AddressBook>, ContactAddressError> {
         if self.book.is_none() {
             let store = store.ok_or_else(|| {
                 ContactAddressError::Failed("contact address needs the history store".into())
             })?;
-            self.book = Some(AddressBook::open(store.clone())?);
+            self.book = Some(crate::contact_address::shared_book(store)?);
         }
-        Ok(self.book.as_mut().expect("opened above"))
+        Ok(crate::contact_address::lock(
+            self.book.as_ref().expect("opened above"),
+        ))
+    }
+
+    /// The table, if it was opened.
+    fn opened(&self) -> Option<MutexGuard<'_, AddressBook>> {
+        self.book.as_ref().map(crate::contact_address::lock)
     }
 }
 
 impl PrivateDmRuntime {
-    fn contact_book(&mut self) -> Result<&mut AddressBook, ContactAddressError> {
+    fn contact_book(&mut self) -> Result<MutexGuard<'_, AddressBook>, ContactAddressError> {
         let store = self.sessions.persistence().cloned();
         self.contact.book(store.as_ref())
     }
@@ -103,6 +114,7 @@ impl PrivateDmRuntime {
         &mut self,
     ) -> Result<Vec<ContactRequestSnapshot>, ContactAddressError> {
         self.drain_inbound();
+        self.settle_contact_requests(now_ms());
         let book = self.contact_book()?;
         Ok(book
             .incoming()
@@ -131,7 +143,8 @@ impl PrivateDmRuntime {
     }
 
     /// The contact part of a tick: host the route, repeat what the other
-    /// side has not answered, and finish requests whose chat was admitted.
+    /// side has not answered, finish requests whose chat was admitted and
+    /// apply what linked devices decided.
     pub(super) fn pump_contacts(&mut self, now: u64) {
         if self.sessions.persistence().is_none() {
             return;
@@ -140,6 +153,7 @@ impl PrivateDmRuntime {
         self.repeat_outgoing(now);
         self.repeat_invitations(now);
         self.finish_admitted_requests();
+        self.settle_contact_requests(now);
     }
 }
 
@@ -188,3 +202,6 @@ mod tests;
 
 #[cfg(test)]
 mod delivery_tests;
+
+#[cfg(test)]
+mod linked_tests;

@@ -16,6 +16,8 @@ pub enum ContactAddressErrorKind {
     /// The request is gone.
     MissingRequest,
     Failed,
+    /// The address is being fetched from a linked device; ask again shortly.
+    Syncing,
 }
 
 #[frb(non_opaque)]
@@ -37,6 +39,7 @@ impl From<ContactAddressError> for ContactAddressFailure {
             ContactAddressError::OwnAddress => ContactAddressErrorKind::OwnAddress,
             ContactAddressError::MissingRequest => ContactAddressErrorKind::MissingRequest,
             ContactAddressError::Failed(_) => ContactAddressErrorKind::Failed,
+            ContactAddressError::Syncing => ContactAddressErrorKind::Syncing,
         };
         Self {
             kind,

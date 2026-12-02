@@ -1,20 +1,38 @@
 //! Address generations (ADR 0056, "Reset"). A reset draws a new secret and
 //! increments the generation. The retired secret is kept only while requests
 //! that came through it wait for a decision, so they can still be answered.
+//!
+//! A generation is named by its address key, not by its counter: linked
+//! devices that reset at the same time hold two secrets of one generation
+//! until their states merge, and a request must still find the secret it
+//! came through.
 use super::book::{encode, AddressBook, AddressState, STATE};
 use super::keys::AddressKeys;
 use super::ContactAddressError;
 use crate::persistence::PersistenceError;
+use serde::{Deserialize, Serialize};
 
-const RETIRED: &str = "old:";
+const RETIRED: &str = "retired:";
 
-/// The generation a retired secret's row key names.
-pub(super) fn retired_generation(key: &str) -> Option<u64> {
-    key.strip_prefix(RETIRED)?.parse().ok()
+/// A secret that is no longer the address but still has requests.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Retired {
+    pub generation: u64,
+    pub secret: [u8; 32],
 }
 
-fn retired_key(generation: u64) -> String {
-    format!("{RETIRED}{generation}")
+/// The address a retired secret's row key names.
+pub(super) fn retired_address(key: &str) -> Option<&str> {
+    key.strip_prefix(RETIRED)
+}
+
+fn retired_key(address: &str) -> String {
+    format!("{RETIRED}{address}")
+}
+
+/// The name of a generation: the hex of its address key.
+pub(super) fn address_of(secret: &[u8; 32]) -> String {
+    hex::encode(AddressKeys::derive(secret).address_public())
 }
 
 impl AddressBook {
@@ -25,33 +43,62 @@ impl AddressBook {
             .state
             .clone()
             .ok_or_else(|| ContactAddressError::Failed("no contact address to reset".into()))?;
-        if self.has_requests(state.generation) {
-            self.store
-                .put_contact_address_row(&retired_key(state.generation), &encode(&state.secret)?)?;
-            self.retired.insert(state.generation, state.secret);
-        }
         let next = AddressState {
             secret: rand::random(),
             generation: state.generation + 1,
             ..state
         };
-        self.store.put_contact_address_row(STATE, &encode(&next)?)?;
-        self.state = Some(next);
+        self.replace_state(next)?;
         self.link()
             .ok_or_else(|| ContactAddressError::Failed("unreadable address name".into()))
     }
 
-    /// The generation new requests come through, once the address exists.
-    pub fn generation(&self) -> Option<u64> {
-        self.state.as_ref().map(|state| state.generation)
+    /// Makes `next` the address. The one it replaces is kept as retired
+    /// while requests that came through it wait for a decision.
+    pub(super) fn replace_state(&mut self, next: AddressState) -> Result<(), PersistenceError> {
+        if let Some(state) = self.state.take() {
+            if state.secret != next.secret {
+                self.retire(Retired {
+                    generation: state.generation,
+                    secret: state.secret,
+                })?;
+            }
+        }
+        let address = address_of(&next.secret);
+        if self.retired.remove(&address).is_some() {
+            self.store
+                .delete_contact_address_row(&retired_key(&address))?;
+        }
+        self.store.put_contact_address_row(STATE, &encode(&next)?)?;
+        self.state = Some(next);
+        Ok(())
     }
 
-    /// The keys of `generation`, current or retired.
-    pub fn keys_of(&self, generation: u64) -> Option<AddressKeys> {
-        match self.generation() {
-            Some(current) if current == generation => self.keys(),
-            _ => self.retired.get(&generation).map(AddressKeys::derive),
+    /// Keeps a secret that still has requests; one without is forgotten.
+    pub(super) fn retire(&mut self, retired: Retired) -> Result<(), PersistenceError> {
+        let address = address_of(&retired.secret);
+        if self.current_address().as_deref() == Some(address.as_str())
+            || !self.has_requests(&address)
+            || self.retired.contains_key(&address)
+        {
+            return Ok(());
         }
+        self.store
+            .put_contact_address_row(&retired_key(&address), &encode(&retired)?)?;
+        self.retired.insert(address, retired);
+        Ok(())
+    }
+
+    /// The address new requests come through, once it exists.
+    pub fn current_address(&self) -> Option<String> {
+        self.state.as_ref().map(|state| address_of(&state.secret))
+    }
+
+    /// The keys of the generation named `address`, current or retired.
+    pub fn keys_for(&self, address: &str) -> Option<AddressKeys> {
+        self.generations()
+            .find(|(name, _)| name == address)
+            .map(|(_, keys)| keys)
     }
 
     /// Whether `address_key` is this account's address, current or retired.
@@ -61,7 +108,7 @@ impl AddressBook {
     }
 
     /// The generation whose request channel is `channel`, with its keys.
-    pub fn generation_on(&self, channel: &str) -> Option<(u64, AddressKeys)> {
+    pub fn generation_on(&self, channel: &str) -> Option<(String, AddressKeys)> {
         self.generations()
             .find(|(_, keys)| keys.route().request_channel() == channel)
     }
@@ -70,38 +117,35 @@ impl AddressBook {
     /// undecided requests. Retired ones without requests are forgotten here,
     /// however their last request was decided.
     pub fn hosted_generations(&mut self) -> Result<Vec<AddressKeys>, PersistenceError> {
-        let decided: Vec<u64> = self
+        let decided: Vec<String> = self
             .retired
             .keys()
-            .copied()
-            .filter(|generation| !self.has_requests(*generation))
+            .filter(|address| !self.has_requests(address))
+            .cloned()
             .collect();
-        for generation in decided {
+        for address in decided {
             self.store
-                .delete_contact_address_row(&retired_key(generation))?;
-            self.retired.remove(&generation);
+                .delete_contact_address_row(&retired_key(&address))?;
+            self.retired.remove(&address);
         }
         Ok(self.generations().map(|(_, keys)| keys).collect())
     }
 
-    fn generations(&self) -> impl Iterator<Item = (u64, AddressKeys)> + '_ {
-        let current = self
-            .state
+    fn generations(&self) -> impl Iterator<Item = (String, AddressKeys)> + '_ {
+        self.state
             .iter()
-            .map(|state| (state.generation, state.secret));
-        let retired = self
-            .retired
-            .iter()
-            .map(|(generation, secret)| (*generation, *secret));
-        current
-            .chain(retired)
-            .map(|(generation, secret)| (generation, AddressKeys::derive(&secret)))
+            .map(|state| state.secret)
+            .chain(self.retired.values().map(|retired| retired.secret))
+            .map(|secret| {
+                let keys = AddressKeys::derive(&secret);
+                (hex::encode(keys.address_public()), keys)
+            })
     }
 
-    fn has_requests(&self, generation: u64) -> bool {
+    fn has_requests(&self, address: &str) -> bool {
         self.requests
             .incoming
             .values()
-            .any(|request| request.generation == generation)
+            .any(|request| request.address == address)
     }
 }

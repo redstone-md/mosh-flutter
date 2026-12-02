@@ -2,6 +2,7 @@
 //! the request and leave a tombstone; Block also lists the opener's Moss id.
 //! The opener is told nothing: its later frames go unanswered.
 use super::*;
+use crate::contact_address::IncomingRequest;
 
 impl PrivateDmRuntime {
     /// Delete: an incoming request goes, with its minted invitation, and
@@ -54,8 +55,8 @@ impl PrivateDmRuntime {
         signer: Option<String>,
     ) -> Result<(), ContactAddressError> {
         let now = now_ms();
-        let book = self.contact_book()?;
-        let requests: Vec<[u8; 16]> = book
+        let requests: Vec<[u8; 16]> = self
+            .contact_book()?
             .incoming()
             .filter(|request| request.intro.opener == moss_id)
             .map(|request| request.intro.request_id)
@@ -67,25 +68,78 @@ impl PrivateDmRuntime {
         Ok(())
     }
 
+    /// Applies what linked devices decided. A request deleted or blocked
+    /// there goes here too, with the invitation this device minted for it.
+    /// A request that became a chat through another device's invitation
+    /// retires, and this device's own unused invitation is withdrawn.
+    pub(super) fn settle_contact_requests(&mut self, now: u64) {
+        let settled: Vec<(IncomingRequest, Option<String>)> = match self.contact.opened() {
+            Some(book) => book
+                .incoming()
+                .filter(|request| book.settled(request, now))
+                .map(|request| {
+                    let chat = book.admitted_as(&request.intro.request_id);
+                    (request.clone(), chat.map(str::to_string))
+                })
+                .collect(),
+            None => return,
+        };
+        for (request, chat) in settled {
+            let settled = match chat {
+                None => self.close_request(&request.intro.request_id, now),
+                Some(chat) => self.retire_elsewhere(&request, &chat),
+            };
+            if let Err(error) = settled {
+                dlog::write(
+                    LogLevel::Warn,
+                    kinds::ROOM,
+                    "contact address",
+                    &format!("could not settle a request: {error}"),
+                );
+            }
+        }
+    }
+
+    fn retire_elsewhere(
+        &mut self,
+        request: &IncomingRequest,
+        chat: &str,
+    ) -> Result<(), ContactAddressError> {
+        let id = request.intro.request_id;
+        self.contact.inviting.remove(&id);
+        self.contact_book()?.remove_incoming(&id)?;
+        match &request.accepted {
+            Some(own) if own.session_id != chat => self.withdraw_invitation(&own.session_id),
+            _ => Ok(()),
+        }
+    }
+
+    fn withdraw_invitation(&mut self, session_id: &str) -> Result<(), ContactAddressError> {
+        match self.delete_pending_invite(session_id) {
+            Ok(_) | Err(PrivateDmRuntimeError::MissingSession) => Ok(()),
+            Err(error) => Err(failed(error)),
+        }
+    }
+
     /// Removes an incoming request with a tombstone and withdraws the
     /// invitation Accept minted for it. A request whose opener was admitted
     /// is already retired into its chat by the drain before any decision,
     /// so the invitation is still unused here.
     fn close_request(&mut self, id: &[u8; 16], now: u64) -> Result<(), ContactAddressError> {
-        let book = self.contact_book()?;
-        let request = book
-            .incoming_request(id)
-            .cloned()
-            .ok_or(ContactAddressError::MissingRequest)?;
-        book.tombstone(id, now)?;
-        book.remove_incoming(id)?;
-        self.contact.inviting.remove(id);
-        let Some(accepted) = request.accepted else {
-            return Ok(());
+        let request = {
+            let mut book = self.contact_book()?;
+            let request = book
+                .incoming_request(id)
+                .cloned()
+                .ok_or(ContactAddressError::MissingRequest)?;
+            book.tombstone(id, now)?;
+            book.remove_incoming(id)?;
+            request
         };
-        match self.delete_pending_invite(&accepted.session_id) {
-            Ok(_) | Err(PrivateDmRuntimeError::MissingSession) => Ok(()),
-            Err(error) => Err(failed(error)),
+        self.contact.inviting.remove(id);
+        match request.accepted {
+            Some(accepted) => self.withdraw_invitation(&accepted.session_id),
+            None => Ok(()),
         }
     }
 }

@@ -19,6 +19,7 @@ impl Pair {
             deletion_pages: Default::default(),
             deletion_fragments: Default::default(),
             plus_sync: Default::default(),
+            contact_sync: Default::default(),
             names: fixture.peer.chat_names().unwrap(),
             identity: fixture.peer,
             transport: LinkTransport::offline(&moss_peer_id(42)),

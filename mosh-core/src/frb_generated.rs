@@ -5639,6 +5639,7 @@ impl SseDecode for crate::api::contact_address::ContactAddressErrorKind {
             2 => crate::api::contact_address::ContactAddressErrorKind::OwnAddress,
             3 => crate::api::contact_address::ContactAddressErrorKind::MissingRequest,
             4 => crate::api::contact_address::ContactAddressErrorKind::Failed,
+            5 => crate::api::contact_address::ContactAddressErrorKind::Syncing,
             _ => unreachable!("Invalid variant for ContactAddressErrorKind: {}", inner),
         };
     }
@@ -9580,6 +9581,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::contact_address::ContactAddre
             Self::OwnAddress => 2.into_dart(),
             Self::MissingRequest => 3.into_dart(),
             Self::Failed => 4.into_dart(),
+            Self::Syncing => 5.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -12268,6 +12270,7 @@ impl SseEncode for crate::api::contact_address::ContactAddressErrorKind {
                 crate::api::contact_address::ContactAddressErrorKind::OwnAddress => 2,
                 crate::api::contact_address::ContactAddressErrorKind::MissingRequest => 3,
                 crate::api::contact_address::ContactAddressErrorKind::Failed => 4,
+                crate::api::contact_address::ContactAddressErrorKind::Syncing => 5,
                 _ => {
                     unimplemented!("");
                 }

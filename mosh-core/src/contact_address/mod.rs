@@ -8,7 +8,10 @@ mod generations;
 mod keys;
 mod link;
 mod records;
+mod shared;
+mod siblings;
 pub mod snapshot;
+mod sync;
 
 pub(crate) use book::AddressBook;
 pub(crate) use frames::{
@@ -18,9 +21,11 @@ pub(crate) use frames::{
 pub(crate) use keys::{reply_key_pair, AddressKeys};
 pub(crate) use link::{truncate_name, ContactLink};
 pub(crate) use records::{Accepted, IncomingRequest, OutgoingRequest};
+pub(crate) use shared::{lock, shared_book, SharedBook};
 pub use snapshot::{
     ContactOpened, ContactRequestMessage, ContactRequestSnapshot, ContactRequestStatus,
 };
+pub(crate) use sync::SyncPage;
 
 pub(crate) use keys::is_contact_channel;
 
@@ -37,6 +42,9 @@ pub enum ContactAddressError {
     /// The request does not exist (any more).
     MissingRequest,
     Failed(String),
+    /// A linked device may already hold the account's address; it is being
+    /// fetched before a new one would be created.
+    Syncing,
 }
 
 impl std::fmt::Display for ContactAddressError {
@@ -47,6 +55,7 @@ impl std::fmt::Display for ContactAddressError {
             Self::OwnAddress => write!(formatter, "this is your own contact address"),
             Self::MissingRequest => write!(formatter, "message request is missing"),
             Self::Failed(message) => write!(formatter, "{message}"),
+            Self::Syncing => write!(formatter, "contact address is syncing from linked devices"),
         }
     }
 }

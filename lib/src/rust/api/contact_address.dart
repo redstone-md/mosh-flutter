@@ -78,6 +78,9 @@ enum ContactAddressErrorKind {
   /// The request is gone.
   missingRequest,
   failed,
+
+  /// The address is being fetched from a linked device; ask again shortly.
+  syncing,
   ;
 }
 

@@ -8,12 +8,19 @@ use crate::contact_address::{
 
 impl PrivateDmRuntime {
     /// This account's contact link, created the first time it is shown.
-    /// Showing it also starts hosting its route.
+    /// Showing it also starts hosting its route. A linked device first
+    /// waits a few seconds for its siblings' copy (`Syncing`).
     pub fn contact_address(&mut self, name: &str) -> Result<String, ContactAddressError> {
         if self.transport.anonymous_rooms().is_none() {
             return Err(ContactAddressError::Unavailable);
         }
-        let link = self.contact_book()?.show(name)?;
+        let link = {
+            let mut book = self.contact_book()?;
+            if book.awaits_siblings(now_ms()) {
+                return Err(ContactAddressError::Syncing);
+            }
+            book.show(name)?
+        };
         self.contact.unavailable = false;
         self.host_routes()?;
         Ok(link)
@@ -34,22 +41,32 @@ impl PrivateDmRuntime {
     }
 
     /// Accept: mint an invitation only the opener's Moss id can use and send
-    /// it on the request's reply channel. Accepting again resends it.
+    /// it on the request's reply channel. Accepting again resends it, and a
+    /// request a linked device accepted keeps that device's invitation.
     pub fn accept_contact_request(
         &mut self,
         request_id: &str,
     ) -> Result<ContactRequestSnapshot, ContactAddressError> {
         self.drain_inbound();
+        self.settle_contact_requests(now_ms());
         let id = super::request_id(request_id)?;
-        let book = self.contact_book()?;
-        let mut request = book
-            .incoming_request(&id)
-            .cloned()
-            .ok_or(ContactAddressError::MissingRequest)?;
-        let owner = book.name().unwrap_or_default().to_string();
+        let (mut request, owner) = {
+            let book = self.contact_book()?;
+            let request = book
+                .incoming_request(&id)
+                .cloned()
+                .ok_or(ContactAddressError::MissingRequest)?;
+            (request, book.name().unwrap_or_default().to_string())
+        };
         if request.accepted.is_none() {
-            request.accepted = Some(self.mint_invitation(&request, owner)?);
-            self.contact_book()?.save_incoming(request.clone())?;
+            let minted = self.mint_invitation(&request, owner)?;
+            // The book was free while minting: a linked device may have
+            // accepted or decided the request meanwhile.
+            let kept = self.contact_book()?.record_accept(&id, minted.clone())?;
+            if kept.as_ref() != Some(&minted) {
+                let _ = self.delete_pending_invite(&minted.session_id);
+            }
+            request.accepted = Some(kept.ok_or(ContactAddressError::MissingRequest)?);
         }
         self.contact.inviting.insert(id, Repeats::default());
         self.repeat_invitations(now_ms());
@@ -86,7 +103,7 @@ impl PrivateDmRuntime {
     /// Whether this session is the invitation Accept minted for a request,
     /// which is not one of the user's saved invitations.
     pub(in crate::private_dm_runtime) fn minted_for_request(&self, session_id: &str) -> bool {
-        self.contact.book.as_ref().is_some_and(|book| {
+        self.contact.opened().is_some_and(|book| {
             book.incoming().any(|request| {
                 request
                     .accepted
@@ -169,8 +186,8 @@ impl PrivateDmRuntime {
         payload: &[u8],
         now: u64,
     ) -> Result<(), String> {
-        let book = self.contact_book().map_err(|error| error.to_string())?;
-        let (generation, keys) = book
+        let mut book = self.contact_book().map_err(|error| error.to_string())?;
+        let (address, keys) = book
             .generation_on(channel)
             .ok_or("no contact address on this route")?;
         let (frame, signed) = open_opener(&keys, payload)?;
@@ -180,7 +197,7 @@ impl PrivateDmRuntime {
         if book.admitted(&id) || book.deleted(&id, now) {
             return Ok(());
         }
-        let Some(mut request) = request_for(book, generation, &frame, now)? else {
+        let Some(mut request) = request_for(&book, &address, &frame, now)? else {
             return Ok(());
         };
         verify_opener(
@@ -200,6 +217,7 @@ impl PrivateDmRuntime {
         }
         book.save_incoming(request.clone())
             .map_err(|error| error.to_string())?;
+        drop(book);
         self.reply(
             &keys,
             &request,
@@ -216,14 +234,14 @@ impl PrivateDmRuntime {
     /// admitted: the opener has no other way to learn of the Accept, and an
     /// invitation published while it was offline is lost.
     pub(super) fn repeat_invitations(&mut self, now: u64) {
-        let Some(book) = self.contact.book.as_ref() else {
-            return;
+        let accepted: Vec<IncomingRequest> = match self.contact.opened() {
+            Some(book) => book
+                .incoming()
+                .filter(|request| request.accepted.is_some())
+                .cloned()
+                .collect(),
+            None => return,
         };
-        let accepted: Vec<IncomingRequest> = book
-            .incoming()
-            .filter(|request| request.accepted.is_some())
-            .cloned()
-            .collect();
         for request in accepted {
             let repeats = self
                 .contact
@@ -241,9 +259,8 @@ impl PrivateDmRuntime {
         let (Some(accepted), Some(keys)) = (
             request.accepted.as_ref(),
             self.contact
-                .book
-                .as_ref()
-                .and_then(|book| book.keys_of(request.generation)),
+                .opened()
+                .and_then(|book| book.keys_for(&request.address)),
         ) else {
             return;
         };
@@ -282,27 +299,27 @@ impl PrivateDmRuntime {
     /// An accepted request retires once its opener is admitted: the chat
     /// takes its texts, and later copies of its frames are ignored.
     pub(super) fn finish_admitted_requests(&mut self) {
-        let Some(book) = self.contact.book.as_ref() else {
-            return;
-        };
-        let admitted: Vec<IncomingRequest> = book
-            .incoming()
-            .filter(|request| {
-                request.accepted.as_ref().is_some_and(|accepted| {
-                    self.sessions
-                        .get(&accepted.session_id)
-                        .is_some_and(|session| session.peer_joined)
+        let admitted: Vec<IncomingRequest> = match self.contact.opened() {
+            Some(book) => book
+                .incoming()
+                .filter(|request| {
+                    request.accepted.as_ref().is_some_and(|accepted| {
+                        self.sessions
+                            .get(&accepted.session_id)
+                            .is_some_and(|session| session.peer_joined)
+                    })
                 })
-            })
-            .cloned()
-            .collect();
+                .cloned()
+                .collect(),
+            None => return,
+        };
         for request in admitted {
             let session_id = &request.accepted.as_ref().expect("filtered").session_id;
             if let Some(session) = self.sessions.get_mut(session_id) {
                 super::import_texts(session, &request.texts, &request.intro.name, false);
             }
             self.contact.inviting.remove(&request.intro.request_id);
-            if let Ok(book) = self.contact_book() {
+            if let Ok(mut book) = self.contact_book() {
                 let _ = book.retire_incoming(&request.intro.request_id, session_id);
             }
         }
@@ -314,21 +331,24 @@ impl PrivateDmRuntime {
 /// acknowledgement.
 fn request_for(
     book: &AddressBook,
-    generation: u64,
+    address: &str,
     frame: &OpenerFrame,
     now: u64,
 ) -> Result<Option<IncomingRequest>, String> {
     match (book.incoming_request(&frame.request_id()), frame) {
-        (Some(known), _) if known.generation == generation => Ok(Some(known.clone())),
+        (Some(known), _) if book.settled(known, now) => Ok(None),
+        (Some(known), _) if known.address == address => Ok(Some(known.clone())),
         (Some(_), _) => Err("request of another address generation".into()),
-        (None, OpenerFrame::Request(_)) if book.generation() != Some(generation) => Ok(None),
+        (None, OpenerFrame::Request(_)) if book.current_address().as_deref() != Some(address) => {
+            Ok(None)
+        }
         (None, OpenerFrame::Request(intro)) if book.blocks(&intro.opener) => Ok(None),
         (None, OpenerFrame::Request(intro)) => Ok(Some(IncomingRequest {
             intro: intro.clone(),
             texts: Vec::new(),
             received_ms: now,
             accepted: None,
-            generation,
+            address: address.to_string(),
         })),
         (None, OpenerFrame::Text { .. }) => Err("text before its request".into()),
     }

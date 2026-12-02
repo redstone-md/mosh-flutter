@@ -17,16 +17,22 @@ impl PrivateDmRuntime {
     ) -> Result<ContactOpened, ContactAddressError> {
         let link = link.trim();
         let address = ContactLink::parse(link).map_err(|_| ContactAddressError::InvalidLink)?;
-        let book = self.contact_book()?;
-        if book.owns(&address.address_key) {
-            return Err(ContactAddressError::OwnAddress);
-        }
-        let chat = book.chat_with(&address.address_key).map(str::to_string);
+        let chat = {
+            let book = self.contact_book()?;
+            if book.owns(&address.address_key) {
+                return Err(ContactAddressError::OwnAddress);
+            }
+            book.chat_with(&address.address_key).map(str::to_string)
+        };
         if let Some(chat) = chat.filter(|chat| self.sessions.holds(chat)) {
             return Ok(ContactOpened::Chat(chat));
         }
-        if let Some(request) = self.contact_book()?.outgoing_to(&address.address_key) {
-            return Ok(ContactOpened::Request(request.snapshot()));
+        let known = self
+            .contact_book()?
+            .outgoing_to(&address.address_key)
+            .map(OutgoingRequest::snapshot);
+        if let Some(request) = known {
+            return Ok(ContactOpened::Request(request));
         }
         let request = self.new_request(link, &address, name)?;
         self.contact_book()?.save_outgoing(request.clone())?;
@@ -154,10 +160,10 @@ impl PrivateDmRuntime {
     /// the routes of requests saved before a restart. After each join the
     /// request frame is repeated too until an owner device answers.
     pub(super) fn repeat_outgoing(&mut self, now: u64) {
-        let Some(book) = self.contact.book.as_ref() else {
-            return;
+        let requests: Vec<OutgoingRequest> = match self.contact.opened() {
+            Some(book) => book.outgoing().cloned().collect(),
+            None => return,
         };
-        let requests: Vec<OutgoingRequest> = book.outgoing().cloned().collect();
         for request in requests {
             let address = hex::encode(request.address().address_key);
             let Some(guest) = self.contact.joined.get_mut(&address) else {
@@ -203,8 +209,9 @@ impl PrivateDmRuntime {
         channel: &str,
         payload: &[u8],
     ) -> Result<(), String> {
-        let book = self.contact_book().map_err(|error| error.to_string())?;
-        let mut request = book
+        let mut request = self
+            .contact_book()
+            .map_err(|error| error.to_string())?
             .outgoing()
             .find(|request| {
                 request

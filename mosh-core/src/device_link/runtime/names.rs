@@ -237,6 +237,11 @@ impl DeviceLinkRuntime {
             | NameMessage::PlusSaved { .. }) => {
                 self.receive_plus(&sender, message)?;
             }
+            message @ (NameMessage::ContactRequest { .. }
+            | NameMessage::ContactBatch { .. }
+            | NameMessage::ContactSaved { .. }) => {
+                self.receive_contact(&sender, message)?;
+            }
             NameMessage::CertificateRequest | NameMessage::Certificate { .. } => {
                 self.receive_certificate(&sender, message)?;
             }

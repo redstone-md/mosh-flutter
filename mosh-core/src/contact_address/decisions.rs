@@ -16,14 +16,14 @@ const BLOCKED: &str = "block:";
 
 /// A deleted request: its frames are dropped until `deleted_ms` is 30 days
 /// old.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Tombstone {
     deleted_ms: u64,
 }
 
 /// A blocked opener, by the Moss id it proved. Block on an accepted chat
 /// also lists the counterpart's MLS signer.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Blocked {
     blocked_ms: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -77,6 +77,24 @@ impl AddressBook {
 
     /// Leaves a tombstone for a deleted request and drops expired ones.
     pub fn tombstone(&mut self, request_id: &[u8; 16], now: u64) -> Result<(), PersistenceError> {
+        self.merge_tombstone(&hex::encode(request_id), Tombstone { deleted_ms: now }, now)
+    }
+
+    /// The tombstones still in force at `now`, by request id.
+    pub(super) fn tombstones(&self, now: u64) -> impl Iterator<Item = (&String, &Tombstone)> {
+        self.decisions
+            .tombstones
+            .iter()
+            .filter(move |(_, tombstone)| now < tombstone.deleted_ms + TOMBSTONE_MS)
+    }
+
+    /// Takes a tombstone a linked device left; the later deletion time wins.
+    pub(super) fn merge_tombstone(
+        &mut self,
+        id: &str,
+        tombstone: Tombstone,
+        now: u64,
+    ) -> Result<(), PersistenceError> {
         let expired: Vec<String> = self
             .decisions
             .tombstones
@@ -89,11 +107,15 @@ impl AddressBook {
                 .delete_contact_address_row(&format!("{TOMBSTONE}{id}"))?;
             self.decisions.tombstones.remove(&id);
         }
-        let id = hex::encode(request_id);
-        let tombstone = Tombstone { deleted_ms: now };
+        let known = self.decisions.tombstones.get(id);
+        if now >= tombstone.deleted_ms + TOMBSTONE_MS
+            || known.is_some_and(|known| known.deleted_ms >= tombstone.deleted_ms)
+        {
+            return Ok(());
+        }
         self.store
             .put_contact_address_row(&format!("{TOMBSTONE}{id}"), &encode(&tombstone)?)?;
-        self.decisions.tombstones.insert(id, tombstone);
+        self.decisions.tombstones.insert(id.to_string(), tombstone);
         Ok(())
     }
 
@@ -104,10 +126,39 @@ impl AddressBook {
         mls_signer: Option<String>,
         now: u64,
     ) -> Result<(), PersistenceError> {
+        self.merge_blocked(
+            moss_id,
+            Blocked {
+                blocked_ms: now,
+                mls_signer,
+            },
+        )
+    }
+
+    /// The blocklist, by Moss id.
+    pub(super) fn blocked(&self) -> impl Iterator<Item = (&String, &Blocked)> {
+        self.decisions.blocked.iter()
+    }
+
+    /// Takes a block a linked device made: the earlier time and any known
+    /// MLS signer are kept, and the list keeps its newest 1000 entries.
+    pub(super) fn merge_blocked(
+        &mut self,
+        moss_id: &str,
+        blocked: Blocked,
+    ) -> Result<(), PersistenceError> {
+        let known = self.decisions.blocked.get(moss_id);
         let blocked = Blocked {
-            blocked_ms: now,
-            mls_signer,
+            blocked_ms: known.map_or(blocked.blocked_ms, |known| {
+                known.blocked_ms.min(blocked.blocked_ms)
+            }),
+            mls_signer: known
+                .and_then(|known| known.mls_signer.clone())
+                .or(blocked.mls_signer),
         };
+        if known == Some(&blocked) {
+            return Ok(());
+        }
         self.store
             .put_contact_address_row(&format!("{BLOCKED}{moss_id}"), &encode(&blocked)?)?;
         self.decisions.blocked.insert(moss_id.to_string(), blocked);

@@ -9,20 +9,21 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// A request this account received: `pending` until Accept, `accepting`
 /// once the invitation is minted.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct IncomingRequest {
     pub intro: RequestIntro,
     pub texts: Vec<RequestText>,
     pub received_ms: u64,
     pub accepted: Option<Accepted>,
-    /// The address generation the request came through; its replies are
-    /// signed with that generation's keys, on that generation's route.
+    /// The address (hex of its key) the request came through; its replies
+    /// are signed with that generation's keys, on that generation's route.
     #[serde(default)]
-    pub generation: u64,
+    pub address: String,
 }
 
-/// The invitation Accept minted for a request.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// The invitation Accept minted for a request. A linked device that learns
+/// of the Accept keeps the minting device's invitation and mints none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Accepted {
     pub session_id: String,
     pub invite_uri: String,
@@ -89,7 +90,12 @@ impl AddressBook {
         self.requests.incoming.get(&hex::encode(request_id))
     }
 
-    pub fn save_incoming(&mut self, request: IncomingRequest) -> Result<(), PersistenceError> {
+    /// Saves a request with its texts in send order, the order every
+    /// linked device keeps them in.
+    pub fn save_incoming(&mut self, mut request: IncomingRequest) -> Result<(), PersistenceError> {
+        request
+            .texts
+            .sort_by(|a, b| (a.sent_at_ms, &a.message_id).cmp(&(b.sent_at_ms, &b.message_id)));
         let id = hex::encode(request.intro.request_id);
         self.store
             .put_contact_address_row(&format!("{INCOMING}{id}"), &encode(&request)?)?;
@@ -111,18 +117,54 @@ impl AddressBook {
         request_id: &[u8; 16],
         session_id: &str,
     ) -> Result<(), PersistenceError> {
+        self.record_admitted(request_id, session_id)?;
+        self.remove_incoming(request_id)
+    }
+
+    /// Records that a request became `session_id`, here or on a linked
+    /// device. Its record, if any, stays until the DM runtime settles it.
+    pub(super) fn record_admitted(
+        &mut self,
+        request_id: &[u8; 16],
+        session_id: &str,
+    ) -> Result<(), PersistenceError> {
         let id = hex::encode(request_id);
         self.store
             .put_contact_address_row(&format!("{ADMITTED}{id}"), &encode(&session_id)?)?;
         self.requests.admitted.insert(id, session_id.to_string());
-        self.remove_incoming(request_id)
+        Ok(())
     }
 
     /// Whether this request already became a chat.
     pub fn admitted(&self, request_id: &[u8; 16]) -> bool {
+        self.admitted_as(request_id).is_some()
+    }
+
+    /// The chat this request became, on whichever device admitted it.
+    pub fn admitted_as(&self, request_id: &[u8; 16]) -> Option<&str> {
         self.requests
             .admitted
-            .contains_key(&hex::encode(request_id))
+            .get(&hex::encode(request_id))
+            .map(String::as_str)
+    }
+
+    /// Records the invitation Accept minted, unless a linked device decided
+    /// the request meanwhile or accepted it first. Returns the invitation
+    /// the request keeps, or `None` once the request is gone.
+    pub fn record_accept(
+        &mut self,
+        request_id: &[u8; 16],
+        minted: Accepted,
+    ) -> Result<Option<Accepted>, PersistenceError> {
+        let Some(mut request) = self.incoming_request(request_id).cloned() else {
+            return Ok(None);
+        };
+        if let Some(accepted) = &request.accepted {
+            return Ok(Some(accepted.clone()));
+        }
+        request.accepted = Some(minted.clone());
+        self.save_incoming(request)?;
+        Ok(Some(minted))
     }
 
     pub fn outgoing(&self) -> impl Iterator<Item = &OutgoingRequest> {

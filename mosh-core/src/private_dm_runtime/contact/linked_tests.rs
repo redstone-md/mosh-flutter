@@ -1,0 +1,143 @@
+//! Two owner devices of one account on the memory network. Their address
+//! books exchange pages directly, standing in for the device metadata a
+//! device-link runtime carries.
+use super::tests::{installation, open, requests, service, Installation};
+use super::*;
+use crate::contact_address::{lock, shared_book, ContactRequestStatus};
+use crate::private_dm_runtime::transport::memory::MemoryNet;
+use crate::test_temp_directory::TempDirectory;
+
+/// One sync round each way, every page of it.
+fn sync(first: &Installation, second: &Installation) {
+    let books = [first, second].map(|device| shared_book(&device.store).unwrap());
+    for (into, from) in [(0, 1), (1, 0)] {
+        let mut after = None;
+        loop {
+            let page = lock(&books[from]).export_sync(after.as_deref(), now_ms());
+            match lock(&books[into]).merge_sync(page, now_ms()).unwrap() {
+                Some(next) => after = Some(next),
+                None => break,
+            }
+        }
+    }
+}
+
+struct Account {
+    first: Installation,
+    second: Installation,
+    link: String,
+}
+
+/// Two linked owner devices showing one address, both hosting its route.
+fn account(net: &Arc<MemoryNet>, dir: &TempDirectory) -> Account {
+    let mut first = installation(net, dir, 1);
+    let mut second = installation(net, dir, 2);
+    let link = first.runtime.contact_address("Аня").unwrap();
+    sync(&first, &second);
+    assert_eq!(second.runtime.contact_address("Аня").unwrap(), link);
+    Account {
+        first,
+        second,
+        link,
+    }
+}
+
+fn pending_ids(device: &mut Installation) -> Vec<String> {
+    requests(device)
+        .into_iter()
+        .filter(|request| request.incoming)
+        .map(|request| request.request_id)
+        .collect()
+}
+
+#[test]
+fn accepting_on_both_devices_at_once_gives_the_opener_one_chat_and_closes_the_other_invitation() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-linked-accept");
+    let Account {
+        mut first,
+        mut second,
+        link,
+    } = account(&net, &dir);
+    let mut opener = installation(&net, &dir, 3);
+    for owner in [&first, &second] {
+        net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
+    }
+    let request = open(&mut opener, &link, "Боря");
+    service(&mut [&mut first, &mut second, &mut opener]);
+    assert_eq!(pending_ids(&mut first), std::slice::from_ref(&request));
+    assert_eq!(pending_ids(&mut second), std::slice::from_ref(&request));
+
+    let minted = [&mut first, &mut second].map(|device| {
+        let accepted = device.runtime.accept_contact_request(&request).unwrap();
+        assert_eq!(accepted.status, ContactRequestStatus::Accepting);
+        accepted.chat_session_id.unwrap()
+    });
+    assert_ne!(minted[0], minted[1]);
+    for _ in 0..3 {
+        service(&mut [&mut opener, &mut first, &mut second]);
+    }
+    let admitted_on = [&mut first, &mut second].map(|device| requests(device).is_empty());
+    assert_eq!(
+        admitted_on.iter().filter(|admitted| **admitted).count(),
+        1,
+        "the device whose invitation the opener took retires the request"
+    );
+    let chats = opener.runtime.list_sessions().unwrap().sessions;
+    assert_eq!(chats.len(), 1, "the opener joins one chat");
+    let chat = chats[0].session_id.clone();
+    assert!(minted.contains(&chat));
+
+    sync(&first, &second);
+    service(&mut [&mut opener, &mut first, &mut second]);
+    for device in [&mut first, &mut second] {
+        assert!(requests(device).is_empty(), "{:?}", requests(device));
+        assert!(device.runtime.list_pending_invites().unwrap().is_empty());
+    }
+    let unused = minted.iter().find(|session| **session != chat).unwrap();
+    let unused_on = if minted[0] == *unused {
+        &mut first
+    } else {
+        &mut second
+    };
+    assert!(
+        unused_on.runtime.poll_session(unused).is_err(),
+        "the other device withdrew its own invitation"
+    );
+    assert_eq!(opener.runtime.list_sessions().unwrap().sessions.len(), 1);
+}
+
+#[test]
+fn a_block_on_one_device_keeps_the_opener_out_through_the_other() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-linked-block");
+    let Account {
+        mut first,
+        mut second,
+        link,
+    } = account(&net, &dir);
+    let mut blocked = installation(&net, &dir, 3);
+    let mut deleted = installation(&net, &dir, 4);
+    let spam = open(&mut blocked, &link, "Вера");
+    let old = open(&mut deleted, &link, "Гена");
+    service(&mut [&mut first, &mut second, &mut blocked, &mut deleted]);
+    first.runtime.block_contact_request(&spam).unwrap();
+    first.runtime.delete_contact_request(&old).unwrap();
+    sync(&first, &second);
+    assert!(
+        pending_ids(&mut second).is_empty(),
+        "decided on the sibling"
+    );
+
+    net.take_offline(&first.peer);
+    blocked.runtime.delete_contact_request(&spam).unwrap();
+    open(&mut blocked, &link, "Вера");
+    let mut later = installation(&net, &dir, 5);
+    let control = open(&mut later, &link, "Дина");
+    service(&mut [&mut second, &mut blocked, &mut deleted, &mut later]);
+    assert_eq!(
+        pending_ids(&mut second),
+        [control],
+        "only the later opener gets through; the blocked one and the deleted repeats stay out"
+    );
+}
