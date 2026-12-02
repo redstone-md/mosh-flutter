@@ -46,3 +46,21 @@ fn the_blocklist_keeps_the_newest_1000_openers() {
     assert!(book.blocks("chat-peer"));
     assert_eq!(book.blocked_signers().collect::<Vec<_>>(), ["signer"]);
 }
+
+#[test]
+fn a_replaced_request_is_refused_for_a_day_and_the_later_expiry_wins() {
+    let directory = TempDirectory::new("mosh-contact-replaced-tombstone");
+    let mut book = reopen(&directory);
+    book.tombstone_replaced(&[1; 16], 0).unwrap();
+    assert!(book.deleted(&[1; 16], DAY_MS - 1));
+    assert!(!book.deleted(&[1; 16], DAY_MS));
+
+    book.tombstone(&[2; 16], 0).unwrap();
+    book.tombstone_replaced(&[2; 16], DAY_MS).unwrap();
+    drop(book);
+    let book = reopen(&directory);
+    assert!(
+        book.deleted(&[2; 16], 29 * DAY_MS),
+        "a deletion outlasts a later replacement"
+    );
+}

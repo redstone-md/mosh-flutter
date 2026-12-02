@@ -33,7 +33,7 @@ impl PrivateDmRuntime {
             // Accept.
             book.save_incoming(newer.clone())?;
             book.remove_incoming(&older_id)?;
-            book.tombstone(&older_id, now)?;
+            book.tombstone_replaced(&older_id, now)?;
         }
         self.contact.inviting.remove(&older_id);
         if let Some(session_id) = unused {

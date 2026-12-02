@@ -9,17 +9,55 @@ use std::collections::BTreeMap;
 
 /// How long a deleted request id stays refused.
 const TOMBSTONE_MS: u64 = 30 * 24 * 60 * 60 * 1000;
+/// How long a replaced request id stays refused: only late copies of its
+/// frames can still come, so the tombstones of an opener asking again stay
+/// bounded.
+const REPLACED_MS: u64 = 24 * 60 * 60 * 1000;
 /// The most blocked openers kept; the oldest is dropped first.
 const BLOCKLIST_MAX: usize = 1000;
 
 const TOMBSTONE: &str = "tomb:";
 const BLOCKED: &str = "block:";
 
-/// A deleted request: its frames are dropped until `deleted_ms` is 30 days
-/// old.
+/// A closed request: its frames are dropped until the tombstone expires,
+/// 30 days after a Delete or Block and one day after a replacement.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Tombstone {
     deleted_ms: u64,
+    #[serde(default, skip_serializing_if = "Closed::is_deleted")]
+    closed: Closed,
+}
+
+/// Why a request was closed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Closed {
+    /// The owner deleted it or blocked its opener.
+    #[default]
+    Deleted,
+    /// A newer request of its opener took its place.
+    Replaced,
+}
+
+impl Closed {
+    fn is_deleted(&self) -> bool {
+        *self == Self::Deleted
+    }
+}
+
+impl Tombstone {
+    /// When the request id may be used again.
+    fn expires_ms(&self) -> u64 {
+        self.deleted_ms
+            + match self.closed {
+                Closed::Deleted => TOMBSTONE_MS,
+                Closed::Replaced => REPLACED_MS,
+            }
+    }
+
+    fn holds_at(&self, now: u64) -> bool {
+        now < self.expires_ms()
+    }
 }
 
 /// A blocked opener, by the Moss id it proved. Block on an accepted chat
@@ -61,12 +99,12 @@ impl Decisions {
 
 impl AddressBook {
     /// Whether frames of this request id are dropped: it was deleted within
-    /// the last 30 days.
+    /// the last 30 days or replaced within the last day.
     pub fn deleted(&self, request_id: &[u8; 16], now: u64) -> bool {
         self.decisions
             .tombstones
             .get(&hex::encode(request_id))
-            .is_some_and(|tombstone| now < tombstone.deleted_ms + TOMBSTONE_MS)
+            .is_some_and(|tombstone| tombstone.holds_at(now))
     }
 
     /// Whether requests from this Moss id are dropped.
@@ -85,7 +123,29 @@ impl AddressBook {
 
     /// Leaves a tombstone for a deleted request and drops expired ones.
     pub fn tombstone(&mut self, request_id: &[u8; 16], now: u64) -> Result<(), PersistenceError> {
-        self.merge_tombstone(&hex::encode(request_id), Tombstone { deleted_ms: now }, now)
+        self.close(request_id, Closed::Deleted, now)
+    }
+
+    /// Leaves a tombstone for a request a newer one of its opener replaced.
+    pub fn tombstone_replaced(
+        &mut self,
+        request_id: &[u8; 16],
+        now: u64,
+    ) -> Result<(), PersistenceError> {
+        self.close(request_id, Closed::Replaced, now)
+    }
+
+    fn close(
+        &mut self,
+        request_id: &[u8; 16],
+        closed: Closed,
+        now: u64,
+    ) -> Result<(), PersistenceError> {
+        let tombstone = Tombstone {
+            deleted_ms: now,
+            closed,
+        };
+        self.merge_tombstone(&hex::encode(request_id), tombstone, now)
     }
 
     /// The tombstones still in force at `now`, by request id.
@@ -93,10 +153,10 @@ impl AddressBook {
         self.decisions
             .tombstones
             .iter()
-            .filter(move |(_, tombstone)| now < tombstone.deleted_ms + TOMBSTONE_MS)
+            .filter(move |(_, tombstone)| tombstone.holds_at(now))
     }
 
-    /// Takes a tombstone a linked device left; the later deletion time wins.
+    /// Takes a tombstone a linked device left; the later expiry wins.
     pub(super) fn merge_tombstone(
         &mut self,
         id: &str,
@@ -107,7 +167,7 @@ impl AddressBook {
             .decisions
             .tombstones
             .iter()
-            .filter(|(_, tombstone)| now >= tombstone.deleted_ms + TOMBSTONE_MS)
+            .filter(|(_, tombstone)| !tombstone.holds_at(now))
             .map(|(id, _)| id.clone())
             .collect();
         for id in expired {
@@ -116,8 +176,8 @@ impl AddressBook {
             self.decisions.tombstones.remove(&id);
         }
         let known = self.decisions.tombstones.get(id);
-        if now >= tombstone.deleted_ms + TOMBSTONE_MS
-            || known.is_some_and(|known| known.deleted_ms >= tombstone.deleted_ms)
+        if !tombstone.holds_at(now)
+            || known.is_some_and(|known| known.expires_ms() >= tombstone.expires_ms())
         {
             return Ok(());
         }

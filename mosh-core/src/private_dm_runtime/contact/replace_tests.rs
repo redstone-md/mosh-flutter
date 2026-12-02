@@ -149,3 +149,29 @@ fn at_50_pending_requests_an_opener_may_still_ask_again() {
     assert_eq!(ids.len(), 50);
     assert!(ids.contains(&second) && !ids.contains(&first));
 }
+
+/// A replaced request only has to outlive its late copies, so its id stays
+/// out for a day; a deleted one stays out for 30 days.
+#[test]
+fn a_replaced_request_stays_out_for_a_day_and_a_deleted_one_for_30_days() {
+    const DAY_MS: u64 = 24 * 60 * MINUTE_MS;
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-replace-expiry");
+    let mut owner = installation(&net, &dir, 1);
+    let mut opener = installation(&net, &dir, 2);
+    let link = owner.runtime.contact_address("Аня").unwrap();
+    let first = open(&mut opener, &link, "Боря");
+    let start = now_ms();
+    step(&mut [&mut owner, &mut opener], start);
+    let second = ask_again(&mut opener, &link, &first, "после");
+    let replaced_at = start + MINUTE_MS;
+    step(&mut [&mut owner, &mut opener], replaced_at);
+    owner.runtime.delete_contact_request(&second).unwrap();
+
+    let book = crate::contact_address::shared_book(&owner.store).unwrap();
+    let book = crate::contact_address::lock(&book);
+    let [first, second] = [&first, &second].map(|id| super::request_id(id).unwrap());
+    assert!(book.deleted(&first, replaced_at + DAY_MS - 1));
+    assert!(!book.deleted(&first, replaced_at + DAY_MS));
+    assert!(book.deleted(&second, start + 29 * DAY_MS));
+}
