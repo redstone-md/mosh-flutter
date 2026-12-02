@@ -126,3 +126,30 @@ fn a_reset_without_undecided_requests_leaves_the_old_room_at_once() {
     assert!(!net.in_anonymous_room(&owner.peer, &room_of(&old)));
     assert!(net.in_anonymous_room(&owner.peer, &room_of(&new)));
 }
+
+#[test]
+fn the_own_old_link_is_refused_while_its_room_still_serves_requests() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-reset-own");
+    let mut owner = installation(&net, &dir, 1);
+    let mut opener = installation(&net, &dir, 2);
+    net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
+    let old = owner.runtime.contact_address("Аня").unwrap();
+    open(&mut opener, &old, "Боря");
+    service(&mut [&mut owner, &mut opener]);
+    owner.runtime.reset_contact_address().unwrap();
+
+    assert_eq!(
+        owner.runtime.open_contact_address(&old, "Аня"),
+        Err(ContactAddressError::OwnAddress)
+    );
+    assert!(net.in_anonymous_room(&owner.peer, &room_of(&old)));
+    let pending = requests(&mut owner);
+    assert_eq!(pending.len(), 1);
+    owner
+        .runtime
+        .accept_contact_request(&pending[0].request_id)
+        .unwrap();
+    service(&mut [&mut owner, &mut opener]);
+    assert_eq!(opener.runtime.list_sessions().unwrap().sessions.len(), 1);
+}

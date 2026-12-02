@@ -48,12 +48,16 @@ impl AddressBook {
 
     /// The keys of `generation`, current or retired.
     pub fn keys_of(&self, generation: u64) -> Option<AddressKeys> {
-        match &self.state {
-            Some(state) if state.generation == generation => {
-                Some(AddressKeys::derive(&state.secret))
-            }
+        match self.generation() {
+            Some(current) if current == generation => self.keys(),
             _ => self.retired.get(&generation).map(AddressKeys::derive),
         }
+    }
+
+    /// Whether `address_key` is this account's address, current or retired.
+    pub fn owns(&self, address_key: &[u8; 32]) -> bool {
+        self.generations()
+            .any(|(_, keys)| keys.address_public() == *address_key)
     }
 
     /// The generation whose request channel is `channel`, with its keys.
