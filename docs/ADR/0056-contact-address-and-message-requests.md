@@ -388,9 +388,10 @@ in the node config, so every build must ship the same list:
   `87.58.197.134:4001`. Builds pass this list as `anonymous_room_cores`. It is
   an IP literal because Moss matches seed addresses as strings. The list is one
   constant beside the other Moss node settings in mosh-core.
-- **Isolated test runs.** Under the local test tracker the list is replaced by
-  the scenario's own core from `MOSH_TEST_ANONYMOUS_ROOM_CORE`, which must be a
-  `127.0.0.1` address, or by an empty list. No test dials the production core.
+- **Isolated test runs.** The list is replaced by the scenario's own core from
+  `MOSH_TEST_ANONYMOUS_ROOM_CORE`, which must be a `127.0.0.1` address, with or
+  without the local test tracker. Under the tracker and without a scenario
+  core it is an empty list. No test dials the production core.
 - **Native scenarios.** The harness starts one Moss node per scenario in its
   own process on loopback, configured to act as a relaying core, and points
   `anonymous_room_cores` at it.

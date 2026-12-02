@@ -13,29 +13,37 @@ pub(super) fn from_environment(config: String) -> String {
                 .parse()
                 .expect("MOSH_TEST_NETWORK_SCOPE must be a u64")
         });
-    let core = tracker
-        .as_ref()
-        .and_then(|_| std::env::var("MOSH_TEST_ANONYMOUS_ROOM_CORE").ok());
+    let core = std::env::var("MOSH_TEST_ANONYMOUS_ROOM_CORE").ok();
     configure(config, tracker.as_deref(), scope, core.as_deref())
 }
 
-/// An isolated run replaces the pinned anonymous room cores with the local
-/// test core, or with none, so no test ever dials a production core.
+/// A test run replaces the pinned anonymous room cores with the scenario's
+/// local core, or an isolated run with none, so no test ever dials a
+/// production core. Without either override the config stays as shipped.
 fn configure(
     config: String,
     tracker: Option<&str>,
     scope: Option<u64>,
     core: Option<&str>,
 ) -> String {
-    let Some(tracker) = tracker else {
+    if tracker.is_none() && core.is_none() {
         return config;
-    };
+    }
+    let mut config: serde_json::Value =
+        serde_json::from_str(&config).expect("Moss config must be valid JSON");
+    config["anonymous_room_cores"] = json!(core.map(local_core).as_slice());
+    if let Some(tracker) = tracker {
+        isolate(&mut config, tracker, scope);
+    }
+    config.to_string()
+}
+
+/// Points discovery at the local tracker only, on a network of its own.
+fn isolate(config: &mut serde_json::Value, tracker: &str, scope: Option<u64>) {
     let tracker = Url::parse(tracker)
         .ok()
         .filter(is_local_tracker)
         .expect("MOSH_TEST_TRACKER_URL must be http://127.0.0.1:<port>/announce");
-    let mut config: serde_json::Value =
-        serde_json::from_str(&config).expect("Moss config must be valid JSON");
     config["trackers"] = json!([tracker.as_str()]);
     let port = tracker.port().unwrap();
     config["network_id"] = json!(match scope {
@@ -45,7 +53,6 @@ fn configure(
     config["announce_interval_sec"] = json!(1);
     config["announce_jitter_sec"] = json!(1);
     config["dht_enabled"] = json!(false);
-    config["anonymous_room_cores"] = json!(core.map(local_core).as_slice());
     config["lan_discovery_enabled"] = json!(false);
     // Real local carrier fixtures retain signed NAT/reachability validation;
     // only the production five-minute promotion delay is shortened.
@@ -58,7 +65,6 @@ fn configure(
     ] {
         config["nat"][flag] = json!(false);
     }
-    config.to_string()
 }
 
 fn local_core(core: &str) -> &str {
@@ -154,6 +160,22 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(local["anonymous_room_cores"], json!(["127.0.0.1:40001"]));
+    }
+
+    #[test]
+    fn a_scenario_core_replaces_the_production_core_without_the_tracker() {
+        let production = json!({"anonymous_room_cores": ["87.58.197.134:4001"]});
+        let configured: Value = serde_json::from_str(&configure(
+            production.to_string(),
+            None,
+            None,
+            Some("127.0.0.1:40001"),
+        ))
+        .unwrap();
+        assert_eq!(
+            configured,
+            json!({"anonymous_room_cores": ["127.0.0.1:40001"]})
+        );
     }
 
     #[test]
