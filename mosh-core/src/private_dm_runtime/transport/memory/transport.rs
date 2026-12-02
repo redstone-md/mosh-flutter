@@ -1,6 +1,10 @@
 use super::*;
 
 impl DmTransport for MemoryTransport {
+    fn anonymous_rooms(&self) -> Option<&dyn super::super::AnonymousRooms> {
+        Some(self)
+    }
+
     fn set_room_known_peers(&self, room: &str, peers: &[String]) -> Result<(), String> {
         self.net
             .lock()
@@ -49,8 +53,11 @@ impl DmTransport for MemoryTransport {
 
     fn close_room(&self, _room: &str, _channels: &[String], _label: &str) {}
 
-    fn publish(&self, _room: &str, channel: &str, payload: &[u8]) -> Result<(), PublishError> {
+    fn publish(&self, room: &str, channel: &str, payload: &[u8]) -> Result<(), PublishError> {
         let mut state = self.net.lock();
+        if let Some(published) = self.publish_anonymous(&mut state, room, channel, payload) {
+            return published;
+        }
         let mut refused = false;
         if let Some(endpoint) = state.endpoints.get_mut(&self.peer_id) {
             *endpoint.publishes.entry(channel.to_string()).or_default() += 1;

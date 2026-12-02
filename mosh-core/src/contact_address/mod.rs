@@ -6,6 +6,7 @@ mod keys;
 mod link;
 
 use flutter_rust_bridge::frb;
+pub(crate) use keys::is_contact_channel;
 
 /// Why a contact address action failed.
 #[frb(non_opaque)]

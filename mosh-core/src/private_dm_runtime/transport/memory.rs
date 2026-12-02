@@ -2,6 +2,7 @@
 //! a link per direction that says how the far end is reachable and which
 //! frames get lost on the way.
 
+mod anonymous;
 mod authentication;
 
 use std::collections::HashMap;
@@ -38,6 +39,8 @@ struct Endpoint {
     /// no report, and so no path to anyone.
     fail_mesh_reports: bool,
     mesh_reports: usize,
+    /// The transport has no anonymous rooms, like an older Moss build.
+    no_anonymous_rooms: bool,
 }
 
 #[derive(Clone)]
@@ -72,6 +75,7 @@ impl Link {
 struct NetState {
     endpoints: HashMap<String, Endpoint>,
     links: HashMap<(String, String), Link>,
+    anonymous: HashMap<String, anonymous::MemoryRoom>,
 }
 
 impl NetState {

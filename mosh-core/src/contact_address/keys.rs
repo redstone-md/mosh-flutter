@@ -100,6 +100,12 @@ impl Route {
     }
 }
 
+/// Whether `channel` belongs to a contact address route, so the DM runtime
+/// claims it from the inbox.
+pub(crate) fn is_contact_channel(channel: &str) -> bool {
+    channel.starts_with("contact-")
+}
+
 fn hex_prefix(label: &[u8], value: &[u8]) -> String {
     let digest = Sha256::new()
         .chain_update(label)
