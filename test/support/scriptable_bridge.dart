@@ -52,6 +52,7 @@ enum BridgeMethod {
   sendContactRequestText,
   listContactRequests,
   acceptContactRequest,
+  resetContactAddress,
   personalNames,
   appDiagnostics,
   mossLibraryInfo,

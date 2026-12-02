@@ -73,11 +73,26 @@ class ContactRequestsNotifier
 /// first read creates the address; later reads return the same one. A
 /// failure is shown as it is rather than retried: an unavailable address
 /// stays unavailable until the screen is opened again.
-final contactAddressProvider = FutureProvider.autoDispose<String>(
-  (ref) {
+final contactAddressProvider =
+    AsyncNotifierProvider.autoDispose<ContactAddressNotifier, String>(
+  ContactAddressNotifier.new,
+  retry: (_, __) => null,
+);
+
+class ContactAddressNotifier extends AsyncNotifier<String> {
+  @override
+  Future<String> build() {
     final name =
         ref.watch(inviteFlowProvider.select((f) => f.senderDisplayName));
     return ref.watch(bridgeFacadeProvider).contactAddress(displayName: name);
-  },
-  retry: (_, __) => null,
-);
+  }
+
+  /// Replaces the address with a new one. A failure is thrown to the caller
+  /// and leaves the shown link as it was.
+  Future<void> reset() async {
+    final startedUnder = ref;
+    final link =
+        await startedUnder.read(bridgeFacadeProvider).resetContactAddress();
+    if (startedUnder.mounted) state = AsyncData(link);
+  }
+}

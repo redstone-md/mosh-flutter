@@ -46,7 +46,8 @@ void main() {
     await tester.ensureVisible(find.text('Open chat'));
     await tester.tap(find.text('Open chat'));
     await tester.pump();
-    await tester.ensureVisible(find.text('Back').hitTestable());
+    // Open chat sits below the address card, so Back scrolled out of view.
+    await tester.ensureVisible(find.text('Back'));
     await tester.tap(find.text('Back').hitTestable());
     await tester.pump();
     opened.complete(bridge.conversations.sessions[invite.sessionId]!);
