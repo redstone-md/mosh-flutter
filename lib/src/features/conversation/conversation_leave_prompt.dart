@@ -43,6 +43,21 @@ class ConversationLeavePrompt {
           ),
       };
 
+  /// Builds the prompt for blocking a personal chat's counterpart, which
+  /// closes the chat too.
+  factory ConversationLeavePrompt.block(
+    AppLocalizations l,
+    ConversationSnapshot? snapshot,
+  ) =>
+      ConversationLeavePrompt(
+        title: switch (_peerName(snapshot)) {
+          final name? => l.contactRequestBlockTitle(name),
+          _ => l.chatBlockUnnamedTitle,
+        },
+        body: l.chatBlockBody,
+        confirmLabel: l.contactRequestBlock,
+      );
+
   final String title;
   final String body;
   final String confirmLabel;

@@ -225,8 +225,9 @@ Further rules for the owner side:
 - **Block.** Blocking does what Delete does and adds the opener's Moss id to
   the account blocklist; later requests from a blocked Moss id are dropped
   unacknowledged. After Accept, Block on the chat lists the counterpart's
-  Moss id and MLS signer and closes the chat (native command; the chat
-  screen does not offer it yet).
+  Moss id and MLS signer and closes the chat. A personal chat's menu offers
+  it once the counterpart's Moss id is known, after the same kind of
+  confirmation as Delete.
 - **What the opener is told.** Nothing. The opener never learns whether a
   request is pending, deleted or blocked; it sees "Запрос отправлен, дойдёт,
   когда {имя} будет в сети" until acknowledged, then "Запрос доставлен".

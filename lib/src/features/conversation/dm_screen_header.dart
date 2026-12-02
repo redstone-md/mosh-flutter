@@ -13,6 +13,8 @@ import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/state/session_providers.dart';
 import 'package:mosh/src/features/conversation/conversation_chrome.dart';
 import 'package:mosh/src/features/conversation/conversation_app_bar.dart';
+import 'package:mosh/src/features/conversation/conversation_exit.dart'
+    show ConversationExit;
 import 'package:mosh/src/features/conversation/conversation_header_title.dart';
 import 'package:mosh/src/features/conversation/conversation_helpers.dart'
     show kChatHeaderHeight;
@@ -111,6 +113,14 @@ class _DmScreenHeaderState extends ConsumerState<DmScreenHeader> {
       menuActions: [
         ..._invitationActions(s, l),
         _renameAction(l, target, name, original, personal),
+        // Block needs a counterpart: a chat nobody joined has none.
+        if (s?.peerMossId != null)
+          ChatHeaderMenuAction(
+              label: l.contactRequestBlock,
+              icon: MoshIcons.shieldWarning,
+              danger: true,
+              onSelect: () =>
+                  widget.chrome.onRequestExit(ConversationExit.block)),
       ],
       primaryAction: ChatHeaderMenuAction(
           label: l.callStart,

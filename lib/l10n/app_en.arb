@@ -2285,6 +2285,8 @@
       }
     }
   },
+  "chatBlockUnnamedTitle": "Block this person?",
+  "chatBlockBody": "The chat and its history are removed from this device. This person can no longer write to you through your address and is not told about the block.",
   "contactRequestNotification": "New message request",
   "contactErrorUnavailable": "Contact addresses are unavailable in this build. Invite links still work.",
   "contactErrorInvalidLink": "This contact link is damaged or forged.",
