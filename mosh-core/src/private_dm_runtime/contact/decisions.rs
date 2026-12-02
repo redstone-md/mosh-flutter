@@ -60,22 +60,18 @@ impl PrivateDmRuntime {
             .filter(|request| request.intro.opener == moss_id)
             .map(|request| request.intro.request_id)
             .collect();
-        let mut signer = signer;
         for id in requests {
-            signer = signer.or(self.close_request(&id, now)?);
+            self.close_request(&id, now)?;
         }
         self.contact_book()?.block(moss_id, signer, now)?;
         Ok(())
     }
 
-    /// Removes an incoming request with a tombstone and closes the
-    /// invitation Accept minted for it. Returns the MLS signer that
-    /// invitation already admitted, if any.
-    fn close_request(
-        &mut self,
-        id: &[u8; 16],
-        now: u64,
-    ) -> Result<Option<String>, ContactAddressError> {
+    /// Removes an incoming request with a tombstone and withdraws the
+    /// invitation Accept minted for it. A request whose opener was admitted
+    /// is already retired into its chat by the drain before any decision,
+    /// so the invitation is still unused here.
+    fn close_request(&mut self, id: &[u8; 16], now: u64) -> Result<(), ContactAddressError> {
         let book = self.contact_book()?;
         let request = book
             .incoming_request(id)
@@ -85,18 +81,12 @@ impl PrivateDmRuntime {
         book.remove_incoming(id)?;
         self.contact.inviting.remove(id);
         let Some(accepted) = request.accepted else {
-            return Ok(None);
+            return Ok(());
         };
-        let signer = self.sessions.get(&accepted.session_id).and_then(|session| {
-            session
-                .invitation
-                .as_ref()
-                .and_then(|invite| invite.admitted_signer.clone())
-        });
-        if !matches!(self.delete_pending_invite(&accepted.session_id), Ok(true)) {
-            let _ = self.close_session(&accepted.session_id);
+        match self.delete_pending_invite(&accepted.session_id) {
+            Ok(_) | Err(PrivateDmRuntimeError::MissingSession) => Ok(()),
+            Err(error) => Err(failed(error)),
         }
-        Ok(signer)
     }
 }
 
