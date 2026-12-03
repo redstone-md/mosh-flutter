@@ -62,7 +62,8 @@ impl PrivateDmRuntime {
     }
 
     /// The first valid invitation wins: join the chat, carry the texts over
-    /// and leave the route. The request names the chat until it retires.
+    /// and leave the route, unless a withdrawal is still owed there. The
+    /// request names the chat until it retires.
     pub(super) fn join_offered_chat(
         &mut self,
         mut request: OutgoingRequest,
@@ -84,19 +85,13 @@ impl PrivateDmRuntime {
             super::import_texts(session, &request.texts, &request.intro.name, true);
         }
         let address = request.address();
-        let channels = super::opener::route_channels(&request);
         request.chat = Some(joined.session_id);
         self.contact_book()
             .map_err(|error| error.to_string())?
             .sent
             .save_outgoing(request)
             .map_err(|error| error.to_string())?;
-        self.contact
-            .joined
-            .remove(&hex::encode(address.address_key));
-        if let Some(rooms) = self.transport.anonymous_rooms() {
-            rooms.leave(&address.route().room(), &channels);
-        }
+        self.leave_route_if_idle(&address);
         Ok(())
     }
 }

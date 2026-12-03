@@ -28,6 +28,28 @@ pub(crate) struct IncomingRequest {
 pub(crate) struct Accepted {
     pub session_id: String,
     pub invite_uri: String,
+    /// The requests that held this Accept: the one the owner accepted,
+    /// then each newer request of its opener that took it over. A
+    /// withdrawal or Delete of any of them cancels it. Empty on Accepts
+    /// saved before it was kept.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_by: Vec<[u8; 16]>,
+}
+
+/// The most requests an Accept records as its holders; later ones are not
+/// recorded, so a record stays well inside a sync page.
+const HOLDERS_MAX: usize = 16;
+
+impl Accepted {
+    /// This Accept as `newer` takes it over from `older`.
+    pub fn taken_over(mut self, older: [u8; 16], newer: [u8; 16]) -> Self {
+        for id in [older, newer] {
+            if !self.held_by.contains(&id) && self.held_by.len() < HOLDERS_MAX {
+                self.held_by.push(id);
+            }
+        }
+        self
+    }
 }
 
 /// A request this installation sent through someone's address.
@@ -50,6 +72,38 @@ pub(crate) struct OutgoingRequest {
 impl OutgoingRequest {
     pub fn address(&self) -> ContactLink {
         ContactLink::parse(&self.link).expect("saved links were verified")
+    }
+
+    /// The channel the owner's replies to this request come on.
+    pub fn reply_channel(&self) -> String {
+        self.address().route().reply_channel(&self.intro.request_id)
+    }
+}
+
+/// A request the opener withdrew, kept without its texts until an owner
+/// device acknowledges the withdrawal or a tombstone would have expired.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct Withdrawal {
+    pub request: OutgoingRequest,
+    pub withdrawn_ms: u64,
+}
+
+impl Withdrawal {
+    pub fn new(request: OutgoingRequest, now: u64) -> Self {
+        Self {
+            request: OutgoingRequest {
+                texts: Vec::new(),
+                acked: BTreeSet::new(),
+                ..request
+            },
+            withdrawn_ms: now,
+        }
+    }
+
+    /// Whether to stop repeating: the owner's tombstone of the request, had
+    /// a withdrawal sent at once reached it, would have expired by now.
+    pub fn expired(&self, now: u64) -> bool {
+        now >= self.withdrawn_ms + super::decisions::TOMBSTONE_MS
     }
 }
 

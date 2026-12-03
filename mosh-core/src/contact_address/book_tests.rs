@@ -1,5 +1,7 @@
 use super::*;
+use crate::contact_address::frames::RequestIntro;
 use crate::contact_address::link::ContactLink;
+use crate::contact_address::records::OutgoingRequest;
 use crate::test_temp_directory::TempDirectory;
 
 fn store(directory: &TempDirectory) -> Arc<Persistence> {
@@ -106,4 +108,72 @@ fn two_installations_get_different_addresses() {
         ContactLink::parse(&a).unwrap().address_key,
         ContactLink::parse(&b).unwrap().address_key
     );
+}
+
+/// A sibling that has yet to learn of a withdrawal does not hand over the
+/// Accept it cancelled, which a newer request had taken over.
+#[test]
+fn a_merged_request_comes_without_an_accept_a_withdrawal_cancelled() {
+    const NOW: u64 = 1_000_000;
+    let directory = TempDirectory::new("mosh-contact-merge-cancelled");
+    let mut book = AddressBook::open(store(&directory)).unwrap();
+    book.show("Аня").unwrap();
+    book.decisions.tombstone(&[1; 16], NOW).unwrap();
+    let accepted = Accepted {
+        session_id: "minted".into(),
+        invite_uri: "mosh://invite/minted".into(),
+        held_by: vec![[1; 16], [2; 16]],
+    };
+    let remote = IncomingRequest {
+        intro: RequestIntro {
+            request_id: [2; 16],
+            opener: "opener".into(),
+            name: "Боря".into(),
+            reply_key: [1; 32],
+            request_key: [2; 32],
+            proof: Vec::new(),
+        },
+        texts: Vec::new(),
+        received_ms: NOW,
+        accepted: Some(accepted),
+        address: book.address.current().unwrap(),
+    };
+    let merged = book.merge_incoming(remote, NOW).unwrap().unwrap();
+    assert_eq!(merged.accepted, None);
+}
+
+/// A withdrawal that cannot be saved whole keeps the request it would have
+/// replaced, never both: a request left beside its withdrawal would be sent
+/// again once the withdrawal expires.
+#[test]
+fn a_withdrawal_that_cannot_be_saved_keeps_only_the_request() {
+    let directory = TempDirectory::new("mosh-contact-withdraw-unsaved");
+    let store = store(&directory);
+    let mut book = AddressBook::open(store.clone()).unwrap();
+    let link = book.show("Аня").unwrap();
+    let request = OutgoingRequest {
+        link,
+        intro: RequestIntro {
+            request_id: [3; 16],
+            opener: "opener".into(),
+            name: "Боря".into(),
+            reply_key: [1; 32],
+            request_key: [2; 32],
+            proof: Vec::new(),
+        },
+        reply_private: Vec::new(),
+        request_seed: [4; 32],
+        texts: Vec::new(),
+        acked: Default::default(),
+        created_ms: 0,
+        chat: None,
+    };
+    let address_key = request.address().address_key;
+    book.sent.save_outgoing(request.clone()).unwrap();
+    let fault = store.refuse_background_delivery_writes();
+    assert!(book.sent.withdraw(request, 0).is_err());
+    drop(fault);
+    let reopened = AddressBook::open(store).unwrap();
+    assert!(reopened.sent.outgoing_to(&address_key).is_some());
+    assert_eq!(reopened.sent.withdrawals().count(), 0);
 }

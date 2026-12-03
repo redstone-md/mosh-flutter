@@ -103,7 +103,8 @@ How the sync works (MOSH-165):
   minted. It retires a request admitted through another device's invitation
   and withdraws this device's own one.
 - **Accept.** Each device keeps the invitation it minted. A device that has
-  none takes a sibling's and mints no second one.
+  none takes a sibling's and mints no second one, unless a withdrawal or
+  Delete of a request that held it cancelled it.
 - **The first show on a linked device.** While no sibling has answered a
   pull, the address reports `syncing` for up to 10 s instead of creating a
   state. The card asks again every 2 s.
@@ -176,13 +177,23 @@ invitation, no DM, no MLS group.
     `contact-request-v1`.
   - Later frames carry the request id and one text, with its message id and
     timestamp.
-- **Owner acknowledgement.** Any owner host that stores a frame answers with a
-  small acknowledgement of its message id. The acknowledgement is signed by the
+  - A withdrawal carries the request frame's fields again, proof included,
+    so an owner device that never held the request can check that its
+    opener sent it. An owner device that holds the request checks the
+    signature against the request key it stored, so only the opener can
+    withdraw it.
+- **Owner acknowledgement.** Any owner host that stores a frame or applies a
+  withdrawal answers with a small acknowledgement of its message id
+  (`request`, `withdraw` or the text's). The acknowledgement is signed by the
   address key and sealed to the reply key, on the reply channel. It tells the
   opener only that some owner device is online.
 - **Repeats.** The opener repeats every unacknowledged frame from 2 s, doubling
   to 60 s, across restarts, until it is acknowledged or the user deletes the
-  request. A publish refused for lack of peers only reschedules. After each
+  request. A deleted request is withdrawn the same way: the opener keeps a
+  withdrawal record and repeats the withdrawal until an owner device
+  acknowledges it or 30 days pass, the length of a Delete tombstone, and then
+  leaves the route. Withdrawals owed on a route go before a new request to
+  the same address. A publish refused for lack of peers only reschedules. After each
   join of the route, including the rejoin after a restart, the request frame
   is repeated as well until an owner device answers, so an owner that
   accepted meanwhile learns at once that the opener is back.
@@ -235,7 +246,11 @@ Owner side, one record per request id:
 | `accepting` | the opener is admitted | retired; the chat exists, texts imported |
 | `pending`, `accepting` | Delete | removed, tombstone |
 | `pending`, `accepting` | Block | removed, tombstone, opener on the blocklist |
-| `pending`, `accepting` | a new request from the same opener | replaced, tombstone; an Accept carries over |
+| `pending`, `accepting` | a new request from the same opener | replaced, tombstone; an Accept carries over unless a withdrawal or Delete cancelled it |
+| `pending`, `accepting` | the opener withdraws it | removed, tombstone; its alert and minted invitation are dropped |
+| replaced | the opener withdraws it | its tombstone lasts as a withdrawal's; an Accept the newer request took over is cancelled, its invitation withdrawn, and the newer request is `pending` again |
+| none | the opener withdraws it | tombstone, so a linked device that holds the request drops it after sync; only where a new request from the opener would be taken (current address, not blocked, room, a bucket token) |
+| retired | the opener withdraws it | ignored; the chat stays |
 
 Opener side, one outgoing request per address key:
 
@@ -246,7 +261,22 @@ Opener side, one outgoing request per address key:
 | `sending`, `delivered` | valid invitation | `joining` (ADR 0042 accept, texts imported, route left); the request names the chat |
 | `joining` | the app opened the chat and dismissed the request | retired |
 | `joining` | a restart before the first Welcome loses the chat | `delivered`; the route is joined again, and an owner still waiting for the opener sends the invitation again |
-| any | the user deletes it | removed; the route is left |
+| `joining` | the user deletes it | removed |
+| `sending`, `delivered` | the user deletes it | withdrawing: the withdrawal is repeated until acknowledged or 30 days pass |
+| withdrawing | the withdrawal acknowledged or expired | removed; the route is left unless another request or withdrawal there needs it |
+
+Every withdrawal is owed on its own: an opener may withdraw, ask again and
+withdraw again while the owner is offline, and both withdrawals reach it.
+A withdrawal always cancels an Accept, and a request made after a
+withdrawal is a fresh `pending` one, whether or not the owner was offline
+in between. The withdrawal goes before the new request, so an owner that
+hears both closes the withdrawn request and its invitation first. An owner
+that hears the new request first, because the withdrawal was lost or a
+linked device's pages brought the request before the tombstone, lets it
+take the Accept over. The Accept records every request that held it, up to
+16, so a withdrawal of any of them still cancels it whenever it arrives: no
+device sends that invitation again or takes it from a sibling, the service
+step withdraws it, and the newer request waits for a new Accept.
 
 The opener's request outlives the join until the app dismisses it after
 opening the chat, so the app, which polls, can always open the chat the
@@ -261,6 +291,11 @@ Further rules for the owner side:
   opener's repeats do not bring it back. The opener keeps repeating with the
   60 s backoff until it withdraws the request. It may then send a new
   request, with a new id.
+- **Withdrawal.** The opener's withdrawal does what Delete does, on every
+  owner device that hears it, and its tombstone and the removed request
+  reach the others through device metadata. A request that already became a
+  chat stays one. Older builds fail to read the withdrawal frame and drop it,
+  so on them the request stays until the owner deletes it.
 - **Block.** Blocking does what Delete does and adds the opener's Moss id to
   the account blocklist; later requests from a blocked Moss id are dropped
   unacknowledged. After Accept, Block on the chat lists the counterpart's
@@ -269,7 +304,11 @@ Further rules for the owner side:
   confirmation as Delete.
 - **What the opener is told.** Nothing. The opener never learns whether a
   request is pending, deleted or blocked; it sees "Запрос отправлен, дойдёт,
-  когда {имя} будет в сети" until acknowledged, then "Запрос доставлен".
+  когда {имя} будет в сети" until acknowledged, then "Запрос доставлен". A
+  withdrawal is acknowledged only where asking again would be too: never
+  for a blocked opener, and for a request the device does not hold only
+  when it would take a new request from that opener now. Its
+  acknowledgement therefore tells nothing a new request would not.
 
 Device metadata carries the address state, pending requests with their texts,
 Accept, admitted facts, past addresses, tombstones (30 days, a replacement's 24 h) and the
@@ -294,10 +333,11 @@ These are account limits; each device enforces them on what it stores:
 | Limit | Value | When it is reached |
 | --- | --- | --- |
 | Pending requests (`pending` + `accepting`) | 50 | New requests are neither stored nor acknowledged, and nothing is evicted. The opener's repeats are served once the owner accepts or deletes one. |
-| Requests per opener Moss id and address | 1 | A new request id from the same proven Moss id replaces the undecided one, as after the opener withdrew it and asked again. A `pending` one goes with its texts; an `accepting` one passes its Accept on, and the invitation, which admits only that Moss id, goes to the new reply key. The old id leaves a tombstone that lasts 24 h, since it only has to outlive late copies of its frames; with the bucket's one new request a minute that bounds them to about 1,440. Delete and Block tombstones last 30 days. A replacement takes a bucket token but no pending slot. |
+| Requests per opener Moss id and address | 1 | A new request id from the same proven Moss id replaces the undecided one, as when an opener on a build that does not send withdrawals drops its request and asks again. A withdrawal that reaches the owner closes the old request first, so a request made after it replaces nothing. A `pending` one goes with its texts; an `accepting` one passes its Accept on, and the invitation, which admits only that Moss id, goes to the new reply key. The old id leaves a tombstone that lasts 24 h, since it only has to outlive late copies of its frames; with the bucket's one new request a minute that bounds them to about 1,440. Delete and Block tombstones last 30 days. A replacement takes a bucket token but no pending slot. |
 | Texts per request before Accept | 10, each at most 2,000 bytes of UTF-8 | The owner drops the rest unacknowledged. The opener's composer enforces the same limit. |
 | Request frame size | 4 KiB | The frame is dropped. The opener refuses a text whose frame would be larger, such as one made mostly of characters JSON escapes. The signature and body are sealed as raw bytes, so any other text at 2,000 bytes fits. |
-| New requests stored per device | a bucket of 5, refilled one per minute | The request is dropped; its repeats are served later. |
+| New requests stored per device | a bucket of 5, refilled one per minute | The request is dropped; its repeats are served later. A withdrawal of a request the device does not hold takes a token too, since its tombstone is stored and synced; without one it goes unacknowledged and its repeats are served later. |
+| Withdrawal repeats | 30 days, the length of a Delete tombstone | The opener drops the withdrawal and leaves the route. An owner device that comes back later still lists the request until the owner deletes it. |
 | Frames opened per service step | 32 | The rest are dropped, so a flood cannot stall the step that serves the owner's chats. |
 
 Requests that arrive from a linked device pass the same storage checks: the
@@ -307,8 +347,8 @@ them is decided; they pull from each other again only once either side
 changed. When an opener asked again while one device was offline, each
 device may have stored one of its two requests. After they sync, the DM
 runtime's service step applies the intake rule: the newer request by
-receive time, then id, stays, an Accept carries over, and the older id gets
-a tombstone. Every device judges the synced records alike. The bucket and
+receive time, then id, stays, an Accept carries over unless a withdrawal
+or Delete cancelled it, and the older id gets a tombstone. Every device judges the synced records alike. The bucket and
 the per-step frame count apply only to opener frames.
 
 A request now costs only a record, not a room or MLS state, so the cap can be
@@ -353,7 +393,8 @@ The new encrypted rows table `contact_address`, approved by the owner, holds:
 - the address state;
 - the blocklist and tombstones;
 - pending requests with their texts and minted invitation ids;
-- the opener's outgoing requests with their texts.
+- the opener's outgoing requests with their texts, and its withdrawals
+  without them.
 
 A small native address module owns the table, with its own lock.
 
@@ -419,7 +460,9 @@ system camera also opens the link through the registered `mosh` scheme.
 - Without a Moss build that has anonymous rooms the address is unavailable;
   one-time invitations keep working.
 - Older builds cannot open a contact link. Older linked devices ignore the new
-  metadata variants and keep working.
+  metadata variants and keep working. An older owner build drops a
+  withdrawal it cannot read, so a request withdrawn to it stays listed there
+  until Delete; the tombstone a newer sibling leaves still removes it.
 
 ## Departures from the MOSH-153 wording
 

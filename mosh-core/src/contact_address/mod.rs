@@ -18,8 +18,8 @@ mod sync;
 
 pub(crate) use book::AddressBook;
 pub(crate) use frames::{
-    open_opener, open_owner, proof_context, proof_payload, seal_opener, seal_owner, verify_opener,
-    OpenerFrame, OwnerFrame, RequestIntro, RequestText,
+    open_opener, open_owner, proof_context, proof_payload, seal_opener, seal_owner, verify_intro,
+    verify_opener, OpenerFrame, OwnerFrame, RequestIntro, RequestText, WITHDRAW_FRAME_ID,
 };
 pub(crate) use keys::{reply_key_pair, AddressKeys};
 pub(crate) use limits::{admits_text, RequestBucket, FRAMES_PER_STEP, FRAME_BYTES_MAX};
