@@ -28,7 +28,7 @@ pub(crate) use keys::request_handle;
 pub(crate) use keys::{reply_key_pair, AddressKeys};
 pub(crate) use limits::{admits_text, RequestBucket, FRAMES_PER_STEP, FRAME_BYTES_MAX};
 pub(crate) use link::{truncate_name, ContactLink};
-pub(crate) use records::{Accepted, IncomingRequest, OutgoingRequest, OwnerWakes};
+pub(crate) use records::{Accepted, Backoff, IncomingRequest, OutgoingRequest, OwnerWakes};
 pub(crate) use shared::{lock, shared_book, SharedBook};
 pub use snapshot::{
     ContactOpened, ContactRequestMessage, ContactRequestSnapshot, ContactRequestStatus,

@@ -12,8 +12,8 @@ mod request_wake;
 
 use super::*;
 use crate::contact_address::{
-    is_contact_channel, AddressBook, ContactAddressError, ContactRequestSnapshot, RequestBucket,
-    RequestText, SharedBook,
+    is_contact_channel, AddressBook, Backoff, ContactAddressError, ContactRequestSnapshot,
+    RequestBucket, RequestText, SharedBook,
 };
 use std::collections::BTreeMap;
 use std::sync::MutexGuard;
@@ -28,31 +28,7 @@ const REPEAT_MAX_MS: u64 = 60_000;
 /// When a frame that has not had its effect yet is sent again: at once,
 /// then after 2 s, doubling to 60 s. Neither side can tell a lost frame from
 /// a slow one, so each repeats until the other side's answer arrives.
-pub(super) struct Repeats {
-    next_ms: u64,
-    gap_ms: u64,
-}
-
-impl Default for Repeats {
-    fn default() -> Self {
-        Self {
-            next_ms: 0,
-            gap_ms: REPEAT_FIRST_MS,
-        }
-    }
-}
-
-impl Repeats {
-    /// Whether to send now; if so, the next time is scheduled.
-    fn due(&mut self, now: u64) -> bool {
-        if now < self.next_ms {
-            return false;
-        }
-        self.next_ms = now + self.gap_ms;
-        self.gap_ms = (self.gap_ms * 2).min(REPEAT_MAX_MS);
-        true
-    }
-}
+pub(super) type Repeats = Backoff<REPEAT_FIRST_MS, REPEAT_MAX_MS>;
 
 /// An outgoing request's stay on its route since this installation joined
 /// it. Until an owner device answers, the request frame is repeated even

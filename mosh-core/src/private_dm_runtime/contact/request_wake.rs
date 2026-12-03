@@ -11,27 +11,26 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 /// An owner device that is online answers well within this after the
 /// opener joins the route, so its phones are not woken for nothing.
 const FIRST_WAKE_MS: u64 = 15_000;
-/// The wake service lets a request handle be woken once in 2 minutes.
-const WAKE_GAP_FIRST_MS: u64 = 2 * 60_000;
-const WAKE_GAP_MAX_MS: u64 = 60 * 60_000;
 
-/// The backoff after a wake at `now`: the next one after the gap, which
-/// doubles from 2 minutes to an hour.
-fn woken(now: u64, last: Option<OwnerWakes>) -> OwnerWakes {
-    let gap_ms = last.map_or(WAKE_GAP_FIRST_MS, |last| last.gap_ms);
-    OwnerWakes {
-        next_ms: now + gap_ms,
-        gap_ms: (gap_ms * 2).min(WAKE_GAP_MAX_MS),
+impl Guest {
+    /// Whether to wake the owner's phones now: 15 s into this stay on the
+    /// route, then on the request's own `backoff`, which outlives the stay.
+    /// A wake sends every frame again at once, so the phone it wakes has
+    /// them within seconds.
+    fn wake_due(&mut self, now: u64, backoff: &mut OwnerWakes) -> bool {
+        let from = *self.wakes_from.get_or_insert(now + FIRST_WAKE_MS);
+        if now < from || !backoff.due(now) {
+            return false;
+        }
+        self.repeats = Repeats::default();
+        true
     }
 }
 
 impl PrivateDmRuntime {
     /// Queues a request wake for every outgoing request no owner device
     /// acknowledged yet, when its link names a handle and this build has a
-    /// wake service: 15 s after the opener joined the route, then on the
-    /// request's own backoff, kept across restarts. A wake also sends the
-    /// frames again from the start, so the phone it wakes has them within
-    /// seconds.
+    /// wake service, as its stay on the route says ([`Guest::wake_due`]).
     pub(super) fn wake_owners(&mut self, now: u64) {
         let Some(service) = self.wake.service.clone() else {
             return;
@@ -55,13 +54,9 @@ impl PrivateDmRuntime {
             else {
                 continue;
             };
-            let from = *guest.wakes_from.get_or_insert(now + FIRST_WAKE_MS);
-            let next = request.owner_wakes.map_or(0, |wakes| wakes.next_ms);
-            if now < from.max(next) {
+            if !guest.wake_due(now, &mut request.owner_wakes) {
                 continue;
             }
-            guest.repeats = Repeats::default();
-            request.owner_wakes = Some(woken(now, request.owner_wakes));
             self.contact.request_wakes.push(Wake {
                 service: service.clone(),
                 handle: URL_SAFE_NO_PAD.encode(handle),
