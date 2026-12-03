@@ -97,7 +97,9 @@ class _OnboardJoinStepState extends ConsumerState<OnboardJoinStep> {
       _error = null;
     });
     try {
-      final destination = await LinkJoiner(ref).join(kind, uri, flow);
+      final destination =
+          await LinkJoiner(ProviderScope.containerOf(context, listen: false))
+              .join(kind, uri, flow);
       if (!mounted) return;
       context.go(destination);
     } catch (e) {

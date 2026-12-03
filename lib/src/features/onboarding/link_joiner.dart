@@ -17,11 +17,13 @@ import 'package:mosh/src/state/session_providers.dart';
 
 /// Follows a pasted or scanned link of a detected kind: joins the chat,
 /// group or organization, or opens the contact address, and returns the
-/// route to show afterwards. A failure is thrown to the caller.
+/// route to show afterwards. A failure is thrown to the caller. It reads the
+/// app's [container] rather than the asking widget's ref, so a join that
+/// ends after the step is gone still refreshes the lists.
 class LinkJoiner {
-  const LinkJoiner(this.ref);
+  const LinkJoiner(this.container);
 
-  final WidgetRef ref;
+  final ProviderContainer container;
 
   Future<String> join(
           InviteDetectionKind kind, String uri, InviteFlowState flow) =>
@@ -36,7 +38,7 @@ class LinkJoiner {
       };
 
   Future<String> _acceptDm(String uri, InviteFlowState flow) async {
-    final snapshot = await ref.read(bridgeFacadeProvider).acceptInvite(
+    final snapshot = await container.read(bridgeFacadeProvider).acceptInvite(
           request: AcceptInviteRequest(
             inviteUri: uri,
             displayName: flow.senderDisplayName,
@@ -44,7 +46,7 @@ class LinkJoiner {
             staticPeer: flow.staticPeer,
           ),
         );
-    await ref
+    await container
         .read(conversationListProvider(ConversationKind.dm).notifier)
         .refresh();
     return AppRoutes.dmFor(snapshot.sessionId);
@@ -53,7 +55,7 @@ class LinkJoiner {
   /// The request the contact link led to, or the chat an earlier request
   /// to the same address became.
   Future<String> _openContact(String link, InviteFlowState flow) async {
-    final opened = await ref
+    final opened = await container
         .read(contactRequestsProvider.notifier)
         .open(link, flow.senderDisplayName);
     return switch (opened) {
@@ -67,7 +69,7 @@ class LinkJoiner {
   Future<String> _joinGroup(String uri, InviteFlowState flow) async {
     // orgPubkey is null -- a paste/deep-link join is a direct group
     // invite, not an org group-offer.
-    final snapshot = await ref.read(bridgeFacadeProvider).joinGroup(
+    final snapshot = await container.read(bridgeFacadeProvider).joinGroup(
           request: JoinGroupRequest(
             inviteUri: uri,
             displayName: flow.senderDisplayName,
@@ -76,7 +78,7 @@ class LinkJoiner {
             staticPeer: flow.staticPeer,
           ),
         );
-    await ref
+    await container
         .read(conversationListProvider(ConversationKind.group).notifier)
         .refresh();
     return AppRoutes.groupFor(snapshot.groupId);
@@ -86,7 +88,7 @@ class LinkJoiner {
   // yet, so land on the sessions list (where leaving a channel or group
   // also returns).
   Future<String> _joinOrg(String uri, InviteFlowState flow) async {
-    await ref.read(bridgeFacadeProvider).joinOrg(
+    await container.read(bridgeFacadeProvider).joinOrg(
           request: JoinOrgRequest(
             bundleUri: uri,
             displayName: flow.senderDisplayName,
@@ -94,7 +96,7 @@ class LinkJoiner {
             staticPeer: flow.staticPeer,
           ),
         );
-    await ref.read(orgsProvider.notifier).refresh();
+    await container.read(orgsProvider.notifier).refresh();
     return AppRoutes.sessions;
   }
 }

@@ -219,6 +219,31 @@ void main() {
     expect(find.byType(InvitePasteScreen), findsNothing);
   });
 
+  testWidgets('a DM accepted after leaving the step still joins the list',
+      (tester) async {
+    final gateway = ScriptableGateway();
+    final bridge = ScriptableBridge(conversations: gateway.conversations)
+      ..hold(BridgeMethod.acceptInvite);
+    _tallView(tester);
+    final router = await pumpRoute(tester, AppRoutes.join, overrides: [
+      bridgeFacadeProvider.overrideWithValue(bridge),
+      gatewayProvider.overrideWithValue(gateway),
+    ]);
+    await tester.enterText(find.byType(TextField),
+        'mosh://invite?mesh=7x9v&session=drift-41#fp=91A4-D2C8-77B0');
+    await tester.pump();
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    router.go(AppRoutes.chat);
+    await tester.pumpAndSettle();
+    expect(find.byType(InvitePasteScreen), findsNothing);
+    final reads = bridge.countOf(BridgeMethod.listSessions);
+
+    bridge.release(BridgeMethod.acceptInvite);
+    await tester.pumpAndSettle();
+    expect(bridge.countOf(BridgeMethod.listSessions), reads + 1);
+  });
+
   // The bridge throws the generated ConversationBridgeError (ticket 17); the
   // step words the inline error by its kind. `invalidInput` is the one kind
   // that keeps the runtime's detail, because "fix the paste" needs it.
