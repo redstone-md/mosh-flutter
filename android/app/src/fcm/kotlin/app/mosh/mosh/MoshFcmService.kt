@@ -8,10 +8,13 @@ import com.google.firebase.messaging.RemoteMessage
 /**
  * Wake pushes through FCM (mosh-wake/README.md, ADR 0055). A call starts Mosh
  * in the background to take the caller's offer, which rings as with background
- * waiting. A message shows the chat's name and text opened from its sealed
- * preview, or "New message", under the lock screen settings. While Mosh is
- * connected its own delivery shows the message, so the push shows nothing.
- * Every other push ends in a notification, as FCM expects of high priority.
+ * waiting. A message request to the contact address (ADR 0056) starts it the
+ * same way to host the address, so the request arrives, is stored and alerts
+ * once through background delivery. A message shows the chat's name and text
+ * opened from its sealed preview, or "New message", under the lock screen
+ * settings. While Mosh is connected its own delivery shows the message, so the
+ * push shows nothing. Every other push ends in a notification, as FCM expects
+ * of high priority.
  */
 class MoshFcmService : FirebaseMessagingService() {
     override fun onRegistered(installationId: String) {
@@ -20,10 +23,15 @@ class MoshFcmService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         if (connected()) return
-        if (message.data["kind"] == "call") return MoshWaitingService.wake(this)
-        // Anything else stands for a message, so no push ends without a notice.
-        val shown = opened(message.data["preview"])
-        MoshWaitingNotifications.standalone(this).publishWoken(shown?.chat, shown?.title, shown?.author, shown?.text)
+        when (MoshPushKind.of(message.data["kind"])) {
+            MoshPushKind.CALL -> MoshWaitingService.wake(this)
+            MoshPushKind.REQUEST -> MoshWaitingService.wakeForRequest(this)
+            MoshPushKind.MESSAGE -> {
+                val shown = opened(message.data["preview"])
+                MoshWaitingNotifications.standalone(this)
+                    .publishWoken(shown?.chat, shown?.title, shown?.author, shown?.text)
+            }
+        }
     }
 
     private fun opened(preview: String?): MoshPreviewBook.Shown? {

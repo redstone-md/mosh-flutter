@@ -5,9 +5,11 @@ import android.os.Looper
 import android.os.SystemClock
 
 /**
- * How long a call wake push keeps Moss connected (ADR 0055): long enough for
- * the caller's 30 s ring, after which [ended] lets the waiting choice decide
- * again. A call that rings keeps Mosh connected by itself.
+ * How long a wake push keeps Moss connected (ADR 0055): a call's long enough
+ * for the caller's 30 s ring, a message request's (ADR 0056) long enough for
+ * the opener's repeats, which start again at the wake. Then [ended] lets the
+ * waiting choice decide again. A call that rings keeps Mosh connected by
+ * itself.
  */
 internal class MoshWokenWindow(ended: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
@@ -16,13 +18,17 @@ internal class MoshWokenWindow(ended: () -> Unit) {
 
     val open: Boolean get() = SystemClock.elapsedRealtime() < until
 
-    fun start() {
-        until = SystemClock.elapsedRealtime() + LENGTH_MS
+    /** Keeps the window open at least [lengthMs] from now; a longer one stays. */
+    fun start(lengthMs: Long) {
+        val now = SystemClock.elapsedRealtime()
+        if (now + lengthMs <= until) return
+        until = now + lengthMs
         main.removeCallbacks(end)
-        main.postDelayed(end, LENGTH_MS)
+        main.postDelayed(end, lengthMs)
     }
 
-    private companion object {
-        const val LENGTH_MS = 45_000L
+    companion object {
+        const val CALL_MS = 45_000L
+        const val REQUEST_MS = 90_000L
     }
 }
