@@ -66,6 +66,10 @@ Scheme:
 - Single scheme `mosh://` everywhere. Android: `intent-filter` with
   `android:scheme="mosh"`. iOS: `CFBundleURLSchemes` = `["mosh"]`. Desktop:
   OS association + launch-arg parsing. No per-fork scheme variant.
+- `app_links` is the only way a link reaches the app. Flutter's own deep
+  linking is off on Android (`flutter_deeplinking_enabled`) and iOS
+  (`FlutterDeepLinkingEnabled`): it would hand the link to the router as a
+  location, which no route matches (MOSH-171).
 - Bundle/application id is `app.mosh` on mobile (Q12) and `app.mosh.desktop`
   service name on desktop (ADR 0009). The scheme `mosh://` is owned by this
   bundle id, so there is no collision with any prior mobile release (none
