@@ -6,7 +6,8 @@
 // ask for a wake (app.ts), which reaches every Android phone that joined.
 // A reset rotates the old handle onto the new one, from whichever device
 // holds both secrets: its phones move over, closed ones included, and the
-// old handle admits no phone again.
+// old handle admits no phone. Only the handle it was rotated into may
+// rotate it back, as when a merge restores the replaced address.
 //
 //   PUT    /v1/devices/:handle/request  Bearer secret, {secret} -> 204 | 410 retired
 //   POST   /v1/requests/rotate          {from, to}              -> 204 | 410 target retired
@@ -46,22 +47,27 @@ export function addRequestRoutes(app: Hono, { store, clientIp, now }: RequestOpt
     const secret = secretOf(await json(c), "secret");
     if (!secret) return c.json({ error: "invalid request secret" }, 400);
     const handle = await requestHandle(secret);
-    if (await store.retired(handle)) return c.json({ error: "the address was reset" }, 410);
+    if (await store.retiredInto(handle)) return c.json({ error: "the address was reset" }, 410);
     await store.joinRequest(device.handle, handle);
     return c.body(null, 204);
   });
 
-  // Knowing the old secret proves an account device. A retired handle is
-  // never a target: the phones would move where no phone may join.
+  // Both handles are derived from the secrets sent, so only a device that
+  // holds both names them. A retired source makes the rotation a repeat
+  // from a device that missed a later reset, which changes nothing. A
+  // retired target is revived only from the handle it was rotated into:
+  // a merge brought its address back.
   app.post("/v1/requests/rotate", async (c) => {
     const body = await json(c);
     const from = secretOf(body, "from");
     const to = secretOf(body, "to");
     if (!from || !to || from === to) return c.json({ error: "invalid request secrets" }, 400);
     if (!rotations.allow(clientIp(c))) return c.json({ error: "too many rotations" }, 429);
-    const target = await requestHandle(to);
-    if (await store.retired(target)) return c.json({ error: "the target was reset" }, 410);
-    await store.rotateRequest(await requestHandle(from), target);
+    const [source, target] = await Promise.all([requestHandle(from), requestHandle(to)]);
+    if (await store.retiredInto(source)) return c.body(null, 204);
+    const targetInto = await store.retiredInto(target);
+    if (targetInto && targetInto !== source) return c.json({ error: "the target was reset" }, 410);
+    await store.rotateRequest(source, target);
     return c.body(null, 204);
   });
 }

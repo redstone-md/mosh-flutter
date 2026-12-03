@@ -137,7 +137,8 @@ class WakeClient {
           secret: registration.secret));
 
   /// Moves the phones under the request handle of `rotation.from` to that
-  /// of `rotation.to`; `retired` when `to` is retired, which moves none.
+  /// of `rotation.to`; `retired` when `to` was retired into a handle other
+  /// than `from`'s, which moves none.
   Future<RequestOutcome> rotateRequest(
           Uri service, WakeRotation rotation) async =>
       _outcome(await _status('POST', _at(service, 'v1/requests/rotate'),

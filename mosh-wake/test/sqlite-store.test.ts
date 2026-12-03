@@ -56,5 +56,5 @@ test("a file from before request wakes keeps its devices, and they may join one"
   const reopened = new SqliteStore(path);
   assert.deepEqual(await reopened.requestMembers(REQUEST, 16), []);
   assert.equal((await reopened.requestMembers(NEXT, 16)).length, 1);
-  assert.equal(await reopened.retired(REQUEST), true);
+  assert.equal(await reopened.retiredInto(REQUEST), NEXT);
 });

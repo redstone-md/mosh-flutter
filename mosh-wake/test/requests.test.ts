@@ -101,17 +101,55 @@ test("a repeated rotation changes nothing and still succeeds", async () => {
   assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 202);
 });
 
-// Merges never bring a replaced address back; were one to, its handle stays
-// retired rather than taking phones no one can join.
-test("a rotation onto a retired handle is refused and moves no phone", async () => {
+// A merge may bring a replaced address back; its link must wake the phones
+// again, closed ones included.
+test("a return rotation revives the retired handle and moves the phones back", async () => {
   const s = service();
-  await joinedPhone(s);
+  const device = await joinedPhone(s);
   await rotate(s, SECRET, OTHER_SECRET);
 
-  assert.equal((await rotate(s, OTHER_SECRET, SECRET)).status, 410);
+  assert.equal((await rotate(s, OTHER_SECRET, SECRET)).status, 204);
 
+  assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 404);
+  assert.equal((await s.wake(HANDLE, "request")).status, 202, "the restored link wakes the closed phone");
+  const path = `/v1/devices/${device.handle}/request`;
+  assert.equal((await s.call("PUT", path, { secret: SECRET }, device.secret)).status, 204);
+  assert.equal((await s.call("PUT", path, { secret: OTHER_SECRET }, device.secret)).status, 410);
+});
+
+// Proving both secrets is not enough: only the handle a retired one was
+// rotated into may bring it back.
+test("a rotation onto a retired handle from any other handle is refused", async () => {
+  const s = service();
+  await joinedPhone(s);
+  const THIRD_SECRET = "C".repeat(43);
+  await rotate(s, SECRET, OTHER_SECRET);
+  await joinedPhone(s, THIRD_SECRET, "third_installation_id");
+
+  assert.equal((await rotate(s, THIRD_SECRET, SECRET)).status, 410);
+
+  assert.equal((await s.wake(HANDLE, "request")).status, 404, "the retired handle stays retired");
   assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 202);
-  assert.equal((await s.wake(HANDLE, "request")).status, 404);
+  const late = await s.register({ fcm: "late_installation_id" });
+  const join = await s.call("PUT", `/v1/devices/${late.handle}/request`, { secret: SECRET }, late.secret);
+  assert.equal(join.status, 410);
+});
+
+// A device that missed later resets may repeat an old rotation; it must not
+// reopen a handle a later reset retired.
+test("a repeat of a rotation whose source is retired changes nothing", async () => {
+  const s = service();
+  await joinedPhone(s);
+  const THIRD_SECRET = "C".repeat(43);
+  await rotate(s, SECRET, OTHER_SECRET);
+  await rotate(s, OTHER_SECRET, THIRD_SECRET);
+
+  assert.equal((await rotate(s, SECRET, OTHER_SECRET)).status, 204);
+
+  assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 404);
+  const late = await s.register({ fcm: "late_installation_id" });
+  const join = await s.call("PUT", `/v1/devices/${late.handle}/request`, { secret: OTHER_SECRET }, late.secret);
+  assert.equal(join.status, 410, "the middle handle stays retired");
 });
 
 test("a rotation needs both secrets, two different ones", async () => {

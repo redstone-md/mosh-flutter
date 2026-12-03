@@ -1,6 +1,6 @@
 // What the service keeps: which push tokens a wake handle reaches, which
 // contact address's request handle each device joined, and the request
-// handles a reset retired.
+// handles a reset retired, each with the handle it was rotated into.
 // Async, so a worker port can put it in D1 or KV unchanged.
 
 declare const handleKind: unique symbol;
@@ -51,7 +51,11 @@ export interface DeviceStore {
   joinRequest(handle: DeviceHandle, request: RequestHandle): Promise<void>;
   /** The devices under the request handle `request`, at most `limit`. */
   requestMembers(request: RequestHandle, limit: number): Promise<Device[]>;
-  /** Moves the devices under `from` to `to` and retires `from`, so none joins it again. */
+  /**
+   * Moves the devices under `from` to `to`, retires `from` into `to` so none
+   * joins it again, and revives `to` if it was retired.
+   */
   rotateRequest(from: RequestHandle, to: RequestHandle): Promise<void>;
-  retired(request: RequestHandle): Promise<boolean>;
+  /** The handle a retired `request` was rotated into; undefined while it is live. */
+  retiredInto(request: RequestHandle): Promise<RequestHandle | undefined>;
 }

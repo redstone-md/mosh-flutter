@@ -61,8 +61,14 @@ last 2 minutes or 10 times in the current hour, so a public link cannot
 drain a battery. A reset sends the old secret as `from` and the new one as `to` to
 `/v1/requests/rotate`:
 the old handle's phones move to the new one, closed phones included, and
-joining the old handle again answers `410`. A repeated rotation changes
-nothing, and one onto a retired handle answers `410` and moves no phone.
+joining the old handle again answers `410`. Only a device holding both
+secrets can name both handles. The service remembers which handle each
+retired one was rotated into, and only that handle may rotate it back: the
+rotation revives it and moves the phones back, as when a merge restores a
+replaced address. A rotation onto a retired handle from any other handle
+answers `410` and moves no phone. A rotation from a retired handle is a
+repeat and changes nothing, so a device that missed a later reset cannot
+reopen what it retired.
 
 Apple gets an alert, or a VoIP push for a call. Firebase gets a
 high-priority data message to the installation id (`message.fid`) with no `notification`: `{kind: "call", call}`

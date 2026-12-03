@@ -1,5 +1,6 @@
 // The Node host keeps devices, the request handle each joined and the
-// retired request handles in one SQLite file.
+// retired request handles, with what each was rotated into, in one SQLite
+// file.
 import { DatabaseSync } from "node:sqlite";
 import type { Device, DeviceHandle, DeviceStore, RequestHandle } from "./store.ts";
 
@@ -88,7 +89,11 @@ export class SqliteStore implements DeviceStore {
   async rotateRequest(from: RequestHandle, to: RequestHandle): Promise<void> {
     this.db.exec("BEGIN");
     try {
-      this.db.prepare("INSERT OR IGNORE INTO retired_requests (handle) VALUES (?)").run(from);
+      this.db
+        .prepare(`INSERT INTO retired_requests (handle, successor) VALUES (?, ?)
+          ON CONFLICT (handle) DO UPDATE SET successor = excluded.successor`)
+        .run(from, to);
+      this.db.prepare("DELETE FROM retired_requests WHERE handle = ?").run(to);
       this.db.prepare("UPDATE devices SET request = ? WHERE request = ?").run(to, from);
       this.db.exec("COMMIT");
     } catch (error) {
@@ -97,8 +102,10 @@ export class SqliteStore implements DeviceStore {
     }
   }
 
-  async retired(request: RequestHandle): Promise<boolean> {
-    return this.db.prepare("SELECT 1 FROM retired_requests WHERE handle = ?").get(request) !== undefined;
+  async retiredInto(request: RequestHandle): Promise<RequestHandle | undefined> {
+    const row = this.db.prepare("SELECT successor FROM retired_requests WHERE handle = ?").get(request);
+    // Only rotateRequest writes the table, so the column holds request handles.
+    return row && (String(row.successor) as RequestHandle);
   }
 
   /** A file from before request wakes has no request column or retired handles; both are added, keeping its devices. */
@@ -108,7 +115,7 @@ export class SqliteStore implements DeviceStore {
       this.db.exec("ALTER TABLE devices ADD COLUMN request TEXT");
     }
     this.db.exec(`CREATE INDEX IF NOT EXISTS devices_by_request ON devices (request);
-      CREATE TABLE IF NOT EXISTS retired_requests (handle TEXT PRIMARY KEY) STRICT`);
+      CREATE TABLE IF NOT EXISTS retired_requests (handle TEXT PRIMARY KEY, successor TEXT NOT NULL) STRICT`);
   }
 
   /** A file from before FCM holds only iPhones and requires an environment; rebuilt once, keeping them. */

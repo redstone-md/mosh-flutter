@@ -463,9 +463,13 @@ carries a wake handle of the address itself:
   started, or after 10 s if none does, so they follow the address state
   merged with theirs, and a merge that brings a replaced address back
   cancels that address's rotation. Merges rank addresses so a replaced one does not come back;
-  should one come back after its rotation was sent, its handle stays
-  retired, a rotation onto it is refused and stays queued until the
-  address changes, and its link wakes no one until the next reset. Until some device with a wake service rotates, the old
+  should one come back after its rotation was sent, the merge queues the
+  rotation back onto it. The service remembers which handle each retired
+  one was rotated into and revives a retired handle only from that one, so
+  the phones move back and the restored link wakes them again; any other
+  rotation onto a retired handle is refused and stays queued until the
+  address changes. A rotation from a handle that is already retired is a
+  repeat and changes nothing. Until some device with a wake service rotates, the old
   link still wakes the phones and the new one none, and a phone that still
   holds only the old secret is refused until it syncs the new address.
 - **Old links.** A link without the flag opens and works as before, and its
