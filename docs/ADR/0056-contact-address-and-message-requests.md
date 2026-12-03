@@ -120,10 +120,11 @@ How the sync works (MOSH-165):
 | Bytes | Field |
 | --- | --- |
 | 1 | version `1` |
-| 1 | flags, all bits reserved, must be `0` |
+| 1 | flags: bit 0 marks the request wake handle; the other bits are reserved and must be `0` |
 | 32 | address public key (Ed25519) |
 | 32 | sealing public key (X25519) |
 | 32 | host public key (Ed25519) |
+| 32 | request wake handle, only with flag bit 0 ("Waking an owner phone") |
 | 1 | name length `n`, 1 to 128 |
 | n | owner name, UTF-8 |
 | 64 | Ed25519 signature by the address key |
@@ -133,13 +134,14 @@ signing input with an empty organization, the route and the context
 `contact-address-v1`, so these bytes cannot be read as an invitation or sender
 proof. Parsing rejects:
 
-- another version, or any flag set;
+- another version, or any flag but bit 0;
 - a length outside its range or past the end;
 - invalid UTF-8 or trailing bytes;
 - noncanonical encoding, a URL query or a fragment;
 - a bad signature.
 
-A link is at most 291 bytes (403 characters).
+A link is at most 323 bytes (446 characters). Links rendered before request
+wakes carry no flag and no handle, 291 bytes at most; they still open.
 
 - **The name.** It is truncated to 128 bytes at a character boundary, so 64
   Cyrillic characters fit. A rename re-signs the link with the same secret: the
@@ -149,7 +151,8 @@ A link is at most 291 bytes (403 characters).
   carried, so the two cannot disagree. The host key is separate from the
   address key, so Moss never holds a key that signs links.
 - **What the link does not contain:** an installation Moss id, an MLS key, a
-  wake address or an account id.
+  device's wake address or an account id. Its request wake handle belongs to
+  the address, not to a device.
 
 ### Before Accept: a request, not a chat
 
@@ -320,7 +323,9 @@ the remedy for a flood.
 ### Disclosure
 
 **What the link reveals:** the owner name and the address, sealing and host
-public keys.
+public keys, and the request wake handle. That handle lets a link holder wake
+the owner's Android phones within the wake service's limits; the wake service
+and Google learn when they are woken, as for any wake.
 
 **Before Accept:**
 
@@ -371,7 +376,10 @@ A small native address module owns the table, with its own lock.
 - send a text in an outgoing request;
 - list requests;
 - dismiss a sent request once the app opened the chat it became;
-- accept, delete and block a request.
+- accept, delete and block a request;
+- in the wake bridge, the request wake secret, the replaced secrets still
+  to be revoked and their acknowledgement; a `WakeRequest` gains `request`
+  ("Waking an owner phone").
 
 Request snapshots appear in the personal chat list, flagged as an incoming or
 an outgoing request. Bindings are regenerated with
@@ -404,12 +412,57 @@ already brings its AVFoundation implementation, so iOS needs no new
 dependency or native code (MOSH-167). Desktops read a QR image instead. A
 system camera also opens the link through the registered `mosh` scheme.
 
+### Waking an owner phone
+
+MOSH-169. A fully closed Android Mosh is woken through FCM
+([ADR 0055](0055-android-wakes-through-fcm.md)), but devices announce their
+wake addresses only inside a DM, and an opener has none. The link therefore
+carries a wake handle of the address itself:
+
+- **The request wake.** The address secret yields a request wake secret
+  through HKDF-SHA256, info `mosh-contact-wake-v1`. Its handle is
+  `SHA-256("mosh-wake-request-v1" || base64url(secret))`, which the link
+  carries under flag bit 0 and the wake service names in base64url. Every
+  device holding the address derives the same pair, so linked devices render
+  the same link. The handle reveals neither the secret nor any device's own
+  wake handle, and nothing links it to the handles announced in DMs.
+- **Joining.** A registered Android phone joins the handle at its wake
+  service with the request secret and its own device secret
+  ([mosh-wake](../../mosh-wake/README.md), "Request wakes"). Only the
+  account's devices can join, every phone of the account joins the one
+  handle, and a phone is under one handle at a time. The phone joins again
+  when the address changes or its registration is replaced, and leaves when
+  its account has no address. iPhones and desktops do not join.
+- **Waking.** An opener whose request no owner device has acknowledged asks
+  its build's wake service for a request wake 15 s after it joins the route,
+  then after 2 minutes, doubling to an hour. Each wake restarts the frame
+  repeats from 2 s, so the woken phone receives them within seconds. The
+  push says only `request`. The service fans it out to the phones under the
+  handle, at most once in 2 minutes and 10 times an hour per handle, so a
+  public link cannot drain a battery.
+- **The woken phone.** It starts background execution for 90 s, as a call
+  push does for 45 s. The DM runtime hosts the route, stores the request, and
+  background delivery raises "Новый запрос на переписку" once. A phone on
+  which Mosh is already connected ignores the push.
+- **Reset.** Adopting a new address, by a local reset or from a linked
+  device, queues the replaced request secret on this device until the wake
+  service revokes its handle. Any device with a wake service sends the
+  revocation, and the service then drops the handle's phones for good and
+  refuses new ones. The old link therefore wakes no phone, including one that
+  is closed and has not learned of the reset.
+- **Old links.** A link without the flag opens and works as before, and its
+  opener wakes nobody.
+
 ## Consequences
 
 - One shareable link per account. Reset costs no contacts: chats are ordinary
   DMs with their own rooms and keys.
-- A request reaches the owner only while an owner device is online and the
-  opener's app runs. Until MOSH-158 there is no mailbox.
+- A request reaches the owner while an owner device is online and the
+  opener's app runs. An owner Android phone with Google Play services is
+  woken for it; F-Droid builds, iPhones and desktops are not. Until MOSH-158
+  there is no mailbox.
+- Builds of 0.31.0 reject links that carry the request wake handle, because
+  they refuse any flag.
 - Every owner device hosts one anonymous room, two while a reset generation
   still has undecided requests. Each opener joins one room per pending
   request. In Moss each room is a child node with one or two carrier sessions.

@@ -38,9 +38,10 @@ any announced address through the build's service.
   installation id, which FCM's HTTP v1 API takes as `message.fid`. The
   registration token API is deprecated since firebase-messaging 25.1.
 - **Pushes.** High-priority data messages without `notification`:
-  `{kind: "call", call}` that expire at once, `{kind: "message", preview}`, or
-  one collapsing `{kind: "message"}`. The rate limits and the sealed preview
-  are the iPhone's.
+  `{kind: "call", call}` that expire at once, `{kind: "message", preview}`,
+  one collapsing `{kind: "message"}`, or one collapsing `{kind: "request"}`.
+  The rate limits and the sealed preview are the iPhone's; request pushes
+  have their own, per contact address.
 - **Messages** (Kotlin only; neither Rust nor Moss runs). `MoshFcmService`
   opens the preview with the keys Dart left in a Keystore-sealed file
   (`MoshWakeVault`), with the rules of the iOS notification extension: the key
@@ -61,6 +62,15 @@ any announced address through the build's service.
   When Android refuses to start the service from the background, or Mosh
   cannot start in it, the push shows a notice that someone is calling, apart
   from any "New message", so the user can open Mosh.
+- **Message requests** (MOSH-169). A message request to the account's contact
+  address has no DM to carry a wake address, so the phone also joins the
+  address's request handle ([ADR 0056](0056-contact-address-and-message-requests.md),
+  "Waking an owner phone"). A `{kind: "request"}` push, which collapses and
+  lives 5 minutes, starts the background waiting service as a call push does,
+  for 90 s. The DM runtime hosts the address, the opener's repeated request
+  arrives, and background delivery raises "Новый запрос на переписку" once.
+  The push shows nothing by itself: when Android refuses the start, the
+  request arrives the next time Mosh connects.
 - **Connected phones.** While Mosh runs (on screen, or waiting in the
   background) and Moss is reachable, a push shows nothing, because Moss
   delivers the message itself; a running Mosh that cannot reach Moss shows it.
