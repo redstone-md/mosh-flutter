@@ -61,13 +61,13 @@ test("a request handle is woken at most once in two minutes and ten times an hou
 });
 
 // Anyone holding the link may ask, so one caller must not spend the wakes
-// a real opener needs.
-test("one caller wakes a request handle at most twice an hour, and others still can", async () => {
+// a real opener needs. An opener's first three wakes fall within 7 minutes.
+test("one caller wakes a request handle at most three times an hour, and others still can", async () => {
   const s = service();
   await joinedPhone(s);
   const greedy = "203.0.113.1";
 
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
     assert.equal((await s.wake(HANDLE, "request", {}, greedy)).status, 202, `wake ${i + 1}`);
     s.advance(2 * 60_000);
   }
@@ -133,6 +133,21 @@ test("a return rotation revives the retired handle and moves the phones back", a
   const path = `/v1/devices/${device.handle}/request`;
   assert.equal((await s.call("PUT", path, { secret: SECRET }, device.secret)).status, 204);
   assert.equal((await s.call("PUT", path, { secret: OTHER_SECRET }, device.secret)).status, 410);
+});
+
+// The handle is derived from the `to` secret, so the handle the link shows
+// names some other, fresh handle and revives nothing.
+test("a rotation naming a retired handle without its secret revives nothing", async () => {
+  const s = service();
+  await joinedPhone(s);
+  await rotate(s, SECRET, OTHER_SECRET);
+
+  assert.equal((await rotate(s, OTHER_SECRET, HANDLE)).status, 204);
+
+  assert.equal((await s.wake(HANDLE, "request")).status, 404);
+  const late = await s.register({ fcm: "late_installation_id" });
+  const join = await s.call("PUT", `/v1/devices/${late.handle}/request`, { secret: SECRET }, late.secret);
+  assert.equal(join.status, 410, "the old handle stays retired");
 });
 
 // Proving both secrets is not enough: only the handle a retired one was

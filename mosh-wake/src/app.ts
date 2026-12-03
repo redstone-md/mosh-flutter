@@ -68,7 +68,7 @@ function addWakeRoute(app: Hono, { store, pushers, clientIp, now }: Required<App
   const messages = new RateLimit(30, MINUTE, now);
   const calls = new RateLimit(1, 10_000, now);
   const requests = [new RateLimit(1, 2 * MINUTE, now), new RateLimit(10, 60 * MINUTE, now)];
-  const requestsPerCaller = new RateLimit(2, 60 * MINUTE, now);
+  const requestsPerCaller = new RateLimit(3, 60 * MINUTE, now);
   // Per handle. Each chat with new texts wakes the phone with their
   // preview, at most every 10 s, so a phone takes bursts; the limit only
   // stops a contact flooding it. A ringing call is re-sent with its offer,

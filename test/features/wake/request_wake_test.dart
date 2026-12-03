@@ -189,7 +189,7 @@ void main() {
     expect(notes, ['request handle rotation refused: the address was reset']);
   });
 
-  // The runtime paces request wakes; the service limits them per handle.
+  // The runtime paces request wakes; the service limits them per handle and caller.
   test('a request wake names only its handle and is not tried again', () async {
     service.statuses.add(429);
     final handed = <String>[];
