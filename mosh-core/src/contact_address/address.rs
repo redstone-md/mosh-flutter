@@ -84,10 +84,12 @@ impl Address {
 
     /// Takes an address row; false when `key` names none.
     pub fn load(&mut self, key: &str, row: &[u8]) -> Result<bool, PersistenceError> {
+        if self.rotations.load(key, row)? {
+            return Ok(true);
+        }
         match key {
             STATE => self.state = Some(decode(row)?),
             ASKED => self.asked = Some(decode(row)?),
-            _ if self.rotations.load(key, row)? => {}
             _ => return self.generations.load(key, row),
         }
         Ok(true)
