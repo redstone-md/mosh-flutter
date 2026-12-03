@@ -84,15 +84,17 @@ any announced address through the build's service.
 - The FCM build depends on Google Play services. Without them only
   background waiting delivers. After the user force-stops Mosh nothing does,
   neither pushes nor waiting, until Mosh is opened again.
-- Google learns when a phone is woken and whether for a call, as Apple does for
-  iPhones. Previews stay sealed end to end.
+- Google learns when a phone is woken and whether for a call or a message
+  request, as Apple does for iPhones. Previews stay sealed end to end.
 - FCM may deprioritize an app whose high-priority messages show no
   notification. A connected phone in a group drops such pushes, so a phone
   that waits in the background and is in active groups risks it. The
   alternative was a frame per group every 10 s all day.
 - The waiting service's "starting" notification is what a call push shows
   until the offer rings, and it stays if the offer never comes, until the 45 s
-  run out.
+  run out. A request push shows it for its 90 s; a request that was already
+  taken in, or withdrawn, ends in no other notification, which adds to the
+  deprioritization risk above.
 - Messages a push already showed may be notified again if Mosh delivers them
   in the background before the user opens it, for example during a call wake.
 

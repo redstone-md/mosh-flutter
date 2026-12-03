@@ -449,7 +449,9 @@ carries a wake handle of the address itself:
   service revokes its handle. Any device with a wake service sends the
   revocation, and the service then drops the handle's phones for good and
   refuses new ones. The old link therefore wakes no phone, including one that
-  is closed and has not learned of the reset.
+  is closed and has not learned of the reset. A merge that brings a replaced
+  address back cancels a revocation not sent yet; once sent, that address's
+  handle stays revoked and its link wakes no one until the next reset.
 - **Old links.** A link without the flag opens and works as before, and its
   opener wakes nobody.
 
