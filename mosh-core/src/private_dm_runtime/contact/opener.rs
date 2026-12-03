@@ -139,12 +139,11 @@ impl PrivateDmRuntime {
     /// to send.
     pub(super) fn repeat_outgoing(&mut self, now: u64) {
         self.expire_withdrawals(now);
-        let Some(routes) = self.routes_to_serve() else {
-            return;
-        };
-        for (address, sending) in routes {
-            let Some(guest) = self.contact.joined.get_mut(&address) else {
-                let _ = self.join_route(&sending[0].request.address());
+        for sending in self.routes_to_serve() {
+            let address = sending[0].request().address();
+            let key = hex::encode(address.address_key);
+            let Some(guest) = self.contact.joined.get_mut(&key) else {
+                let _ = self.join_route(&address);
                 continue;
             };
             if !guest.repeats.due(now) {
@@ -153,48 +152,47 @@ impl PrivateDmRuntime {
             let answered = guest.answered;
             for sent in &sending {
                 for frame in sent.frames(answered) {
-                    self.send_frame(&sent.request, &frame);
+                    self.send_frame(sent.request(), &frame);
                 }
             }
         }
     }
 
-    /// What each route, by address key, carries: the request to the
-    /// address unless it became a chat here, and every withdrawal owed
-    /// there. Withdrawals go first, so an owner closes a withdrawn request,
-    /// Accept included, before a new one of the opener could replace it:
-    /// asking again after a withdrawal is always a fresh request.
-    fn routes_to_serve(&mut self) -> Option<BTreeMap<String, Vec<Sending>>> {
-        let (asking, withdrawn): (Vec<OutgoingRequest>, Vec<OutgoingRequest>) = {
-            let book = self.contact.opened()?;
-            let withdrawn = book
+    /// What each route carries: every withdrawal owed there, then the
+    /// request to the address unless it became a chat here. Withdrawals go
+    /// first, so an owner closes a withdrawn request, Accept included,
+    /// before a new one of the opener could replace it: asking again after
+    /// a withdrawal is always a fresh request.
+    fn routes_to_serve(&mut self) -> Vec<Vec<Sending>> {
+        let routes: Vec<Vec<Sending>> = match self.contact.opened() {
+            Some(book) => book
                 .sent
-                .withdrawals()
-                .map(|withdrawal| withdrawal.request.clone());
-            (book.sent.outgoing().cloned().collect(), withdrawn.collect())
+                .addresses()
+                .iter()
+                .map(|key| {
+                    let withdrawn = book.sent.withdrawals_to(key).cloned();
+                    let asking = book.sent.outgoing_to(key).cloned();
+                    withdrawn
+                        .map(Sending::Withdraw)
+                        .chain(asking.map(Sending::Ask))
+                        .collect()
+                })
+                .collect(),
+            None => return Vec::new(),
         };
-        let asking: Vec<OutgoingRequest> = asking
-            .into_iter()
-            .filter(|request| {
-                self.joined_chat(request).is_none() && !self.forget_lost_chat(request)
-            })
-            .collect();
-        let sending = withdrawn
-            .into_iter()
-            .map(|request| Sending {
-                request,
-                withdrawn: true,
-            })
-            .chain(asking.into_iter().map(|request| Sending {
-                request,
-                withdrawn: false,
-            }));
-        let mut routes: BTreeMap<String, Vec<Sending>> = BTreeMap::new();
-        for sent in sending {
-            let address = hex::encode(sent.request.address().address_key);
-            routes.entry(address).or_default().push(sent);
+        let mut serving = Vec::new();
+        for mut sending in routes {
+            sending.retain(|sent| match sent {
+                Sending::Ask(request) => {
+                    self.joined_chat(request).is_none() && !self.forget_lost_chat(request)
+                }
+                Sending::Withdraw(_) => true,
+            });
+            if !sending.is_empty() {
+                serving.push(sending);
+            }
         }
-        Some(routes)
+        serving
     }
 
     fn send_frame(&self, request: &OutgoingRequest, frame: &OpenerFrame) {
@@ -230,14 +228,7 @@ impl PrivateDmRuntime {
             .contact_book()
             .map_err(|error| error.to_string())?
             .sent
-            .outgoing()
-            .find(|request| {
-                request
-                    .address()
-                    .route()
-                    .reply_channel(&request.intro.request_id)
-                    == channel
-            })
+            .outgoing_on(channel)
             .cloned()
             .ok_or("reply for no request")?;
         let address = request.address();
@@ -298,20 +289,26 @@ fn seal(request: &OutgoingRequest, frame: &OpenerFrame) -> Result<Vec<u8>, Strin
 }
 
 /// A request or a withdrawal a route carries.
-struct Sending {
-    request: OutgoingRequest,
-    withdrawn: bool,
+enum Sending {
+    Ask(OutgoingRequest),
+    Withdraw(OutgoingRequest),
 }
 
 impl Sending {
+    fn request(&self) -> &OutgoingRequest {
+        match self {
+            Self::Ask(request) | Self::Withdraw(request) => request,
+        }
+    }
+
     /// The frames to repeat: the withdrawal, or a request's unacknowledged
     /// frames and, while no owner device has `answered` since the route was
     /// joined, its request frame.
     fn frames(&self, answered: bool) -> Vec<OpenerFrame> {
-        if self.withdrawn {
-            return vec![OpenerFrame::Withdraw(self.request.intro.clone())];
+        match self {
+            Self::Withdraw(request) => vec![OpenerFrame::Withdraw(request.intro.clone())],
+            Self::Ask(request) => unanswered(request, answered),
         }
-        unanswered(&self.request, answered)
     }
 }
 

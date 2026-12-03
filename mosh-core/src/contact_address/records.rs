@@ -57,6 +57,11 @@ impl OutgoingRequest {
     pub fn address(&self) -> ContactLink {
         ContactLink::parse(&self.link).expect("saved links were verified")
     }
+
+    /// The channel the owner's replies to this request come on.
+    pub fn reply_channel(&self) -> String {
+        self.address().route().reply_channel(&self.intro.request_id)
+    }
 }
 
 /// A request the opener withdrew, kept without its texts until an owner

@@ -4,7 +4,7 @@
 use super::book::{decode, encode};
 use super::records::{OutgoingRequest, Withdrawal};
 use crate::persistence::{Persistence, PersistenceError};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 pub(super) const OUTGOING: &str = "out:";
@@ -51,6 +51,42 @@ impl Sent {
 
     pub fn outgoing_to(&self, address_key: &[u8; 32]) -> Option<&OutgoingRequest> {
         self.outgoing.get(&hex::encode(address_key))
+    }
+
+    /// The requests withdrawn from `address_key` whose withdrawal is still
+    /// owed.
+    pub fn withdrawals_to<'a>(
+        &'a self,
+        address_key: &'a [u8; 32],
+    ) -> impl Iterator<Item = &'a OutgoingRequest> {
+        self.withdrawn_requests()
+            .filter(|request| request.address().address_key == *address_key)
+    }
+
+    /// The address keys with a request or an owed withdrawal to send.
+    pub fn addresses(&self) -> BTreeSet<[u8; 32]> {
+        self.outgoing()
+            .chain(self.withdrawn_requests())
+            .map(|request| request.address().address_key)
+            .collect()
+    }
+
+    /// The outgoing request whose replies come on `channel`.
+    pub fn outgoing_on(&self, channel: &str) -> Option<&OutgoingRequest> {
+        self.outgoing()
+            .find(|request| request.reply_channel() == channel)
+    }
+
+    /// The withdrawn request whose replies come on `channel`.
+    pub fn withdrawal_on(&self, channel: &str) -> Option<&OutgoingRequest> {
+        self.withdrawn_requests()
+            .find(|request| request.reply_channel() == channel)
+    }
+
+    fn withdrawn_requests(&self) -> impl Iterator<Item = &OutgoingRequest> {
+        self.withdrawn
+            .values()
+            .map(|withdrawal| &withdrawal.request)
     }
 
     pub fn save_outgoing(&mut self, request: OutgoingRequest) -> Result<(), PersistenceError> {

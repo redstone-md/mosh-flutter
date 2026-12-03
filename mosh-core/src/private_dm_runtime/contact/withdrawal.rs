@@ -67,15 +67,7 @@ impl PrivateDmRuntime {
             .contact
             .opened()?
             .sent
-            .withdrawals()
-            .map(|withdrawal| &withdrawal.request)
-            .find(|request| {
-                request
-                    .address()
-                    .route()
-                    .reply_channel(&request.intro.request_id)
-                    == channel
-            })
+            .withdrawal_on(channel)
             .cloned()?;
         Some(self.take_withdrawal_reply(&request, payload))
     }

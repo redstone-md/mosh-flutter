@@ -2,7 +2,7 @@
 //! address or a withdrawal owed there needs its reply channel, and left
 //! once none does.
 use super::*;
-use crate::contact_address::ContactLink;
+use crate::contact_address::{ContactLink, OutgoingRequest};
 
 impl PrivateDmRuntime {
     /// Joins `address`'s route as a guest, listening on every reply channel
@@ -63,20 +63,14 @@ impl PrivateDmRuntime {
         let Some(book) = self.contact.opened() else {
             return Vec::new();
         };
-        let route = address.route();
         let asking = book
             .sent
             .outgoing_to(&address.address_key)
             .filter(|request| self.joined_chat(request).is_none());
-        let withdrawn = book
-            .sent
-            .withdrawals()
-            .map(|withdrawal| &withdrawal.request)
-            .filter(|request| request.address().address_key == address.address_key);
         asking
             .into_iter()
-            .chain(withdrawn)
-            .map(|request| route.reply_channel(&request.intro.request_id))
+            .chain(book.sent.withdrawals_to(&address.address_key))
+            .map(OutgoingRequest::reply_channel)
             .collect()
     }
 }
