@@ -1,5 +1,6 @@
 use super::*;
 use crate::contact_address::link::ContactLink;
+use crate::contact_address::WakeRotation;
 use crate::test_temp_directory::TempDirectory;
 
 fn store(directory: &TempDirectory) -> Arc<Persistence> {
@@ -105,5 +106,34 @@ fn two_installations_get_different_addresses() {
     assert_ne!(
         ContactLink::parse(&a).unwrap().address_key,
         ContactLink::parse(&b).unwrap().address_key
+    );
+}
+
+// Merges rank addresses so a replaced one should not return, but a merge
+// that brought one back must never have its request handle retired: the
+// handle of the address it replaced is rotated onto it instead.
+#[test]
+fn an_address_a_merge_brings_back_keeps_its_request_wake_handle() {
+    let directory = TempDirectory::new("mosh-contact-wake-restored");
+    let mut book = AddressBook::open(store(&directory)).unwrap();
+    book.show("Аня").unwrap();
+    let restored = book.address.state.clone().unwrap();
+    let first = book.address.wake_secret().unwrap();
+    book.address.reset(|_| false).unwrap();
+    let second = book.address.wake_secret().unwrap();
+    let rotation = |from: &str, to: &str| WakeRotation {
+        from: from.to_string(),
+        to: to.to_string(),
+    };
+    assert_eq!(book.address.wake_rotations(), [rotation(&first, &second)]);
+
+    book.address.replace(restored, |_| false).unwrap();
+
+    assert_eq!(book.address.wake_rotations(), [rotation(&second, &first)]);
+    drop(book);
+    let reopened = AddressBook::open(store(&directory)).unwrap();
+    assert_eq!(
+        reopened.address.wake_rotations(),
+        [rotation(&second, &first)]
     );
 }

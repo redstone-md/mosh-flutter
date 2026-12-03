@@ -73,18 +73,61 @@ test("a phone joins one address at a time and leaves it on request", async () =>
   assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 404);
 });
 
+/** Rotates the request handle of `from` onto that of `to`, as a reset does. */
+const rotate = (s: ReturnType<typeof service>, from: string, to: string) =>
+  s.call("POST", "/v1/requests/rotate", { from, to });
+
 // A reset happens on any linked device while the phone may be closed.
-test("a revoked request handle wakes no one and admits no phone again", async () => {
+test("a rotation moves every phone to the new handle and retires the old one", async () => {
   const s = service();
   const device = await joinedPhone(s);
 
-  assert.equal((await s.call("POST", "/v1/requests/revoke", { secret: SECRET })).status, 204);
+  assert.equal((await rotate(s, SECRET, OTHER_SECRET)).status, 204);
+
   assert.equal((await s.wake(HANDLE, "request")).status, 404);
-  const rejoin = await s.call("PUT", `/v1/devices/${device.handle}/request`, { secret: SECRET }, device.secret);
-  assert.equal(rejoin.status, 410);
-  assert.equal((await s.call("POST", "/v1/requests/revoke", { secret: SECRET })).status, 204, "again changes nothing");
-  assert.equal((await s.call("POST", "/v1/requests/revoke", { secret: "x" })).status, 400);
-  assert.deepEqual(s.google.sent, []);
+  assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 202, "the closed phone is woken by the new link");
+  const path = `/v1/devices/${device.handle}/request`;
+  assert.equal((await s.call("PUT", path, { secret: SECRET }, device.secret)).status, 410);
+  assert.equal((await s.call("PUT", path, { secret: OTHER_SECRET }, device.secret)).status, 204, "a phone that syncs stays");
+  s.advance(2 * 60_000);
+  assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 202);
+  assert.equal(s.google.sent.length, 2);
+});
+
+// The device acknowledges a rotation only on 204, so a repeat must not fail.
+test("a repeated rotation changes nothing and still succeeds", async () => {
+  const s = service();
+  await joinedPhone(s);
+
+  assert.equal((await rotate(s, SECRET, OTHER_SECRET)).status, 204);
+  assert.equal((await rotate(s, SECRET, OTHER_SECRET)).status, 204);
+
+  assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 202);
+});
+
+// Linked devices that merge their addresses may bring an earlier one back;
+// the device that does rotates onto it, which makes it live again.
+test("a rotation back onto a retired handle makes it live again", async () => {
+  const s = service();
+  const device = await joinedPhone(s);
+  await rotate(s, SECRET, OTHER_SECRET);
+
+  assert.equal((await rotate(s, OTHER_SECRET, SECRET)).status, 204);
+
+  assert.equal((await s.wake(HANDLE, "request")).status, 202);
+  const path = `/v1/devices/${device.handle}/request`;
+  assert.equal((await s.call("PUT", path, { secret: SECRET }, device.secret)).status, 204);
+  assert.equal((await s.call("PUT", path, { secret: OTHER_SECRET }, device.secret)).status, 410);
+});
+
+test("a rotation needs both secrets, two different ones", async () => {
+  const s = service();
+  await joinedPhone(s);
+
+  assert.equal((await rotate(s, SECRET, "x")).status, 400);
+  assert.equal((await s.call("POST", "/v1/requests/rotate", { from: SECRET })).status, 400);
+  assert.equal((await rotate(s, SECRET, SECRET)).status, 400);
+  assert.equal((await s.wake(HANDLE, "request")).status, 202);
 });
 
 // iOS has no request wakes; an iPhone that joined must not get an alert push.

@@ -12,8 +12,8 @@ when Mosh connects. The plan and its trade-offs are in
 and, for Android, [ADR 0055](../docs/ADR/0055-android-wakes-through-fcm.md).
 
 The service keeps a random wake handle and the phone's push tokens, the
-request handle each phone joined, and the request handles revoked by a
-reset. It does not see who asks for a wake or what the wake is for beyond
+request handle each phone joined, and the request handles a reset
+retired. It does not see who asks for a wake or what the wake is for beyond
 "message", "call" or "request". Request limits live in memory and nothing
 about callers is written down.
 
@@ -27,7 +27,7 @@ about callers is written down.
 | `POST /v1/wake` | `{handle, kind: "message", preview?}` or `{handle, kind: "call", call}` | `202`, `404`, `429`, `502` |
 | `PUT /v1/devices/:handle/request` | `{secret}`, with `Authorization: Bearer <secret>` | `204`, `410` |
 | `DELETE /v1/devices/:handle/request` | `Authorization: Bearer <secret>` | `204` |
-| `POST /v1/requests/revoke` | `{secret}` | `204` |
+| `POST /v1/requests/rotate` | `{from, to}` | `204` |
 | `POST /v1/wake` | `{handle, kind: "request"}` | `202`, `404`, `429`, `502` |
 
 An iPhone registers its APNs tokens in hex, with `environment` `sandbox`
@@ -60,8 +60,13 @@ under the handle with `{kind: "request"}` and nothing else; an iPhone
 under it is never pushed, as iOS has no request wakes. It answers `404`
 when no phone can be woken, and `429` when the handle was woken in the
 last 2 minutes or 10 times in the current hour, so a public link cannot
-drain a battery. A reset sends the old secret to `/v1/requests/revoke`:
-the handle loses its phones for good, and joining it again answers `410`.
+drain a battery. A reset sends the old secret as `from` and the new one as `to` to
+`/v1/requests/rotate`:
+the old handle's phones move to the new one, closed phones included, and
+joining the old handle again answers `410`. A repeated rotation changes
+nothing. The new handle is live afterwards even if an earlier rotation
+retired it, so linked devices whose merged address is an earlier one can
+bring its handle back.
 
 Apple gets an alert, or a VoIP push for a call. Firebase gets a
 high-priority data message to the installation id (`message.fid`) with no `notification`: `{kind: "call", call}`

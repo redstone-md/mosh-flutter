@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/wake/request_wake.dart';
 import 'package:mosh/src/features/wake/wake_client.dart';
 import 'package:mosh/src/features/wake/wake_sender.dart';
+import 'package:mosh/src/rust/contact_address/wake_rotations.dart';
 import 'package:mosh/src/rust/conversation/wake.dart';
 
 import 'wake_service_stub.dart';
@@ -11,8 +12,8 @@ void main() {
   late WakeClient client;
   String? secret;
   String? stored;
-  late List<String> pending;
-  late List<String> revoked;
+  late List<WakeRotation> pending;
+  late List<WakeRotation> rotated;
   late List<String> notes;
 
   setUp(() async {
@@ -21,7 +22,7 @@ void main() {
     secret = 'secret-1';
     stored = null;
     pending = [];
-    revoked = [];
+    rotated = [];
     notes = [];
     addTearDown(() async {
       client.close();
@@ -41,12 +42,12 @@ void main() {
         note: (problem) async => notes.add(problem),
       );
 
-  RequestWakeRevoker revoker() => RequestWakeRevoker(
+  RequestWakeRotator rotator() => RequestWakeRotator(
         service: service.uri,
         client: client,
-        revocations: () async => List.of(pending),
-        revoked: (done) async {
-          revoked.add(done);
+        rotations: () async => List.of(pending),
+        rotated: (done) async {
+          rotated.add(done);
           pending.remove(done);
         },
       );
@@ -147,19 +148,24 @@ void main() {
     expect(notes, ['request handle retired by a reset']);
   });
 
-  test('replaced addresses are revoked until the service takes each', () async {
-    pending = ['old-1', 'old-2'];
+  test('replaced addresses are rotated until the service takes each', () async {
+    const first = WakeRotation(from: 'old-1', to: 'new');
+    const second = WakeRotation(from: 'old-2', to: 'new');
+    pending = [first, second];
     service.statuses.addAll([204, 502, 204]);
-    final desktop = revoker();
+    final desktop = rotator();
 
     await desktop.sync();
-    expect(revoked, ['old-1'], reason: 'the second is kept for later');
+    expect(rotated, [first], reason: 'the second is kept for later');
     await desktop.sync();
 
-    expect(revoked, ['old-1', 'old-2']);
-    expect(calls(), List.filled(3, 'POST /v1/requests/revoke'));
-    expect(service.requests.map((request) => request.$4['secret']),
-        ['old-1', 'old-2', 'old-2']);
+    expect(rotated, [first, second]);
+    expect(calls(), List.filled(3, 'POST /v1/requests/rotate'));
+    expect(service.requests.map((request) => request.$4), [
+      {'from': 'old-1', 'to': 'new'},
+      {'from': 'old-2', 'to': 'new'},
+      {'from': 'old-2', 'to': 'new'},
+    ]);
   });
 
   // The runtime paces request wakes; the service limits them per handle.

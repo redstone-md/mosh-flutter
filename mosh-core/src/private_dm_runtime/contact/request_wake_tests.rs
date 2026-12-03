@@ -3,7 +3,7 @@
 use super::linked_tests::sync;
 use super::tests::{installation, open, requests, restart, restarted, Installation};
 use super::*;
-use crate::contact_address::{request_handle, ContactLink};
+use crate::contact_address::{request_handle, ContactLink, WakeRotation};
 use crate::conversation::wake::tests::SERVICE;
 use crate::conversation::wake::{WakeKind, WakeRequest, WakeSetup};
 use crate::private_dm_runtime::transport::memory::MemoryNet;
@@ -235,11 +235,12 @@ fn linked_devices_share_the_request_wake_of_the_address() {
     assert!(!link.contains(&secret));
 }
 
-// A reset revokes the old handle at the wake service, so the old link
-// wakes no phone, closed or not; the linked device that learns of the reset
-// revokes it too, in case the resetting one has no service.
+// A reset rotates the old handle onto the new one at the wake service, so
+// the old link wakes no phone and closed phones move to the new link; the
+// linked device that learns of the reset sends it too, in case the
+// resetting one has no service.
 #[test]
-fn a_reset_makes_the_old_link_unable_to_wake() {
+fn a_reset_rotates_the_old_request_handle_onto_the_new_one() {
     let net = MemoryNet::new();
     let dir = TempDirectory::new("mosh-request-wake-reset");
     let mut first = installation(&net, &dir, 1);
@@ -251,7 +252,7 @@ fn a_reset_makes_the_old_link_unable_to_wake() {
         .contact_request_wake_secret()
         .unwrap()
         .unwrap();
-    assert!(first.runtime.contact_wake_revocations().is_empty());
+    assert!(first.runtime.contact_wake_rotations().unwrap().is_empty());
 
     let new_link = first.runtime.reset_contact_address().unwrap();
     sync(&first, &second);
@@ -261,7 +262,6 @@ fn a_reset_makes_the_old_link_unable_to_wake() {
         .contact_request_wake_secret()
         .unwrap()
         .unwrap();
-    assert_ne!(new, old);
     assert_eq!(
         URL_SAFE_NO_PAD.encode(request_handle(&new)),
         handle_in(&new_link)
@@ -270,25 +270,26 @@ fn a_reset_makes_the_old_link_unable_to_wake() {
         URL_SAFE_NO_PAD.encode(request_handle(&old)),
         handle_in(&old_link)
     );
+    let rotation = WakeRotation {
+        from: old.clone(),
+        to: new.clone(),
+    };
     for device in [&mut first, &mut second] {
         assert_eq!(
             device.runtime.contact_request_wake_secret().unwrap(),
             Some(new.clone())
         );
         assert_eq!(
-            device.runtime.contact_wake_revocations(),
-            std::slice::from_ref(&old)
+            device.runtime.contact_wake_rotations().unwrap(),
+            [rotation.clone()]
         );
     }
 
     // Kept until the service took it, across a restart.
     let mut first = restarted(&net, first);
-    assert_eq!(
-        first.runtime.contact_wake_revocations(),
-        std::slice::from_ref(&old)
-    );
-    first.runtime.contact_wake_revoked(&old).unwrap();
-    assert!(first.runtime.contact_wake_revocations().is_empty());
+    assert_eq!(first.runtime.contact_wake_rotations().unwrap(), [rotation]);
+    first.runtime.contact_wake_rotated(&old).unwrap();
+    assert!(first.runtime.contact_wake_rotations().unwrap().is_empty());
     let mut first = restarted(&net, first);
-    assert!(first.runtime.contact_wake_revocations().is_empty());
+    assert!(first.runtime.contact_wake_rotations().unwrap().is_empty());
 }

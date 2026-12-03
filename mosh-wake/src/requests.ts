@@ -4,12 +4,13 @@
 // address. A phone joins the handle with its own secret and the request
 // secret, so only the account's devices can; anyone holding the link may
 // ask for a wake (app.ts), which reaches every Android phone that joined.
-// A reset revokes the old handle for good, from whichever device holds its
-// secret.
+// A reset rotates the old handle onto the new one, from whichever device
+// holds both secrets: its phones move over, closed ones included, and the
+// old handle admits no phone again.
 //
-//   PUT    /v1/devices/:handle/request  Bearer secret, {secret} -> 204 | 410 revoked
+//   PUT    /v1/devices/:handle/request  Bearer secret, {secret} -> 204 | 410 retired
 //   DELETE /v1/devices/:handle/request  Bearer secret           -> 204
-//   POST   /v1/requests/revoke          {secret}                -> 204
+//   POST   /v1/requests/rotate          {from, to}              -> 204
 import type { Context, Hono } from "hono";
 import { json, owned, TOKEN } from "./http.ts";
 import { base64url } from "./jwt.ts";
@@ -25,9 +26,10 @@ async function requestHandle(secret: string): Promise<string> {
   return base64url(new Uint8Array(digest));
 }
 
-/** The request secret in a body, if it has the shape of one. */
-function secretOf(body: Record<string, unknown>): string | undefined {
-  return typeof body.secret === "string" && TOKEN.test(body.secret) ? body.secret : undefined;
+/** The request secret under `field`, if it has the shape of one. */
+function secretOf(body: Record<string, unknown>, field: string): string | undefined {
+  const value = body[field];
+  return typeof value === "string" && TOKEN.test(value) ? value : undefined;
 }
 
 export interface RequestOptions {
@@ -36,17 +38,17 @@ export interface RequestOptions {
   now: () => number;
 }
 
-/** Adds the routes that join a phone to a request handle and revoke one. */
+/** Adds the routes that join a phone to a request handle and rotate one. */
 export function addRequestRoutes(app: Hono, { store, clientIp, now }: RequestOptions): void {
-  const revocations = new RateLimit(30, HOUR, now);
+  const rotations = new RateLimit(30, HOUR, now);
 
   app.put("/v1/devices/:handle/request", async (c) => {
     const device = await owned(c, store);
     if (!device) return c.json({ error: "unknown handle or wrong secret" }, 401);
-    const secret = secretOf(await json(c));
+    const secret = secretOf(await json(c), "secret");
     if (!secret) return c.json({ error: "invalid request secret" }, 400);
     const handle = await requestHandle(secret);
-    if (await store.revoked(handle)) return c.json({ error: "the address was reset" }, 410);
+    if (await store.retired(handle)) return c.json({ error: "the address was reset" }, 410);
     await store.joinRequest(device.handle, handle);
     return c.body(null, 204);
   });
@@ -58,11 +60,16 @@ export function addRequestRoutes(app: Hono, { store, clientIp, now }: RequestOpt
     return c.body(null, 204);
   });
 
-  app.post("/v1/requests/revoke", async (c) => {
-    const secret = secretOf(await json(c));
-    if (!secret) return c.json({ error: "invalid request secret" }, 400);
-    if (!revocations.allow(clientIp(c))) return c.json({ error: "too many revocations" }, 429);
-    await store.revokeRequest(await requestHandle(secret));
+  // Knowing both secrets proves an account device: `from` may hand its
+  // phones over, and `to` may be live again after a merge of linked
+  // devices brought it back.
+  app.post("/v1/requests/rotate", async (c) => {
+    const body = await json(c);
+    const from = secretOf(body, "from");
+    const to = secretOf(body, "to");
+    if (!from || !to || from === to) return c.json({ error: "invalid request secrets" }, 400);
+    if (!rotations.allow(clientIp(c))) return c.json({ error: "too many rotations" }, 429);
+    await store.rotateRequest(await requestHandle(from), await requestHandle(to));
     return c.body(null, 204);
   });
 }

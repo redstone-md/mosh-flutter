@@ -26,17 +26,17 @@ WakeSender? startWakeSender(Ref ref) {
           api.wakeRefused(chat: request.chat, handle: request.handle));
   sender.start(const Duration(seconds: 1));
   ref.onDispose(sender.dispose);
-  // Any device revokes the request handles a reset of the contact address
+  // Any device rotates the request handles a reset of the contact address
   // replaced; an Android phone also joins its own (_keepRegistered).
   final client = WakeClient();
-  final revoker = RequestWakeRevoker(
+  final rotator = RequestWakeRotator(
       service: Uri.parse(kWakeServiceUrl),
       client: client,
-      revocations: api.contactWakeRevocations,
-      revoked: (secret) => api.contactWakeRevoked(secret: secret));
-  final revoking = _every(_requestWakeInterval, revoker.sync);
+      rotations: api.contactWakeRotations,
+      rotated: (rotation) => api.contactWakeRotated(from: rotation.from));
+  final rotating = _every(_requestWakeInterval, rotator.sync);
   ref.onDispose(() {
-    revoking.cancel();
+    rotating.cancel();
     client.close();
   });
   return sender;

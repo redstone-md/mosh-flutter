@@ -1,3 +1,5 @@
+import 'package:mosh/src/rust/contact_address/wake_rotations.dart';
+
 import 'wake_client.dart';
 
 /// Keeps an Android phone under the request handle its contact address's
@@ -53,28 +55,31 @@ class RequestWakeJoin {
   }
 }
 
-/// Revokes the request handles of contact addresses a reset replaced, so
-/// their old links wake no phone, closed or not. Runs on every device with
-/// a wake service: the one that reset, or a linked one that learned of it.
-class RequestWakeRevoker {
-  RequestWakeRevoker({
+/// Rotates the request handles of contact addresses a reset replaced onto
+/// the current address's, so their old links wake no phone and the phones
+/// under them, closed or not, move over. Runs on every device with a wake
+/// service: the one that reset, or a linked one that learned of it.
+class RequestWakeRotator {
+  RequestWakeRotator({
     required this.service,
     required this.client,
-    required this.revocations,
-    required this.revoked,
+    required this.rotations,
+    required this.rotated,
   });
 
   final Uri service;
   final WakeClient client;
 
-  /// Secrets whose handles are still to be revoked, and the acknowledgement
-  /// of one the service took; the rest are tried again on the next [sync].
-  final Future<List<String>> Function() revocations;
-  final Future<void> Function(String secret) revoked;
+  /// Rotations still to be sent, and the acknowledgement of one the
+  /// service took; the rest are tried again on the next [sync].
+  final Future<List<WakeRotation>> Function() rotations;
+  final Future<void> Function(WakeRotation rotation) rotated;
 
   Future<void> sync() async {
-    for (final secret in await revocations()) {
-      if (await client.revokeRequests(service, secret)) await revoked(secret);
+    for (final rotation in await rotations()) {
+      if (await client.rotateRequest(service, rotation)) {
+        await rotated(rotation);
+      }
     }
   }
 }

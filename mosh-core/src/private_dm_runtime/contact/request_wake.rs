@@ -2,9 +2,9 @@
 //! owner phone"). The opener asks Dart for a request wake while no owner
 //! device has acknowledged its request, on a backoff; the owner's devices
 //! hand Dart the secret their phones join the link's handle with, and the
-//! secrets of replaced addresses whose handles the service must revoke.
+//! handles of replaced addresses the service must rotate onto it.
 use super::*;
-use crate::contact_address::{OutgoingRequest, OwnerWakes};
+use crate::contact_address::{OutgoingRequest, OwnerWakes, WakeRotation};
 use crate::conversation::wake::{WakeKind, WakeRequest};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 
@@ -103,23 +103,15 @@ impl PrivateDmRuntime {
         Ok(self.contact_book()?.address.wake_secret())
     }
 
-    /// The request wake secrets of replaced addresses whose handles the
-    /// wake service has not revoked yet.
-    pub fn contact_wake_revocations(&mut self) -> Vec<String> {
-        match self.contact_book() {
-            Ok(book) => book
-                .address
-                .generations
-                .unrevoked()
-                .map(str::to_string)
-                .collect(),
-            Err(_) => Vec::new(),
-        }
+    /// The request wake handles of replaced addresses to rotate onto the
+    /// current address's at the wake service.
+    pub fn contact_wake_rotations(&mut self) -> Result<Vec<WakeRotation>, ContactAddressError> {
+        Ok(self.contact_book()?.address.wake_rotations())
     }
 
-    /// The wake service revoked the handle of `secret`.
-    pub fn contact_wake_revoked(&mut self, secret: &str) -> Result<(), ContactAddressError> {
-        Ok(self.contact_book()?.address.generations.revoked(secret)?)
+    /// The wake service rotated the handle of the request wake secret `from`.
+    pub fn contact_wake_rotated(&mut self, from: &str) -> Result<(), ContactAddressError> {
+        Ok(self.contact_book()?.address.wake_rotated(from)?)
     }
 
     /// This address's link as builds before request wakes rendered it.

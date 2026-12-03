@@ -1,5 +1,5 @@
 // The Node host keeps devices, the request handle each joined and the
-// revoked request handles in one SQLite file.
+// retired request handles in one SQLite file.
 import { DatabaseSync } from "node:sqlite";
 import type { Device, DeviceStore } from "./store.ts";
 
@@ -84,11 +84,12 @@ export class SqliteStore implements DeviceStore {
       .map(deviceOf);
   }
 
-  async revokeRequest(request: string): Promise<void> {
+  async rotateRequest(from: string, to: string): Promise<void> {
     this.db.exec("BEGIN");
     try {
-      this.db.prepare("INSERT OR IGNORE INTO revoked_requests (handle) VALUES (?)").run(request);
-      this.db.prepare("UPDATE devices SET request = NULL WHERE request = ?").run(request);
+      this.db.prepare("INSERT OR IGNORE INTO retired_requests (handle) VALUES (?)").run(from);
+      this.db.prepare("DELETE FROM retired_requests WHERE handle = ?").run(to);
+      this.db.prepare("UPDATE devices SET request = ? WHERE request = ?").run(to, from);
       this.db.exec("COMMIT");
     } catch (error) {
       this.db.exec("ROLLBACK");
@@ -96,18 +97,18 @@ export class SqliteStore implements DeviceStore {
     }
   }
 
-  async revoked(request: string): Promise<boolean> {
-    return this.db.prepare("SELECT 1 FROM revoked_requests WHERE handle = ?").get(request) !== undefined;
+  async retired(request: string): Promise<boolean> {
+    return this.db.prepare("SELECT 1 FROM retired_requests WHERE handle = ?").get(request) !== undefined;
   }
 
-  /** A file from before request wakes has no request column or revocations; both are added, keeping its devices. */
+  /** A file from before request wakes has no request column or retired handles; both are added, keeping its devices. */
   private addRequests(): void {
     const columns = this.db.prepare("SELECT name FROM pragma_table_info('devices')").all();
     if (!columns.some((column) => column.name === "request")) {
       this.db.exec("ALTER TABLE devices ADD COLUMN request TEXT");
     }
     this.db.exec(`CREATE INDEX IF NOT EXISTS devices_by_request ON devices (request);
-      CREATE TABLE IF NOT EXISTS revoked_requests (handle TEXT PRIMARY KEY) STRICT`);
+      CREATE TABLE IF NOT EXISTS retired_requests (handle TEXT PRIMARY KEY) STRICT`);
   }
 
   /** A file from before FCM holds only iPhones and requires an environment; rebuilt once, keeping them. */

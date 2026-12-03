@@ -3,6 +3,7 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
+import '../contact_address/wake_rotations.dart';
 import '../conversation/wake.dart';
 import '../conversation/wake/preview.dart';
 import '../frb_generated.dart';
@@ -48,14 +49,15 @@ Future<void> wakeRefused({required String chat, required String handle}) =>
 Future<String?> contactRequestWakeSecret() =>
     RustLib.instance.api.crateApiWakeContactRequestWakeSecret();
 
-/// The request wake secrets of replaced contact addresses whose handles
-/// the wake service must revoke, so their old links wake no phone.
-Future<List<String>> contactWakeRevocations() =>
-    RustLib.instance.api.crateApiWakeContactWakeRevocations();
+/// The request wake handles of replaced contact addresses the wake service
+/// must rotate onto the current address's, so their old links wake no
+/// phone and the phones under them, closed ones included, move over.
+Future<List<WakeRotation>> contactWakeRotations() =>
+    RustLib.instance.api.crateApiWakeContactWakeRotations();
 
-/// The wake service revoked the handle of `secret`.
-Future<void> contactWakeRevoked({required String secret}) =>
-    RustLib.instance.api.crateApiWakeContactWakeRevoked(secret: secret);
+/// The wake service rotated the handle of the request wake secret `from`.
+Future<void> contactWakeRotated({required String from}) =>
+    RustLib.instance.api.crateApiWakeContactWakeRotated(from: from);
 
 /// The service no longer knows `handle`, so no chat wakes it again.
 Future<void> forgetWakeHandle({required String handle}) =>

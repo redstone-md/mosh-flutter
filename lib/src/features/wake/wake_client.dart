@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mosh/src/rust/contact_address/wake_rotations.dart';
 import 'package:mosh/src/rust/conversation/wake.dart';
 
 /// The push address a phone registers: an iPhone's APNs tokens, or an
@@ -144,11 +145,11 @@ class WakeClient {
     };
   }
 
-  /// Revokes the request handle of `secret` for good; true once the
-  /// service took it.
-  Future<bool> revokeRequests(Uri service, String secret) async =>
-      await _status(
-          'POST', _at(service, 'v1/requests/revoke'), {'secret': secret}) ==
+  /// Moves the phones under the request handle of `rotation.from` to that
+  /// of `rotation.to`; true once the service took it.
+  Future<bool> rotateRequest(Uri service, WakeRotation rotation) async =>
+      await _status('POST', _at(service, 'v1/requests/rotate'),
+          {'from': rotation.from, 'to': rotation.to}) ==
       HttpStatus.noContent;
 
   Future<WakeOutcome> wake(WakeRequest request) async {

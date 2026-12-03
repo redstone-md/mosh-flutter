@@ -46,7 +46,9 @@ test("a file from before request wakes keeps its devices, and they may join one"
   assert.deepEqual(await store.requestMembers("request", 16), [
     { handle: "android", secretHash: "hash", platform: "fcm", fcm: "new-tok" },
   ]);
-  await store.revokeRequest("request");
-  assert.deepEqual(await new SqliteStore(path).requestMembers("request", 16), []);
-  assert.equal(await new SqliteStore(path).revoked("request"), true);
+  await store.rotateRequest("request", "next");
+  const reopened = new SqliteStore(path);
+  assert.deepEqual(await reopened.requestMembers("request", 16), []);
+  assert.equal((await reopened.requestMembers("next", 16)).length, 1);
+  assert.equal(await reopened.retired("request"), true);
 });

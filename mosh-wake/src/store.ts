@@ -1,6 +1,6 @@
 // What the service keeps: which push tokens a wake handle reaches, which
 // contact address's request handle each device joined, and the request
-// handles revoked by a reset.
+// handles a reset retired.
 // Async, so a worker port can put it in D1 or KV unchanged.
 
 /** APNs has a separate sandbox for development builds. */
@@ -45,7 +45,10 @@ export interface DeviceStore {
   joinRequest(handle: string, request: string | null): Promise<void>;
   /** The devices under the request handle `request`, at most `limit`. */
   requestMembers(request: string, limit: number): Promise<Device[]>;
-  /** Forgets `request` for good: its devices leave it and none joins it again. */
-  revokeRequest(request: string): Promise<void>;
-  revoked(request: string): Promise<boolean>;
+  /**
+   * Moves the devices under `from` to `to` and retires `from`, so none joins
+   * it again; `to` is live from now on, even if an earlier rotation retired it.
+   */
+  rotateRequest(from: string, to: string): Promise<void>;
+  retired(request: string): Promise<boolean>;
 }

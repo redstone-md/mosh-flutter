@@ -50,7 +50,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1501691918;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 451012893;
 
 // Section: executor
 
@@ -1083,7 +1083,7 @@ fn wire__crate__api__wake__contact_request_wake_secret_impl(
         },
     )
 }
-fn wire__crate__api__wake__contact_wake_revocations_impl(
+fn wire__crate__api__wake__contact_wake_rotated_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1091,7 +1091,7 @@ fn wire__crate__api__wake__contact_wake_revocations_impl(
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "contact_wake_revocations",
+            debug_name: "contact_wake_rotated",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
@@ -1105,18 +1105,18 @@ fn wire__crate__api__wake__contact_wake_revocations_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_from = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
-                transform_result_sse::<_, ()>((move || {
-                    let output_ok =
-                        Result::<_, ()>::Ok(crate::api::wake::contact_wake_revocations())?;
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::wake::contact_wake_rotated(api_from)?;
                     Ok(output_ok)
                 })())
             }
         },
     )
 }
-fn wire__crate__api__wake__contact_wake_revoked_impl(
+fn wire__crate__api__wake__contact_wake_rotations_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1124,7 +1124,7 @@ fn wire__crate__api__wake__contact_wake_revoked_impl(
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "contact_wake_revoked",
+            debug_name: "contact_wake_rotations",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
@@ -1138,11 +1138,10 @@ fn wire__crate__api__wake__contact_wake_revoked_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_secret = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
-                    let output_ok = crate::api::wake::contact_wake_revoked(api_secret)?;
+                    let output_ok = crate::api::wake::contact_wake_rotations()?;
                     Ok(output_ok)
                 })())
             }
@@ -6947,6 +6946,20 @@ impl SseDecode for Vec<crate::conversation::wake::WakeRequest> {
     }
 }
 
+impl SseDecode for Vec<crate::contact_address::wake_rotations::WakeRotation> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(
+                <crate::contact_address::wake_rotations::WakeRotation>::sse_decode(deserializer),
+            );
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for crate::conversation::mesh::MeshInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -8507,6 +8520,18 @@ impl SseDecode for crate::conversation::wake::WakeRequest {
     }
 }
 
+impl SseDecode for crate::contact_address::wake_rotations::WakeRotation {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_from = <String>::sse_decode(deserializer);
+        let mut var_to = <String>::sse_decode(deserializer);
+        return crate::contact_address::wake_rotations::WakeRotation {
+            from: var_from,
+            to: var_to,
+        };
+    }
+}
+
 fn pde_ffi_dispatcher_primary_impl(
     func_id: i32,
     port: flutter_rust_bridge::for_generated::MessagePort,
@@ -8594,10 +8619,10 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        30 => {
-            wire__crate__api__wake__contact_wake_revocations_impl(port, ptr, rust_vec_len, data_len)
+        30 => wire__crate__api__wake__contact_wake_rotated_impl(port, ptr, rust_vec_len, data_len),
+        31 => {
+            wire__crate__api__wake__contact_wake_rotations_impl(port, ptr, rust_vec_len, data_len)
         }
-        31 => wire__crate__api__wake__contact_wake_revoked_impl(port, ptr, rust_vec_len, data_len),
         32 => wire__crate__api__diagnostics__crash_reporting_salt_impl(
             port,
             ptr,
@@ -11913,6 +11938,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::conversation::wake::WakeRequest>
         self
     }
 }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::contact_address::wake_rotations::WakeRotation {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.from.into_into_dart().into_dart(),
+            self.to.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::contact_address::wake_rotations::WakeRotation
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::contact_address::wake_rotations::WakeRotation>
+    for crate::contact_address::wake_rotations::WakeRotation
+{
+    fn into_into_dart(self) -> crate::contact_address::wake_rotations::WakeRotation {
+        self
+    }
+}
 
 impl SseEncode for flutter_rust_bridge::for_generated::anyhow::Error {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -13406,6 +13452,16 @@ impl SseEncode for Vec<crate::conversation::wake::WakeRequest> {
     }
 }
 
+impl SseEncode for Vec<crate::contact_address::wake_rotations::WakeRotation> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::contact_address::wake_rotations::WakeRotation>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for crate::conversation::mesh::MeshInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -14570,6 +14626,14 @@ impl SseEncode for crate::conversation::wake::WakeRequest {
         <crate::conversation::wake::WakeKind>::sse_encode(self.kind, serializer);
         <Option<String>>::sse_encode(self.call_id, serializer);
         <Option<String>>::sse_encode(self.preview, serializer);
+    }
+}
+
+impl SseEncode for crate::contact_address::wake_rotations::WakeRotation {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.from, serializer);
+        <String>::sse_encode(self.to, serializer);
     }
 }
 

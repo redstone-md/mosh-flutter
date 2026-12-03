@@ -33,6 +33,7 @@ import 'channel_runtime.dart';
 import 'channel_runtime/types.dart';
 import 'chat_names/types.dart';
 import 'contact_address/snapshot.dart';
+import 'contact_address/wake_rotations.dart';
 import 'conversation/attachments.dart';
 import 'conversation/dm_offers.dart';
 import 'conversation/mesh.dart';
@@ -126,7 +127,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => 1501691918;
+  int get rustContentHash => 451012893;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -228,9 +229,9 @@ abstract class RustLibApi extends BaseApi {
 
   Future<String?> crateApiWakeContactRequestWakeSecret();
 
-  Future<List<String>> crateApiWakeContactWakeRevocations();
+  Future<void> crateApiWakeContactWakeRotated({required String from});
 
-  Future<void> crateApiWakeContactWakeRevoked({required String secret});
+  Future<List<WakeRotation>> crateApiWakeContactWakeRotations();
 
   Future<String?> crateApiDiagnosticsCrashReportingSalt();
 
@@ -1353,52 +1354,52 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<List<String>> crateApiWakeContactWakeRevocations() {
+  Future<void> crateApiWakeContactWakeRotated({required String from}) {
     return handler.executeNormal(NormalTask(
       callFfi: (port_) {
         final serializer = SseSerializer(generalizedFrbRustBinding);
+        sse_encode_String(from, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
             funcId: 30, port: port_);
-      },
-      codec: SseCodec(
-        decodeSuccessData: sse_decode_list_String,
-        decodeErrorData: null,
-      ),
-      constMeta: kCrateApiWakeContactWakeRevocationsConstMeta,
-      argValues: [],
-      apiImpl: this,
-    ));
-  }
-
-  TaskConstMeta get kCrateApiWakeContactWakeRevocationsConstMeta =>
-      const TaskConstMeta(
-        debugName: "contact_wake_revocations",
-        argNames: [],
-      );
-
-  @override
-  Future<void> crateApiWakeContactWakeRevoked({required String secret}) {
-    return handler.executeNormal(NormalTask(
-      callFfi: (port_) {
-        final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_String(secret, serializer);
-        pdeCallFfi(generalizedFrbRustBinding, serializer,
-            funcId: 31, port: port_);
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_unit,
         decodeErrorData: sse_decode_String,
       ),
-      constMeta: kCrateApiWakeContactWakeRevokedConstMeta,
-      argValues: [secret],
+      constMeta: kCrateApiWakeContactWakeRotatedConstMeta,
+      argValues: [from],
       apiImpl: this,
     ));
   }
 
-  TaskConstMeta get kCrateApiWakeContactWakeRevokedConstMeta =>
+  TaskConstMeta get kCrateApiWakeContactWakeRotatedConstMeta =>
       const TaskConstMeta(
-        debugName: "contact_wake_revoked",
-        argNames: ["secret"],
+        debugName: "contact_wake_rotated",
+        argNames: ["from"],
+      );
+
+  @override
+  Future<List<WakeRotation>> crateApiWakeContactWakeRotations() {
+    return handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        final serializer = SseSerializer(generalizedFrbRustBinding);
+        pdeCallFfi(generalizedFrbRustBinding, serializer,
+            funcId: 31, port: port_);
+      },
+      codec: SseCodec(
+        decodeSuccessData: sse_decode_list_wake_rotation,
+        decodeErrorData: sse_decode_String,
+      ),
+      constMeta: kCrateApiWakeContactWakeRotationsConstMeta,
+      argValues: [],
+      apiImpl: this,
+    ));
+  }
+
+  TaskConstMeta get kCrateApiWakeContactWakeRotationsConstMeta =>
+      const TaskConstMeta(
+        debugName: "contact_wake_rotations",
+        argNames: [],
       );
 
   @override
@@ -5834,6 +5835,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<WakeRotation> dco_decode_list_wake_rotation(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_wake_rotation).toList();
+  }
+
+  @protected
   MeshInfo dco_decode_mesh_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -6883,6 +6890,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       kind: dco_decode_wake_kind(arr[3]),
       callId: dco_decode_opt_String(arr[4]),
       preview: dco_decode_opt_String(arr[5]),
+    );
+  }
+
+  @protected
+  WakeRotation dco_decode_wake_rotation(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return WakeRotation(
+      from: dco_decode_String(arr[0]),
+      to: dco_decode_String(arr[1]),
     );
   }
 
@@ -8697,6 +8716,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<WakeRotation> sse_decode_list_wake_rotation(
+      SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <WakeRotation>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_wake_rotation(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   MeshInfo sse_decode_mesh_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_meshId = sse_decode_String(deserializer);
@@ -10037,6 +10069,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         kind: var_kind,
         callId: var_callId,
         preview: var_preview);
+  }
+
+  @protected
+  WakeRotation sse_decode_wake_rotation(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_from = sse_decode_String(deserializer);
+    var var_to = sse_decode_String(deserializer);
+    return WakeRotation(from: var_from, to: var_to);
   }
 
   @protected
@@ -11519,6 +11559,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_wake_rotation(
+      List<WakeRotation> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_wake_rotation(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_mesh_info(MeshInfo self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.meshId, serializer);
@@ -12549,6 +12599,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_wake_kind(self.kind, serializer);
     sse_encode_opt_String(self.callId, serializer);
     sse_encode_opt_String(self.preview, serializer);
+  }
+
+  @protected
+  void sse_encode_wake_rotation(WakeRotation self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.from, serializer);
+    sse_encode_String(self.to, serializer);
   }
 }
 

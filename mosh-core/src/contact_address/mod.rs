@@ -15,6 +15,7 @@ mod shared;
 mod siblings;
 pub mod snapshot;
 mod sync;
+pub mod wake_rotations;
 
 pub(crate) use book::AddressBook;
 pub(crate) use frames::{
@@ -32,6 +33,7 @@ pub use snapshot::{
     ContactOpened, ContactRequestMessage, ContactRequestSnapshot, ContactRequestStatus,
 };
 pub(crate) use sync::SyncPage;
+pub use wake_rotations::WakeRotation;
 
 pub(crate) use keys::is_contact_channel;
 

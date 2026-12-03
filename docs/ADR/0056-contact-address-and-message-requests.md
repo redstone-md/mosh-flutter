@@ -377,8 +377,8 @@ A small native address module owns the table, with its own lock.
 - list requests;
 - dismiss a sent request once the app opened the chat it became;
 - accept, delete and block a request;
-- in the wake bridge, the request wake secret, the replaced secrets still
-  to be revoked and their acknowledgement; a `WakeRequest` names its `kind`,
+- in the wake bridge, the request wake secret, the rotations of replaced
+  addresses' handles still to be sent and their acknowledgement; a `WakeRequest` names its `kind`,
   `request` among them ("Waking an owner phone").
 
 Request snapshots appear in the personal chat list, flagged as an incoming or
@@ -449,12 +449,18 @@ carries a wake handle of the address itself:
   which Mosh is already connected ignores the push.
 - **Reset.** Adopting a new address, by a local reset or from a linked
   device, queues the replaced request secret on this device until the wake
-  service revokes its handle. Any device with a wake service sends the
-  revocation, and the service then drops the handle's phones for good and
-  refuses new ones. The old link therefore wakes no phone, including one that
-  is closed and has not learned of the reset. A merge that brings a replaced
-  address back cancels a revocation not sent yet; once sent, that address's
-  handle stays revoked and its link wakes no one until the next reset.
+  service rotates its handle onto the new address's. Any device with a wake
+  service sends the rotation with both secrets, and the service moves the
+  old handle's phones to the new handle and refuses the old one from then
+  on. The old link therefore wakes no phone, and a phone that is closed and
+  has not learned of the reset is woken by the new link. A device sends a
+  rotation only while the merged address state has retired the old
+  address, and a rotation makes its target live even if an earlier one
+  retired it. So a merge that brings a replaced address back rotates the
+  other handle onto it and its link wakes again. What remains: until some
+  device with a wake service rotates, the old link still wakes the phones
+  and the new one none; and a phone that registers anew while it still
+  holds only the old secret is refused until it syncs the new address.
 - **Old links.** A link without the flag opens and works as before, and its
   opener wakes nobody.
 

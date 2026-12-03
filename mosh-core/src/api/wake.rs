@@ -5,6 +5,7 @@
 
 use std::sync::Mutex;
 
+use crate::contact_address::WakeRotation;
 use crate::conversation::wake::preview::PreviewChat;
 use crate::conversation::wake::WakeSetup;
 pub use crate::conversation::wake::{WakeAddress, WakeKind, WakeRequest};
@@ -108,18 +109,16 @@ pub fn contact_request_wake_secret() -> Result<Option<String>, String> {
     on_dm_runtime(|runtime| runtime.contact_request_wake_secret())
 }
 
-/// The request wake secrets of replaced contact addresses whose handles
-/// the wake service must revoke, so their old links wake no phone.
-pub fn contact_wake_revocations() -> Vec<String> {
-    super::private_dm::with_started(|runtime| runtime.contact_wake_revocations())
-        .unwrap_or_default()
+/// The request wake handles of replaced contact addresses the wake service
+/// must rotate onto the current address's, so their old links wake no
+/// phone and the phones under them, closed ones included, move over.
+pub fn contact_wake_rotations() -> Result<Vec<WakeRotation>, String> {
+    on_dm_runtime(|runtime| runtime.contact_wake_rotations())
 }
 
-/// The wake service revoked the handle of `secret`.
-pub fn contact_wake_revoked(secret: String) -> Result<(), String> {
-    super::private_dm::with_started(|runtime| runtime.contact_wake_revoked(&secret))
-        .unwrap_or(Ok(()))
-        .map_err(|error| error.to_string())
+/// The wake service rotated the handle of the request wake secret `from`.
+pub fn contact_wake_rotated(from: String) -> Result<(), String> {
+    on_dm_runtime(|runtime| runtime.contact_wake_rotated(&from))
 }
 
 /// Runs `act` on the started DM runtime; an error when it has not started.
