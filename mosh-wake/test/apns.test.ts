@@ -85,6 +85,21 @@ test("a message with a preview goes as its own alert for the notification extens
   });
 });
 
+// Every wake of an address replaces the last alert, and the closed or
+// backgrounded app is not started, so no second notice follows it.
+test("a request goes as one collapsing alert that says only that it is a request", async () => {
+  const { apns, seen } = await fakeApns({ status: 200 });
+  await apns.send(device, "aa", { kind: "request" });
+
+  const [request] = seen;
+  assert.equal(request?.headers["apns-topic"], "app.mosh.mosh");
+  assert.equal(request?.headers["apns-push-type"], "alert");
+  assert.equal(request?.headers["apns-collapse-id"], "mosh-request");
+  assert.deepEqual(JSON.parse(request?.body ?? ""), {
+    aps: { alert: { "loc-key": "WAKE_REQUEST" }, sound: "default" },
+  });
+});
+
 test("Apple's answers map to sent, gone and failed", async () => {
   const cases = [
     [{ status: 410, body: '{"reason":"Unregistered"}' }, "gone"],

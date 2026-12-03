@@ -53,9 +53,10 @@ request secret from the address, and the handle is
 characters. A phone joins the handle by sending the secret along with its
 own device secret, so only the account's devices can join and the link
 alone joins nothing; a phone is under one request handle at a time. A
-request wake fans out to every Android phone
-under the handle with `{kind: "request"}` and nothing else; an iPhone
-under it is never pushed, as iOS has no request wakes. It answers `404`
+request wake fans out to every phone under the handle: an Android phone
+gets `{kind: "request"}` and nothing else, an iPhone only the alert "New
+message request", as iOS gives a closed app no process to take the request
+with, so the owner opens Mosh to receive it. It answers `404`
 when no phone can be woken, and `429` when the handle was woken in the
 last 2 minutes or 10 times in the current hour, so a public link cannot
 drain a battery, or when the same caller address woke it three times in
@@ -73,7 +74,8 @@ answers `410` and moves no phone. A rotation from a retired handle is a
 repeat and changes nothing, so a device that missed a later reset cannot
 reopen what it retired.
 
-Apple gets an alert, or a VoIP push for a call. Firebase gets a
+Apple gets an alert, or a VoIP push for a call. A request's alert
+collapses, so the address's wakes stay one notification. Firebase gets a
 high-priority data message to the installation id (`message.fid`) with no `notification`: `{kind: "call", call}`
 that expires at once, `{kind: "message", preview?}`, or `{kind: "request"}`
 that collapses and lives 5 minutes. Mosh's own

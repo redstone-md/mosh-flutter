@@ -70,7 +70,10 @@ any announced address through the build's service.
   for 90 s. The DM runtime hosts the address, the opener's repeated request
   arrives, and background delivery raises "Новый запрос на переписку" once.
   The push shows nothing by itself: when Android refuses the start, the
-  request arrives the next time Mosh connects.
+  request arrives the next time Mosh connects. An iPhone under the same
+  handle gets only an APNs alert, "New message request" (MOSH-170): iOS
+  gives a closed app no process to take the request with, so the owner
+  opens Mosh to receive it.
 - **Connected phones.** While Mosh runs (on screen, or waiting in the
   background) and Moss is reachable, a push shows nothing, because Moss
   delivers the message itself; a running Mosh that cannot reach Moss shows it.

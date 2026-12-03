@@ -364,8 +364,9 @@ the remedy for a flood.
 
 **What the link reveals:** the owner name and the address, sealing and host
 public keys, and the request wake handle. That handle lets a link holder wake
-the owner's Android phones within the wake service's limits; the wake service
-and Google learn when they are woken, as for any wake.
+the owner's Android phones and alert their iPhones within the wake service's
+limits; the wake service, Google and Apple learn when they are woken, as for
+any wake.
 
 **Before Accept:**
 
@@ -457,8 +458,9 @@ system camera also opens the link through the registered `mosh` scheme.
 ### Waking an owner phone
 
 MOSH-169. A fully closed Android Mosh is woken through FCM
-([ADR 0055](0055-android-wakes-through-fcm.md)). iPhones are not woken by
-a request yet: only Android phones take request wakes, as in ADR 0055.
+([ADR 0055](0055-android-wakes-through-fcm.md)). An iPhone is only alerted
+(MOSH-170): iOS gives a closed app no process to take the request with, so
+the owner opens Mosh to receive it.
 Devices announce their wake addresses only inside a DM, and an opener has
 none. The link therefore
 carries a wake handle of the address itself:
@@ -472,14 +474,14 @@ carries a wake handle of the address itself:
   wake handle. Someone holding the link cannot link the request handle to
   the wake handles announced in DMs; the wake service's operator can, as a
   phone's device record holds both.
-- **Joining.** A registered Android phone joins the handle at its wake
+- **Joining.** A registered phone joins the handle at its wake
   service with the request secret and its own device secret
   ([mosh-wake](../../mosh-wake/README.md), "Request wakes"). Only the
   account's devices can join, every phone of the account joins the one
   handle, and a phone is under one handle at a time. The phone joins again
   when the address changes or its registration is replaced. It never leaves
   on its own: a phone whose runtime cannot read the address yet, or that has
-  no address yet, stays where it is. iPhones and desktops do not join.
+  no address yet, stays where it is. Desktops do not join.
 - **Waking.** An opener whose request no owner device has acknowledged asks
   its build's wake service for a request wake 15 s after it joins the route,
   then after 2 minutes, doubling to an hour. The backoff is saved with the
@@ -496,6 +498,12 @@ carries a wake handle of the address itself:
   push does for 45 s. The DM runtime hosts the route, stores the request, and
   background delivery raises "Новый запрос на переписку" once. A phone on
   which Mosh is already connected ignores the push.
+- **The alerted iPhone.** It shows the same words from the push itself, as
+  one notification that each later wake of the address replaces; the push
+  does not start Mosh, so a Mosh in the background raises no second one.
+  Opening Mosh hosts the route and the opener's repeats bring the request,
+  if the opener's app still runs. Until the mailbox (MOSH-158) an opener
+  that has since closed Mosh leaves the alert with nothing behind it.
 - **Reset.** Adopting a new address, by a local reset or from a linked
   device, queues the replaced request secret on this device until the wake
   service rotates its handle onto the new address's. Any device with a wake
@@ -525,7 +533,8 @@ carries a wake handle of the address itself:
   DMs with their own rooms and keys.
 - A request reaches the owner while an owner device is online and the
   opener's app runs. An owner Android phone with Google Play services is
-  woken for it; F-Droid builds, iPhones and desktops are not. Until MOSH-158
+  woken for it and an iPhone is alerted to open Mosh; F-Droid builds and
+  desktops are neither. Until MOSH-158
   there is no mailbox.
 - Builds of 0.31.0 reject links that carry the request wake handle, because
   they refuse any flag.

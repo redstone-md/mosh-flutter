@@ -1,5 +1,4 @@
 import 'package:fake_async/fake_async.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/wake/request_wake.dart';
@@ -132,7 +131,7 @@ void main() {
     expect(runtime.rotated, ['old']);
   });
 
-  test('an Android phone joins its address request handle', () {
+  test('a phone joins its address request handle', () {
     final calls =
         firstTick((container) => container.read(wakeRegistrationProvider));
 
@@ -158,15 +157,5 @@ void main() {
           'wake previews failed: StateError',
           'wake sending failed: ArgumentError',
         ]));
-  });
-
-  test('an iPhone joins no request handle', () {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-
-    final calls =
-        firstTick((container) => container.read(wakeRegistrationProvider));
-
-    expect(calls, isEmpty);
   });
 }
