@@ -290,14 +290,7 @@ fn a_withdrawal_reaches_the_device_holding_the_request_through_its_sibling() {
     service(&mut [&mut first]);
     opener.runtime.delete_contact_request(&request).unwrap();
     service(&mut [&mut first, &mut opener]);
-    let owed = opener
-        .runtime
-        .contact_book()
-        .unwrap()
-        .sent
-        .withdrawals()
-        .count();
-    assert_eq!(owed, 0, "the first device acknowledged it");
+    assert_eq!(owed(&mut opener), 0, "the first device acknowledged it");
 
     let mut second = restarted(&net, second);
     sync(&first, &second);

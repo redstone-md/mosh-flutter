@@ -5,7 +5,9 @@ use super::delivery_tests::{copy_of_request_frame, deliver_late};
 use super::limit_tests::{accepted_chat, step};
 use super::tests::{installation, open, requests, restarted, Installation};
 use super::*;
-use crate::contact_address::{seal_opener, ContactLink, ContactRequestStatus, OpenerFrame};
+use crate::contact_address::{
+    seal_opener, ContactLink, ContactRequestStatus, OpenerFrame, OutgoingRequest,
+};
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::test_temp_directory::TempDirectory;
 use ed25519_dalek::SigningKey;
@@ -25,26 +27,30 @@ fn room(link: &str) -> String {
     ContactLink::parse(link).unwrap().route().room()
 }
 
-/// A withdrawal of `opener`'s only outgoing request, sealed and signed by
-/// `signer`, or by its own request key when `None`.
-pub(super) fn withdrawal_frame(opener: &mut Installation, signer: Option<[u8; 32]>) -> Vec<u8> {
-    let request = opener
-        .runtime
-        .contact_book()
-        .unwrap()
-        .sent
-        .outgoing()
-        .next()
-        .cloned()
-        .unwrap();
-    let address = request.address();
+/// `opener`'s only outgoing request.
+fn sent_request(opener: &mut Installation) -> OutgoingRequest {
+    let book = opener.runtime.contact_book().unwrap();
+    let request = book.sent.outgoing().next().cloned();
+    request.unwrap()
+}
+
+/// A withdrawal of `request` sealed to `to` and signed with `seed`.
+fn sealed_withdrawal(request: &OutgoingRequest, seed: &[u8; 32], to: &ContactLink) -> Vec<u8> {
     seal_opener(
         &OpenerFrame::Withdraw(request.intro.clone()),
-        &SigningKey::from_bytes(&signer.unwrap_or(request.request_seed)),
-        &address.address_key,
-        &address.seal_key,
+        &SigningKey::from_bytes(seed),
+        &to.address_key,
+        &to.seal_key,
     )
     .unwrap()
+}
+
+/// A withdrawal of `opener`'s only outgoing request, sealed to its address
+/// and signed by `signer`, or by its own request key when `None`.
+pub(super) fn withdrawal_frame(opener: &mut Installation, signer: Option<[u8; 32]>) -> Vec<u8> {
+    let request = sent_request(opener);
+    let seed = signer.unwrap_or(request.request_seed);
+    sealed_withdrawal(&request, &seed, &request.address())
 }
 
 /// The withdrawals `opener` still owes.
@@ -155,14 +161,7 @@ fn an_accepted_request_withdrawn_before_the_opener_joined_takes_its_invitation_a
     let dir = TempDirectory::new("mosh-contact-withdraw-accepting");
     let (mut owner, mut opener, _) = delivered(&net, &dir);
     let request = requests(&mut opener)[0].request_id.clone();
-    // The owner's answers are lost: the opener never learns of the Accept.
-    net.refuse_publishes(&owner.peer, true);
-    let minted = owner
-        .runtime
-        .accept_contact_request(&request)
-        .unwrap()
-        .chat_session_id
-        .unwrap();
+    let minted = accept_unheard(&net, &mut owner, &request);
 
     opener.runtime.delete_contact_request(&request).unwrap();
     let now = now_ms();
@@ -187,14 +186,7 @@ fn asking_again_after_a_withdrawal_needs_a_new_accept_even_past_an_offline_owner
     let dir = TempDirectory::new("mosh-contact-withdraw-ask-again");
     let (mut owner, mut opener, link) = delivered(&net, &dir);
     let first = requests(&mut opener)[0].request_id.clone();
-    // The owner's answers are lost: the opener never learns of the Accept.
-    net.refuse_publishes(&owner.peer, true);
-    let minted = owner
-        .runtime
-        .accept_contact_request(&first)
-        .unwrap()
-        .chat_session_id
-        .unwrap();
+    let minted = accept_unheard(&net, &mut owner, &first);
     net.take_offline(&owner.peer);
     opener.runtime.delete_contact_request(&first).unwrap();
     let second = open(&mut opener, &link, "Боря");
@@ -262,8 +254,7 @@ fn a_withdrawal_no_owner_answers_expires_and_leaves_the_route() {
     assert!(net.in_anonymous_room(&opener.peer, &room(&link)));
     step(&mut [&mut opener], now + 31 * DAY_MS);
     assert!(!net.in_anonymous_room(&opener.peer, &room(&link)));
-    let book = opener.runtime.contact_book().unwrap();
-    assert_eq!(book.sent.withdrawals().count(), 0);
+    assert_eq!(owed(&mut opener), 0);
 }
 
 /// While the owner was offline the opener withdrew, asked again and
@@ -282,31 +273,13 @@ fn every_withdrawal_reaches_the_owner_after_asking_again() {
     let second = open(&mut opener, &link, "Боря");
     opener.runtime.delete_contact_request(&second).unwrap();
     step(&mut [&mut opener], now + MINUTE_MS);
-    assert_eq!(
-        opener
-            .runtime
-            .contact_book()
-            .unwrap()
-            .sent
-            .withdrawals()
-            .count(),
-        2
-    );
+    assert_eq!(owed(&mut opener), 2);
 
     let mut owner = restarted(&net, owner);
     step(&mut [&mut owner, &mut opener], now + 3 * MINUTE_MS);
     assert!(incoming(&mut owner).is_empty(), "the owner still lists one");
     assert!(!net.in_anonymous_room(&opener.peer, &room(&link)));
-    assert_eq!(
-        opener
-            .runtime
-            .contact_book()
-            .unwrap()
-            .sent
-            .withdrawals()
-            .count(),
-        0
-    );
+    assert_eq!(owed(&mut opener), 0);
 }
 
 #[test]
