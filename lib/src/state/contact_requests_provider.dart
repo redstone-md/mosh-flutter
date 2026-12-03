@@ -35,13 +35,23 @@ class ContactRequestsNotifier
   Future<List<ContactRequestSnapshot>> build() =>
       ref.watch(bridgeFacadeProvider).listContactRequests();
 
-  /// A background refresh never replaces a list that is still loading.
+  /// Reads started, and the latest whose list is shown.
+  int _started = 0;
+  int _shown = 0;
+
+  /// A background refresh never replaces a list that is still loading. A
+  /// read that ends after a later one was shown is stale and dropped, such
+  /// as a poll begun before a Delete.
   Future<void> refresh({bool background = false}) async {
     if (background && state.isLoading) return;
     final startedUnder = ref;
+    final read = ++_started;
     final next = await AsyncValue.guard(
         () => startedUnder.read(bridgeFacadeProvider).listContactRequests());
-    if (startedUnder.mounted && !(background && next.hasError)) state = next;
+    if (!startedUnder.mounted || (background && next.hasError)) return;
+    if (read < _shown) return;
+    _shown = read;
+    state = next;
   }
 
   /// Opens a contact link as [displayName]: the request it led to, or the
