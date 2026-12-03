@@ -157,10 +157,9 @@ impl Address {
         // leaves the running account with its address.
         let replaced = self
             .state
-            .as_ref()
-            .filter(|state| state.secret != next.secret)
-            .map(|state| state.secret);
-        if let Some(state) = self.state.as_ref().filter(|_| replaced.is_some()) {
+            .clone()
+            .filter(|state| state.secret != next.secret);
+        if let Some(state) = &replaced {
             let retired = Retired {
                 generation: state.generation,
                 secret: state.secret,
@@ -173,9 +172,10 @@ impl Address {
         self.save(next)?;
         // Only once the old address is gone may its request wake handle go.
         match replaced {
-            Some(secret) => self
-                .revocations
-                .queue(&address_of(&secret), &AddressKeys::derive(&secret)),
+            Some(state) => self.revocations.queue(
+                &address_of(&state.secret),
+                &AddressKeys::derive(&state.secret),
+            ),
             None => Ok(()),
         }
     }
