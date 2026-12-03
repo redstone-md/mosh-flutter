@@ -126,13 +126,16 @@ jobs:
     # build was cancelled (a macOS runner that never came): its empty artifact
     # name would download every artifact of the run into the release. A job
     # GitHub never gave a runner can still report success to this caller, so
-    # the artifact names are checked too.
+    # the artifact names are checked too, the store ones on a full release.
     if: >-
       ${{ !cancelled() && !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') &&
       needs.installer.outputs.artifact != '' &&
       needs.dmg.outputs.artifact != '' &&
-      needs.apk.outputs.artifact != '' }}
+      needs.apk.outputs.artifact != '' &&
+      (needs.verify.outputs.prerelease == 'true' ||
+      (needs.msix.outputs.artifact != '' &&
+      needs.apk-rustore.outputs.artifact != '')) }}
     permissions:
       contents: write
     steps:
@@ -148,7 +151,7 @@ jobs:
           path: dist
 
       - uses: actions/download-artifact@v4
-        if: needs.msix.result == 'success'
+        if: needs.msix.outputs.artifact != ''
         with:
           name: ${{ needs.msix.outputs.artifact }}
           path: dist
@@ -164,7 +167,7 @@ jobs:
           path: dist
 
       - uses: actions/download-artifact@v4
-        if: needs.apk-rustore.result == 'success'
+        if: needs.apk-rustore.outputs.artifact != ''
         with:
           name: ${{ needs.apk-rustore.outputs.artifact }}
           path: dist
