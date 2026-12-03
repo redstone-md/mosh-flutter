@@ -16,8 +16,12 @@ void main() {
   test('Android leaves mosh:// links to app_links, not the router', () {
     final manifest =
         File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
-    final flag = RegExp(r'<meta-data[^>]*"flutter_deeplinking_enabled"[^>]*>')
+    // FlutterActivity reads the flag from its own activity's meta-data only.
+    final activity = RegExp(
+            r'<activity[^>]*android:name="\.MainActivity"[\s\S]*?</activity>')
         .stringMatch(manifest);
+    final flag = RegExp(r'<meta-data[^>]*"flutter_deeplinking_enabled"[^>]*>')
+        .stringMatch(activity ?? '');
     expect(flag, contains('android:value="false"'));
   });
 
