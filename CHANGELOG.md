@@ -6,6 +6,21 @@ All notable changes to Mosh are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.32.1] - 2026-12-03
+
+### Added
+
+- iPhone: a message request to your contact address shows "New message
+  request" even when Mosh is closed. Open Mosh to receive it; until requests
+  can wait on a server, it arrives only while the sender's Mosh is open.
+
+### Fixed
+
+- Android: a contact link opened from the camera or another app no longer
+  shows "Page Not Found".
+- Android: after Stop in the active apps list, background connection comes
+  back the next time Mosh opens, instead of staying unavailable.
+
 ## [0.32.0] - 2026-12-03
 
 ### Added

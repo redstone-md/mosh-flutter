@@ -1,0 +1,2 @@
+• A contact link opened from the camera or another app no longer shows "Page Not Found".
+• After Stop in the active apps list, background connection comes back the next time Mosh opens.
