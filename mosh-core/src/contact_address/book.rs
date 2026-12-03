@@ -101,6 +101,25 @@ impl AddressBook {
         self.requests.merge(remote)
     }
 
+    /// Stores what an opener frame brought, as [`Self::merge_incoming`]
+    /// does. A new request is taken only on the current address: the book
+    /// was free while the frame was read, and a linked device's reset may
+    /// have retired its address meanwhile.
+    pub(crate) fn merge_received(
+        &mut self,
+        remote: IncomingRequest,
+        now: u64,
+    ) -> Result<Option<IncomingRequest>, PersistenceError> {
+        let new = self
+            .requests
+            .incoming_request(&remote.intro.request_id)
+            .is_none();
+        if new && self.address.current().as_deref() != Some(remote.address.as_str()) {
+            return Ok(None);
+        }
+        self.merge_incoming(remote, now)
+    }
+
     /// Records the invitation Accept minted, unless some device decided the
     /// request meanwhile or a linked device accepted it first. Returns the
     /// invitation the request keeps, or `None` once it is decided or gone.

@@ -172,6 +172,30 @@ fn a_reset_on_one_device_keeps_the_old_generation_only_for_its_requests() {
 }
 
 #[test]
+fn a_new_request_read_while_a_sibling_reset_the_address_is_not_taken() {
+    let mut first = device("mosh-contact-sync-reset-read-first");
+    let mut second = device("mosh-contact-sync-reset-read-second");
+    first.book.show("Аня").unwrap();
+    pull(&mut second, &first);
+    let old = first.book.address.current().unwrap();
+    store(&mut second, request(1, &old, &[]));
+    // The second device reads a new request on the old address while the
+    // first device's reset reaches it.
+    first.book.reset().unwrap();
+    pull(&mut second, &first);
+
+    let received = second.book.merge_received(request(2, &old, &[]), NOW);
+    assert_eq!(received.unwrap(), None);
+    let text = request(1, &old, &[("Привет", 1)]);
+    let kept = second.book.merge_received(text, NOW).unwrap().unwrap();
+    assert_eq!(
+        kept.texts.len(),
+        1,
+        "a request held on the old address goes on"
+    );
+}
+
+#[test]
 fn texts_unite_and_a_decision_on_one_device_settles_the_request_on_both() {
     let mut first = device("mosh-contact-sync-texts-first");
     let mut second = device("mosh-contact-sync-texts-second");

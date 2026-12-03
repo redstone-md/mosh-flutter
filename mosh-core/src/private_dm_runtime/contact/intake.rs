@@ -89,7 +89,8 @@ impl PrivateDmRuntime {
     /// Saves `request` and tells its opener the frame `frame_id` is stored;
     /// an accepted request's invitation goes along. The book was free since
     /// the request was read, so what a linked device added meanwhile is
-    /// kept, and a request it decided is not stored again.
+    /// kept, and a request it decided, or a new one on an address it reset,
+    /// is not stored.
     fn store_and_acknowledge(
         &mut self,
         keys: &AddressKeys,
@@ -100,7 +101,7 @@ impl PrivateDmRuntime {
         let Some(request) = self
             .contact_book()
             .map_err(|error| error.to_string())?
-            .merge_incoming(request, now)
+            .merge_received(request, now)
             .map_err(|error| error.to_string())?
         else {
             return Ok(());
