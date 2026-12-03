@@ -1,6 +1,8 @@
 // The owner's decisions on a message request (ADR 0056) through the app's
 // real routes: the request's mark in the chat list, the panel that replaces
 // the composer, where each decision leads, and the notification.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -245,13 +247,13 @@ void main() {
 
   group('the request notification', () {
     ProviderContainer alerts(RecordingNotifications plugin,
-            {required bool focused}) =>
+            {required bool focused, Future<bool>? ready}) =>
         ProviderContainer(overrides: [
           bridgeFacadeProvider.overrideWithValue(bridge),
           localeProvider.overrideWith(_Russian.new),
           windowFocusProvider.overrideWithValue(() async => focused),
           flutterLocalNotificationsPluginProvider.overrideWithValue(plugin),
-          notificationsReadyProvider.overrideWithValue(const AsyncData(true)),
+          notificationsReadyProvider.overrideWith((_) => ready ?? true),
         ]);
 
     Future<void> arrive(ProviderContainer container, String id) async {
@@ -275,6 +277,23 @@ void main() {
       final shown = plugin.shows.single;
       expect(shown.title, 'Mosh');
       expect(shown.body, 'Новый запрос на переписку');
+    });
+
+    test('a request that came while notifications started is shown after',
+        () async {
+      final plugin = RecordingNotifications();
+      final ready = Completer<bool>();
+      final container = alerts(plugin, focused: false, ready: ready.future);
+      addTearDown(container.dispose);
+      container.read(contactRequestAlertsProvider);
+      await container.read(contactRequestsProvider.future);
+
+      await arrive(container, 'r2');
+      expect(plugin.shows, isEmpty);
+      ready.complete(true);
+      await pumpEventQueue();
+
+      expect(plugin.shows, hasLength(1));
     });
 
     test('stays quiet while the window is in front', () async {

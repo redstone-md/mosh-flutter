@@ -33,8 +33,12 @@ final contactRequestAlertsProvider = Provider<void>((ref) {
   }, fireImmediately: true);
 });
 
+/// Waits for notifications to start, so a request that came meanwhile is
+/// shown once they can be.
 Future<void> _alert(Ref ref, Set<String> requestIds) async {
-  if (!(ref.read(notificationsReadyProvider).value ?? false)) return;
+  if (!await ref.read(notificationsReadyProvider.future) || !ref.mounted) {
+    return;
+  }
   final focused = await ref.read(windowFocusProvider)() &&
       ref.read(androidAppAccessProvider)?.chatsInteractive != false;
   if (focused || !ref.mounted) return;
