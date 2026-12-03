@@ -24,26 +24,27 @@ export interface Pushers {
   fcm?: Pusher<FcmDevice>;
 }
 
-/** Sends `wake` through the device's own push service. */
-export function sendWake(pushers: Pushers, device: Device, token: string, wake: Wake): Promise<PushResult> {
-  switch (device.platform) {
-    case "apple":
-      if (wake.kind === "request") return Promise.resolve("failed");
-      return pushers.apple?.send(device, token, wake) ?? Promise.resolve("failed");
-    case "fcm":
-      return pushers.fcm?.send(device, token, wake) ?? Promise.resolve("failed");
-  }
+/** One push: a device, its token for the wake, and the wake, by the push service that carries it. */
+export type Push =
+  | { platform: "apple"; device: AppleDevice; token: string; wake: AppleWake }
+  | { platform: "fcm"; device: FcmDevice; token: string; wake: Wake };
+
+/**
+ * The push `wake` takes to `device`, or none when the phone gave no token
+ * for it. An iPhone is never woken for a request: iOS has no request wakes.
+ */
+export function pushFor(device: Device, wake: Wake): Push | null {
+  if (device.platform === "fcm") return device.fcm ? { platform: "fcm", device, token: device.fcm, wake } : null;
+  if (wake.kind === "request") return null;
+  const token = wake.kind === "call" ? device.voip : device.apns;
+  return token ? { platform: "apple", device, token, wake } : null;
 }
 
-/** The token a wake goes to, or none when the phone gave none for it. */
-export function tokenFor(device: Device, wake: Wake): string | null {
-  if (device.platform === "fcm") return device.fcm;
-  switch (wake.kind) {
-    case "call":
-      return device.voip;
-    case "message":
-      return device.apns;
-    case "request":
-      return null;
-  }
+/** Sends `push` through the device's own push service. */
+export function sendWake(pushers: Pushers, push: Push): Promise<PushResult> {
+  const sent =
+    push.platform === "apple"
+      ? pushers.apple?.send(push.device, push.token, push.wake)
+      : pushers.fcm?.send(push.device, push.token, push.wake);
+  return sent ?? Promise.resolve("failed");
 }

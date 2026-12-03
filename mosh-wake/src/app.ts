@@ -13,7 +13,7 @@ import { Hono, type Context } from "hono";
 import { json, owned, sha256, TOKEN } from "./http.ts";
 import { allowAll, RateLimit } from "./limits.ts";
 import { base64url } from "./jwt.ts";
-import { sendWake, tokenFor, type Pushers, type Wake } from "./push.ts";
+import { pushFor, sendWake, type Pushers, type Wake } from "./push.ts";
 import { addRequestRoutes } from "./requests.ts";
 import type { Device, DeviceStore, Tokens } from "./store.ts";
 
@@ -81,17 +81,14 @@ function addWakeRoute(app: Hono, { store, pushers, clientIp, now }: Required<App
     if (!request) return c.json({ error: "invalid wake" }, 400);
     if (!wakesPerAddress.allow(clientIp(c))) return c.json({ error: "too many wakes" }, 429);
     const { handle, wake } = request;
-    const targets = (await devicesFor(store, handle, wake)).flatMap((device) => {
-      const token = tokenFor(device, wake);
-      return token ? [{ device, token }] : [];
-    });
-    if (targets.length === 0) return c.json({ error: "nothing to wake" }, 404);
+    const pushes = (await devicesFor(store, handle, wake)).flatMap((device) => pushFor(device, wake) ?? []);
+    if (pushes.length === 0) return c.json({ error: "nothing to wake" }, 404);
     const refund = allowAll(wakeLimits[wake.kind], handle);
     if (!refund) return c.json({ error: "woken recently" }, 429);
     const results = await Promise.all(
-      targets.map(async ({ device, token }) => {
-        const result = await sendWake(pushers, device, token, wake);
-        if (result === "gone") await store.forgetToken(device.handle, token);
+      pushes.map(async (push) => {
+        const result = await sendWake(pushers, push);
+        if (result === "gone") await store.forgetToken(push.device.handle, push.token);
         return result;
       }),
     );
