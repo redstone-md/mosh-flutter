@@ -172,18 +172,24 @@ void main() {
     ]);
   });
 
-  test('a rotation onto a retired handle is not asked again, and is logged',
+  // The target was retired because this device has not merged its linked
+  // devices' newer address yet; once it has, the target changes.
+  test('a rotation onto a retired handle waits for the address to change',
       () async {
-    const rotation = WakeRotation(from: 'old', to: 'retired');
-    pending = [rotation];
-    service.statuses.add(410);
+    const refused = WakeRotation(from: 'old', to: 'retired');
+    const next = WakeRotation(from: 'old', to: 'current');
+    pending = [refused];
+    service.statuses.addAll([410, 204]);
     final desktop = rotator();
 
     await desktop.sync();
     await desktop.sync();
+    expect(rotated, isEmpty);
+    pending = [next];
+    await desktop.sync();
 
-    expect(rotated, [rotation]);
-    expect(calls(), ['POST /v1/requests/rotate']);
+    expect(rotated, [next]);
+    expect(calls(), List.filled(2, 'POST /v1/requests/rotate'));
     expect(notes, ['request handle rotation refused: the address was reset']);
   });
 

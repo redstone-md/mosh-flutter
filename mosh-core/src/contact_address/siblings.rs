@@ -21,11 +21,22 @@ pub(crate) struct Siblings {
     count: usize,
     heard: bool,
     first_ask_ms: Option<u64>,
+    first_rotation_ask_ms: Option<u64>,
 }
 
 impl Siblings {
     pub fn account(&self) -> &str {
         &self.account
+    }
+
+    /// Whether a linked device may still answer first: the account has
+    /// others, none answered since this start, and less than 10 s passed
+    /// since `first`, the first time this was asked.
+    fn may_answer(&self, first: &mut Option<u64>, now: u64) -> bool {
+        if self.count == 0 || self.heard {
+            return false;
+        }
+        now < *first.get_or_insert(now) + SIBLING_WAIT_MS
     }
 }
 
@@ -52,12 +63,16 @@ impl AddressBook {
         self.siblings.heard = true;
     }
 
-    /// The request wake rotations to send now. None until a linked device
-    /// has answered since this start, so a rotation follows the address
-    /// state merged with theirs: a merge that brings an address back
-    /// cancels its rotation first.
-    pub fn wake_rotations(&self) -> Vec<WakeRotation> {
-        if self.siblings.count > 0 && !self.siblings.heard {
+    /// The request wake rotations to send now. While a linked device may
+    /// still answer, as for showing the address, none: a rotation follows
+    /// the address state merged with theirs, and a merge that brings an
+    /// address back cancels its rotation first. Linked devices that stay
+    /// closed hold it up for 10 s only.
+    pub fn wake_rotations(&mut self, now: u64) -> Vec<WakeRotation> {
+        let mut first = self.siblings.first_rotation_ask_ms;
+        let waits = self.siblings.may_answer(&mut first, now);
+        self.siblings.first_rotation_ask_ms = first;
+        if waits {
             return Vec::new();
         }
         self.address.wake_rotations()
@@ -67,11 +82,13 @@ impl AddressBook {
     /// instead of creating one: the account has other devices, none has
     /// answered yet, and they have had less than 10 s since the first ask.
     pub fn awaits_siblings(&mut self, now: u64) -> bool {
-        if self.address.state.is_some() || self.siblings.count == 0 || self.siblings.heard {
+        if self.address.state.is_some() {
             return false;
         }
-        let first = *self.siblings.first_ask_ms.get_or_insert(now);
-        now < first + SIBLING_WAIT_MS
+        let mut first = self.siblings.first_ask_ms;
+        let waits = self.siblings.may_answer(&mut first, now);
+        self.siblings.first_ask_ms = first;
+        waits
     }
 
     fn discard_account_rows(&mut self) -> Result<(), PersistenceError> {

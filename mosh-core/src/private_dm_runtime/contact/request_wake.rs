@@ -103,7 +103,7 @@ impl PrivateDmRuntime {
     /// The request wake handles of replaced addresses to rotate onto the
     /// current address's at the wake service.
     pub fn contact_wake_rotations(&mut self) -> Result<Vec<WakeRotation>, ContactAddressError> {
-        Ok(self.contact_book()?.wake_rotations())
+        Ok(self.contact_book()?.wake_rotations(now_ms()))
     }
 
     /// The wake service rotated the handle of the request wake secret `from`.

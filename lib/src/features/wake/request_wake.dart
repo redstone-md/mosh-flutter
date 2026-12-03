@@ -103,15 +103,20 @@ class RequestWakeRotator {
   /// Writes a problem to the field log, without a handle or a secret.
   final Future<void> Function(String problem) note;
 
+  /// Rotations the service refused because their target was retired. Each
+  /// stays queued and goes out again once the address it targets changes,
+  /// as it does after this device merges a linked device's newer address.
+  final _refused = <WakeRotation>{};
+
   Future<void> sync() async {
     for (final rotation in await rotations()) {
+      if (_refused.contains(rotation)) continue;
       switch (await client.rotateRequest(service, rotation)) {
         case RequestOutcome.accepted:
           await rotated(rotation);
-        // Asking again cannot help: the old handle keeps its phones.
         case RequestOutcome.retired:
+          _refused.add(rotation);
           await note('request handle rotation refused: the address was reset');
-          await rotated(rotation);
         case RequestOutcome.failed:
           break;
       }
