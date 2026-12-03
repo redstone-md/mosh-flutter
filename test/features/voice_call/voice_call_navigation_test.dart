@@ -219,9 +219,11 @@ void main() {
     await _frames(tester);
     await _frames(tester);
     expect(find.byType(FloatingCallView), findsNothing,
-        reason: 'a voice-only call minimizes to its plate again');
+        reason: 'a voice-only call minimizes to its plate or strip again');
     await tester.tap(find.byTooltip('Hang up'));
     await _frames(tester);
     await tester.pumpWidget(const SizedBox.shrink());
-  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+  },
+      variant: TargetPlatformVariant(
+          {TargetPlatform.linux, TargetPlatform.android}));
 }
