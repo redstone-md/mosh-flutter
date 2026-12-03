@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/wake/request_wake.dart';
 import 'package:mosh/src/features/wake/wake_client.dart';
@@ -195,5 +198,30 @@ void main() {
       {'handle': 'request-handle', 'kind': 'request'},
     ]);
     expect(handed, isEmpty);
+  });
+
+  // A sync slower than the interval must not overlap itself, and a failure
+  // must neither stop the ticks nor pass unseen.
+  test('a sync runs every interval, one at a time, and a failure is logged',
+      () {
+    fakeAsync((clock) {
+      final runs = <Completer<void>>[];
+      final failures = <Object>[];
+      final timer = syncEvery(requestWakeInterval, () {
+        final run = Completer<void>();
+        runs.add(run);
+        return run.future;
+      }, failures.add);
+
+      clock.elapse(requestWakeInterval * 2);
+      expect(runs, hasLength(1), reason: 'the first run is still going');
+      runs.single.completeError(StateError('the DM runtime has not started'));
+      clock.flushMicrotasks();
+      clock.elapse(requestWakeInterval);
+
+      expect(failures, [isStateError]);
+      expect(runs, hasLength(2));
+      timer.cancel();
+    });
   });
 }

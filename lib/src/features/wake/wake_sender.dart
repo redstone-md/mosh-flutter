@@ -18,8 +18,8 @@ class WakeSender {
       {required this.take,
       required this.forget,
       required this.refused,
-      WakeClient? client})
-      : _client = client ?? WakeClient();
+      required WakeClient client})
+      : _client = client;
 
   final Future<List<WakeRequest>> Function() take;
   final Future<void> Function(String handle) forget;
@@ -72,10 +72,8 @@ class WakeSender {
     });
   }
 
-  void dispose() {
-    _timer?.cancel();
-    _client.close();
-  }
+  /// Stops sending; the client stays with whoever made it.
+  void dispose() => _timer?.cancel();
 }
 
 /// How often a refused wake is sent: once a round for a few seconds.

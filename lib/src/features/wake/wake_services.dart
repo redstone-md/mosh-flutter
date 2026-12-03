@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show HttpException, Platform;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/platform/ios_system_calls.dart';
 import 'package:mosh/src/rust/api/wake.dart' as api;
@@ -19,48 +20,34 @@ WakeSender? startWakeSender(Ref ref) {
   if (kWakeServiceUrl.isEmpty) return null;
   // Spelled as the phone announces it (WakeRegistrar).
   unawaited(api.setWakeService(service: Uri.parse(kWakeServiceUrl).toString()));
+  // One client for every wake call of the process, closed with it.
+  final client = WakeClient();
   final sender = WakeSender(
       take: api.takeWakeRequests,
       forget: (handle) => api.forgetWakeHandle(handle: handle),
-      refused: (chat, handle) => api.wakeRefused(chat: chat, handle: handle));
+      refused: (chat, handle) => api.wakeRefused(chat: chat, handle: handle),
+      client: client);
   sender.start(const Duration(seconds: 1));
-  ref.onDispose(sender.dispose);
   // Any device rotates the request handles a reset of the contact address
   // replaced; an Android phone also joins its own (_keepRegistered).
-  final client = WakeClient();
   final rotator = RequestWakeRotator(
       service: Uri.parse(kWakeServiceUrl),
       client: client,
       rotations: api.contactWakeRotations,
       rotated: (rotation) => api.contactWakeRotated(from: rotation.from));
-  final rotating = _every(_requestWakeInterval, rotator.sync);
+  final rotating = syncEvery(requestWakeInterval, rotator.sync, _syncFailed);
   ref.onDispose(() {
+    sender.dispose();
     rotating.cancel();
     client.close();
   });
   return sender;
 }
 
-/// How often the contact address's request wake is brought in step with
-/// the service; only changes make requests.
-const _requestWakeInterval = Duration(seconds: 10);
-
-/// Runs `work` every `interval`, one run at a time; a failed one is left
-/// to the next.
-Timer _every(Duration interval, Future<void> Function() work) {
-  var running = false;
-  return Timer.periodic(interval, (_) async {
-    if (running) return;
-    running = true;
-    try {
-      await work();
-    } on Object {
-      // Asked again on the next tick.
-    } finally {
-      running = false;
-    }
-  });
-}
+/// A request wake sync that failed, for the debug log; asked again on the
+/// next tick.
+void _syncFailed(Object error) =>
+    debugPrint('request wake sync failed: ${error.runtimeType}');
 
 /// This phone's side of waking: the iPhone's system calls, or Android's
 /// push service; null elsewhere and in tests.
@@ -138,7 +125,7 @@ List<Timer> _keepRegistered(Ref ref, WakeDevice device, WakeClient client) {
         current: api.contactRequestWakeSecret,
         registration: device.loadRegistration,
         note: (problem) => api.noteWakeRegistration(problem: problem));
-    timers.add(_every(_requestWakeInterval, join.sync));
+    timers.add(syncEvery(requestWakeInterval, join.sync, _syncFailed));
   }
   return timers;
 }
