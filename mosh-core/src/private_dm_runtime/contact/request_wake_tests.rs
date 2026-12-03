@@ -1,5 +1,6 @@
 //! Waking the owner's phones for a message request (ADR 0056, "Waking an
 //! owner phone") between independent runtimes on the memory network.
+use super::super::tests::temp_store;
 use super::linked_tests::sync;
 use super::tests::{installation, open, requests, restart, restarted, Installation};
 use super::*;
@@ -201,6 +202,17 @@ fn a_woken_owner_takes_the_request_in_within_seconds_and_alerts_once() {
     );
     step(&mut [&mut opener], woken + 600_000);
     assert!(request_wakes(&mut opener).is_empty(), "acknowledged");
+}
+
+// A runtime whose address book cannot open must not read as "no address":
+// the phone would take that as nothing to join.
+#[test]
+fn a_runtime_without_its_address_book_cannot_say_the_request_wake_secret() {
+    let net = MemoryNet::new();
+    let mut runtime = PrivateDmRuntime::with_transport(net.endpoint("a"), temp_store(), None);
+
+    assert!(runtime.contact_request_wake_secret().is_err());
+    assert!(runtime.contact_wake_rotations().is_err());
 }
 
 // Every phone of the account joins the one handle the link carries.
