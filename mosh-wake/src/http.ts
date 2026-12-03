@@ -19,9 +19,14 @@ export async function json(c: Context): Promise<Record<string, unknown>> {
   return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
 }
 
+/** The SHA-256 of `text`'s UTF-8 bytes. */
+export async function digest(text: string): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+}
+
+/** The SHA-256 of `text` in hex, as device secrets are kept. */
 export async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return Array.from(await digest(text), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /** Compares two equal-length hex digests without an early exit. */

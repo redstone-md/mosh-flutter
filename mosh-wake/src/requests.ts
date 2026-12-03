@@ -12,7 +12,7 @@
 //   DELETE /v1/devices/:handle/request  Bearer secret           -> 204
 //   POST   /v1/requests/rotate          {from, to}              -> 204
 import type { Context, Hono } from "hono";
-import { json, owned, TOKEN } from "./http.ts";
+import { digest, json, owned, TOKEN } from "./http.ts";
 import { base64url } from "./jwt.ts";
 import { RateLimit } from "./limits.ts";
 import type { DeviceStore } from "./store.ts";
@@ -22,8 +22,7 @@ const HOUR = 60 * 60_000;
 
 /** The request handle of a request secret: what the address's link shows. */
 async function requestHandle(secret: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(LABEL + secret));
-  return base64url(new Uint8Array(digest));
+  return base64url(await digest(LABEL + secret));
 }
 
 /** The request secret under `field`, if it has the shape of one. */
