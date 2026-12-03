@@ -23,15 +23,11 @@ class MoshFcmService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         if (connected()) return
-        when (MoshPushKind.of(message.data["kind"])) {
-            MoshPushKind.CALL -> MoshWaitingService.wake(this)
-            MoshPushKind.REQUEST -> MoshWaitingService.wakeForRequest(this)
-            MoshPushKind.MESSAGE -> {
-                val shown = opened(message.data["preview"])
-                MoshWaitingNotifications.standalone(this)
-                    .publishWoken(shown?.chat, shown?.title, shown?.author, shown?.text)
-            }
-        }
+        val reason = MoshWokenWindow.Reason.of(message.data["kind"])
+        if (reason != null) return MoshWaitingService.wake(this, reason)
+        // Anything else stands for a message, so no push ends without a notice.
+        val shown = opened(message.data["preview"])
+        MoshWaitingNotifications.standalone(this).publishWoken(shown?.chat, shown?.title, shown?.author, shown?.text)
     }
 
     private fun opened(preview: String?): MoshPreviewBook.Shown? {

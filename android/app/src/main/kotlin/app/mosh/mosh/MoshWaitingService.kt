@@ -38,13 +38,12 @@ class MoshWaitingService : Service() {
             startRuntime { it.waiting.serviceChanged(); it.waiting.callIntent(intent) }
             return START_NOT_STICKY
         }
-        if (intent?.action == WAKE || intent?.action == WAKE_FOR_REQUEST) {
-            // A call or request wake: started whatever the waiting choice, which it leaves as it is.
-            val request = intent.action == WAKE_FOR_REQUEST
+        if (intent?.action == WAKE) {
+            // A wake push: started whatever the waiting choice, which it leaves as it is.
+            val reason = MoshWokenWindow.Reason.of(intent.getStringExtra(WAKE)) ?: MoshWokenWindow.Reason.CALL
             if (getSystemService(UserManager::class.java).isUserUnlocked != true) { finishWaiting(); return START_NOT_STICKY }
             startupWake.acquire(15_000)
-            val started = startRuntime { it.waiting.woken(request) }
-            if (!started && !request) MoshWaitingNotifications.standalone(this).publishMissedCall()
+            if (!startRuntime { it.waiting.woken(reason) }) refused(this, reason)
             return START_NOT_STICKY
         }
         if (intent?.action == STOP) {
@@ -98,8 +97,7 @@ class MoshWaitingService : Service() {
 
     companion object {
         const val STOP = "app.mosh.mosh.STOP_WAITING"
-        private const val WAKE = "app.mosh.mosh.WAKE_FOR_CALL"
-        private const val WAKE_FOR_REQUEST = "app.mosh.mosh.WAKE_FOR_REQUEST"
+        private const val WAKE = "app.mosh.mosh.WAKE"
         private var current: MoshWaitingService? = null
         val running: Boolean get() = current != null
         /** The ongoing call notification standing in for the waiting one. */
@@ -140,27 +138,23 @@ class MoshWaitingService : Service() {
             } catch (_: RuntimeException) { false }
         }
 
-        /** A call wake push: connect Moss for a while so the caller's offer
-         * arrives and rings, as with background waiting. */
-        fun wake(context: Context) {
+        /** A wake push: connect Moss for [reason]'s window, as with background
+         * waiting, so the caller's offer arrives and rings, or the opener's
+         * repeated message request (ADR 0056) arrives, is stored and alerts once
+         * through background delivery. */
+        internal fun wake(context: Context, reason: MoshWokenWindow.Reason) {
             try {
-                context.startForegroundService(Intent(context, MoshWaitingService::class.java).setAction(WAKE))
-            } catch (_: RuntimeException) {
-                // Android refused a start from the background: the call cannot ring,
-                // so the user learns of it and can open Mosh.
-                MoshWaitingNotifications.standalone(context).publishMissedCall()
-            }
+                context.startForegroundService(
+                    Intent(context, MoshWaitingService::class.java).setAction(WAKE).putExtra(WAKE, reason.kind))
+            } catch (_: RuntimeException) { refused(context, reason) }
         }
 
-        /** A message request push (ADR 0056): connect Moss for a while and host
-         * the contact address, so the opener's repeated request arrives, is
-         * stored and alerts once through background delivery. The push itself
-         * names nothing, so a start Android refuses shows nothing either; the
-         * request arrives when Mosh next connects. */
-        fun wakeForRequest(context: Context) {
-            try {
-                context.startForegroundService(Intent(context, MoshWaitingService::class.java).setAction(WAKE_FOR_REQUEST))
-            } catch (_: RuntimeException) { /* Nothing to show for a push that may be no request. */ }
+        /** Android refused the start, or Mosh could not start in it. A call
+         * cannot ring, so the user learns of it and can open Mosh. A request
+         * push names nothing, so it shows nothing either; the request arrives
+         * when Mosh next connects. */
+        private fun refused(context: Context, reason: MoshWokenWindow.Reason) {
+            if (reason == MoshWokenWindow.Reason.CALL) MoshWaitingNotifications.standalone(context).publishMissedCall()
         }
 
         fun finishWaiting() {

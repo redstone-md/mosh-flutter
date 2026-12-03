@@ -79,10 +79,10 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
         return status()
     }
 
-    /** A call wake push: Moss stays connected for the caller's ring; a
-     * message request's: for the opener's repeats to reach the address. */
-    fun woken(request: Boolean) {
-        wakeWindow.start(if (request) MoshWokenWindow.REQUEST_MS else MoshWokenWindow.CALL_MS)
+    /** A wake push: Moss stays connected for the caller's ring, or for the
+     * opener's repeats to reach the contact address. */
+    fun woken(reason: MoshWokenWindow.Reason) {
+        wakeWindow.start(reason)
         serviceChanged()
     }
 
