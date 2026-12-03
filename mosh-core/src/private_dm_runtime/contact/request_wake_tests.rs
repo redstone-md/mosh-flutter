@@ -25,7 +25,7 @@ fn request_wakes(opener: &mut Installation) -> Vec<Wake> {
         .runtime
         .take_wake_requests()
         .into_iter()
-        .filter(|wake| matches!(wake.purpose, WakePurpose::Request { .. }))
+        .filter(|wake| wake.purpose == WakePurpose::Request)
         .collect()
 }
 
@@ -42,7 +42,6 @@ struct Closed {
     owner_store: Arc<Persistence>,
     opener: Installation,
     link: String,
-    request: String,
 }
 
 fn closed_owner(name: &str, background: bool) -> Closed {
@@ -57,24 +56,20 @@ fn closed_owner(name: &str, background: bool) -> Closed {
     net.take_offline(&owner.peer);
     let mut opener = installation(&net, &dir, 2);
     opener.runtime.set_wake(WakeSetup::waking_through(SERVICE));
-    let request = open(&mut opener, &link, "Боря");
+    open(&mut opener, &link, "Боря");
     Closed {
         net,
         _dir: dir,
         owner_store: owner.store.clone(),
         opener,
         link,
-        request,
     }
 }
 
 #[test]
 fn an_unanswered_request_wakes_the_owner_phones_on_a_backoff_and_names_nothing_else() {
     let Closed {
-        mut opener,
-        link,
-        request,
-        ..
+        mut opener, link, ..
     } = closed_owner("mosh-request-wake-backoff", true);
     let start = now_ms();
     step(&mut [&mut opener], start);
@@ -86,9 +81,7 @@ fn an_unanswered_request_wakes_the_owner_phones_on_a_backoff_and_names_nothing_e
     let expected = Wake {
         service: SERVICE.to_string(),
         handle: handle_in(&link),
-        purpose: WakePurpose::Request {
-            request_id: request,
-        },
+        purpose: WakePurpose::Request,
     };
     let mut woken_at = Vec::new();
     for second in 1..=(15 + 120 + 240 + 1) {

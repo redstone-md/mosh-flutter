@@ -49,7 +49,7 @@ impl From<Wake> for WakeRequest {
             WakePurpose::Call { chat, call_id } => {
                 (WakeKind::Call, Some(chat), Some(call_id), None)
             }
-            WakePurpose::Request { .. } => (WakeKind::Request, None, None, None),
+            WakePurpose::Request => (WakeKind::Request, None, None, None),
         };
         Self {
             service,

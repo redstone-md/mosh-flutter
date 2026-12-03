@@ -65,9 +65,7 @@ impl PrivateDmRuntime {
             self.contact.request_wakes.push(Wake {
                 service: service.clone(),
                 handle: URL_SAFE_NO_PAD.encode(handle),
-                purpose: WakePurpose::Request {
-                    request_id: hex::encode(request.intro.request_id),
-                },
+                purpose: WakePurpose::Request,
             });
             self.save_owner_wakes(request);
         }

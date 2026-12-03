@@ -83,9 +83,9 @@ pub(crate) enum WakePurpose {
     },
     /// The call `call_id` in `chat` is ringing.
     Call { chat: String, call_id: String },
-    /// The message request `request_id` to a contact address (ADR 0056);
-    /// the handle is the address's request handle.
-    Request { request_id: String },
+    /// A message request to a contact address waits (ADR 0056); the
+    /// handle is the address's request handle.
+    Request,
 }
 
 /// One wake for Dart to send to `handle` at `service`.
