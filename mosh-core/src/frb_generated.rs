@@ -5348,6 +5348,7 @@ impl SseDecode for crate::persistence::background_delivery::BackgroundNotificati
         let mut var_call = <Option<
             crate::persistence::background_calls::types::BackgroundCallNotification,
         >>::sse_decode(deserializer);
+        let mut var_request = <bool>::sse_decode(deserializer);
         return crate::persistence::background_delivery::BackgroundNotification {
             id: var_id,
             revision: var_revision,
@@ -5358,6 +5359,7 @@ impl SseDecode for crate::persistence::background_delivery::BackgroundNotificati
             sender: var_sender,
             text: var_text,
             call: var_call,
+            request: var_request,
         };
     }
 }
@@ -9242,6 +9244,7 @@ impl flutter_rust_bridge::IntoDart
             self.sender.into_into_dart().into_dart(),
             self.text.into_into_dart().into_dart(),
             self.call.into_into_dart().into_dart(),
+            self.request.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -12056,6 +12059,7 @@ impl SseEncode for crate::persistence::background_delivery::BackgroundNotificati
         <Option<String>>::sse_encode(self.sender, serializer);
         <Option<String>>::sse_encode(self.text, serializer);
         <Option<crate::persistence::background_calls::types::BackgroundCallNotification>>::sse_encode(self.call, serializer);
+        <bool>::sse_encode(self.request, serializer);
     }
 }
 

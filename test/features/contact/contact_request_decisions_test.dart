@@ -8,9 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/features/background/android_waiting_owner.dart';
+import 'package:mosh/src/features/background/background_commands.dart';
 import 'package:mosh/src/features/contact/contact_request_screen.dart';
 import 'package:mosh/src/features/conversation/dm_screen.dart';
 import 'package:mosh/src/routing/app_router.dart';
+import 'package:mosh/src/platform/android_waiting_platform.dart';
 import 'package:mosh/src/routing/mosh_shell.dart' show ChatPaneWelcome;
 import 'package:mosh/src/rust/contact_address/snapshot.dart';
 import 'package:mosh/src/state/contact_request_alerts_provider.dart';
@@ -287,9 +290,12 @@ void main() {
 
   group('the request notification', () {
     ProviderContainer alerts(RecordingNotifications plugin,
-            {required bool focused, Future<bool>? ready}) =>
+            {required bool focused,
+            Future<bool>? ready,
+            AndroidWaitingOwner? waiting}) =>
         ProviderContainer(overrides: [
           bridgeFacadeProvider.overrideWithValue(bridge),
+          androidWaitingOwnerProvider.overrideWithValue(waiting),
           localeProvider.overrideWith(_Russian.new),
           windowFocusProvider.overrideWithValue(() async => focused),
           flutterLocalNotificationsPluginProvider.overrideWithValue(plugin),
@@ -336,6 +342,24 @@ void main() {
       expect(plugin.shows, hasLength(1));
     });
 
+    // Android's background publisher announced it already (MOSH-168): a
+    // resume behind the app lock must not announce it twice.
+    test('leaves Android to its background publisher', () async {
+      final plugin = RecordingNotifications();
+      final platform = AndroidWaitingPlatform();
+      addTearDown(platform.dispose);
+      final waiting = _AttachedWaiting(platform);
+      addTearDown(waiting.dispose);
+      final container = alerts(plugin, focused: false, waiting: waiting);
+      addTearDown(container.dispose);
+      container.read(contactRequestAlertsProvider);
+      await container.read(contactRequestsProvider.future);
+
+      await arrive(container, 'r2');
+
+      expect(plugin.shows, isEmpty);
+    });
+
     test('stays quiet while the window is in front', () async {
       final plugin = RecordingNotifications();
       final container = alerts(plugin, focused: true);
@@ -348,4 +372,13 @@ void main() {
       expect(plugin.shows, isEmpty);
     });
   });
+}
+
+/// Android with background delivery attached, without its native channel.
+class _AttachedWaiting extends AndroidWaitingOwner {
+  _AttachedWaiting(AndroidWaitingPlatform platform)
+      : super(platform, BackgroundCommands());
+
+  @override
+  bool get attached => true;
 }

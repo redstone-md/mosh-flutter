@@ -3,6 +3,7 @@ import 'dart:ui' show Locale, PlatformDispatcher;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/features/background/android_waiting_owner.dart';
 import 'package:mosh/src/features/lock/android_app_access.dart';
 import 'package:mosh/src/state/contact_requests_provider.dart';
 import 'package:mosh/src/state/locale_provider.dart';
@@ -16,7 +17,9 @@ import 'package:mosh/src/state/window_focus_provider.dart';
 /// Raises one OS notification per incoming message request that arrives
 /// while the window is unfocused. It says only "New message request": never
 /// the sender's name or texts (ADR 0056). Requests already listed at the
-/// first load are not news. Watch it once beside the chat list.
+/// first load are not news. On Android with background delivery attached,
+/// the native publisher raises the same alert instead. Watch it once beside
+/// the chat list.
 final contactRequestAlertsProvider = Provider<void>((ref) {
   Set<String>? known;
   ref.listen(contactRequestsProvider, (_, next) {
@@ -36,7 +39,11 @@ final contactRequestAlertsProvider = Provider<void>((ref) {
 /// Waits for notifications to start, so a request that came meanwhile is
 /// shown once they can be.
 Future<void> _alert(Ref ref, Set<String> requestIds) async {
-  if (!await ref.read(notificationsReadyProvider.future) || !ref.mounted) {
+  // Android's background publisher alerts requests itself (MOSH-168), as it
+  // does messages; a resume behind the app lock would alert them twice.
+  if (ref.read(androidWaitingOwnerProvider)?.attached == true ||
+      !await ref.read(notificationsReadyProvider.future) ||
+      !ref.mounted) {
     return;
   }
   final focused = await ref.read(windowFocusProvider)() &&

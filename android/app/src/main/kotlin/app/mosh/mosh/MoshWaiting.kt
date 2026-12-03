@@ -121,7 +121,11 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
     }
 
     fun publishNotification(value: Map<*, *>): String =
-        if (value["kind"] == "call") calls.publish(value) else notifications.publish(value)
+        when (value["kind"]) {
+            "call" -> calls.publish(value)
+            "request" -> notifications.publishRequest(value)
+            else -> notifications.publish(value)
+        }
 
     fun callIntent(intent: Intent) = calls.accept(intent)
     fun takeCallActions() = calls.take()

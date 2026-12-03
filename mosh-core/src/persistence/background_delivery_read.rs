@@ -25,9 +25,11 @@ impl Persistence {
                 }
             }
             if pending.len() == limit {
-                break;
+                return Ok(pending);
             }
         }
+        let left = limit - pending.len();
+        pending.extend(self.pending_request_notifications(&tx, left)?);
         Ok(pending)
     }
 
@@ -43,6 +45,9 @@ impl Persistence {
         }
         if id.starts_with("background-call-") {
             return self.ack_call_notification(id, revision);
+        }
+        if id.starts_with(super::background_requests::REQUEST_ID_PREFIX) {
+            return self.ack_request_notification(id, revision);
         }
         self.write(|tx| {
             let mut update = None;
@@ -107,6 +112,7 @@ impl Persistence {
             sender: bounded(sender, 256),
             text: bounded(text, 8192),
             call: None,
+            request: false,
         }))
     }
 }

@@ -44,6 +44,26 @@ internal class MoshWaitingNotifications(
         catch (_: RuntimeException) { "failed" }
     }
 
+    /** A message request through the contact address (ADR 0056). It names
+     * no one and quotes nothing, so it reads the same on the lock screen and
+     * stays out of [refreshPrivacy]; one request alerts once. */
+    fun publishRequest(arguments: Map<*, *>): String {
+        if (!allowed()) return "blocked"
+        val id = arguments["id"] as? String ?: error("Missing notification id")
+        require(id.matches(Regex("background-request-[0-9a-f]{32}")))
+        val tag = "$REQUEST_TAG$id"
+        if (manager.activeNotifications.any { it.tag == tag && it.id == MESSAGE_ID }) return "posted"
+        return try {
+            val body = context.getString(R.string.mosh_new_request)
+            val notification = Notification.Builder.recoverBuilder(context,
+                MoshNotificationFactory.message(context, "Mosh", body, 1, true))
+                .setVisibility(Notification.VISIBILITY_PUBLIC).build()
+            manager.notify(tag, MESSAGE_ID, notification)
+            "posted"
+        } catch (_: SecurityException) { "blocked" }
+        catch (_: RuntimeException) { "failed" }
+    }
+
     /** A message a wake push brought while Mosh was closed: the chat's latest
      * text under its name, after a group member's [author] name, counting the
      * ones before; or one "New message" for every preview that could not be
@@ -130,6 +150,8 @@ internal class MoshWaitingNotifications(
         private const val TAG = "mosh.delivery."
         /** Under [TAG], so [refreshPrivacy] applies the lock screen settings to them too. */
         private const val WOKEN = "${TAG}wake."
+        /** Outside [TAG]: a request alert has nothing for the privacy policy to hide. */
+        private const val REQUEST_TAG = "mosh.request."
         private const val REVISION = "mosh.deliveryRevision"
         private const val AUTHOR = "mosh.wakeAuthor"
         private const val TEXT = "mosh.wakeText"

@@ -103,6 +103,19 @@ class AndroidWaitingPlatform extends ChangeNotifier {
       }) ??
       'failed';
 
+  /// A message request through the contact address: it names no one, so
+  /// only its identity crosses (ADR 0056).
+  Future<String> publishRequestNotification({
+    required String id,
+    required int revision,
+  }) async =>
+      await channel.invokeMethod<String>('publishNotification', {
+        'kind': 'request',
+        'id': id,
+        'revision': revision,
+      }) ??
+      'failed';
+
   Future<void> _read(String method, [Map<String, Object?>? arguments]) async {
     _accept(await channel.invokeMethod<Object?>(method, arguments));
   }
