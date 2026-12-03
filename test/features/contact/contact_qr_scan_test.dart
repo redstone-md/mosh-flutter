@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as img;
@@ -176,4 +177,38 @@ void main() {
     expect(find.text('No QR found in this image. Choose another one.'),
         findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('a picker that fails says so in place', (tester) async {
+    final previous = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = _FailingPicker();
+    addTearDown(() => FilePickerPlatform.instance = previous);
+    final router =
+        await pumpStartStep(tester, _step, bridge: ScriptableBridge());
+    await tester.tap(find.text('Choose QR image'));
+    await tester.pumpAndSettle();
+    expect(_location(router), AppRoutes.chat);
+    expect(find.textContaining('no file dialog'), findsOneWidget);
+    expect(find.text('Choose QR image'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+}
+
+/// A file picker whose platform dialog fails to open.
+class _FailingPicker extends FilePickerPlatform {
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+    bool cancelUploadOnWindowBlur = true,
+    AndroidSAFOptions? androidSafOptions,
+  }) =>
+      throw PlatformException(code: 'unavailable', message: 'no file dialog');
 }

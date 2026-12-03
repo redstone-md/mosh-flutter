@@ -7,6 +7,7 @@ import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/device_link/device_qr_scanner.dart';
 import 'package:mosh/src/features/device_link/qr_image.dart';
+import 'package:mosh/src/features/shared/conversation_action_error.dart';
 import 'package:mosh/src/features/shared/inline_error.dart';
 import 'package:mosh/src/invite/invite_detection.dart';
 import 'package:mosh/src/routing/app_router.dart';
@@ -46,6 +47,9 @@ class _ContactQrScanState extends State<ContactQrScan> {
       }
     } on FormatException {
       error = l.contactQrUnreadable;
+    } catch (failure) {
+      // The platform picker or the file read failed.
+      error = ConversationActionError.of(failure).describe(l);
     } finally {
       if (mounted) {
         setState(() {
