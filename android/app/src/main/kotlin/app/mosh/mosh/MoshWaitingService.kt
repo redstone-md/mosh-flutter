@@ -31,7 +31,12 @@ class MoshWaitingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (current !== this) return START_NOT_STICKY
+        if (current !== this) {
+            // onCreate could not go foreground and stopped: a wake push it
+            // carried is refused, so a call still leaves its missed call.
+            if (intent?.action == WAKE) MoshWokenWindow.Reason.of(intent.getStringExtra(WAKE))?.let { refused(this, it) }
+            return START_NOT_STICKY
+        }
         val application = application as MoshApplication
         if (intent?.action == MoshCallIntents.CONTROL) {
             if (MoshCallIntents.capability(intent) == null) { finishWaiting(); return START_NOT_STICKY }
