@@ -17,14 +17,15 @@ const _textsMax = 10;
 const _textBytesMax = 2000;
 
 /// The opener's side of a request: where it stands, more texts while the
-/// request may still carry them, and withdrawing it. [onDecided] runs before
-/// a withdrawal takes the request away, as the owner's panel does.
+/// request may still carry them, and withdrawing it. [onDecided] runs as in
+/// the owner's panel: true before a withdrawal takes the request away, false
+/// when it failed.
 class ContactRequestComposer extends ConsumerStatefulWidget {
   const ContactRequestComposer(
       {super.key, required this.request, required this.onDecided});
 
   final ContactRequestSnapshot request;
-  final VoidCallback onDecided;
+  final ValueChanged<bool> onDecided;
 
   @override
   ConsumerState<ContactRequestComposer> createState() =>
@@ -83,12 +84,13 @@ class _ContactRequestComposerState
       cancelLabel: l.dialogCancel,
     );
     if (!confirmed || !mounted) return;
-    widget.onDecided();
+    widget.onDecided(true);
     try {
       await ref
           .read(contactRequestsProvider.notifier)
           .delete(widget.request.requestId);
     } catch (error) {
+      widget.onDecided(false);
       if (mounted) setState(() => _error = ConversationActionError.of(error));
     }
   }

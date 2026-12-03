@@ -13,14 +13,15 @@ import 'package:mosh/src/state/contact_requests_provider.dart';
 
 /// The owner's decision on a message request, in place of the composer:
 /// Accept until it is pressed, Delete and Block until the chat exists.
-/// [onDecided] runs before Delete or Block takes the request away, so the
-/// screen knows the request did not become a chat.
+/// [onDecided] runs with true before Delete or Block takes the request away,
+/// so the screen knows the request did not become a chat, and with false
+/// when the decision failed and the request stays.
 class ContactRequestPanel extends ConsumerStatefulWidget {
   const ContactRequestPanel(
       {super.key, required this.request, required this.onDecided});
 
   final ContactRequestSnapshot request;
-  final VoidCallback onDecided;
+  final ValueChanged<bool> onDecided;
 
   @override
   ConsumerState<ContactRequestPanel> createState() =>
@@ -31,8 +32,12 @@ class _ContactRequestPanelState extends ConsumerState<ContactRequestPanel> {
   bool _busy = false;
   ConversationActionError? _error;
 
+  /// Runs [action]; a [deciding] one tells the screen first, since the
+  /// request leaves before the action returns, and takes it back on failure.
   Future<void> _run(
-      Future<void> Function(ContactRequestsNotifier requests) action) async {
+      Future<void> Function(ContactRequestsNotifier requests) action,
+      {bool deciding = false}) async {
+    if (deciding) widget.onDecided(true);
     setState(() {
       _busy = true;
       _error = null;
@@ -40,6 +45,7 @@ class _ContactRequestPanelState extends ConsumerState<ContactRequestPanel> {
     try {
       await action(ref.read(contactRequestsProvider.notifier));
     } catch (error) {
+      if (deciding) widget.onDecided(false);
       if (mounted) setState(() => _error = ConversationActionError.of(error));
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -49,10 +55,9 @@ class _ContactRequestPanelState extends ConsumerState<ContactRequestPanel> {
   void _accept() =>
       _run((requests) => requests.accept(widget.request.requestId));
 
-  void _delete() {
-    widget.onDecided();
-    _run((requests) => requests.delete(widget.request.requestId));
-  }
+  void _delete() =>
+      _run((requests) => requests.delete(widget.request.requestId),
+          deciding: true);
 
   Future<void> _block() async {
     final l = AppLocalizations.of(context)!;
@@ -65,8 +70,8 @@ class _ContactRequestPanelState extends ConsumerState<ContactRequestPanel> {
       cancelLabel: l.dialogCancel,
     );
     if (!confirmed || !mounted) return;
-    widget.onDecided();
-    await _run((requests) => requests.block(widget.request.requestId));
+    await _run((requests) => requests.block(widget.request.requestId),
+        deciding: true);
   }
 
   @override

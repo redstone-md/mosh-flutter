@@ -173,6 +173,31 @@ void main() {
     expect(find.byType(DmScreen), findsOneWidget);
   });
 
+  testWidgets('a Delete that failed does not keep an accepted chat closed',
+      (tester) async {
+    bridge.seedContactRequests([_incoming('r1')]);
+    await pumpAt(tester, AppRoutes.requestFor('r1'));
+    final l = strings(tester);
+    bridge.failNext(BridgeMethod.deleteContactRequest);
+    await tester.tap(onScreen(find.text(l.contactRequestDelete)));
+    await tester.pumpAndSettle();
+    await tester.tap(onScreen(find.text(l.contactRequestAccept)));
+    await tester.pumpAndSettle();
+
+    gateway.conversations.seedSessions([
+      fakeSession(
+          sessionId: 'chat-r1',
+          displayName: 'Боря',
+          role: 'inviter',
+          inviteUri: '',
+          fingerprint: 'AABBCCDDEEFF0011')
+    ]);
+    bridge.contactRequests.clear();
+    await poll(tester);
+
+    expect(find.byType(DmScreen), findsOneWidget);
+  });
+
   testWidgets('an accepted request that is deleted does not open its chat',
       (tester) async {
     bridge.seedContactRequests([

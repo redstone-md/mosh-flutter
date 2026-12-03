@@ -99,9 +99,9 @@ class _ContactRequestScreenState extends ConsumerState<ContactRequestScreen> {
           padding: const EdgeInsets.all(16),
           child: request.incoming
               ? ContactRequestPanel(
-                  request: request, onDecided: () => _decided = true)
+                  request: request, onDecided: (decided) => _decided = decided)
               : ContactRequestComposer(
-                  request: request, onDecided: () => _decided = true),
+                  request: request, onDecided: (decided) => _decided = decided),
         ),
       ]),
     );

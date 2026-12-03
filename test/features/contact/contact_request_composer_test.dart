@@ -44,7 +44,7 @@ void main() {
     await pumpScreen(
         tester,
         Scaffold(
-            body: ContactRequestComposer(request: request, onDecided: () {})),
+            body: ContactRequestComposer(request: request, onDecided: (_) {})),
         overrides: [bridgeFacadeProvider.overrideWithValue(bridge)]);
     return AppLocalizations.of(
         tester.element(find.byType(ContactRequestComposer)))!;
