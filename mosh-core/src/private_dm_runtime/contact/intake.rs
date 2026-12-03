@@ -31,9 +31,9 @@ impl PrivateDmRuntime {
             .generation_on(channel)
             .ok_or("no contact address on this route")?;
         let (frame, signed) = open_opener(&keys, payload)?;
-        if matches!(frame, OpenerFrame::Withdraw(_)) {
+        if let OpenerFrame::Withdraw(carried) = frame {
             drop(book);
-            return self.receive_withdrawal(&keys, &address, &frame, signed, now);
+            return self.receive_withdrawal(&keys, &address, carried, signed, now);
         }
         // Admitted, deleted and blocked requests stay closed, however often
         // the opener repeats them: it re-sends its request after a restart.

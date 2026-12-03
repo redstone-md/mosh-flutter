@@ -7,25 +7,23 @@
 //! hold only when it would take a new request from the opener now.
 use super::*;
 use crate::contact_address::{
-    verify_opener, AddressKeys, OpenerFrame, OwnerFrame, RequestIntro, WITHDRAW_FRAME_ID,
+    verify_intro, AddressKeys, OwnerFrame, RequestIntro, WITHDRAW_FRAME_ID,
 };
 use crate::org_envelope::OrgSigned;
 
 impl PrivateDmRuntime {
-    /// A withdrawal on the route of `address`. A request this device holds
-    /// is withdrawn only by the key it was made with; one it does not hold
-    /// is checked against the carried intro and its Moss identity proof.
+    /// A withdrawal of the request `carried` introduces, on the route of
+    /// `address`. A request this device holds is withdrawn only by the key
+    /// it was made with; one it does not hold is checked against the
+    /// carried intro and its Moss identity proof.
     pub(super) fn receive_withdrawal(
         &mut self,
         keys: &AddressKeys,
         address: &str,
-        frame: &OpenerFrame,
+        carried: RequestIntro,
         signed: OrgSigned,
         now: u64,
     ) -> Result<(), String> {
-        let OpenerFrame::Withdraw(carried) = frame else {
-            return Err("not a withdrawal".into());
-        };
         // An opener admitted meanwhile has its chat; the request retires
         // into it rather than closing the invitation it joined through.
         self.finish_admitted_requests();
@@ -38,9 +36,12 @@ impl PrivateDmRuntime {
         if held.as_ref().is_some_and(|held| held.address != address) {
             return Err("request of another address generation".into());
         }
-        let intro = held.as_ref().map_or(carried, |held| &held.intro).clone();
-        verify_opener(frame, signed, &intro.request_key, &keys.address_public())?;
-        if self.withdraw_request(held.is_some(), carried, address, now)? {
+        let intro = held.map_or(carried.clone(), |held| held.intro);
+        verify_intro(&carried, signed, &intro.request_key, &keys.address_public())?;
+        let acknowledged = self
+            .withdraw_request(&carried, address, now)
+            .map_err(|error| error.to_string())?;
+        if acknowledged {
             self.reply(
                 keys,
                 &intro,
@@ -60,34 +61,35 @@ impl PrivateDmRuntime {
     /// takes a token of the new-request bucket.
     fn withdraw_request(
         &mut self,
-        held: bool,
         carried: &RequestIntro,
         address: &str,
         now: u64,
-    ) -> Result<bool, String> {
+    ) -> Result<bool, ContactAddressError> {
         let id = carried.request_id;
-        let (silent, closed) = {
-            let book = self.contact_book().map_err(|error| error.to_string())?;
+        let (held, closed) = {
+            let book = self.contact_book()?;
+            let held = book.requests.incoming_request(&id).is_some();
             let takes_new = book.address.current().as_deref() == Some(address)
                 && book.requests.has_room_for(carried, address);
-            (
-                book.decisions.blocks(&carried.opener) || (!held && !takes_new),
-                book.requests.admitted(&id) || book.decisions.deleted(&id, now),
-            )
+            if book.decisions.blocks(&carried.opener) || (!held && !takes_new) {
+                return Ok(false);
+            }
+            let closed = book.requests.admitted(&id) || book.decisions.deleted(&id, now);
+            (held, closed)
         };
-        let withdrawn = if silent {
+        if closed {
+            self.withdraw_closed(&id, now)?;
+            return Ok(true);
+        }
+        if held {
+            self.close_request(&id, now)?;
+            return Ok(true);
+        }
+        if !self.contact.bucket.take(now) {
             return Ok(false);
-        } else if closed {
-            self.withdraw_closed(&id, now)
-        } else if held {
-            self.close_request(&id, now)
-        } else if !self.contact.bucket.take(now) {
-            return Ok(false);
-        } else {
-            self.contact_book()
-                .and_then(|mut book| Ok(book.decisions.tombstone(&id, now)?))
-        };
-        withdrawn.map(|()| true).map_err(|error| error.to_string())
+        }
+        self.contact_book()?.decisions.tombstone(&id, now)?;
+        Ok(true)
     }
 
     /// Withdraws a request already closed here. A chat stays one, and a

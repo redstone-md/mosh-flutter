@@ -185,16 +185,27 @@ pub(crate) fn open_opener(
 /// or a withdrawal also the Moss identity proof of its opener.
 pub(crate) fn verify_opener(
     frame: &OpenerFrame,
-    mut signed: OrgSigned,
+    signed: OrgSigned,
     request_key: &[u8; 32],
     address_key: &[u8; 32],
 ) -> Result<(), String> {
-    let room = Route::of(address_key).room();
-    signed.peer_id = hex::encode(request_key);
-    org_envelope::verify(&signed, &context(&room, FRAME)).map_err(|error| error.to_string())?;
-    let (OpenerFrame::Request(intro) | OpenerFrame::Withdraw(intro)) = frame else {
-        return Ok(());
-    };
+    match frame {
+        OpenerFrame::Request(intro) | OpenerFrame::Withdraw(intro) => {
+            verify_intro(intro, signed, request_key, address_key)
+        }
+        OpenerFrame::Text { .. } => verify_signature(signed, request_key, address_key),
+    }
+}
+
+/// Checks the signature by `request_key` of a frame carrying `intro`, and
+/// the Moss identity proof `intro` holds.
+pub(crate) fn verify_intro(
+    intro: &RequestIntro,
+    signed: OrgSigned,
+    request_key: &[u8; 32],
+    address_key: &[u8; 32],
+) -> Result<(), String> {
+    verify_signature(signed, request_key, address_key)?;
     let proof = OrgSigned {
         payload: proof_payload(
             address_key,
@@ -206,7 +217,18 @@ pub(crate) fn verify_opener(
         peer_id: intro.opener.clone(),
         sig: intro.proof.clone(),
     };
+    let room = Route::of(address_key).room();
     org_envelope::verify(&proof, &proof_context(&room)).map_err(|error| error.to_string())
+}
+
+fn verify_signature(
+    mut signed: OrgSigned,
+    request_key: &[u8; 32],
+    address_key: &[u8; 32],
+) -> Result<(), String> {
+    let room = Route::of(address_key).room();
+    signed.peer_id = hex::encode(request_key);
+    org_envelope::verify(&signed, &context(&room, FRAME)).map_err(|error| error.to_string())
 }
 
 /// Seals an owner reply to one request's reply key.
