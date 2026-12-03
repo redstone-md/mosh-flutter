@@ -1,6 +1,7 @@
 use super::*;
 use crate::contact_address::frames::RequestIntro;
 use crate::contact_address::link::ContactLink;
+use crate::contact_address::records::OutgoingRequest;
 use crate::test_temp_directory::TempDirectory;
 
 fn store(directory: &TempDirectory) -> Arc<Persistence> {
@@ -139,4 +140,40 @@ fn a_merged_request_comes_without_an_accept_a_withdrawal_cancelled() {
     };
     let merged = book.merge_incoming(remote, NOW).unwrap().unwrap();
     assert_eq!(merged.accepted, None);
+}
+
+/// A withdrawal that cannot be saved whole keeps the request it would have
+/// replaced, never both: a request left beside its withdrawal would be sent
+/// again once the withdrawal expires.
+#[test]
+fn a_withdrawal_that_cannot_be_saved_keeps_only_the_request() {
+    let directory = TempDirectory::new("mosh-contact-withdraw-unsaved");
+    let store = store(&directory);
+    let mut book = AddressBook::open(store.clone()).unwrap();
+    let link = book.show("Аня").unwrap();
+    let request = OutgoingRequest {
+        link,
+        intro: RequestIntro {
+            request_id: [3; 16],
+            opener: "opener".into(),
+            name: "Боря".into(),
+            reply_key: [1; 32],
+            request_key: [2; 32],
+            proof: Vec::new(),
+        },
+        reply_private: Vec::new(),
+        request_seed: [4; 32],
+        texts: Vec::new(),
+        acked: Default::default(),
+        created_ms: 0,
+        chat: None,
+    };
+    let address_key = request.address().address_key;
+    book.sent.save_outgoing(request.clone()).unwrap();
+    let fault = store.refuse_background_delivery_writes();
+    assert!(book.sent.withdraw(request, 0).is_err());
+    drop(fault);
+    let reopened = AddressBook::open(store).unwrap();
+    assert!(reopened.sent.outgoing_to(&address_key).is_some());
+    assert_eq!(reopened.sent.withdrawals().count(), 0);
 }

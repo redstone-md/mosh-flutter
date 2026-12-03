@@ -21,4 +21,20 @@ impl Persistence {
             Self::update_row(tx, CONTACT_ADDRESS, key, None)
         })
     }
+
+    /// Puts the row at `key` and deletes the one at `replaced`, with its
+    /// alert, in one transaction: a crash keeps one of the two, never both.
+    pub(crate) fn replace_contact_address_row(
+        &self,
+        replaced: &str,
+        key: &str,
+        record: &[u8],
+    ) -> Result<(), PersistenceError> {
+        let blob = encrypt_blob(&self.dek, record)?;
+        self.write(|tx| {
+            Self::update_row(tx, CONTACT_ADDRESS, key, Some(&blob))?;
+            Self::forget_request_alert(tx, replaced)?;
+            Self::update_row(tx, CONTACT_ADDRESS, replaced, None)
+        })
+    }
 }

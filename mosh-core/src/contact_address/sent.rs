@@ -104,13 +104,17 @@ impl Sent {
     /// Replaces an outgoing request with its withdrawal, which is repeated
     /// to the owner from now on.
     pub fn withdraw(&mut self, request: OutgoingRequest, now: u64) -> Result<(), PersistenceError> {
-        let address_key = request.address().address_key;
+        let address = hex::encode(request.address().address_key);
         let id = hex::encode(request.intro.request_id);
         let withdrawal = Withdrawal::new(request, now);
-        self.store
-            .put_contact_address_row(&format!("{WITHDRAWN}{id}"), &encode(&withdrawal)?)?;
+        self.store.replace_contact_address_row(
+            &format!("{OUTGOING}{address}"),
+            &format!("{WITHDRAWN}{id}"),
+            &encode(&withdrawal)?,
+        )?;
+        self.outgoing.remove(&address);
         self.withdrawn.insert(id, withdrawal);
-        self.remove_outgoing(&address_key)
+        Ok(())
     }
 
     /// Drops a withdrawal an owner device acknowledged or that expired.
@@ -122,8 +126,7 @@ impl Sent {
         Ok(())
     }
 
-    /// Drops the outgoing request to `address_key`: one whose chat exists
-    /// here, or one a withdrawal record has just replaced.
+    /// Drops the outgoing request to `address_key` whose chat exists here.
     pub fn remove_outgoing(&mut self, address_key: &[u8; 32]) -> Result<(), PersistenceError> {
         let address = hex::encode(address_key);
         self.store
