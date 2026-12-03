@@ -151,6 +151,7 @@ impl PrivateDmRuntime {
             acked: Default::default(),
             created_ms: now_ms(),
             chat: None,
+            owner_wakes: None,
         })
     }
 
@@ -252,6 +253,8 @@ impl PrivateDmRuntime {
         match frame {
             OwnerFrame::Ack { frame_id, .. } => {
                 if request.acked.insert(frame_id) {
+                    // An owner device is online: its phones need no wake.
+                    request.owner_wakes = None;
                     self.contact_book()
                         .map_err(|error| error.to_string())?
                         .sent

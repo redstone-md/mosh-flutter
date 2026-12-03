@@ -25,42 +25,31 @@ const HOST_RETRY_MS: u64 = 5_000;
 const REPEAT_FIRST_MS: u64 = 2_000;
 const REPEAT_MAX_MS: u64 = 60_000;
 
-/// When something is done again until it has had its effect: `delay_ms`
-/// after it is first asked, then after `gap_ms`, doubling to `max_ms`.
+/// When a frame that has not had its effect yet is sent again: at once,
+/// then after 2 s, doubling to 60 s. Neither side can tell a lost frame from
+/// a slow one, so each repeats until the other side's answer arrives.
 pub(super) struct Repeats {
-    next_ms: Option<u64>,
-    delay_ms: u64,
+    next_ms: u64,
     gap_ms: u64,
-    max_ms: u64,
 }
 
-/// A frame that has not had its effect yet is sent again at once, then
-/// after 2 s, doubling to 60 s. Neither side can tell a lost frame from a
-/// slow one, so each repeats until the other side's answer arrives.
 impl Default for Repeats {
     fn default() -> Self {
-        Self::new(0, REPEAT_FIRST_MS, REPEAT_MAX_MS)
+        Self {
+            next_ms: 0,
+            gap_ms: REPEAT_FIRST_MS,
+        }
     }
 }
 
 impl Repeats {
-    const fn new(delay_ms: u64, gap_ms: u64, max_ms: u64) -> Self {
-        Self {
-            next_ms: None,
-            delay_ms,
-            gap_ms,
-            max_ms,
-        }
-    }
-
-    /// Whether to act now; if so, the next time is scheduled.
+    /// Whether to send now; if so, the next time is scheduled.
     fn due(&mut self, now: u64) -> bool {
-        let next = *self.next_ms.get_or_insert(now + self.delay_ms);
-        if now < next {
+        if now < self.next_ms {
             return false;
         }
-        self.next_ms = Some(now + self.gap_ms);
-        self.gap_ms = (self.gap_ms * 2).min(self.max_ms);
+        self.next_ms = now + self.gap_ms;
+        self.gap_ms = (self.gap_ms * 2).min(REPEAT_MAX_MS);
         true
     }
 }
@@ -70,21 +59,13 @@ impl Repeats {
 /// when it was acknowledged before: an owner that accepted meanwhile has no
 /// other way to learn the opener is back, and answers it with the
 /// invitation.
+#[derive(Default)]
 pub(super) struct Guest {
     repeats: Repeats,
     answered: bool,
-    /// When the owner's phones are woken while nothing is acknowledged.
-    owner_wakes: Repeats,
-}
-
-impl Default for Guest {
-    fn default() -> Self {
-        Self {
-            repeats: Repeats::default(),
-            answered: false,
-            owner_wakes: request_wake::owner_wakes(),
-        }
-    }
+    /// The owner's phones are not woken before this, so an owner device
+    /// that is online answers first; set at the first step after a join.
+    wakes_from: Option<u64>,
 }
 
 /// The contact address state a running DM runtime keeps beside the table.

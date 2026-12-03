@@ -4,28 +4,34 @@
 //! hand Dart the secret their phones join the link's handle with, and the
 //! secrets of replaced addresses whose handles the service must revoke.
 use super::*;
-use crate::contact_address::OutgoingRequest;
+use crate::contact_address::{OutgoingRequest, OwnerWakes};
 use crate::conversation::wake::{WakeKind, WakeRequest};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 
-/// An owner device that is online answers well within this, so its phones
-/// are not woken for nothing.
+/// An owner device that is online answers well within this after the
+/// opener joins the route, so its phones are not woken for nothing.
 const FIRST_WAKE_MS: u64 = 15_000;
 /// The wake service lets a request handle be woken once in 2 minutes.
 const WAKE_GAP_FIRST_MS: u64 = 2 * 60_000;
 const WAKE_GAP_MAX_MS: u64 = 60 * 60_000;
 
-/// When an opener wakes the owner's phones: 15 s after it joined the
-/// route, then after 2 minutes, doubling to an hour.
-pub(super) const fn owner_wakes() -> Repeats {
-    Repeats::new(FIRST_WAKE_MS, WAKE_GAP_FIRST_MS, WAKE_GAP_MAX_MS)
+/// The backoff after a wake at `now`: the next one after the gap, which
+/// doubles from 2 minutes to an hour.
+fn woken(now: u64, last: Option<OwnerWakes>) -> OwnerWakes {
+    let gap_ms = last.map_or(WAKE_GAP_FIRST_MS, |last| last.gap_ms);
+    OwnerWakes {
+        next_ms: now + gap_ms,
+        gap_ms: (gap_ms * 2).min(WAKE_GAP_MAX_MS),
+    }
 }
 
 impl PrivateDmRuntime {
     /// Queues a request wake for every outgoing request no owner device
     /// acknowledged yet, when its link names a handle and this build has a
-    /// wake service. A wake also sends the frames again from the start, so
-    /// the phone it wakes has them within seconds.
+    /// wake service: 15 s after the opener joined the route, then on the
+    /// request's own backoff, kept across restarts. A wake also sends the
+    /// frames again from the start, so the phone it wakes has them within
+    /// seconds.
     pub(super) fn wake_owners(&mut self, now: u64) {
         let Some(service) = self.wake.service.clone() else {
             return;
@@ -39,19 +45,25 @@ impl PrivateDmRuntime {
                 .collect(),
             None => return,
         };
-        for request in waiting {
+        for mut request in waiting {
             let address = request.address();
             let Some(handle) = address.wake_handle else {
                 continue;
             };
-            let key = hex::encode(address.address_key);
-            let Some(guest) = self.contact.joined.get_mut(&key) else {
+            let Some(guest) = self
+                .contact
+                .joined
+                .get_mut(&hex::encode(address.address_key))
+            else {
                 continue;
             };
-            if !guest.owner_wakes.due(now) {
+            let from = *guest.wakes_from.get_or_insert(now + FIRST_WAKE_MS);
+            let next = request.owner_wakes.map_or(0, |wakes| wakes.next_ms);
+            if now < from.max(next) {
                 continue;
             }
             guest.repeats = Repeats::default();
+            request.owner_wakes = Some(woken(now, request.owner_wakes));
             self.contact.request_wakes.push(WakeRequest {
                 service: service.clone(),
                 handle: URL_SAFE_NO_PAD.encode(handle),
@@ -60,6 +72,22 @@ impl PrivateDmRuntime {
                 call_id: None,
                 preview: None,
             });
+            self.save_owner_wakes(request);
+        }
+    }
+
+    /// Keeps `request`'s new backoff; one that is lost wakes again sooner.
+    fn save_owner_wakes(&mut self, request: OutgoingRequest) {
+        let saved = self
+            .contact_book()
+            .and_then(|mut book| Ok(book.sent.save_outgoing(request)?));
+        if let Err(error) = saved {
+            dlog::write(
+                LogLevel::Warn,
+                kinds::ROOM,
+                "contact address",
+                &format!("could not keep a request's wake backoff: {error}"),
+            );
         }
     }
 

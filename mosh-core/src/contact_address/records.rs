@@ -45,6 +45,18 @@ pub(crate) struct OutgoingRequest {
     /// until a read of the requests has shown it, so the app can open it.
     #[serde(default)]
     pub chat: Option<String>,
+    /// The owner's phones' wake backoff while no owner device acknowledged,
+    /// kept so a rejoin or restart goes on where it was; none before the
+    /// first wake and after an acknowledgement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_wakes: Option<OwnerWakes>,
+}
+
+/// When an opener may wake the owner's phones next, and the gap after that.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct OwnerWakes {
+    pub next_ms: u64,
+    pub gap_ms: u64,
 }
 
 impl OutgoingRequest {

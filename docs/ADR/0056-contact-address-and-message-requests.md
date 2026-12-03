@@ -436,7 +436,9 @@ carries a wake handle of the address itself:
   no address yet, stays where it is. iPhones and desktops do not join.
 - **Waking.** An opener whose request no owner device has acknowledged asks
   its build's wake service for a request wake 15 s after it joins the route,
-  then after 2 minutes, doubling to an hour. Each wake restarts the frame
+  then after 2 minutes, doubling to an hour. The backoff is saved with the
+  outgoing request, so a rejoin or a restart goes on where it was, and is
+  dropped once an owner device acknowledges. Each wake restarts the frame
   repeats from 2 s, so the woken phone receives them within seconds. The
   push says only `request`. The service fans it out to the phones under the
   handle, at most once in 2 minutes and 10 times an hour per handle, so a

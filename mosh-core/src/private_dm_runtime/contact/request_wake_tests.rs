@@ -101,6 +101,29 @@ fn an_unanswered_request_wakes_the_owner_phones_on_a_backoff_and_names_nothing_e
     assert_eq!(woken_at, [15, 135, 375], "15 s, then 2 and 4 minutes later");
 }
 
+// A restart must not wake the owner's phones 15 s after every launch.
+#[test]
+fn a_restarted_opener_keeps_its_wake_backoff() {
+    let Closed {
+        net, mut opener, ..
+    } = closed_owner("mosh-request-wake-restart", true);
+    let start = now_ms();
+    let mut woken_at = Vec::new();
+    for second in 0..=200 {
+        step(&mut [&mut opener], start + second * 1_000);
+        woken_at.extend(request_wakes(&mut opener).iter().map(|_| second));
+    }
+    assert_eq!(woken_at, [15, 135]);
+
+    let mut opener = restarted(&net, opener);
+    opener.runtime.set_wake(WakeSetup::waking_through(SERVICE));
+    for second in 201..=400 {
+        step(&mut [&mut opener], start + second * 1_000);
+        woken_at.extend(request_wakes(&mut opener).iter().map(|_| second));
+    }
+    assert_eq!(woken_at, [15, 135, 375], "the 4 minutes run on");
+}
+
 #[test]
 fn an_acknowledged_request_a_build_without_a_service_and_an_old_link_wake_no_one() {
     let net = MemoryNet::new();
