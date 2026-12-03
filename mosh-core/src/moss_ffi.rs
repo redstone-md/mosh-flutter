@@ -53,6 +53,8 @@ pub use test_faults::*;
 pub static MOSS_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 const MOSS_OK: i32 = 0;
+/// `Moss_Stop` on a node that was never started, as one built suspended.
+const MOSS_ERR_NOT_STARTED: i32 = -3;
 const MOSS_ERR_NO_PEERS: i32 = -6;
 /// `Moss_Start` could not bind its listen port (moss errors.go).
 const MOSS_ERR_LISTEN_FAILED: i32 = -13;

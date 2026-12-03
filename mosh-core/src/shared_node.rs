@@ -270,6 +270,10 @@ fn start_node_on(
 }
 
 #[cfg(test)]
+#[path = "shared_node/suspended_tests.rs"]
+mod suspended_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

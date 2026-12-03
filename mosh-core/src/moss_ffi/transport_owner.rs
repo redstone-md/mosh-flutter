@@ -107,10 +107,15 @@ impl MossNode {
             .native
             .write()
             .unwrap_or_else(|error| error.into_inner());
-        if let Some(handle) = state.handle {
+        if let Some(handle) = state.handle.take() {
             // SAFETY: the exclusive lease has drained all calls using this handle.
-            check_code("stop", unsafe { (self.runtime.stop)(handle) })?;
-            state.handle = None;
+            // Moss_Stop releases the handle whatever it answers, so it is not
+            // kept for a retry. A node that never started, as one built
+            // suspended, is already where this leaves it.
+            let code = unsafe { (self.runtime.stop)(handle) };
+            if code != MOSS_ERR_NOT_STARTED {
+                check_code("stop", code)?;
+            }
         }
         Ok(())
     }
