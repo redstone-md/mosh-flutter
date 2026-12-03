@@ -30,8 +30,6 @@ class WakeSender {
   // Refused wakes and the tries each has left: the runtime asks for a wake
   // once, so a service that was briefly unreachable must be asked again.
   final _retry = <WakeRequest, int>{};
-  Timer? _timer;
-  bool _sending = false;
 
   /// Takes what is waiting, with the wakes refused before, and sends it,
   /// one wake after another.
@@ -56,28 +54,28 @@ class WakeSender {
       }
     }
   }
-
-  void start(Duration interval) {
-    _timer ??= Timer.periodic(interval, (_) async {
-      if (_sending) return;
-      _sending = true;
-      try {
-        await send();
-      } on Object {
-        // The next tick asks again; a wake lost here is retried by the
-        // runtime with the next call or text.
-      } finally {
-        _sending = false;
-      }
-    });
-  }
-
-  /// Stops sending; the client stays with whoever made it.
-  void dispose() => _timer?.cancel();
 }
 
 /// How often a refused wake is sent: once a round for a few seconds.
 const _tries = 5;
+
+/// Runs `sync` every `interval`, one run at a time. A failed run goes to
+/// `failed` and is left to the next tick.
+Timer syncEvery(Duration interval, Future<void> Function() sync,
+    void Function(Object error) failed) {
+  var running = false;
+  return Timer.periodic(interval, (_) async {
+    if (running) return;
+    running = true;
+    try {
+      await sync();
+    } on Object catch (error) {
+      failed(error);
+    } finally {
+      running = false;
+    }
+  });
+}
 
 /// The process's sender; null where nothing sends wakes (tests).
 final wakeSenderProvider = Provider<WakeSender?>((ref) => null);

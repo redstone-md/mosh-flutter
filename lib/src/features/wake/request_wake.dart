@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:mosh/src/rust/contact_address/wake_rotations.dart';
 
 import 'wake_client.dart';
@@ -7,24 +5,6 @@ import 'wake_client.dart';
 /// How often the contact address's request wake is brought in step with
 /// the service; only changes make requests.
 const requestWakeInterval = Duration(seconds: 10);
-
-/// Runs `sync` every `interval`, one run at a time. A failed run goes to
-/// `failed` and is left to the next tick.
-Timer syncEvery(Duration interval, Future<void> Function() sync,
-    void Function(Object error) failed) {
-  var running = false;
-  return Timer.periodic(interval, (_) async {
-    if (running) return;
-    running = true;
-    try {
-      await sync();
-    } on Object catch (error) {
-      failed(error);
-    } finally {
-      running = false;
-    }
-  });
-}
 
 /// Keeps an Android phone under the request handle its contact address's
 /// link carries (ADR 0056, "Waking an owner phone"), so a message request

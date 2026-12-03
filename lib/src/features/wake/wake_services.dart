@@ -38,7 +38,8 @@ WakeSender? startWakeSender(Ref ref) {
       forget: (handle) => api.forgetWakeHandle(handle: handle),
       refused: (chat, handle) => api.wakeRefused(chat: chat, handle: handle),
       client: client);
-  sender.start(const Duration(seconds: 1));
+  final sending =
+      syncEvery(const Duration(seconds: 1), sender.send, _syncFailed);
   // Any device rotates the request handles a reset of the contact address
   // replaced; an Android phone also joins its own (_keepRegistered).
   final rotator = RequestWakeRotator(
@@ -49,16 +50,16 @@ WakeSender? startWakeSender(Ref ref) {
       note: (problem) => api.noteWakeRegistration(problem: problem));
   final rotating = syncEvery(requestWakeInterval, rotator.sync, _syncFailed);
   ref.onDispose(() {
-    sender.dispose();
+    sending.cancel();
     rotating.cancel();
   });
   return sender;
 }
 
-/// A request wake sync that failed, for the debug log; asked again on the
-/// next tick.
+/// A wake sync that failed, for the debug log; a wake lost here is asked
+/// for again with the next call or text, the rest on the next tick.
 void _syncFailed(Object error) =>
-    debugPrint('request wake sync failed: ${error.runtimeType}');
+    debugPrint('wake sync failed: ${error.runtimeType}');
 
 /// This phone's side of waking: the iPhone's system calls, or Android's
 /// push service; null elsewhere and in tests.
