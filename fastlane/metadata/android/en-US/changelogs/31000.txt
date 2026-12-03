@@ -1,0 +1,5 @@
+• A permanent contact address: one link or QR code anyone can use to write to you, as a message request you accept, delete or block.
+• Scan QR on the new chat screen opens an address or an invitation.
+• A message request shows a notification while Mosh waits in the background.
+• The peer sees your video as your preview shows it, and your own camera can be moved.
+• Mosh 0.30.0 no longer crashes right after launch.

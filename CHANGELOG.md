@@ -6,6 +6,40 @@ All notable changes to Mosh are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-03
+
+### Added
+
+- A permanent contact address: one `mosh://contact/…` link and QR code that
+  anyone can open to write to you. Their first messages arrive as a message
+  request with Accept, Delete and Block; Accept starts a separate personal
+  chat with each person. Before Accept the link reveals no device, Moss ID or
+  IP address. Reset gives a new link, and chats already started keep working.
+  Linked devices show one address and share the requests and decisions.
+- Android and iOS: Scan QR on the new chat screen opens an address or a
+  one-time invitation from the camera.
+- Android: a message request that arrives while Mosh waits in the background
+  shows "New message request", without the sender or the text.
+- Calls: a Mirror my video switch in Settings > Sound and video; the peer now
+  sees your video the way your preview shows it.
+- Phones: the paperclip offers "Photo or video" from the gallery before files.
+- Saved invitations can be deleted, show the newest first and show the whole
+  link.
+
+### Changed
+
+- Calls: your own camera sits in a corner clear of the peer's picture, can be
+  moved and resized.
+
+### Fixed
+
+- Android: Mosh 0.30.0 no longer crashes right after launch.
+- Calls: the screen stays on while call video shows.
+- iOS: a camera interrupted by the system, such as when Mosh is minimized,
+  pauses instead of failing with "Camera unavailable".
+- A failed save of the VPN consent answer says so instead of showing the raw
+  error, and screen readers read an incoming call once.
+
 ## [0.30.0] - 2026-11-29
 
 ### Added
