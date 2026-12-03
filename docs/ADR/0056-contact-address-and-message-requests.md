@@ -447,7 +447,8 @@ carries a wake handle of the address itself:
   repeats from 2 s, so the woken phone receives them within seconds. The
   push says only `request`. The service fans it out to the phones under the
   handle, at most once in 2 minutes and 10 times an hour per handle, so a
-  public link cannot drain a battery.
+  public link cannot drain a battery, and twice an hour per caller address
+  and handle, so one link holder cannot spend the wakes real openers need.
 - **The woken phone.** It starts background execution for 90 s, as a call
   push does for 45 s. The DM runtime hosts the route, stores the request, and
   background delivery raises "Новый запрос на переписку" once. A phone on

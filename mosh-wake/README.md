@@ -58,7 +58,8 @@ under the handle with `{kind: "request"}` and nothing else; an iPhone
 under it is never pushed, as iOS has no request wakes. It answers `404`
 when no phone can be woken, and `429` when the handle was woken in the
 last 2 minutes or 10 times in the current hour, so a public link cannot
-drain a battery. A reset sends the old secret as `from` and the new one as `to` to
+drain a battery, or when the same caller address woke it twice in the
+current hour, so one link holder cannot spend the wakes real openers need. A reset sends the old secret as `from` and the new one as `to` to
 `/v1/requests/rotate`:
 the old handle's phones move to the new one, closed phones included, and
 joining the old handle again answers `410`. Only a device holding both

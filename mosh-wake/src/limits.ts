@@ -56,10 +56,13 @@ export class RateLimit {
   }
 }
 
-/** Counts a request under `key` in every limit, or in none once one is spent. */
-export function allowAll(limits: readonly RateLimit[], key: string): Refund | undefined {
+/** One count of a request: the limit and the key it counts under there. */
+export type Count = readonly [limit: RateLimit, key: string];
+
+/** Counts a request in every limit under its key, or in none once one is spent. */
+export function allowAll(counts: readonly Count[]): Refund | undefined {
   const refunds: Refund[] = [];
-  for (const limit of limits) {
+  for (const [limit, key] of counts) {
     const refund = limit.allow(key);
     if (!refund) {
       for (const counted of refunds) counted();

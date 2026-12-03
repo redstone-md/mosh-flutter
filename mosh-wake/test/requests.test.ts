@@ -45,18 +45,36 @@ test("only the device's own secret and the address's secret join it", async () =
 test("a request handle is woken at most once in two minutes and ten times an hour", async () => {
   const s = service();
   await joinedPhone(s);
+  const source = (i: number) => `203.0.113.${i}`;
 
-  assert.equal((await s.wake(HANDLE, "request")).status, 202);
-  assert.equal((await s.wake(HANDLE, "request")).status, 429);
+  assert.equal((await s.wake(HANDLE, "request", {}, source(0))).status, 202);
+  assert.equal((await s.wake(HANDLE, "request", {}, source(1))).status, 429);
   for (let i = 1; i < 10; i++) {
     s.advance(2 * 60_000);
-    assert.equal((await s.wake(HANDLE, "request")).status, 202, `wake ${i + 1}`);
+    assert.equal((await s.wake(HANDLE, "request", {}, source(i))).status, 202, `wake ${i + 1}`);
   }
   s.advance(2 * 60_000);
-  assert.equal((await s.wake(HANDLE, "request")).status, 429, "the hour's ten are spent");
+  assert.equal((await s.wake(HANDLE, "request", {}, source(10))).status, 429, "the hour's ten are spent");
   s.advance(60 * 60_000);
-  assert.equal((await s.wake(HANDLE, "request")).status, 202);
+  assert.equal((await s.wake(HANDLE, "request", {}, source(10))).status, 202);
   assert.equal(s.google.sent.length, 11);
+});
+
+// Anyone holding the link may ask, so one caller must not spend the wakes
+// a real opener needs.
+test("one caller wakes a request handle at most twice an hour, and others still can", async () => {
+  const s = service();
+  await joinedPhone(s);
+  const greedy = "203.0.113.1";
+
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await s.wake(HANDLE, "request", {}, greedy)).status, 202, `wake ${i + 1}`);
+    s.advance(2 * 60_000);
+  }
+  assert.equal((await s.wake(HANDLE, "request", {}, greedy)).status, 429, "the caller's share is spent");
+  assert.equal((await s.wake(HANDLE, "request", {}, "203.0.113.2")).status, 202, "the refusal spent no handle slot");
+  s.advance(60 * 60_000);
+  assert.equal((await s.wake(HANDLE, "request", {}, greedy)).status, 202);
 });
 
 test("a phone joins one address at a time", async () => {
