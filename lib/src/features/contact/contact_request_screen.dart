@@ -19,7 +19,8 @@ import 'package:mosh/src/state/conversation_providers.dart';
 /// and decides; the opener sees whether the request arrived and may keep
 /// writing. Once the chat exists the screen opens it: the owner's request is
 /// gone by then, and the opener's is dismissed after the chat opens. A
-/// request deleted, blocked or withdrawn here gives way to the chat list.
+/// request deleted, blocked or withdrawn here, or withdrawn by its opener,
+/// gives way to the chat list.
 class ContactRequestScreen extends ConsumerStatefulWidget {
   const ContactRequestScreen({super.key, required this.requestId});
 
