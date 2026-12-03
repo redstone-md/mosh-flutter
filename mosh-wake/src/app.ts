@@ -10,7 +10,7 @@
 // A "request" wake's handle is a contact address's request handle, which
 // reaches every phone that joined it (requests.ts).
 import { Hono, type Context } from "hono";
-import { isToken, json, owned, sha256 } from "./http.ts";
+import { json, owned, parseDeviceHandle, parseRequestHandle, sha256 } from "./http.ts";
 import { allowAll, RateLimit, type Count } from "./limits.ts";
 import { base64url } from "./jwt.ts";
 import { pushFor, sendWake, type Pushers, type Wake } from "./push.ts";
@@ -153,10 +153,14 @@ async function devicesFor(store: DeviceStore, to: WakeTarget): Promise<Device[]>
 }
 
 function parseWake(body: Record<string, unknown>): { to: WakeTarget; wake: Wake } | null {
-  const { handle, kind, call, preview } = body;
-  if (kind === "request") return isToken<RequestHandle>(handle) ? { to: { request: handle }, wake: { kind } } : null;
-  if (!isToken<DeviceHandle>(handle)) return null;
-  const to = { device: handle };
+  const { kind, call, preview } = body;
+  if (kind === "request") {
+    const request = parseRequestHandle(body.handle);
+    return request ? { to: { request }, wake: { kind } } : null;
+  }
+  const device = parseDeviceHandle(body.handle);
+  if (!device) return null;
+  const to = { device };
   if (kind === "message" && preview === undefined) return { to, wake: { kind } };
   if (kind === "message" && typeof preview === "string" && PREVIEW.test(preview)) return { to, wake: { kind, preview } };
   if (kind === "call" && typeof call === "string" && CALL_ID.test(call)) return { to, wake: { kind, call } };

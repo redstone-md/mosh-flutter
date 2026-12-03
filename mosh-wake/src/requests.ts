@@ -12,7 +12,7 @@
 //   PUT    /v1/devices/:handle/request  Bearer secret, {secret} -> 204 | 410 retired
 //   POST   /v1/requests/rotate          {from, to}              -> 204 | 410 target retired
 import type { Context, Hono } from "hono";
-import { digest, isToken, json, owned } from "./http.ts";
+import { digest, json, owned, parseSecret } from "./http.ts";
 import { base64url } from "./jwt.ts";
 import { RateLimit } from "./limits.ts";
 import type { DeviceStore, RequestHandle } from "./store.ts";
@@ -23,12 +23,6 @@ const HOUR = 60 * 60_000;
 /** The request handle of a request secret: what the address's link shows. */
 async function requestHandle(secret: string): Promise<RequestHandle> {
   return base64url(await digest(LABEL + secret)) as RequestHandle;
-}
-
-/** The request secret under `field`, if it has the shape of one. */
-function secretOf(body: Record<string, unknown>, field: string): string | undefined {
-  const value = body[field];
-  return isToken(value) ? value : undefined;
 }
 
 export interface RequestOptions {
@@ -44,7 +38,7 @@ export function addRequestRoutes(app: Hono, { store, clientIp, now }: RequestOpt
   app.put("/v1/devices/:handle/request", async (c) => {
     const device = await owned(c, store);
     if (!device) return c.json({ error: "unknown handle or wrong secret" }, 401);
-    const secret = secretOf(await json(c), "secret");
+    const secret = parseSecret((await json(c)).secret);
     if (!secret) return c.json({ error: "invalid request secret" }, 400);
     const handle = await requestHandle(secret);
     if (await store.retiredInto(handle)) return c.json({ error: "the address was reset" }, 410);
@@ -59,8 +53,8 @@ export function addRequestRoutes(app: Hono, { store, clientIp, now }: RequestOpt
   // a merge brought its address back.
   app.post("/v1/requests/rotate", async (c) => {
     const body = await json(c);
-    const from = secretOf(body, "from");
-    const to = secretOf(body, "to");
+    const from = parseSecret(body.from);
+    const to = parseSecret(body.to);
     if (!from || !to || from === to) return c.json({ error: "invalid request secrets" }, 400);
     if (!rotations.allow(clientIp(c))) return c.json({ error: "too many rotations" }, 429);
     const [source, target] = await Promise.all([requestHandle(from), requestHandle(to)]);
