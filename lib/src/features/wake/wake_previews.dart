@@ -7,26 +7,19 @@ import 'package:mosh/src/rust/conversation/wake/preview.dart';
 /// the members whose signed previews it shows
 /// (ios/NotificationService/Previews.swift reads this JSON). The runtime
 /// replaces a chat's key once a day and announces it at once, so this runs
-/// often and writes only what changed.
+/// often, one run at a time, and writes only what changed.
 class WakePreviews {
   WakePreviews({required this.read, required this.save});
 
   final Future<List<PreviewChat>> Function() read;
   final Future<void> Function(String chats) save;
   String? _saved;
-  bool _running = false;
 
   Future<void> sync() async {
-    if (_running) return;
-    _running = true;
-    try {
-      final chats = wakePreviewsJson(await read());
-      if (chats == _saved) return;
-      await save(chats);
-      _saved = chats;
-    } finally {
-      _running = false;
-    }
+    final chats = wakePreviewsJson(await read());
+    if (chats == _saved) return;
+    await save(chats);
+    _saved = chats;
   }
 }
 

@@ -38,8 +38,8 @@ WakeSender? startWakeSender(Ref ref) {
       forget: (handle) => api.forgetWakeHandle(handle: handle),
       refused: (chat, handle) => api.wakeRefused(chat: chat, handle: handle),
       client: client);
-  final sending =
-      syncEvery(const Duration(seconds: 1), sender.send, _syncFailed);
+  final sending = syncEvery(
+      const Duration(seconds: 1), sender.send, _syncFailed('sending'));
   // Any device rotates the request handles a reset of the contact address
   // replaced; an Android phone also joins its own (_keepRegistered).
   final rotator = RequestWakeRotator(
@@ -48,7 +48,8 @@ WakeSender? startWakeSender(Ref ref) {
       rotations: api.contactWakeRotations,
       rotated: (rotation) => api.contactWakeRotated(from: rotation.from),
       note: (problem) => api.noteWakeRegistration(problem: problem));
-  final rotating = syncEvery(requestWakeInterval, rotator.sync, _syncFailed);
+  final rotating = syncEvery(
+      requestWakeInterval, rotator.sync, _syncFailed('request rotation'));
   ref.onDispose(() {
     sending.cancel();
     rotating.cancel();
@@ -56,10 +57,12 @@ WakeSender? startWakeSender(Ref ref) {
   return sender;
 }
 
-/// A wake sync that failed, for the debug log; a wake lost here is asked
-/// for again with the next call or text, the rest on the next tick.
-void _syncFailed(Object error) =>
-    debugPrint('wake sync failed: ${error.runtimeType}');
+/// Writes a failed run of the wake sync named `sync` to the field log, by
+/// error type only, as registration problems are; the log holds back a
+/// failure that repeats every tick. A wake lost here is asked for again
+/// with the next call or text, the rest on the next tick.
+void Function(Object error) _syncFailed(String sync) => (error) => unawaited(api
+    .noteWakeRegistration(problem: 'wake $sync failed: ${error.runtimeType}'));
 
 /// This phone's side of waking: the iPhone's system calls, or Android's
 /// push service; null elsewhere and in tests.
@@ -129,8 +132,8 @@ List<Timer> _keepRegistered(
   final previews =
       WakePreviews(read: api.previewChats, save: device.savePreviews);
   final timers = [
-    Timer.periodic(const Duration(seconds: 1),
-        (_) => unawaited(previews.sync().catchError((Object _) {}))),
+    syncEvery(
+        const Duration(seconds: 1), previews.sync, _syncFailed('previews')),
   ];
   // Only Android takes request wakes (ADR 0056); iOS has none.
   if (defaultTargetPlatform == TargetPlatform.android) {
@@ -140,7 +143,8 @@ List<Timer> _keepRegistered(
         current: api.contactRequestWakeSecret,
         registration: device.loadRegistration,
         note: (problem) => api.noteWakeRegistration(problem: problem));
-    timers.add(syncEvery(requestWakeInterval, join.sync, _syncFailed));
+    timers.add(
+        syncEvery(requestWakeInterval, join.sync, _syncFailed('request join')));
   }
   return timers;
 }

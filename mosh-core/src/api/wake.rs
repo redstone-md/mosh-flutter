@@ -104,10 +104,12 @@ fn update(change: impl FnOnce(&mut WakeSetup)) {
     super::private_group::with_started(|runtime| runtime.set_wake(setup));
 }
 
-/// Why this iPhone's wake registration did not finish, for the field log;
-/// never a token or a handle. A finished one logs "wake address set".
+/// Why this phone's wake registration or one of the app's wake syncs did
+/// not finish, for the field log; never a token or a handle. A problem a
+/// sync hits every tick is written once per five minutes. A finished
+/// registration logs "wake address set".
 pub fn note_wake_registration(problem: String) {
-    dlog::write(LogLevel::Warn, kinds::WAKE, "registration", &problem);
+    dlog::write_repeating(LogLevel::Warn, kinds::WAKE, "registration", &problem);
 }
 
 /// The wakes asked for since the last call; Dart sends each to its service.

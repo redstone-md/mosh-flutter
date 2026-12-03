@@ -18,6 +18,8 @@ final _service = Uri.parse('https://wake.example');
 /// The DM runtime's wake calls, as the account's address book answers them.
 class _Runtime implements RustLibApi {
   String? secret = 'secret-1';
+  Object? previewsFailure;
+  Object? takeFailure;
   final rotations = <WakeRotation>[];
   final rotated = <String>[];
   final notes = <String>[];
@@ -40,9 +42,11 @@ class _Runtime implements RustLibApi {
   @override
   Future<void> crateApiWakeSetWakeService({required String service}) async {}
   @override
-  Future<List<WakeRequest>> crateApiWakeTakeWakeRequests() async => [];
+  Future<List<WakeRequest>> crateApiWakeTakeWakeRequests() async =>
+      takeFailure == null ? [] : throw takeFailure!;
   @override
-  Future<List<PreviewChat>> crateApiWakePreviewChats() async => [];
+  Future<List<PreviewChat>> crateApiWakePreviewChats() async =>
+      previewsFailure == null ? [] : throw previewsFailure!;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -93,6 +97,8 @@ void main() {
   setUp(() {
     runtime
       ..secret = 'secret-1'
+      ..previewsFailure = null
+      ..takeFailure = null
       ..rotations.clear()
       ..rotated.clear()
       ..notes.clear();
@@ -132,6 +138,26 @@ void main() {
 
     expect(calls, ['join phone secret-1']);
     expect(runtime.notes, ['no push token yet']);
+  });
+
+  // A failing sync is retried on the next tick; the field log says which
+  // one failed, without its message, as registration problems do.
+  test('failed preview and sending syncs reach the field log', () {
+    runtime
+      ..previewsFailure = StateError('keychain')
+      ..takeFailure = ArgumentError('runtime');
+
+    firstTick((container) {
+      container.read(wakeSenderProvider);
+      container.read(wakeRegistrationProvider);
+    });
+
+    expect(
+        runtime.notes,
+        containsAll([
+          'wake previews failed: StateError',
+          'wake sending failed: ArgumentError',
+        ]));
   });
 
   test('an iPhone joins no request handle', () {
