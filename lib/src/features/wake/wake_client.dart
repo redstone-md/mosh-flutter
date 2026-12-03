@@ -144,20 +144,13 @@ class WakeClient {
       HttpStatus.noContent;
 
   Future<WakeOutcome> wake(WakeRequest request) async {
-    final callId = request.callId;
     try {
       final (status, _) =
           await _request('POST', _at(Uri.parse(request.service), 'v1/wake'), {
         'handle': request.handle,
-        if (request.request)
-          'kind': 'request'
-        else if (callId == null) ...{
-          'kind': 'message',
-          if (request.preview != null) 'preview': request.preview,
-        } else ...{
-          'kind': 'call',
-          'call': callId
-        },
+        'kind': request.kind.name,
+        if (request.callId case final call?) 'call': call,
+        if (request.preview case final preview?) 'preview': preview,
       });
       return switch (status) {
         HttpStatus.accepted => WakeOutcome.sent,

@@ -120,7 +120,7 @@ void main() {
           service: service.uri.toString(),
           handle: 'request-handle',
           chat: 'request-id',
-          request: true),
+          kind: WakeKind.request),
     ];
     final sender = WakeSender(
         take: () async {

@@ -40,9 +40,13 @@ impl WakeAddress {
             service: self.service.clone(),
             handle: self.handle.clone(),
             chat: chat.to_string(),
+            kind: if call_id.is_some() {
+                WakeKind::Call
+            } else {
+                WakeKind::Message
+            },
             call_id,
             preview,
-            request: false,
         }
     }
 
@@ -79,19 +83,28 @@ impl WakeSetup {
     }
 }
 
-/// One wake for Dart to send: `chat` is the conversation it is for,
-/// `call_id` names a ringing call, none means texts are waiting; `preview`
-/// is those texts, sealed for the phone. `request` marks a message request
-/// to a contact address instead: `handle` is the address's request handle,
-/// `chat` the request id, and nothing else is set (ADR 0056).
+/// What a wake is for, as the wake service names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum WakeKind {
+    /// Texts are waiting; `preview` may carry them, sealed for the phone.
+    Message,
+    /// The call `call_id` is ringing.
+    Call,
+    /// A message request to a contact address (ADR 0056): `handle` is the
+    /// address's request handle and `chat` the request id.
+    Request,
+}
+
+/// One wake for Dart to send: `chat` is the conversation it is for, and
+/// `kind` what for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WakeRequest {
     pub service: String,
     pub handle: String,
     pub chat: String,
+    pub kind: WakeKind,
     pub call_id: Option<String>,
     pub preview: Option<String>,
-    pub request: bool,
 }
 
 /// The frame body. Its field names keep it from reading as any other body.

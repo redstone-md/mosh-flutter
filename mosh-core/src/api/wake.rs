@@ -7,7 +7,7 @@ use std::sync::Mutex;
 
 use crate::conversation::wake::preview::PreviewChat;
 use crate::conversation::wake::WakeSetup;
-pub use crate::conversation::wake::{WakeAddress, WakeRequest};
+pub use crate::conversation::wake::{WakeAddress, WakeKind, WakeRequest};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 
 /// What a runtime started later learns at its start.

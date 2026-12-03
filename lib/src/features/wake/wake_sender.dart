@@ -36,19 +36,21 @@ class WakeSender {
   Future<void> send() async {
     for (final request in {..._retry.keys, ...await take()}) {
       final outcome = await _client.wake(request);
-      debugPrint('wake ${_kind(request)}: ${outcome.name}');
-      // The runtime paces request wakes and the service limits them per
-      // handle, so one refused is not asked again here.
-      if (request.request) continue;
+      debugPrint('wake ${request.kind.name}: ${outcome.name}');
       final left = (_retry.remove(request) ?? _tries) - 1;
-      if (outcome == WakeOutcome.refused && left > 0) _retry[request] = left;
-      if (outcome == WakeOutcome.refused &&
-          left == 0 &&
-          request.callId == null) {
-        await refused(request);
-      }
-      if (outcome == WakeOutcome.forgotten && request.callId != null) {
-        await forget(request.handle);
+      switch ((request.kind, outcome)) {
+        // The runtime paces request wakes and the service limits them per
+        // handle, so one refused is not asked again here.
+        case (WakeKind.request, _):
+          break;
+        case (_, WakeOutcome.refused) when left > 0:
+          _retry[request] = left;
+        case (WakeKind.message, WakeOutcome.refused):
+          await refused(request);
+        case (WakeKind.call, WakeOutcome.forgotten):
+          await forget(request.handle);
+        default:
+          break;
       }
     }
   }
@@ -73,12 +75,6 @@ class WakeSender {
     _client.close();
   }
 }
-
-String _kind(WakeRequest request) => request.request
-    ? 'request'
-    : request.callId == null
-        ? 'message'
-        : 'call';
 
 /// How often a refused wake is sent: once a round for a few seconds.
 const _tries = 5;

@@ -5,6 +5,7 @@ use super::super::state_tests::{accept, connect, invite, memory_pair, state_of, 
 use super::super::tests::temp_store;
 use super::*;
 use crate::conversation::wake::preview::MESSAGE_WAKE_GAP_MS;
+use crate::conversation::wake::WakeKind;
 use crate::private_dm_runtime::tests::fresh_store;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 
@@ -47,9 +48,9 @@ fn call_wake(session_id: &str, call_id: &str) -> WakeRequest {
         service: SERVICE.to_string(),
         handle: HANDLE.to_string(),
         chat: session_id.to_string(),
+        kind: WakeKind::Call,
         call_id: Some(call_id.to_string()),
         preview: None,
-        request: false,
     }
 }
 
@@ -210,6 +211,7 @@ fn queued_texts_wake_an_absent_device_once_per_batch() {
     let (net, _alice, mut bob, session_id) = announced_pair();
     net.link_both(ALICE_ID, BOB_ID, PeerTransport::None);
     let text_wake = WakeRequest {
+        kind: WakeKind::Message,
         call_id: None,
         ..call_wake(&session_id, "")
     };
@@ -247,6 +249,7 @@ fn an_unacknowledged_text_wakes_a_device_that_went_away() {
     bob.drain_inbound_at(after_silence());
 
     let text_wake = WakeRequest {
+        kind: WakeKind::Message,
         call_id: None,
         ..call_wake(&session_id, "")
     };

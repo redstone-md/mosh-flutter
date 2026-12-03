@@ -6865,6 +6865,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  WakeKind dco_decode_wake_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return WakeKind.values[raw as int];
+  }
+
+  @protected
   WakeRequest dco_decode_wake_request(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -6874,9 +6880,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       service: dco_decode_String(arr[0]),
       handle: dco_decode_String(arr[1]),
       chat: dco_decode_String(arr[2]),
-      callId: dco_decode_opt_String(arr[3]),
-      preview: dco_decode_opt_String(arr[4]),
-      request: dco_decode_bool(arr[5]),
+      kind: dco_decode_wake_kind(arr[3]),
+      callId: dco_decode_opt_String(arr[4]),
+      preview: dco_decode_opt_String(arr[5]),
     );
   }
 
@@ -10009,21 +10015,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  WakeKind sse_decode_wake_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return WakeKind.values[inner];
+  }
+
+  @protected
   WakeRequest sse_decode_wake_request(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_service = sse_decode_String(deserializer);
     var var_handle = sse_decode_String(deserializer);
     var var_chat = sse_decode_String(deserializer);
+    var var_kind = sse_decode_wake_kind(deserializer);
     var var_callId = sse_decode_opt_String(deserializer);
     var var_preview = sse_decode_opt_String(deserializer);
-    var var_request = sse_decode_bool(deserializer);
     return WakeRequest(
         service: var_service,
         handle: var_handle,
         chat: var_chat,
+        kind: var_kind,
         callId: var_callId,
-        preview: var_preview,
-        request: var_request);
+        preview: var_preview);
   }
 
   @protected
@@ -12522,14 +12535,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_wake_kind(WakeKind self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_wake_request(WakeRequest self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.service, serializer);
     sse_encode_String(self.handle, serializer);
     sse_encode_String(self.chat, serializer);
+    sse_encode_wake_kind(self.kind, serializer);
     sse_encode_opt_String(self.callId, serializer);
     sse_encode_opt_String(self.preview, serializer);
-    sse_encode_bool(self.request, serializer);
   }
 }
 

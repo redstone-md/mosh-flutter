@@ -921,6 +921,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VpnDetection dco_decode_vpn_detection(dynamic raw);
 
   @protected
+  WakeKind dco_decode_wake_kind(dynamic raw);
+
+  @protected
   WakeRequest dco_decode_wake_request(dynamic raw);
 
   @protected
@@ -1871,6 +1874,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VpnDetection sse_decode_vpn_detection(SseDeserializer deserializer);
+
+  @protected
+  WakeKind sse_decode_wake_kind(SseDeserializer deserializer);
 
   @protected
   WakeRequest sse_decode_wake_request(SseDeserializer deserializer);
@@ -2869,6 +2875,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_vpn_detection(VpnDetection self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_wake_kind(WakeKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_wake_request(WakeRequest self, SseSerializer serializer);

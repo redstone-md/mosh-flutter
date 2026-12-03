@@ -124,7 +124,7 @@ void main() {
         service: service.uri.toString(),
         handle: handle,
         chat: 'c',
-        request: false,
+        kind: call == null ? WakeKind.message : WakeKind.call,
         callId: call);
     final sender = WakeSender(
         // A phone without an alert token answers 404 to texts only.
@@ -148,7 +148,7 @@ void main() {
         service: service.uri.toString(),
         handle: 'h',
         chat: 'c',
-        request: false,
+        kind: WakeKind.call,
         callId: 'c');
     var waiting = [wake];
     final sender = WakeSender(
@@ -175,7 +175,7 @@ void main() {
           service: service.uri.toString(),
           handle: 'h',
           chat: 'g',
-          request: false,
+          kind: WakeKind.message,
           preview: 'sealed'),
     ];
     final sender = WakeSender(

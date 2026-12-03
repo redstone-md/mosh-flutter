@@ -8474,22 +8474,35 @@ impl SseDecode for crate::api::vpn::VpnDetection {
     }
 }
 
+impl SseDecode for crate::conversation::wake::WakeKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::conversation::wake::WakeKind::Message,
+            1 => crate::conversation::wake::WakeKind::Call,
+            2 => crate::conversation::wake::WakeKind::Request,
+            _ => unreachable!("Invalid variant for WakeKind: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::conversation::wake::WakeRequest {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_service = <String>::sse_decode(deserializer);
         let mut var_handle = <String>::sse_decode(deserializer);
         let mut var_chat = <String>::sse_decode(deserializer);
+        let mut var_kind = <crate::conversation::wake::WakeKind>::sse_decode(deserializer);
         let mut var_callId = <Option<String>>::sse_decode(deserializer);
         let mut var_preview = <Option<String>>::sse_decode(deserializer);
-        let mut var_request = <bool>::sse_decode(deserializer);
         return crate::conversation::wake::WakeRequest {
             service: var_service,
             handle: var_handle,
             chat: var_chat,
+            kind: var_kind,
             call_id: var_callId,
             preview: var_preview,
-            request: var_request,
         };
     }
 }
@@ -11849,15 +11862,37 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::vpn::VpnDetection>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::conversation::wake::WakeKind {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Message => 0.into_dart(),
+            Self::Call => 1.into_dart(),
+            Self::Request => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::conversation::wake::WakeKind
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::conversation::wake::WakeKind>
+    for crate::conversation::wake::WakeKind
+{
+    fn into_into_dart(self) -> crate::conversation::wake::WakeKind {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::conversation::wake::WakeRequest {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.service.into_into_dart().into_dart(),
             self.handle.into_into_dart().into_dart(),
             self.chat.into_into_dart().into_dart(),
+            self.kind.into_into_dart().into_dart(),
             self.call_id.into_into_dart().into_dart(),
             self.preview.into_into_dart().into_dart(),
-            self.request.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -14504,15 +14539,32 @@ impl SseEncode for crate::api::vpn::VpnDetection {
     }
 }
 
+impl SseEncode for crate::conversation::wake::WakeKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::conversation::wake::WakeKind::Message => 0,
+                crate::conversation::wake::WakeKind::Call => 1,
+                crate::conversation::wake::WakeKind::Request => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::conversation::wake::WakeRequest {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.service, serializer);
         <String>::sse_encode(self.handle, serializer);
         <String>::sse_encode(self.chat, serializer);
+        <crate::conversation::wake::WakeKind>::sse_encode(self.kind, serializer);
         <Option<String>>::sse_encode(self.call_id, serializer);
         <Option<String>>::sse_encode(self.preview, serializer);
-        <bool>::sse_encode(self.request, serializer);
     }
 }
 

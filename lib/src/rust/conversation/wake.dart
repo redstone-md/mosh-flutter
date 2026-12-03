@@ -6,26 +6,37 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-/// One wake for Dart to send: `chat` is the conversation it is for,
-/// `call_id` names a ringing call, none means texts are waiting; `preview`
-/// is those texts, sealed for the phone. `request` marks a message request
-/// to a contact address instead: `handle` is the address's request handle,
-/// `chat` the request id, and nothing else is set (ADR 0056).
+/// What a wake is for, as the wake service names it.
+enum WakeKind {
+  /// Texts are waiting; `preview` may carry them, sealed for the phone.
+  message,
+
+  /// The call `call_id` is ringing.
+  call,
+
+  /// A message request to a contact address (ADR 0056): `handle` is the
+  /// address's request handle and `chat` the request id.
+  request,
+  ;
+}
+
+/// One wake for Dart to send: `chat` is the conversation it is for, and
+/// `kind` what for.
 class WakeRequest {
   final String service;
   final String handle;
   final String chat;
+  final WakeKind kind;
   final String? callId;
   final String? preview;
-  final bool request;
 
   const WakeRequest({
     required this.service,
     required this.handle,
     required this.chat,
+    required this.kind,
     this.callId,
     this.preview,
-    required this.request,
   });
 
   @override
@@ -33,9 +44,9 @@ class WakeRequest {
       service.hashCode ^
       handle.hashCode ^
       chat.hashCode ^
+      kind.hashCode ^
       callId.hashCode ^
-      preview.hashCode ^
-      request.hashCode;
+      preview.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -45,7 +56,7 @@ class WakeRequest {
           service == other.service &&
           handle == other.handle &&
           chat == other.chat &&
+          kind == other.kind &&
           callId == other.callId &&
-          preview == other.preview &&
-          request == other.request;
+          preview == other.preview;
 }

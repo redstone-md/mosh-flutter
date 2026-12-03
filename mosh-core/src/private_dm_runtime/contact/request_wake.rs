@@ -5,7 +5,7 @@
 //! secrets of replaced addresses whose handles the service must revoke.
 use super::*;
 use crate::contact_address::OutgoingRequest;
-use crate::conversation::wake::WakeRequest;
+use crate::conversation::wake::{WakeKind, WakeRequest};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 
 /// An owner device that is online answers well within this, so its phones
@@ -56,9 +56,9 @@ impl PrivateDmRuntime {
                 service: service.clone(),
                 handle: URL_SAFE_NO_PAD.encode(handle),
                 chat: hex::encode(request.intro.request_id),
+                kind: WakeKind::Request,
                 call_id: None,
                 preview: None,
-                request: true,
             });
         }
     }

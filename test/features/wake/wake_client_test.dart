@@ -51,7 +51,7 @@ void main() {
         service: service.uri.toString(),
         handle: 'h',
         chat: 'c',
-        request: false,
+        kind: call == null ? WakeKind.message : WakeKind.call,
         callId: call,
         preview: preview);
 
@@ -75,8 +75,7 @@ void main() {
         service: prefixed.toString(),
         handle: 'h',
         chat: 'c',
-        request: false,
-        callId: null));
+        kind: WakeKind.message));
 
     expect(service.requests.single.$2, '/wake/v1/wake');
   });
@@ -89,8 +88,7 @@ void main() {
         service: address.toString(),
         handle: 'h',
         chat: 'c',
-        request: false,
-        callId: null));
+        kind: WakeKind.message));
 
     expect(outcome, WakeOutcome.refused);
   });

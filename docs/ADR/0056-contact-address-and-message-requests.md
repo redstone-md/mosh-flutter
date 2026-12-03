@@ -378,8 +378,8 @@ A small native address module owns the table, with its own lock.
 - dismiss a sent request once the app opened the chat it became;
 - accept, delete and block a request;
 - in the wake bridge, the request wake secret, the replaced secrets still
-  to be revoked and their acknowledgement; a `WakeRequest` gains `request`
-  ("Waking an owner phone").
+  to be revoked and their acknowledgement; a `WakeRequest` names its `kind`,
+  `request` among them ("Waking an owner phone").
 
 Request snapshots appear in the personal chat list, flagged as an incoming or
 an outgoing request. Bindings are regenerated with
