@@ -33,7 +33,8 @@ pub(super) struct Tombstone {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Closed {
-    /// The owner deleted it or blocked its opener.
+    /// The owner deleted it or blocked its opener, or the opener withdrew
+    /// it.
     #[default]
     Deleted,
     /// A newer request of its opener took its place.
@@ -139,6 +140,14 @@ impl Decisions {
         self.tombstones
             .get(&hex::encode(request_id))
             .is_some_and(|tombstone| tombstone.holds_at(now))
+    }
+
+    /// Whether this request was deleted, blocked or withdrawn rather than
+    /// replaced, which cancels an Accept made for it wherever it went.
+    pub fn cancels_accept(&self, request_id: &[u8; 16], now: u64) -> bool {
+        self.tombstones
+            .get(&hex::encode(request_id))
+            .is_some_and(|tombstone| tombstone.closed == Closed::Deleted && tombstone.holds_at(now))
     }
 
     /// Whether requests from this Moss id are dropped.

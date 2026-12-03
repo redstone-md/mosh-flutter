@@ -95,6 +95,7 @@ impl PrivateDmRuntime {
             Ok(invite_uri) => Ok(Accepted {
                 session_id: invite.session_id,
                 invite_uri,
+                minted_for: Some(request.intro.request_id),
             }),
             Err(error) => {
                 let _ = self.delete_pending_invite(&invite.session_id);
@@ -201,21 +202,28 @@ impl PrivateDmRuntime {
                 .entry(request.intro.request_id)
                 .or_default();
             if repeats.due(now) {
-                self.answer(&request);
+                self.answer(&request, now);
             }
         }
     }
 
-    /// Sends the invitation of an accepted request (again).
-    pub(super) fn answer(&self, request: &IncomingRequest) {
+    /// Sends the invitation of an accepted request (again), unless a
+    /// withdrawal cancelled its Accept and the service step has yet to drop
+    /// it.
+    pub(super) fn answer(&self, request: &IncomingRequest, now: u64) {
+        let Some(book) = self.contact.opened() else {
+            return;
+        };
         let (Some(accepted), Some(keys)) = (
-            request.accepted.as_ref(),
-            self.contact
-                .opened()
-                .and_then(|book| book.address.keys_for(&request.address)),
+            request
+                .accepted
+                .as_ref()
+                .filter(|accepted| !book.cancelled(accepted, now)),
+            book.address.keys_for(&request.address),
         ) else {
             return;
         };
+        drop(book);
         self.reply(
             &keys,
             &request.intro,

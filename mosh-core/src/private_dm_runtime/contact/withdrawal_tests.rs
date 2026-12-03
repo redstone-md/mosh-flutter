@@ -10,10 +10,10 @@ use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::test_temp_directory::TempDirectory;
 use ed25519_dalek::SigningKey;
 
-const MINUTE_MS: u64 = 60_000;
+pub(super) const MINUTE_MS: u64 = 60_000;
 const DAY_MS: u64 = 24 * 60 * MINUTE_MS;
 
-fn incoming(owner: &mut Installation) -> Vec<String> {
+pub(super) fn incoming(owner: &mut Installation) -> Vec<String> {
     requests(owner)
         .into_iter()
         .filter(|request| request.incoming)
@@ -47,8 +47,34 @@ fn withdrawal_frame(opener: &mut Installation, signer: Option<[u8; 32]>) -> Vec<
     .unwrap()
 }
 
+/// The withdrawals `opener` still owes.
+pub(super) fn owed(opener: &mut Installation) -> usize {
+    opener
+        .runtime
+        .contact_book()
+        .unwrap()
+        .sent
+        .withdrawals()
+        .count()
+}
+
+/// Accepts `request` on `owner` with its answers lost, so the opener never
+/// learns of the Accept; returns the invitation it minted.
+pub(super) fn accept_unheard(net: &MemoryNet, owner: &mut Installation, request: &str) -> String {
+    net.refuse_publishes(&owner.peer, true);
+    owner
+        .runtime
+        .accept_contact_request(request)
+        .unwrap()
+        .chat_session_id
+        .unwrap()
+}
+
 /// An owner showing its address and an opener whose request it holds.
-fn delivered(net: &Arc<MemoryNet>, dir: &TempDirectory) -> (Installation, Installation, String) {
+pub(super) fn delivered(
+    net: &Arc<MemoryNet>,
+    dir: &TempDirectory,
+) -> (Installation, Installation, String) {
     let mut owner = installation(net, dir, 1);
     let mut opener = installation(net, dir, 2);
     let link = owner.runtime.ensure_contact_address("Аня").unwrap();

@@ -10,26 +10,29 @@ impl PrivateDmRuntime {
     /// device, or that sends none, asked again.
     /// The older one goes with its texts and leaves a tombstone, so late
     /// copies of it stay out. Its Accept carries over unless `newer` has
-    /// one: the invitation admits only the opener's Moss id, which the newer
-    /// request proved too, and is sent to the new reply key from now on.
-    /// Returns the record kept.
+    /// one or a withdrawal cancelled it: the invitation admits only the
+    /// opener's Moss id, which the newer request proved too, and is sent to
+    /// the new reply key from now on. A withdrawal of the older request that
+    /// arrives later still cancels it. Returns the record kept.
     pub(super) fn replace_request(
         &mut self,
         older: &IncomingRequest,
         mut newer: IncomingRequest,
         now: u64,
     ) -> Result<IncomingRequest, ContactAddressError> {
-        let unused = match (&newer.accepted, &older.accepted) {
-            (None, carried) => {
-                newer.accepted = carried.clone();
-                None
-            }
-            (Some(kept), Some(other)) if kept != other => Some(other.session_id.clone()),
-            _ => None,
-        };
         let older_id = older.intro.request_id;
-        {
+        let unused = {
             let mut book = self.contact_book()?;
+            let unused = match (&newer.accepted, &older.accepted) {
+                (None, Some(carried)) if !book.cancelled(carried, now) => {
+                    newer.accepted = Some(carried.clone());
+                    None
+                }
+                (kept, Some(other)) if kept.as_ref() != Some(other) => {
+                    Some(other.session_id.clone())
+                }
+                _ => None,
+            };
             // The newer record is saved first, so a crash never loses an
             // Accept, and the tombstone before the older one goes, so its
             // late copies stay out. An older record left behind is settled
@@ -37,7 +40,8 @@ impl PrivateDmRuntime {
             book.requests.save_incoming(newer.clone())?;
             book.decisions.tombstone_replaced(&older_id, now)?;
             book.requests.remove_incoming(&older_id)?;
-        }
+            unused
+        };
         self.contact.inviting.remove(&older_id);
         if let Some(session_id) = unused {
             self.withdraw_invitation(&session_id)?;

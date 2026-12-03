@@ -28,6 +28,12 @@ pub(crate) struct IncomingRequest {
 pub(crate) struct Accepted {
     pub session_id: String,
     pub invite_uri: String,
+    /// The request the owner accepted. A newer request of its opener may
+    /// take the Accept over; withdrawing or deleting this one still cancels
+    /// it. Absent on Accepts saved before it was kept: those count as made
+    /// for the request holding them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minted_for: Option<[u8; 16]>,
 }
 
 /// A request this installation sent through someone's address.

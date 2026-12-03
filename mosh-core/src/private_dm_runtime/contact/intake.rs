@@ -127,7 +127,7 @@ impl PrivateDmRuntime {
                 frame_id: frame_id.to_string(),
             },
         );
-        self.answer(&request);
+        self.answer(&request, now);
         Ok(())
     }
 }

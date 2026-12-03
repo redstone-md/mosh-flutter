@@ -1,7 +1,9 @@
 //! Two owner devices of one account on the memory network. Their address
 //! books exchange pages directly, standing in for the device metadata a
 //! device-link runtime carries.
+use super::limit_tests::step;
 use super::tests::{installation, open, requests, restarted, service, Installation};
+use super::withdrawal_tests::{accept_unheard, owed, MINUTE_MS};
 use super::*;
 use crate::contact_address::{lock, shared_book, ContactRequestStatus};
 use crate::private_dm_runtime::transport::memory::MemoryNet;
@@ -20,6 +22,23 @@ fn sync(first: &Installation, second: &Installation) {
             }
         }
     }
+}
+
+/// Pulls `from`'s pages into `into` as the device-link runtime does, with
+/// service steps of `into` between pages; returns how many pages came.
+fn pull_page_by_page(into: &mut Installation, from: &Installation) -> usize {
+    let books = [&*into, from].map(|device| shared_book(&device.store).unwrap());
+    let mut after = None;
+    for pages in 1.. {
+        let page = lock(&books[1]).export_sync(after.as_deref(), now_ms());
+        let next = lock(&books[0]).merge_sync(page, now_ms()).unwrap();
+        service(&mut [&mut *into]);
+        match next {
+            Some(next) => after = Some(next),
+            None => return pages,
+        }
+    }
+    unreachable!("a pull ends")
 }
 
 struct Account {
@@ -189,6 +208,63 @@ fn two_requests_of_one_opener_from_two_devices_merge_into_the_newer() {
             .decisions
             .deleted(&old_id, now_ms()));
     }
+}
+
+/// The opener withdrew its accepted request and asked again, with long
+/// texts, while the accepting device was offline; the other device took
+/// both. Its pages bring the new request before the withdrawn one's
+/// tombstone, and the accepting device settles in between. The new request
+/// still waits for a fresh Accept: a withdrawal always cancels an Accept.
+#[test]
+fn a_new_request_synced_before_the_withdrawal_does_not_keep_the_accept() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-linked-withdraw-accepted");
+    let Account {
+        mut first,
+        second,
+        link,
+    } = account(&net, &dir);
+    let mut opener = installation(&net, &dir, 3);
+    net.take_offline(&second.peer);
+    let old = open(&mut opener, &link, "Боря");
+    service(&mut [&mut first, &mut opener]);
+    let minted = accept_unheard(&net, &mut first, &old);
+
+    net.take_offline(&first.peer);
+    let mut second = restarted(&net, second);
+    opener.runtime.delete_contact_request(&old).unwrap();
+    let new = open(&mut opener, &link, "Боря");
+    for index in 0..10 {
+        let body = index.to_string().repeat(2_000);
+        opener
+            .runtime
+            .send_contact_request_text(&new, body)
+            .unwrap();
+    }
+    step(&mut [&mut second, &mut opener], now_ms() + MINUTE_MS);
+    assert_eq!(
+        owed(&mut opener),
+        0,
+        "the second device took the withdrawal"
+    );
+    assert_eq!(pending_ids(&mut second), [new.as_str()]);
+
+    net.take_offline(&opener.peer);
+    let mut first = restarted(&net, first);
+    net.refuse_publishes(&first.peer, false);
+    assert!(pull_page_by_page(&mut first, &second) > 1);
+    sync(&first, &second);
+    service(&mut [&mut first, &mut second]);
+    for device in [&mut first, &mut second] {
+        let held = requests(device);
+        assert_eq!(held.len(), 1, "{held:?}");
+        assert_eq!(held[0].request_id, new);
+        assert_eq!(held[0].status, ContactRequestStatus::Pending);
+    }
+    assert!(
+        first.runtime.poll_session(&minted).is_err(),
+        "the invitation was withdrawn"
+    );
 }
 
 /// The request reached only the second device; the withdrawal reached only

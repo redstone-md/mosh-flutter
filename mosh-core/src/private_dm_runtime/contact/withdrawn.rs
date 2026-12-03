@@ -78,8 +78,7 @@ impl PrivateDmRuntime {
         let withdrawn = if silent {
             return Ok(false);
         } else if closed {
-            // A chat, or a Delete the service step applies here.
-            Ok(())
+            self.withdraw_closed(&id, now)
         } else if held {
             self.close_request(&id, now)
         } else if !self.contact.bucket.take(now) {
@@ -89,5 +88,20 @@ impl PrivateDmRuntime {
                 .and_then(|mut book| Ok(book.decisions.tombstone(&id, now)?))
         };
         withdrawn.map(|()| true).map_err(|error| error.to_string())
+    }
+
+    /// Withdraws a request already closed here. A chat stays one, and a
+    /// Delete the service step applies. A request a newer one replaced is
+    /// withdrawn still: its tombstone lasts as a withdrawal's, and the
+    /// Accept the newer request took over is cancelled.
+    fn withdraw_closed(&mut self, id: &[u8; 16], now: u64) -> Result<(), ContactAddressError> {
+        {
+            let mut book = self.contact_book()?;
+            if book.requests.admitted(id) || book.decisions.cancels_accept(id, now) {
+                return Ok(());
+            }
+            book.decisions.tombstone(id, now)?;
+        }
+        self.drop_cancelled_accepts(now)
     }
 }

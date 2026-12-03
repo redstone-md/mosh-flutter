@@ -108,7 +108,48 @@ impl PrivateDmRuntime {
                 );
             }
         }
+        if let Err(error) = self.drop_cancelled_accepts(now) {
+            dlog::write(
+                LogLevel::Warn,
+                kinds::ROOM,
+                "contact address",
+                &format!("could not cancel an Accept: {error}"),
+            );
+        }
         self.merge_duplicate_requests(now);
+    }
+
+    /// Returns to `pending` every request holding an Accept that a
+    /// withdrawal or Delete of the request it was made for cancelled, and
+    /// withdraws that invitation. It reaches a request that took the Accept
+    /// over before the withdrawal arrived, directly or from a linked device.
+    pub(super) fn drop_cancelled_accepts(&mut self, now: u64) -> Result<(), ContactAddressError> {
+        let cancelled: Vec<IncomingRequest> = {
+            let book = self.contact_book()?;
+            book.undecided(now)
+                .filter(|request| {
+                    request
+                        .accepted
+                        .as_ref()
+                        .is_some_and(|accepted| book.cancelled(accepted, now))
+                })
+                .cloned()
+                .collect()
+        };
+        for request in cancelled {
+            let Some(accepted) = &request.accepted else {
+                continue;
+            };
+            self.contact.inviting.remove(&request.intro.request_id);
+            self.contact_book()?
+                .requests
+                .save_incoming(IncomingRequest {
+                    accepted: None,
+                    ..request.clone()
+                })?;
+            self.withdraw_invitation(&accepted.session_id)?;
+        }
+        Ok(())
     }
 
     /// A request that became `chat` through another device's invitation.
@@ -201,7 +242,9 @@ impl PrivateDmRuntime {
     /// invitation Accept minted for it. A request whose opener was admitted
     /// is already retired into its chat by the drain before any decision,
     /// so the invitation is still unused here. An invitation a newer request
-    /// of the opener took over stays with that one.
+    /// of the opener took over stays with that one, and so does the
+    /// tombstone of a request a replacement left behind: it was replaced,
+    /// not deleted.
     pub(super) fn close_request(
         &mut self,
         id: &[u8; 16],
@@ -214,7 +257,9 @@ impl PrivateDmRuntime {
                 .incoming_request(id)
                 .cloned()
                 .ok_or(ContactAddressError::MissingRequest)?;
-            book.decisions.tombstone(id, now)?;
+            if !book.decisions.deleted(id, now) {
+                book.decisions.tombstone(id, now)?;
+            }
             book.requests.remove_incoming(id)?;
             request.accepted.filter(|accepted| {
                 !book

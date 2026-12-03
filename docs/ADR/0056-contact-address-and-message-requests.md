@@ -103,7 +103,8 @@ How the sync works (MOSH-165):
   minted. It retires a request admitted through another device's invitation
   and withdraws this device's own one.
 - **Accept.** Each device keeps the invitation it minted. A device that has
-  none takes a sibling's and mints no second one.
+  none takes a sibling's and mints no second one, unless a withdrawal or
+  Delete of the request it was made for cancelled it.
 - **The first show on a linked device.** While no sibling has answered a
   pull, the address reports `syncing` for up to 10 s instead of creating a
   state. The card asks again every 2 s.
@@ -245,8 +246,9 @@ Owner side, one record per request id:
 | `accepting` | the opener is admitted | retired; the chat exists, texts imported |
 | `pending`, `accepting` | Delete | removed, tombstone |
 | `pending`, `accepting` | Block | removed, tombstone, opener on the blocklist |
-| `pending`, `accepting` | a new request from the same opener | replaced, tombstone; an Accept carries over |
+| `pending`, `accepting` | a new request from the same opener | replaced, tombstone; an Accept carries over unless a withdrawal or Delete cancelled it |
 | `pending`, `accepting` | the opener withdraws it | removed, tombstone; its alert and minted invitation are dropped |
+| replaced | the opener withdraws it | its tombstone lasts as a withdrawal's; an Accept the newer request took over is cancelled, its invitation withdrawn, and the newer request is `pending` again |
 | none | the opener withdraws it | tombstone, so a linked device that holds the request drops it after sync; only where a new request from the opener would be taken (current address, not blocked, room, a bucket token) |
 | retired | the opener withdraws it | ignored; the chat stays |
 
@@ -265,10 +267,16 @@ Opener side, one outgoing request per address key:
 
 Every withdrawal is owed on its own: an opener may withdraw, ask again and
 withdraw again while the owner is offline, and both withdrawals reach it.
-A withdrawal always cancels an Accept: since it goes before the new
-request, the owner closes the withdrawn request and its invitation first,
-and a request made after a withdrawal is a fresh `pending` one, whether or
-not the owner was offline in between.
+A withdrawal always cancels an Accept, and a request made after a
+withdrawal is a fresh `pending` one, whether or not the owner was offline
+in between. The withdrawal goes before the new request, so an owner that
+hears both closes the withdrawn request and its invitation first. An owner
+that hears the new request first, because the withdrawal was lost or a
+linked device's pages brought the request before the tombstone, lets it
+take the Accept over. The Accept names the request it was made for, so the
+withdrawal still cancels it whenever it arrives: no device sends that
+invitation again or takes it from a sibling, the service step withdraws it,
+and the newer request waits for a new Accept.
 
 The opener's request outlives the join until the app dismisses it after
 opening the chat, so the app, which polls, can always open the chat the
@@ -339,8 +347,8 @@ them is decided; they pull from each other again only once either side
 changed. When an opener asked again while one device was offline, each
 device may have stored one of its two requests. After they sync, the DM
 runtime's service step applies the intake rule: the newer request by
-receive time, then id, stays, an Accept carries over, and the older id gets
-a tombstone. Every device judges the synced records alike. The bucket and
+receive time, then id, stays, an Accept carries over unless a withdrawal
+or Delete cancelled it, and the older id gets a tombstone. Every device judges the synced records alike. The bucket and
 the per-step frame count apply only to opener frames.
 
 A request now costs only a record, not a room or MLS state, so the cap can be
