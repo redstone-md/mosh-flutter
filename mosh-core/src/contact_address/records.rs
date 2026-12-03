@@ -126,6 +126,7 @@ impl Requests {
             &format!("{INCOMING}{id}"),
             &id,
             &encode(&request)?,
+            request.accepted.is_none(),
         )?;
         self.incoming.insert(id, request);
         Ok(())

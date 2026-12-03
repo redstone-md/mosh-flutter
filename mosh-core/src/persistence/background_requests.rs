@@ -25,12 +25,14 @@ const REVISION: u64 = 1;
 impl Persistence {
     /// Saves an incoming request's row under `key`. The first save of a
     /// request queues its alert when Mosh is off screen, in the same
-    /// transaction; later saves, its texts and repeats, queue nothing.
+    /// transaction; later saves, its texts and repeats, queue nothing. A
+    /// save of an accepted request drops its alert, shown or not.
     pub(crate) fn put_incoming_contact_request(
         &self,
         key: &str,
         request_id: &str,
         record: &[u8],
+        undecided: bool,
     ) -> Result<(), PersistenceError> {
         let blob = encrypt_blob(&self.dek, record)?;
         let queued = self.write(|tx| {
@@ -40,7 +42,10 @@ impl Persistence {
                 .get(key)
                 .map_err(db_error)?
                 .is_none();
-            let queued = new && self.queue_request_alert(tx, key, request_id)?;
+            if !undecided {
+                Self::forget_request_alert(tx, key)?;
+            }
+            let queued = new && undecided && self.queue_request_alert(tx, key, request_id)?;
             Self::update_row(tx, CONTACT_ADDRESS, key, Some(&blob))?;
             Ok(queued)
         })?;

@@ -346,7 +346,9 @@ void main() {
     // resume behind the app lock must not announce it twice.
     test('leaves Android to its background publisher', () async {
       final plugin = RecordingNotifications();
-      final waiting = _AttachedWaiting();
+      final platform = AndroidWaitingPlatform();
+      addTearDown(platform.dispose);
+      final waiting = _AttachedWaiting(platform);
       addTearDown(waiting.dispose);
       final container = alerts(plugin, focused: false, waiting: waiting);
       addTearDown(container.dispose);
@@ -374,7 +376,8 @@ void main() {
 
 /// Android with background delivery attached, without its native channel.
 class _AttachedWaiting extends AndroidWaitingOwner {
-  _AttachedWaiting() : super(AndroidWaitingPlatform(), BackgroundCommands());
+  _AttachedWaiting(AndroidWaitingPlatform platform)
+      : super(platform, BackgroundCommands());
 
   @override
   bool get attached => true;

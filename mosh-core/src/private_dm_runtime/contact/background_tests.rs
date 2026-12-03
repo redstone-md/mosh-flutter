@@ -130,3 +130,19 @@ fn a_blocked_opener_alerts_no_more_even_with_a_new_request() {
     step(&mut [&mut owner, &mut opener], now + 2_500, 3);
     assert!(pending(&owner).is_empty(), "the new request alerted");
 }
+
+#[test]
+fn an_accepted_request_alerts_no_more_even_before_its_alert_is_shown() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-background-accept");
+    let (mut owner, link) = background_owner(&dir, &net);
+    let mut opener = installation(&net, &dir, 2);
+    open(&mut opener, &link, "Боря");
+    let now = now_ms();
+    step(&mut [&mut owner, &mut opener], now, 3);
+    assert_eq!(pending(&owner).len(), 1);
+
+    let incoming = requests(&mut owner)[0].request_id.clone();
+    owner.runtime.accept_contact_request(&incoming).unwrap();
+    assert!(pending(&owner).is_empty(), "the queued alert stays");
+}
