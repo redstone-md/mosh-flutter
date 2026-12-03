@@ -6,9 +6,11 @@ use super::limit_tests::{accepted_chat, step};
 use super::tests::{installation, open, requests, restarted, Installation};
 use super::*;
 use crate::contact_address::{
-    seal_opener, ContactLink, ContactRequestStatus, OpenerFrame, OutgoingRequest,
+    seal_opener, seal_owner, ContactLink, ContactRequestStatus, OpenerFrame, OutgoingRequest,
+    OwnerFrame, WITHDRAW_FRAME_ID,
 };
 use crate::private_dm_runtime::transport::memory::MemoryNet;
+use crate::private_dm_runtime::transport::AnonymousRooms;
 use crate::test_temp_directory::TempDirectory;
 use ed25519_dalek::SigningKey;
 
@@ -238,6 +240,73 @@ fn only_the_opener_can_withdraw_its_request() {
     deliver_late(&net, "intruder", &address, &forged);
     step(&mut [&mut owner], now_ms());
     assert_eq!(incoming(&mut owner).len(), 1, "a forged withdrawal took it");
+}
+
+/// A withdrawal counts only on the address generation its request came
+/// through.
+#[test]
+fn a_withdrawal_on_another_address_generation_is_dropped() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-withdraw-generation");
+    let (mut owner, mut opener, _) = delivered(&net, &dir);
+    let reset = owner.runtime.reset_contact_address().unwrap();
+    let request = sent_request(&mut opener);
+    let elsewhere = ContactLink::parse(&reset).unwrap();
+    let sealed = sealed_withdrawal(&request, &request.request_seed, &elsewhere);
+
+    deliver_late(&net, "relay", &elsewhere, &sealed);
+    step(&mut [&mut owner], now_ms());
+    assert_eq!(incoming(&mut owner).len(), 1, "the withdrawal took it");
+}
+
+/// Only an acknowledgement that names the withdrawn request ends the
+/// withdrawal.
+#[test]
+fn a_reply_naming_another_request_leaves_the_withdrawal_owed() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-withdraw-other-reply");
+    let (mut owner, mut opener, link) = delivered(&net, &dir);
+    let request = sent_request(&mut opener);
+    let id = request.intro.request_id;
+    net.refuse_publishes(&owner.peer, true);
+    opener
+        .runtime
+        .delete_contact_request(&hex::encode(id))
+        .unwrap();
+    let now = now_ms();
+    step(&mut [&mut owner, &mut opener], now);
+    assert_eq!(owed(&mut opener), 1);
+    let address = ContactLink::parse(&link).unwrap();
+    let keys = owner
+        .runtime
+        .contact_book()
+        .unwrap()
+        .address
+        .keys_for(&hex::encode(address.address_key))
+        .unwrap();
+    let route = address.route();
+    let relay = net.endpoint("relay");
+    // The relay holds the route's host key, as an owner device does.
+    relay
+        .host(&route.room(), &keys.host.to_bytes(), &[])
+        .unwrap();
+    let acknowledge = |request_id| {
+        let ack = OwnerFrame::Ack {
+            request_id,
+            frame_id: WITHDRAW_FRAME_ID.into(),
+        };
+        let sealed = seal_owner(&ack, &keys, &request.intro.reply_key).unwrap();
+        relay
+            .publish(&route.room(), &route.reply_channel(&id), &sealed)
+            .unwrap();
+    };
+
+    acknowledge([9; 16]);
+    step(&mut [&mut opener], now + MINUTE_MS);
+    assert_eq!(owed(&mut opener), 1, "a reply for another request ended it");
+    acknowledge(id);
+    step(&mut [&mut opener], now + 2 * MINUTE_MS);
+    assert_eq!(owed(&mut opener), 0);
 }
 
 #[test]
