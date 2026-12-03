@@ -8,6 +8,9 @@ mod joining;
 mod opener;
 mod owner;
 mod replace;
+mod route;
+mod withdrawal;
+mod withdrawn;
 
 use super::*;
 use crate::contact_address::{
@@ -62,6 +65,8 @@ impl Repeats {
 pub(super) struct Guest {
     repeats: Repeats,
     answered: bool,
+    /// The reply channels this installation listens on there.
+    channels: Vec<String>,
 }
 
 /// The contact address state a running DM runtime keeps beside the table.
@@ -75,8 +80,8 @@ pub(super) struct ContactDesk {
     /// No anonymous rooms on this transport; nothing is retried.
     unavailable: bool,
     host_retry_ms: u64,
-    /// Outgoing requests whose route this installation joined, by address
-    /// key.
+    /// Routes this installation joined for its outgoing requests and
+    /// withdrawals, by address key.
     joined: BTreeMap<String, Guest>,
     /// Accepted requests whose invitation is repeated until the opener is
     /// admitted, by request id.
@@ -239,3 +244,5 @@ mod replace_tests;
 mod guest_tests;
 #[cfg(test)]
 mod linked_tests;
+#[cfg(test)]
+mod withdrawal_tests;

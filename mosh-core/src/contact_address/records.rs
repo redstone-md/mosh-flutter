@@ -53,6 +53,33 @@ impl OutgoingRequest {
     }
 }
 
+/// A request the opener withdrew, kept without its texts until an owner
+/// device acknowledges the withdrawal or a tombstone would have expired.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct Withdrawal {
+    pub request: OutgoingRequest,
+    pub withdrawn_ms: u64,
+}
+
+impl Withdrawal {
+    pub fn new(request: OutgoingRequest, now: u64) -> Self {
+        Self {
+            request: OutgoingRequest {
+                texts: Vec::new(),
+                acked: BTreeSet::new(),
+                ..request
+            },
+            withdrawn_ms: now,
+        }
+    }
+
+    /// Whether to stop repeating: the owner's tombstone of the request, had
+    /// a withdrawal sent at once reached it, would have expired by now.
+    pub fn expired(&self, now: u64) -> bool {
+        now >= self.withdrawn_ms + super::decisions::TOMBSTONE_MS
+    }
+}
+
 /// The account's incoming requests and the chats they became. Linked
 /// devices share them.
 pub(crate) struct Requests {

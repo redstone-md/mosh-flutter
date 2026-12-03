@@ -1,0 +1,233 @@
+//! An opener that withdraws its request (ADR 0056, "Request states"): the
+//! withdrawal reaches the owner, however long the owner was offline, and
+//! removes the request there, with the invitation an Accept minted.
+use super::delivery_tests::{copy_of_request_frame, deliver_late};
+use super::limit_tests::{accepted_chat, step};
+use super::tests::{installation, open, requests, restarted, Installation};
+use super::*;
+use crate::contact_address::{seal_opener, ContactLink, OpenerFrame};
+use crate::private_dm_runtime::transport::memory::MemoryNet;
+use crate::test_temp_directory::TempDirectory;
+use ed25519_dalek::SigningKey;
+
+const MINUTE_MS: u64 = 60_000;
+const DAY_MS: u64 = 24 * 60 * MINUTE_MS;
+
+fn incoming(owner: &mut Installation) -> Vec<String> {
+    requests(owner)
+        .into_iter()
+        .filter(|request| request.incoming)
+        .map(|request| request.request_id)
+        .collect()
+}
+
+fn room(link: &str) -> String {
+    ContactLink::parse(link).unwrap().route().room()
+}
+
+/// A withdrawal of `opener`'s only outgoing request, sealed and signed by
+/// `signer`, or by its own request key when `None`.
+fn withdrawal_frame(opener: &mut Installation, signer: Option<[u8; 32]>) -> Vec<u8> {
+    let request = opener
+        .runtime
+        .contact_book()
+        .unwrap()
+        .sent
+        .outgoing()
+        .next()
+        .cloned()
+        .unwrap();
+    let address = request.address();
+    seal_opener(
+        &OpenerFrame::Withdraw(request.intro.clone()),
+        &SigningKey::from_bytes(&signer.unwrap_or(request.request_seed)),
+        &address.address_key,
+        &address.seal_key,
+    )
+    .unwrap()
+}
+
+/// An owner showing its address and an opener whose request it holds.
+fn delivered(net: &Arc<MemoryNet>, dir: &TempDirectory) -> (Installation, Installation, String) {
+    let mut owner = installation(net, dir, 1);
+    let mut opener = installation(net, dir, 2);
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
+    let request = open(&mut opener, &link, "Боря");
+    step(&mut [&mut owner, &mut opener], now_ms());
+    assert_eq!(incoming(&mut owner), [request]);
+    (owner, opener, link)
+}
+
+#[test]
+fn a_withdrawn_request_leaves_the_owner_and_stays_out() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-withdraw");
+    let (mut owner, mut opener, link) = delivered(&net, &dir);
+    let request = requests(&mut opener)[0].request_id.clone();
+    let (address, late_copy) = copy_of_request_frame(&mut opener);
+
+    opener.runtime.delete_contact_request(&request).unwrap();
+    assert!(requests(&mut opener).is_empty());
+    step(&mut [&mut owner, &mut opener], now_ms());
+    assert!(incoming(&mut owner).is_empty(), "the owner still lists it");
+    assert_eq!(
+        owner.runtime.accept_contact_request(&request),
+        Err(ContactAddressError::MissingRequest)
+    );
+    assert!(
+        !net.in_anonymous_room(&opener.peer, &room(&link)),
+        "an acknowledged withdrawal leaves the route"
+    );
+
+    deliver_late(&net, &opener.peer, &address, &late_copy);
+    step(&mut [&mut owner], now_ms());
+    assert!(
+        incoming(&mut owner).is_empty(),
+        "a late copy brought it back"
+    );
+}
+
+#[test]
+fn a_withdrawal_reaches_an_owner_that_was_offline() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-withdraw-offline");
+    let (owner, mut opener, link) = delivered(&net, &dir);
+    let request = requests(&mut opener)[0].request_id.clone();
+    let now = now_ms();
+    net.take_offline(&owner.peer);
+    opener.runtime.delete_contact_request(&request).unwrap();
+    step(&mut [&mut opener], now + MINUTE_MS);
+    assert!(net.in_anonymous_room(&opener.peer, &room(&link)));
+
+    let mut owner = restarted(&net, owner);
+    step(&mut [&mut owner, &mut opener], now + 3 * MINUTE_MS);
+    assert!(incoming(&mut owner).is_empty(), "the owner still lists it");
+    assert!(!net.in_anonymous_room(&opener.peer, &room(&link)));
+}
+
+#[test]
+fn a_withdrawal_outlives_an_opener_restart() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-withdraw-restart");
+    let (owner, mut opener, link) = delivered(&net, &dir);
+    let request = requests(&mut opener)[0].request_id.clone();
+    let now = now_ms();
+    net.take_offline(&owner.peer);
+    opener.runtime.delete_contact_request(&request).unwrap();
+
+    let mut opener = restarted(&net, opener);
+    assert!(requests(&mut opener).is_empty());
+    let mut owner = restarted(&net, owner);
+    step(&mut [&mut owner, &mut opener], now + 3 * MINUTE_MS);
+    assert!(incoming(&mut owner).is_empty(), "the owner still lists it");
+    assert!(!net.in_anonymous_room(&opener.peer, &room(&link)));
+}
+
+#[test]
+fn an_accepted_request_withdrawn_before_the_opener_joined_takes_its_invitation_along() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-withdraw-accepting");
+    let (mut owner, mut opener, _) = delivered(&net, &dir);
+    let request = requests(&mut opener)[0].request_id.clone();
+    // The owner's answers are lost: the opener never learns of the Accept.
+    net.refuse_publishes(&owner.peer, true);
+    let minted = owner
+        .runtime
+        .accept_contact_request(&request)
+        .unwrap()
+        .chat_session_id
+        .unwrap();
+
+    opener.runtime.delete_contact_request(&request).unwrap();
+    let now = now_ms();
+    step(&mut [&mut owner, &mut opener], now);
+    assert!(incoming(&mut owner).is_empty());
+    assert!(
+        owner.runtime.poll_session(&minted).is_err(),
+        "the invitation was withdrawn"
+    );
+
+    net.refuse_publishes(&owner.peer, false);
+    step(&mut [&mut owner, &mut opener], now + 2 * MINUTE_MS);
+    assert!(opener.runtime.list_sessions().unwrap().sessions.is_empty());
+    assert!(owner.runtime.list_sessions().unwrap().sessions.is_empty());
+}
+
+#[test]
+fn a_withdrawal_of_a_request_that_became_a_chat_changes_nothing() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-withdraw-chat");
+    let mut owner = installation(&net, &dir, 1);
+    let mut opener = installation(&net, &dir, 2);
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
+    let now = now_ms();
+    let chat = accepted_chat(&net, &mut owner, &mut opener, &link, now);
+    let late_withdrawal = withdrawal_frame(&mut opener, None);
+    let request = requests(&mut opener)[0].request_id.clone();
+
+    opener.runtime.delete_contact_request(&request).unwrap();
+    let address = ContactLink::parse(&link).unwrap();
+    deliver_late(&net, &opener.peer, &address, &late_withdrawal);
+    step(&mut [&mut owner, &mut opener], now + MINUTE_MS);
+    for side in [&mut owner, &mut opener] {
+        let chats = side.runtime.list_sessions().unwrap().sessions;
+        assert_eq!(chats.len(), 1);
+        assert_eq!(chats[0].session_id, chat);
+    }
+}
+
+#[test]
+fn only_the_opener_can_withdraw_its_request() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-withdraw-forged");
+    let (mut owner, mut opener, link) = delivered(&net, &dir);
+    let forged = withdrawal_frame(&mut opener, Some([7; 32]));
+    let address = ContactLink::parse(&link).unwrap();
+
+    deliver_late(&net, "intruder", &address, &forged);
+    step(&mut [&mut owner], now_ms());
+    assert_eq!(incoming(&mut owner).len(), 1, "a forged withdrawal took it");
+}
+
+#[test]
+fn a_withdrawal_no_owner_answers_expires_and_leaves_the_route() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-withdraw-expiry");
+    let (owner, mut opener, link) = delivered(&net, &dir);
+    let request = requests(&mut opener)[0].request_id.clone();
+    let now = now_ms();
+    net.take_offline(&owner.peer);
+    opener.runtime.delete_contact_request(&request).unwrap();
+
+    step(&mut [&mut opener], now + 29 * DAY_MS);
+    assert!(net.in_anonymous_room(&opener.peer, &room(&link)));
+    step(&mut [&mut opener], now + 31 * DAY_MS);
+    assert!(!net.in_anonymous_room(&opener.peer, &room(&link)));
+    let book = opener.runtime.contact_book().unwrap();
+    assert_eq!(book.sent.withdrawals().count(), 0);
+}
+
+/// The opener withdrew while the owner was offline, asked again and
+/// withdrew that request too: each withdrawal is owed until an owner device
+/// answers it, so neither request survives the owner's return.
+#[test]
+fn every_withdrawal_reaches_the_owner_after_asking_again() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-withdraw-again");
+    let (owner, mut opener, link) = delivered(&net, &dir);
+    let first = requests(&mut opener)[0].request_id.clone();
+    let now = now_ms();
+    net.take_offline(&owner.peer);
+    opener.runtime.delete_contact_request(&first).unwrap();
+    let second = open(&mut opener, &link, "Боря");
+    step(&mut [&mut opener], now + MINUTE_MS);
+
+    let mut owner = restarted(&net, owner);
+    step(&mut [&mut owner, &mut opener], now + 3 * MINUTE_MS);
+    assert_eq!(incoming(&mut owner), [second.as_str()], "only the new one");
+
+    opener.runtime.delete_contact_request(&second).unwrap();
+    step(&mut [&mut owner, &mut opener], now + 4 * MINUTE_MS);
+    assert!(incoming(&mut owner).is_empty());
+    assert!(!net.in_anonymous_room(&opener.peer, &room(&link)));
+}

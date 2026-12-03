@@ -41,7 +41,7 @@ impl PrivateDmRuntime {
         }
         let request = self.new_request(link, &address, name)?;
         self.contact_book()?.sent.save_outgoing(request.clone())?;
-        self.join_route(&request)?;
+        self.join_route(&address)?;
         self.repeat_outgoing(now_ms());
         Ok(ContactOpened::Request(request.snapshot()))
     }
@@ -90,28 +90,6 @@ impl PrivateDmRuntime {
         Ok(request.snapshot())
     }
 
-    /// Withdraws an outgoing request and leaves its route.
-    pub(super) fn withdraw_outgoing(&mut self, id: &[u8; 16]) -> Result<(), ContactAddressError> {
-        let request = self
-            .contact_book()?
-            .sent
-            .outgoing()
-            .find(|request| request.intro.request_id == *id)
-            .cloned()
-            .ok_or(ContactAddressError::MissingRequest)?;
-        let address = request.address();
-        self.contact_book()?
-            .sent
-            .remove_outgoing(&address.address_key)?;
-        self.contact
-            .joined
-            .remove(&hex::encode(address.address_key));
-        if let Some(rooms) = self.transport.anonymous_rooms() {
-            rooms.leave(&address.route().room(), &route_channels(&request));
-        }
-        Ok(())
-    }
-
     fn new_request(
         &self,
         link: &str,
@@ -154,47 +132,69 @@ impl PrivateDmRuntime {
         })
     }
 
-    /// Joins the route as a guest; the next repeat sends every frame.
-    fn join_route(&mut self, request: &OutgoingRequest) -> Result<(), ContactAddressError> {
-        let address = request.address();
-        let route = address.route();
-        let rooms = self
-            .transport
-            .anonymous_rooms()
-            .ok_or(ContactAddressError::Unavailable)?;
-        rooms.join(&route.room(), &address.host_key, &route_channels(request))?;
-        self.contact
-            .joined
-            .insert(hex::encode(address.address_key), Guest::default());
-        Ok(())
-    }
-
-    /// Repeats unacknowledged frames from 2 s, doubling to 60 s, and joins
-    /// the routes of requests saved before a restart. After each join the
-    /// request frame is repeated too until an owner device answers. A
-    /// request whose chat is held has nothing left to send.
+    /// Repeats unacknowledged frames and owed withdrawals from 2 s,
+    /// doubling to 60 s, and joins the routes of requests saved before a
+    /// restart. After each join the request frame is repeated too until an
+    /// owner device answers. A request whose chat is held has nothing left
+    /// to send.
     pub(super) fn repeat_outgoing(&mut self, now: u64) {
-        let requests: Vec<OutgoingRequest> = match self.contact.opened() {
-            Some(book) => book.sent.outgoing().cloned().collect(),
-            None => return,
+        self.expire_withdrawals(now);
+        let Some(routes) = self.routes_to_serve() else {
+            return;
         };
-        for request in requests {
-            if self.joined_chat(&request).is_some() || self.forget_lost_chat(&request) {
-                continue;
-            }
-            let address = hex::encode(request.address().address_key);
+        for (address, sending) in routes {
             let Some(guest) = self.contact.joined.get_mut(&address) else {
-                let _ = self.join_route(&request);
+                let _ = self.join_route(&sending[0].request.address());
                 continue;
             };
             if !guest.repeats.due(now) {
                 continue;
             }
             let answered = guest.answered;
-            for frame in unanswered(&request, answered) {
-                self.send_frame(&request, &frame);
+            for sent in &sending {
+                for frame in sent.frames(answered) {
+                    self.send_frame(&sent.request, &frame);
+                }
             }
         }
+    }
+
+    /// What each route, by address key, carries: the request to the
+    /// address unless it became a chat here, and every withdrawal owed
+    /// there. The request goes first, so an owner back from offline lets
+    /// it replace the withdrawn one, Accept included, as the intake rule
+    /// for an opener asking again has it.
+    fn routes_to_serve(&mut self) -> Option<BTreeMap<String, Vec<Sending>>> {
+        let (asking, withdrawn): (Vec<OutgoingRequest>, Vec<OutgoingRequest>) = {
+            let book = self.contact.opened()?;
+            let withdrawn = book
+                .sent
+                .withdrawals()
+                .map(|withdrawal| withdrawal.request.clone());
+            (book.sent.outgoing().cloned().collect(), withdrawn.collect())
+        };
+        let asking: Vec<OutgoingRequest> = asking
+            .into_iter()
+            .filter(|request| {
+                self.joined_chat(request).is_none() && !self.forget_lost_chat(request)
+            })
+            .collect();
+        let sending = asking
+            .into_iter()
+            .map(|request| Sending {
+                request,
+                withdrawn: false,
+            })
+            .chain(withdrawn.into_iter().map(|request| Sending {
+                request,
+                withdrawn: true,
+            }));
+        let mut routes: BTreeMap<String, Vec<Sending>> = BTreeMap::new();
+        for sent in sending {
+            let address = hex::encode(sent.request.address().address_key);
+            routes.entry(address).or_default().push(sent);
+        }
+        Some(routes)
     }
 
     fn send_frame(&self, request: &OutgoingRequest, frame: &OpenerFrame) {
@@ -223,6 +223,9 @@ impl PrivateDmRuntime {
         channel: &str,
         payload: &[u8],
     ) -> Result<(), String> {
+        if let Some(taken) = self.receive_withdrawal_reply(channel, payload) {
+            return taken;
+        }
         let mut request = self
             .contact_book()
             .map_err(|error| error.to_string())?
@@ -294,16 +297,24 @@ fn seal(request: &OutgoingRequest, frame: &OpenerFrame) -> Result<Vec<u8>, Strin
     seal_opener(frame, &key, &address.address_key, &address.seal_key)
 }
 
-/// The opener only listens on its own reply channel: it publishes on the
-/// request channel without subscribing, so it never receives other openers'
-/// sealed frames.
-pub(super) fn route_channels(request: &OutgoingRequest) -> Vec<String> {
-    let route = request.address().route();
-    vec![route.reply_channel(&request.intro.request_id)]
+/// A request or a withdrawal a route carries.
+struct Sending {
+    request: OutgoingRequest,
+    withdrawn: bool,
 }
 
-/// The frames to repeat: every unacknowledged one, and the request frame
-/// while no owner device has `answered` since the route was joined.
+impl Sending {
+    /// The frames to repeat: the withdrawal, or a request's unacknowledged
+    /// frames and, while no owner device has `answered` since the route was
+    /// joined, its request frame.
+    fn frames(&self, answered: bool) -> Vec<OpenerFrame> {
+        if self.withdrawn {
+            return vec![OpenerFrame::Withdraw(self.request.intro.clone())];
+        }
+        unanswered(&self.request, answered)
+    }
+}
+
 fn unanswered(request: &OutgoingRequest, answered: bool) -> Vec<OpenerFrame> {
     std::iter::once(OpenerFrame::Request(request.intro.clone()))
         .chain(request.texts.iter().map(|text| OpenerFrame::Text {

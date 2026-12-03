@@ -7,7 +7,7 @@ use crate::contact_address::IncomingRequest;
 impl PrivateDmRuntime {
     /// Delete: an incoming request goes, with its minted invitation, and
     /// leaves a tombstone so repeats do not bring it back. An outgoing
-    /// request is withdrawn and its route left.
+    /// request is withdrawn, here and on the owner's devices.
     pub fn delete_contact_request(&mut self, request_id: &str) -> Result<(), ContactAddressError> {
         self.drain_inbound();
         let id = super::request_id(request_id)?;
@@ -202,7 +202,11 @@ impl PrivateDmRuntime {
     /// is already retired into its chat by the drain before any decision,
     /// so the invitation is still unused here. An invitation a newer request
     /// of the opener took over stays with that one.
-    fn close_request(&mut self, id: &[u8; 16], now: u64) -> Result<(), ContactAddressError> {
+    pub(super) fn close_request(
+        &mut self,
+        id: &[u8; 16],
+        now: u64,
+    ) -> Result<(), ContactAddressError> {
         let unused = {
             let mut book = self.contact_book()?;
             let request = book

@@ -190,3 +190,41 @@ fn two_requests_of_one_opener_from_two_devices_merge_into_the_newer() {
             .deleted(&old_id, now_ms()));
     }
 }
+
+/// The request reached only the second device; the withdrawal reached only
+/// the first. The first leaves a tombstone of the id it never held, and the
+/// second drops the request once they sync.
+#[test]
+fn a_withdrawal_reaches_the_device_holding_the_request_through_its_sibling() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-linked-withdraw");
+    let Account {
+        first,
+        mut second,
+        link,
+    } = account(&net, &dir);
+    let mut opener = installation(&net, &dir, 3);
+    net.take_offline(&first.peer);
+    let request = open(&mut opener, &link, "Боря");
+    service(&mut [&mut second, &mut opener]);
+    assert_eq!(pending_ids(&mut second), [request.as_str()]);
+
+    net.take_offline(&second.peer);
+    let mut first = restarted(&net, first);
+    service(&mut [&mut first]);
+    opener.runtime.delete_contact_request(&request).unwrap();
+    service(&mut [&mut first, &mut opener]);
+    let owed = opener
+        .runtime
+        .contact_book()
+        .unwrap()
+        .sent
+        .withdrawals()
+        .count();
+    assert_eq!(owed, 0, "the first device acknowledged it");
+
+    let mut second = restarted(&net, second);
+    sync(&first, &second);
+    service(&mut [&mut first, &mut second]);
+    assert!(pending_ids(&mut second).is_empty());
+}

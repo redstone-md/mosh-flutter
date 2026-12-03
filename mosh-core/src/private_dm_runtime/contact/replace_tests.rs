@@ -1,11 +1,11 @@
-//! An opener that withdrew its request and asked again (ADR 0056,
-//! "Limits"): the new request replaces its undecided one on the address, a
-//! pending one with its texts, an accepting one keeping the Accept. A
-//! replacement takes a bucket token but no pending slot.
+//! An opener that withdrew its request and asked again while the owner was
+//! offline (ADR 0056, "Limits"): the new request replaces its undecided one
+//! on the address, a pending one with its texts, an accepting one keeping
+//! the Accept. A replacement takes a bucket token but no pending slot.
 use super::delivery_tests::{copy_of_request_frame, deliver_late};
 use super::limit_tests::{step, Forged};
 use super::pending_limit_tests::fill;
-use super::tests::{bodies, installation, open, requests, Installation};
+use super::tests::{bodies, installation, open, requests, restarted, Installation};
 use super::*;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::test_temp_directory::TempDirectory;
@@ -19,16 +19,27 @@ fn held(owner: &mut Installation) -> Vec<String> {
         .collect()
 }
 
-/// The opener withdraws `old` and opens `link` again, writing `body` in
-/// the new request.
-fn ask_again(opener: &mut Installation, link: &str, old: &str, body: &str) -> String {
+/// While `owner` is offline, the opener withdraws `old` and opens `link`
+/// again, writing `body` in the new request. Back online, the owner hears
+/// the new request before the withdrawal, which then finds the old one
+/// replaced. An owner online at the withdrawal closes the old request
+/// instead (`withdrawal_tests`).
+fn ask_again(
+    net: &Arc<MemoryNet>,
+    owner: Installation,
+    opener: &mut Installation,
+    link: &str,
+    old: &str,
+    body: &str,
+) -> (Installation, String) {
+    net.take_offline(&owner.peer);
     opener.runtime.delete_contact_request(old).unwrap();
     let again = open(opener, link, "Боря");
     opener
         .runtime
         .send_contact_request_text(&again, body.into())
         .unwrap();
-    again
+    (restarted(net, owner), again)
 }
 
 fn chat_texts(installation: &mut Installation, session: &str) -> Vec<String> {
@@ -54,10 +65,9 @@ fn a_new_request_from_the_same_opener_replaces_its_pending_one() {
     let start = now_ms();
     step(&mut [&mut owner, &mut opener], start);
     let (address, late_copy) = copy_of_request_frame(&mut opener);
-    let other = Forged::new(&net, &link, 100, "Вера");
-    other.ask();
-
-    let second = ask_again(&mut opener, &link, &first, "после");
+    let (mut owner, second) = ask_again(&net, owner, &mut opener, &link, &first, "после");
+    step(&mut [&mut owner], start);
+    Forged::new(&net, &link, 100, "Вера").ask();
     step(&mut [&mut owner, &mut opener], start + MINUTE_MS);
     let ids = held(&mut owner);
     assert_eq!(ids.len(), 2, "another opener's request stays");
@@ -93,7 +103,7 @@ fn a_new_request_from_the_same_opener_takes_over_its_accept() {
     step(&mut [&mut owner, &mut opener], start);
     owner.runtime.accept_contact_request(&first).unwrap();
 
-    ask_again(&mut opener, &link, &first, "после");
+    let (mut owner, _) = ask_again(&net, owner, &mut opener, &link, &first, "после");
     net.refuse_publishes(&owner.peer, false);
     step(&mut [&mut owner, &mut opener], start + MINUTE_MS);
     step(&mut [&mut owner, &mut opener], start + MINUTE_MS + 2_000);
@@ -123,7 +133,7 @@ fn a_replacement_cut_short_after_its_tombstone_keeps_the_carried_accept() {
     let book = owner.runtime.contact_book().unwrap();
     let accepted = book.requests.incoming_request(&older).unwrap().clone();
     drop(book);
-    ask_again(&mut opener, &link, &first, "после");
+    let (mut owner, _) = ask_again(&net, owner, &mut opener, &link, &first, "после");
     step(&mut [&mut owner, &mut opener], start + MINUTE_MS);
     // The replacement stopped after the tombstone, before the older record
     // went: it is back, carrying the invitation the newer one took over.
@@ -177,7 +187,7 @@ fn at_50_pending_requests_an_opener_may_still_ask_again() {
     let (first, _, now) = fill(&net, &mut owner, &mut waiting, now_ms());
     let link = owner.runtime.ensure_contact_address("Аня").unwrap();
 
-    let second = ask_again(&mut waiting, &link, &first, "после");
+    let (mut owner, second) = ask_again(&net, owner, &mut waiting, &link, &first, "после");
     step(&mut [&mut owner, &mut waiting], now + MINUTE_MS);
     let ids = held(&mut owner);
     assert_eq!(ids.len(), 50);
@@ -197,7 +207,7 @@ fn a_replaced_request_stays_out_for_a_day_and_a_deleted_one_for_30_days() {
     let first = open(&mut opener, &link, "Боря");
     let start = now_ms();
     step(&mut [&mut owner, &mut opener], start);
-    let second = ask_again(&mut opener, &link, &first, "после");
+    let (mut owner, second) = ask_again(&net, owner, &mut opener, &link, &first, "после");
     let replaced_at = start + MINUTE_MS;
     step(&mut [&mut owner, &mut opener], replaced_at);
     owner.runtime.delete_contact_request(&second).unwrap();

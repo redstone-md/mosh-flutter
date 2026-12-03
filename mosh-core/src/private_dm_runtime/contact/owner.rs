@@ -1,7 +1,9 @@
 //! The owner's side: host the route, store and acknowledge requests, and
 //! turn an accepted request into a chat.
 use super::*;
-use crate::contact_address::{seal_owner, Accepted, AddressKeys, IncomingRequest, OwnerFrame};
+use crate::contact_address::{
+    seal_owner, Accepted, AddressKeys, IncomingRequest, OwnerFrame, RequestIntro,
+};
 
 impl PrivateDmRuntime {
     /// This account's contact link, created the first time it is shown.
@@ -216,7 +218,7 @@ impl PrivateDmRuntime {
         };
         self.reply(
             &keys,
-            request,
+            &request.intro,
             OwnerFrame::Invite {
                 request_id: request.intro.request_id,
                 invite_uri: accepted.invite_uri.clone(),
@@ -224,17 +226,18 @@ impl PrivateDmRuntime {
         );
     }
 
-    pub(super) fn reply(&self, keys: &AddressKeys, request: &IncomingRequest, frame: OwnerFrame) {
+    /// Sends `frame` on the reply channel of the request `intro` opened.
+    pub(super) fn reply(&self, keys: &AddressKeys, intro: &RequestIntro, frame: OwnerFrame) {
         let route = keys.route();
-        let sent = seal_owner(&frame, keys, &request.intro.reply_key).and_then(|bytes| match self
-            .transport
-            .publish(
+        let sent = seal_owner(&frame, keys, &intro.reply_key).and_then(|bytes| {
+            match self.transport.publish(
                 &route.room(),
-                &route.reply_channel(&request.intro.request_id),
+                &route.reply_channel(&intro.request_id),
                 &bytes,
             ) {
-            Ok(()) | Err(PublishError::NoPeers(_)) => Ok(()),
-            Err(PublishError::Other(error)) => Err(error),
+                Ok(()) | Err(PublishError::NoPeers(_)) => Ok(()),
+                Err(PublishError::Other(error)) => Err(error),
+            }
         });
         if let Err(error) = sent {
             dlog::write(

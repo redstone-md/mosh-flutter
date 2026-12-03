@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// How long a deleted request id stays refused.
-const TOMBSTONE_MS: u64 = 30 * 24 * 60 * 60 * 1000;
+pub(super) const TOMBSTONE_MS: u64 = 30 * 24 * 60 * 60 * 1000;
 /// How long a replaced request id stays refused: only late copies of its
 /// frames can still come, so the tombstones of an opener asking again stay
 /// bounded.

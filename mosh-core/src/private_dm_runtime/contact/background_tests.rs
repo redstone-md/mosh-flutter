@@ -146,3 +146,20 @@ fn an_accepted_request_alerts_no_more_even_before_its_alert_is_shown() {
     owner.runtime.accept_contact_request(&incoming).unwrap();
     assert!(pending(&owner).is_empty(), "the queued alert stays");
 }
+
+#[test]
+fn a_withdrawn_request_alerts_no_more_even_before_its_alert_is_shown() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-background-withdraw");
+    let (mut owner, link) = background_owner(&dir, &net);
+    let mut opener = installation(&net, &dir, 2);
+    let request = open(&mut opener, &link, "Боря");
+    let now = now_ms();
+    step(&mut [&mut owner, &mut opener], now, 3);
+    assert_eq!(pending(&owner).len(), 1);
+
+    opener.runtime.delete_contact_request(&request).unwrap();
+    step(&mut [&mut owner, &mut opener], now, 3);
+    assert!(requests(&mut owner).is_empty());
+    assert!(pending(&owner).is_empty(), "the queued alert stays");
+}
