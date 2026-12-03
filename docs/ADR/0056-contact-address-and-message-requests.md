@@ -247,7 +247,7 @@ Owner side, one record per request id:
 | `pending`, `accepting` | Block | removed, tombstone, opener on the blocklist |
 | `pending`, `accepting` | a new request from the same opener | replaced, tombstone; an Accept carries over |
 | `pending`, `accepting` | the opener withdraws it | removed, tombstone; its alert and minted invitation are dropped |
-| none | the opener withdraws it | tombstone, so a linked device that holds the request drops it after sync |
+| none | the opener withdraws it | tombstone, so a linked device that holds the request drops it after sync; only where a new request from the opener would be taken (current address, not blocked, room, a bucket token) |
 | retired | the opener withdraws it | ignored; the chat stays |
 
 Opener side, one outgoing request per address key:
@@ -296,8 +296,10 @@ Further rules for the owner side:
 - **What the opener is told.** Nothing. The opener never learns whether a
   request is pending, deleted or blocked; it sees "Запрос отправлен, дойдёт,
   когда {имя} будет в сети" until acknowledged, then "Запрос доставлен". A
-  withdrawal is acknowledged alike in every state, so its acknowledgement
-  too tells only that some owner device is online.
+  withdrawal is acknowledged only where asking again would be too: never
+  for a blocked opener, and for a request the device does not hold only
+  when it would take a new request from that opener now. Its
+  acknowledgement therefore tells nothing a new request would not.
 
 Device metadata carries the address state, pending requests with their texts,
 Accept, admitted facts, past addresses, tombstones (30 days, a replacement's 24 h) and the

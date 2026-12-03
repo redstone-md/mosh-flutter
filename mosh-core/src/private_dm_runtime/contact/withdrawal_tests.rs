@@ -207,9 +207,10 @@ fn a_withdrawal_no_owner_answers_expires_and_leaves_the_route() {
     assert_eq!(book.sent.withdrawals().count(), 0);
 }
 
-/// The opener withdrew while the owner was offline, asked again and
-/// withdrew that request too: each withdrawal is owed until an owner device
-/// answers it, so neither request survives the owner's return.
+/// While the owner was offline the opener withdrew, asked again and
+/// withdrew that request too. Each withdrawal is owed until an owner device
+/// answers it: the request the owner held goes, the one it never saw stays
+/// out, and the route is left once both are acknowledged.
 #[test]
 fn every_withdrawal_reaches_the_owner_after_asking_again() {
     let net = MemoryNet::new();
@@ -220,14 +221,54 @@ fn every_withdrawal_reaches_the_owner_after_asking_again() {
     net.take_offline(&owner.peer);
     opener.runtime.delete_contact_request(&first).unwrap();
     let second = open(&mut opener, &link, "Боря");
+    opener.runtime.delete_contact_request(&second).unwrap();
     step(&mut [&mut opener], now + MINUTE_MS);
+    assert_eq!(
+        opener
+            .runtime
+            .contact_book()
+            .unwrap()
+            .sent
+            .withdrawals()
+            .count(),
+        2
+    );
 
     let mut owner = restarted(&net, owner);
     step(&mut [&mut owner, &mut opener], now + 3 * MINUTE_MS);
-    assert_eq!(incoming(&mut owner), [second.as_str()], "only the new one");
-
-    opener.runtime.delete_contact_request(&second).unwrap();
-    step(&mut [&mut owner, &mut opener], now + 4 * MINUTE_MS);
-    assert!(incoming(&mut owner).is_empty());
+    assert!(incoming(&mut owner).is_empty(), "the owner still lists one");
     assert!(!net.in_anonymous_room(&opener.peer, &room(&link)));
+    assert_eq!(
+        opener
+            .runtime
+            .contact_book()
+            .unwrap()
+            .sent
+            .withdrawals()
+            .count(),
+        0
+    );
+}
+
+#[test]
+fn a_blocked_opener_hears_nothing_back_from_its_withdrawal() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-withdraw-blocked");
+    let (mut owner, mut opener, link) = delivered(&net, &dir);
+    let request = requests(&mut opener)[0].request_id.clone();
+    owner.runtime.block_contact_request(&request).unwrap();
+    let id = super::request_id(&request).unwrap();
+    let replies = ContactLink::parse(&link)
+        .unwrap()
+        .route()
+        .reply_channel(&id);
+    let answered = net.publish_attempts(&owner.peer, &replies);
+
+    opener.runtime.delete_contact_request(&request).unwrap();
+    step(&mut [&mut owner, &mut opener], now_ms() + MINUTE_MS);
+    assert_eq!(
+        net.publish_attempts(&owner.peer, &replies),
+        answered,
+        "the acknowledgement would tell the opener the owner is there"
+    );
 }
