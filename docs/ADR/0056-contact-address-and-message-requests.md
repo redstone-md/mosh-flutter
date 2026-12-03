@@ -416,8 +416,10 @@ system camera also opens the link through the registered `mosh` scheme.
 ### Waking an owner phone
 
 MOSH-169. A fully closed Android Mosh is woken through FCM
-([ADR 0055](0055-android-wakes-through-fcm.md)), but devices announce their
-wake addresses only inside a DM, and an opener has none. The link therefore
+([ADR 0055](0055-android-wakes-through-fcm.md)). iPhones are not woken by
+a request yet: only Android phones take request wakes, as in ADR 0055.
+Devices announce their wake addresses only inside a DM, and an opener has
+none. The link therefore
 carries a wake handle of the address itself:
 
 - **The request wake.** The address secret yields a request wake secret
@@ -426,7 +428,9 @@ carries a wake handle of the address itself:
   carries under flag bit 0 and the wake service names in base64url. Every
   device holding the address derives the same pair, so linked devices render
   the same link. The handle reveals neither the secret nor any device's own
-  wake handle, and nothing links it to the handles announced in DMs.
+  wake handle. Someone holding the link cannot link the request handle to
+  the wake handles announced in DMs; the wake service's operator can, as a
+  phone's device record holds both.
 - **Joining.** A registered Android phone joins the handle at its wake
   service with the request secret and its own device secret
   ([mosh-wake](../../mosh-wake/README.md), "Request wakes"). Only the
