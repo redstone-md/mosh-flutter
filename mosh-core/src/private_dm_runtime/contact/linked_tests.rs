@@ -8,7 +8,7 @@ use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::test_temp_directory::TempDirectory;
 
 /// One sync round each way, every page of it.
-fn sync(first: &Installation, second: &Installation) {
+pub(super) fn sync(first: &Installation, second: &Installation) {
     let books = [first, second].map(|device| shared_book(&device.store).unwrap());
     for (into, from) in [(0, 1), (1, 0)] {
         let mut after = None;

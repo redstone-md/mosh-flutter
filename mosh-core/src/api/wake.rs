@@ -100,6 +100,26 @@ pub fn wake_refused(chat: String, handle: String) {
     super::private_group::with_started(|runtime| runtime.wake_refused(&chat, &handle));
 }
 
+/// The secret this phone joins its contact address's request handle with
+/// at the wake service (ADR 0056); none before the address exists here.
+pub fn contact_request_wake() -> Option<String> {
+    super::private_dm::with_started(|runtime| runtime.contact_request_wake()).flatten()
+}
+
+/// The request wake secrets of replaced contact addresses whose handles
+/// the wake service must revoke, so their old links wake no phone.
+pub fn contact_wake_revocations() -> Vec<String> {
+    super::private_dm::with_started(|runtime| runtime.contact_wake_revocations())
+        .unwrap_or_default()
+}
+
+/// The wake service revoked the handle of `secret`.
+pub fn contact_wake_revoked(secret: String) -> Result<(), String> {
+    super::private_dm::with_started(|runtime| runtime.contact_wake_revoked(&secret))
+        .unwrap_or(Ok(()))
+        .map_err(|error| error.to_string())
+}
+
 /// The service no longer knows `handle`, so no chat wakes it again.
 pub fn forget_wake_handle(handle: String) {
     super::private_dm::with_started(|runtime| runtime.forget_wake_handle(&handle));

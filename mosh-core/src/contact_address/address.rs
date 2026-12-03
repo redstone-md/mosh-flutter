@@ -4,6 +4,7 @@ use super::book::{decode, encode};
 use super::generations::{address_of, Generations, Retired};
 use super::keys::AddressKeys;
 use super::link::{truncate_name, ContactLink};
+use super::wake::{RequestWake, Revocations};
 use super::ContactAddressError;
 use crate::persistence::{Persistence, PersistenceError};
 use serde::{Deserialize, Serialize};
@@ -66,12 +67,15 @@ pub(crate) struct Address {
     pub(super) state: Option<AddressState>,
     asked: Option<String>,
     pub generations: Generations,
+    /// Request wake handles of replaced addresses still to be revoked.
+    pub revocations: Revocations,
 }
 
 impl Address {
     pub fn new(store: Arc<Persistence>) -> Self {
         Self {
             generations: Generations::new(store.clone()),
+            revocations: Revocations::new(store.clone()),
             store,
             state: None,
             asked: None,
@@ -83,7 +87,7 @@ impl Address {
         match key {
             STATE => self.state = Some(decode(row)?),
             ASKED => self.asked = Some(decode(row)?),
-            _ => return self.generations.load(key, row),
+            _ => return Ok(self.generations.load(key, row)? || self.revocations.load(key, row)?),
         }
         Ok(true)
     }
@@ -151,11 +155,12 @@ impl Address {
         let address = address_of(&next.secret);
         // The old state stays until the new one is saved, so a failed write
         // leaves the running account with its address.
-        if let Some(state) = self
+        let replaced = self
             .state
             .as_ref()
             .filter(|state| state.secret != next.secret)
-        {
+            .map(|state| state.secret);
+        if let Some(state) = self.state.as_ref().filter(|_| replaced.is_some()) {
             let retired = Retired {
                 generation: state.generation,
                 secret: state.secret,
@@ -164,7 +169,15 @@ impl Address {
                 .retire(retired, Some(&address), has_requests)?;
         }
         self.generations.restore(&address)?;
-        self.save(next)
+        self.revocations.cancel(&address)?;
+        self.save(next)?;
+        // Only once the old address is gone may its request wake handle go.
+        match replaced {
+            Some(secret) => self
+                .revocations
+                .queue(&address_of(&secret), &AddressKeys::derive(&secret)),
+            None => Ok(()),
+        }
     }
 
     /// Names the account an address without one belongs to. Returns false
@@ -226,6 +239,13 @@ impl Address {
     pub fn clear(&mut self) {
         self.state = None;
         self.generations.clear();
+        self.revocations.clear();
+    }
+
+    /// The request wake of the address, once it exists.
+    pub fn request_wake(&self) -> Option<RequestWake> {
+        let state = self.state.as_ref()?;
+        Some(RequestWake::of(&AddressKeys::derive(&state.secret)))
     }
 
     /// The current and retired generations, by address.

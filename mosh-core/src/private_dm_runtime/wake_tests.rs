@@ -49,6 +49,7 @@ fn call_wake(session_id: &str, call_id: &str) -> WakeRequest {
         chat: session_id.to_string(),
         call_id: Some(call_id.to_string()),
         preview: None,
+        request: false,
     }
 }
 

@@ -1,10 +1,13 @@
 //! `mosh://contact/` links (ADR 0056, "Link format").
 use super::keys::{AddressKeys, Route};
+use super::wake::RequestWake;
 use crate::org_envelope::{self, OrgContext, OrgSigned};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 
 pub(crate) const PREFIX: &str = "mosh://contact/";
 const VERSION: u8 = 1;
+/// The link carries a request wake handle after the host key.
+const WAKE_FLAG: u8 = 1;
 /// Version, flags and the three public keys.
 const HEADER_BYTES: usize = 2 + 32 * 3;
 const SIGNATURE_BYTES: usize = 64;
@@ -16,6 +19,9 @@ pub(crate) struct ContactLink {
     pub address_key: [u8; 32],
     pub seal_key: [u8; 32],
     pub host_key: [u8; 32],
+    /// Where an opener wakes the owner's phones; none in links from
+    /// before request wakes.
+    pub wake_handle: Option<[u8; 32]>,
     pub name: String,
 }
 
@@ -37,10 +43,11 @@ impl ContactLink {
         if name.is_empty() {
             return Err("contact address needs an owner name".into());
         }
-        let mut bytes = vec![VERSION, 0];
+        let mut bytes = vec![VERSION, WAKE_FLAG];
         bytes.extend(keys.address_public());
         bytes.extend(seal_key);
         bytes.extend(keys.host.verifying_key().to_bytes());
+        bytes.extend(RequestWake::of(keys).handle());
         bytes.push(name.len() as u8);
         bytes.extend(name.as_bytes());
         Ok(encode(keys, &keys.route(), bytes))
@@ -75,21 +82,25 @@ impl ContactLink {
 
 /// Reads the fields of a link payload; the signature is checked afterwards.
 fn fields(bytes: &[u8]) -> Result<ContactLink, String> {
-    if bytes.len() < HEADER_BYTES + 1 + SIGNATURE_BYTES || bytes[0] != VERSION || bytes[1] != 0 {
+    let flags = bytes.get(1).copied().unwrap_or(0);
+    let header = HEADER_BYTES + if flags == WAKE_FLAG { 32 } else { 0 };
+    if bytes.len() < header + 1 + SIGNATURE_BYTES || bytes[0] != VERSION || flags & !WAKE_FLAG != 0
+    {
         return Err("unsupported contact link".into());
     }
-    let name_len = usize::from(bytes[HEADER_BYTES]);
+    let name_len = usize::from(bytes[header]);
     if !(1..=MAX_NAME_BYTES).contains(&name_len)
-        || bytes.len() != HEADER_BYTES + 1 + name_len + SIGNATURE_BYTES
+        || bytes.len() != header + 1 + name_len + SIGNATURE_BYTES
     {
         return Err("invalid contact link length".into());
     }
-    let name = &bytes[HEADER_BYTES + 1..HEADER_BYTES + 1 + name_len];
+    let name = &bytes[header + 1..header + 1 + name_len];
     let key = |start: usize| -> [u8; 32] { bytes[start..start + 32].try_into().expect("32 bytes") };
     Ok(ContactLink {
         address_key: key(2),
         seal_key: key(34),
         host_key: key(66),
+        wake_handle: (flags == WAKE_FLAG).then(|| key(HEADER_BYTES)),
         name: String::from_utf8(name.to_vec()).map_err(|_| "contact name is not UTF-8")?,
     })
 }

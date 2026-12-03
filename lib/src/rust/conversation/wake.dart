@@ -8,13 +8,16 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// One wake for Dart to send: `chat` is the conversation it is for,
 /// `call_id` names a ringing call, none means texts are waiting; `preview`
-/// is those texts, sealed for the phone.
+/// is those texts, sealed for the phone. `request` marks a message request
+/// to a contact address instead: `handle` is the address's request handle,
+/// `chat` the request id, and nothing else is set (ADR 0056).
 class WakeRequest {
   final String service;
   final String handle;
   final String chat;
   final String? callId;
   final String? preview;
+  final bool request;
 
   const WakeRequest({
     required this.service,
@@ -22,6 +25,7 @@ class WakeRequest {
     required this.chat,
     this.callId,
     this.preview,
+    required this.request,
   });
 
   @override
@@ -30,7 +34,8 @@ class WakeRequest {
       handle.hashCode ^
       chat.hashCode ^
       callId.hashCode ^
-      preview.hashCode;
+      preview.hashCode ^
+      request.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -41,5 +46,6 @@ class WakeRequest {
           handle == other.handle &&
           chat == other.chat &&
           callId == other.callId &&
-          preview == other.preview;
+          preview == other.preview &&
+          request == other.request;
 }

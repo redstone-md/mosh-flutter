@@ -196,12 +196,16 @@ impl PrivateDmRuntime {
         self.wake = setup;
     }
 
-    /// The wakes asked for since the last call, for Dart to send.
+    /// The wakes asked for since the last call, for Dart to send, message
+    /// requests' among them.
     pub fn take_wake_requests(&mut self) -> Vec<WakeRequest> {
-        self.sessions
+        let mut due: Vec<WakeRequest> = self
+            .sessions
             .values_mut()
             .flat_map(|session| std::mem::take(&mut session.wake.due))
-            .collect()
+            .collect();
+        due.extend(self.take_request_wakes());
+        due
     }
 
     /// The service no longer knows `handle`: stop waking it.

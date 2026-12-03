@@ -8,6 +8,7 @@ mod joining;
 mod opener;
 mod owner;
 mod replace;
+mod request_wake;
 
 use super::*;
 use crate::contact_address::{
@@ -62,6 +63,8 @@ impl Repeats {
 pub(super) struct Guest {
     repeats: Repeats,
     answered: bool,
+    /// When the owner's phones are woken while nothing is acknowledged.
+    owner_wakes: request_wake::OwnerWakes,
 }
 
 /// The contact address state a running DM runtime keeps beside the table.
@@ -85,6 +88,8 @@ pub(super) struct ContactDesk {
     bucket: RequestBucket,
     /// Opener frames opened in the current service step.
     frames_opened_this_step: usize,
+    /// Request wakes for Dart to send.
+    request_wakes: Vec<crate::conversation::wake::WakeRequest>,
 }
 
 impl ContactDesk {
@@ -171,6 +176,7 @@ impl PrivateDmRuntime {
             return;
         }
         self.keep_hosting(now);
+        self.wake_owners(now);
         self.repeat_outgoing(now);
         self.repeat_invitations(now);
         self.finish_admitted_requests();
@@ -239,3 +245,5 @@ mod replace_tests;
 mod guest_tests;
 #[cfg(test)]
 mod linked_tests;
+#[cfg(test)]
+mod request_wake_tests;

@@ -124,6 +124,7 @@ void main() {
         service: service.uri.toString(),
         handle: handle,
         chat: 'c',
+        request: false,
         callId: call);
     final sender = WakeSender(
         // A phone without an alert token answers 404 to texts only.
@@ -144,7 +145,11 @@ void main() {
   test('a sender tries a refused wake again on its next round', () async {
     service.statuses.addAll([502, 202]);
     final wake = WakeRequest(
-        service: service.uri.toString(), handle: 'h', chat: 'c', callId: 'c');
+        service: service.uri.toString(),
+        handle: 'h',
+        chat: 'c',
+        request: false,
+        callId: 'c');
     var waiting = [wake];
     final sender = WakeSender(
         take: () async {
@@ -170,6 +175,7 @@ void main() {
           service: service.uri.toString(),
           handle: 'h',
           chat: 'g',
+          request: false,
           preview: 'sealed'),
     ];
     final sender = WakeSender(

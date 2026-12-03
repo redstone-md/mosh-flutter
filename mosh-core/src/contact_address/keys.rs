@@ -1,5 +1,6 @@
 //! Everything an address derives from its 32-byte secret (ADR 0056): the
-//! link-signing key, the sealing key pair, the Moss host key and the route.
+//! link-signing key, the sealing key pair, the Moss host key, the request
+//! wake secret and the route.
 use ed25519_dalek::SigningKey;
 use openmls_rust_crypto::RustCrypto;
 use openmls_traits::crypto::OpenMlsCrypto;
@@ -22,6 +23,8 @@ pub(crate) struct AddressKeys {
     pub host: SigningKey,
     seal_private: Vec<u8>,
     pub seal_public: [u8; 32],
+    /// The request wake secret, info `mosh-contact-wake-v1` (`wake.rs`).
+    pub wake: [u8; 32],
 }
 
 impl AddressKeys {
@@ -50,6 +53,7 @@ impl AddressKeys {
                 .try_into()
                 .expect("X25519 public key"),
             seal_private: seal.private.to_vec(),
+            wake: expand(b"mosh-contact-wake-v1"),
         }
     }
 

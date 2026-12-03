@@ -51,6 +51,7 @@ void main() {
         service: service.uri.toString(),
         handle: 'h',
         chat: 'c',
+        request: false,
         callId: call,
         preview: preview);
 
@@ -71,7 +72,11 @@ void main() {
     final prefixed = service.uri.replace(path: '/wake');
 
     await client.wake(WakeRequest(
-        service: prefixed.toString(), handle: 'h', chat: 'c', callId: null));
+        service: prefixed.toString(),
+        handle: 'h',
+        chat: 'c',
+        request: false,
+        callId: null));
 
     expect(service.requests.single.$2, '/wake/v1/wake');
   });
@@ -81,7 +86,11 @@ void main() {
     await service.close();
 
     final outcome = await client.wake(WakeRequest(
-        service: address.toString(), handle: 'h', chat: 'c', callId: null));
+        service: address.toString(),
+        handle: 'h',
+        chat: 'c',
+        request: false,
+        callId: null));
 
     expect(outcome, WakeOutcome.refused);
   });

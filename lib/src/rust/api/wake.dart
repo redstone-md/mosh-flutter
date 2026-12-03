@@ -41,6 +41,20 @@ Future<List<PreviewChat>> previewChats() =>
 Future<void> wakeRefused({required String chat, required String handle}) =>
     RustLib.instance.api.crateApiWakeWakeRefused(chat: chat, handle: handle);
 
+/// The secret this phone joins its contact address's request handle with
+/// at the wake service (ADR 0056); none before the address exists here.
+Future<String?> contactRequestWake() =>
+    RustLib.instance.api.crateApiWakeContactRequestWake();
+
+/// The request wake secrets of replaced contact addresses whose handles
+/// the wake service must revoke, so their old links wake no phone.
+Future<List<String>> contactWakeRevocations() =>
+    RustLib.instance.api.crateApiWakeContactWakeRevocations();
+
+/// The wake service revoked the handle of `secret`.
+Future<void> contactWakeRevoked({required String secret}) =>
+    RustLib.instance.api.crateApiWakeContactWakeRevoked(secret: secret);
+
 /// The service no longer knows `handle`, so no chat wakes it again.
 Future<void> forgetWakeHandle({required String handle}) =>
     RustLib.instance.api.crateApiWakeForgetWakeHandle(handle: handle);
