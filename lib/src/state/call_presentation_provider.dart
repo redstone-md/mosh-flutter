@@ -13,7 +13,7 @@ import 'package:mosh/src/state/voice_call_session_provider.dart';
 ///
 /// A call opens over the window, except one ringing on the desktop, which
 /// must not take the window from what the user is doing. Minimized it is a
-/// tile once it has had video, else the desktop's card while it rings and
+/// tile while a camera is on, else the desktop's card while it rings and
 /// its title bar plate after, and the phone's strip.
 final callPresentationProvider =
     NotifierProvider<CallPresentationNotifier, CallForm?>(
@@ -24,7 +24,6 @@ final callPresentationProvider =
 class CallPresentationNotifier extends Notifier<CallForm?> {
   String? _call;
   bool _open = true;
-  bool _video = false;
 
   @override
   CallForm? build() {
@@ -47,12 +46,9 @@ class CallPresentationNotifier extends Notifier<CallForm?> {
     if (_call != call) {
       _call = call;
       _open = !(desktop && ringing);
-      _video = false;
     }
-    // A call that has shown video keeps its tile when the cameras go off.
-    _video |= video;
     if (_open) return CallForm.open;
-    if (_video) return CallForm.tile;
+    if (video) return CallForm.tile;
     if (!desktop) return CallForm.strip;
     return ringing ? CallForm.card : CallForm.plate;
   }
