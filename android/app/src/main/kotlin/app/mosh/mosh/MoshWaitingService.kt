@@ -154,15 +154,14 @@ class MoshWaitingService : Service() {
         }
 
         /** Android refused the start, or Mosh could not start in it. A call
-         * cannot ring, so the user learns of it through [missedCall] and can
+         * cannot ring, so the user learns of it through a missed call and can
          * open Mosh. A request push names nothing, so it shows nothing either;
          * the request arrives when Mosh next connects. */
-        internal fun refused(reason: MoshWokenWindow.Reason, missedCall: () -> Unit) {
-            if (reason == MoshWokenWindow.Reason.CALL) missedCall()
+        private fun refused(context: Context, reason: MoshWokenWindow.Reason) {
+            if (reason == MoshWokenWindow.Reason.CALL) {
+                MoshWaitingNotifications.standalone(context).publishMissedCall()
+            }
         }
-
-        private fun refused(context: Context, reason: MoshWokenWindow.Reason) =
-            refused(reason) { MoshWaitingNotifications.standalone(context).publishMissedCall() }
 
         fun finishWaiting() {
             current?.let { service ->
