@@ -75,8 +75,12 @@ export class SqliteStore implements DeviceStore {
       .run(token, handle);
   }
 
-  async joinRequest(handle: DeviceHandle, request: RequestHandle): Promise<void> {
-    this.db.prepare("UPDATE devices SET request = ? WHERE handle = ?").run(request, handle);
+  async joinRequest(handle: DeviceHandle, request: RequestHandle): Promise<boolean> {
+    return this.transaction(() => {
+      if (this.successor(request)) return false;
+      this.db.prepare("UPDATE devices SET request = ? WHERE handle = ?").run(request, handle);
+      return true;
+    });
   }
 
   async requestMembers(request: RequestHandle, limit: number): Promise<Device[]> {
@@ -86,26 +90,39 @@ export class SqliteStore implements DeviceStore {
       .map(deviceOf);
   }
 
-  async rotateRequest(from: RequestHandle, to: RequestHandle): Promise<void> {
-    this.db.exec("BEGIN");
-    try {
-      this.db
-        .prepare(`INSERT INTO retired_requests (handle, successor) VALUES (?, ?)
-          ON CONFLICT (handle) DO UPDATE SET successor = excluded.successor`)
-        .run(from, to);
+  async rotateRequest(from: RequestHandle, to: RequestHandle): Promise<boolean> {
+    return this.transaction(() => {
+      if (this.successor(from)) return true;
+      const targetInto = this.successor(to);
+      if (targetInto && targetInto !== from) return false;
+      this.db.prepare("INSERT INTO retired_requests (handle, successor) VALUES (?, ?)").run(from, to);
       this.db.prepare("DELETE FROM retired_requests WHERE handle = ?").run(to);
       this.db.prepare("UPDATE devices SET request = ? WHERE request = ?").run(to, from);
+      return true;
+    });
+  }
+
+  async retiredInto(request: RequestHandle): Promise<RequestHandle | undefined> {
+    return this.successor(request);
+  }
+
+  private successor(request: RequestHandle): RequestHandle | undefined {
+    const row = this.db.prepare("SELECT successor FROM retired_requests WHERE handle = ?").get(request);
+    // Only rotateRequest writes the table, so the column holds request handles.
+    return row && (String(row.successor) as RequestHandle);
+  }
+
+  /** Runs `body` as one write: BEGIN IMMEDIATE takes the lock before its reads. */
+  private transaction<T>(body: () => T): T {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = body();
       this.db.exec("COMMIT");
+      return result;
     } catch (error) {
       this.db.exec("ROLLBACK");
       throw error;
     }
-  }
-
-  async retiredInto(request: RequestHandle): Promise<RequestHandle | undefined> {
-    const row = this.db.prepare("SELECT successor FROM retired_requests WHERE handle = ?").get(request);
-    // Only rotateRequest writes the table, so the column holds request handles.
-    return row && (String(row.successor) as RequestHandle);
   }
 
   /** A file from before request wakes has no request column or retired handles; both are added, keeping its devices. */

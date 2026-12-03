@@ -47,15 +47,21 @@ export interface DeviceStore {
   delete(handle: DeviceHandle): Promise<void>;
   /** Drops `token` from the device if it still has it (the push service said it is dead). */
   forgetToken(handle: DeviceHandle, token: string): Promise<void>;
-  /** Puts the device under the request handle `request` (ADR 0056), one at a time. */
-  joinRequest(handle: DeviceHandle, request: RequestHandle): Promise<void>;
+  /**
+   * Puts the device under the request handle `request` (ADR 0056), one at a
+   * time; false, changing nothing, when a reset retired `request`. The check
+   * and the write are one step, so a rotation lands before or after it.
+   */
+  joinRequest(handle: DeviceHandle, request: RequestHandle): Promise<boolean>;
   /** The devices under the request handle `request`, at most `limit`. */
   requestMembers(request: RequestHandle, limit: number): Promise<Device[]>;
   /**
    * Moves the devices under `from` to `to`, retires `from` into `to` so none
-   * joins it again, and revives `to` if it was retired.
+   * joins it again, and revives `to` if it was retired into `from`. A retired
+   * `from` makes it a repeat that changes nothing; false, changing nothing,
+   * when `to` was retired into another handle. One step, as joinRequest.
    */
-  rotateRequest(from: RequestHandle, to: RequestHandle): Promise<void>;
+  rotateRequest(from: RequestHandle, to: RequestHandle): Promise<boolean>;
   /** The handle a retired `request` was rotated into; undefined while it is live. */
   retiredInto(request: RequestHandle): Promise<RequestHandle | undefined>;
 }

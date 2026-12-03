@@ -21,14 +21,15 @@ export class FakePushes implements Pusher {
   }
 }
 
-export function service({ fcm = true } = {}) {
+/** The service under test, on `store` when given. */
+export function service({ fcm = true, store = new SqliteStore(":memory:") } = {}) {
   let now = 1_000_000;
   const apple = new FakePushes();
   const google = new FakePushes();
   const pushers = { apple, ...(fcm ? { fcm: google } : {}) };
   // The caller's address comes from a test header, 198.51.100.7 without one.
   const clientIp = (c: Context) => c.req.header(SOURCE) ?? "198.51.100.7";
-  const app = createApp({ store: new SqliteStore(":memory:"), pushers, clientIp, now: () => now });
+  const app = createApp({ store, pushers, clientIp, now: () => now });
   const call = (method: string, path: string, body?: object, secret?: string, source?: string) =>
     app.request(path, {
       method,

@@ -60,10 +60,8 @@ export function addRequestRoutes(app: Hono, { store, clientIp, now }: RequestOpt
     if (!device) return c.json({ error: "unknown handle or wrong secret" }, 401);
     const secret = parseSecret((await json(c)).secret);
     if (!secret) return c.json({ error: "invalid request secret" }, 400);
-    const handle = await requestHandle(secret);
-    if (await store.retiredInto(handle)) return c.json({ error: "the address was reset" }, 410);
-    await store.joinRequest(device.handle, handle);
-    return c.body(null, 204);
+    const joined = await store.joinRequest(device.handle, await requestHandle(secret));
+    return joined ? c.body(null, 204) : c.json({ error: "the address was reset" }, 410);
   });
 
   // Both handles are derived from the secrets sent, so only a device that
@@ -78,10 +76,7 @@ export function addRequestRoutes(app: Hono, { store, clientIp, now }: RequestOpt
     if (!from || !to || from === to) return c.json({ error: "invalid request secrets" }, 400);
     if (!rotations.allow(clientIp(c))) return c.json({ error: "too many rotations" }, 429);
     const [source, target] = await Promise.all([requestHandle(from), requestHandle(to)]);
-    if (await store.retiredInto(source)) return c.body(null, 204);
-    const targetInto = await store.retiredInto(target);
-    if (targetInto && targetInto !== source) return c.json({ error: "the target was reset" }, 410);
-    await store.rotateRequest(source, target);
-    return c.body(null, 204);
+    const rotated = await store.rotateRequest(source, target);
+    return rotated ? c.body(null, 204) : c.json({ error: "the target was reset" }, 410);
   });
 }

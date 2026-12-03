@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { SqliteStore } from "../src/sqlite-store.ts";
+import type { DeviceHandle, RequestHandle } from "../src/store.ts";
 import { APNS, FCM, service, VOIP } from "./service.ts";
 
 // Mosh-core derives both from the contact address (ADR 0056); this pins the
@@ -183,6 +185,80 @@ test("a repeat of a rotation whose source is retired changes nothing", async () 
   const late = await s.register({ fcm: "late_installation_id" });
   const join = await s.call("PUT", `/v1/devices/${late.handle}/request`, { secret: OTHER_SECRET }, late.secret);
   assert.equal(join.status, 410, "the middle handle stays retired");
+});
+
+/**
+ * A store slower than SQLite on this host, as a remote one is: each call of
+ * the `holding` method waits until the test releases it.
+ */
+class HeldStore extends SqliteStore {
+  holding?: "joinRequest" | "rotateRequest";
+  private readonly arrivals: (() => void)[] = [];
+  private arrived?: () => void;
+
+  /** The release of the next held call, once that call has reached the store. */
+  async arrival(): Promise<() => void> {
+    for (;;) {
+      const release = this.arrivals.shift();
+      if (release) return release;
+      await new Promise<void>((resolve) => { this.arrived = resolve; });
+    }
+  }
+
+  override async joinRequest(handle: DeviceHandle, request: RequestHandle): Promise<boolean> {
+    await this.hold("joinRequest");
+    return super.joinRequest(handle, request);
+  }
+
+  override async rotateRequest(from: RequestHandle, to: RequestHandle): Promise<boolean> {
+    await this.hold("rotateRequest");
+    return super.rotateRequest(from, to);
+  }
+
+  private async hold(method: HeldStore["holding"]): Promise<void> {
+    if (method !== this.holding) return;
+    await new Promise<void>((release) => {
+      this.arrivals.push(release);
+      this.arrived?.();
+    });
+  }
+}
+
+test("a join a rotation overtakes is refused, and the old link wakes no phone", async () => {
+  const store = new HeldStore(":memory:");
+  const s = service({ store });
+  const device = await s.register({ fcm: FCM });
+  store.holding = "joinRequest";
+  const join = s.call("PUT", `/v1/devices/${device.handle}/request`, { secret: SECRET }, device.secret);
+  const release = await store.arrival();
+
+  assert.equal((await rotate(s, SECRET, OTHER_SECRET)).status, 204);
+  release();
+
+  assert.equal((await join).status, 410);
+  assert.equal((await s.wake(HANDLE, "request")).status, 404);
+});
+
+test("of two rotations from one handle at once, the first decides what it was rotated into", async () => {
+  const store = new HeldStore(":memory:");
+  const s = service({ store });
+  await joinedPhone(s);
+  const THIRD_SECRET = "C".repeat(43);
+  store.holding = "rotateRequest";
+  const first = rotate(s, SECRET, OTHER_SECRET);
+  const releaseFirst = await store.arrival();
+  const second = rotate(s, SECRET, THIRD_SECRET);
+  const releaseSecond = await store.arrival();
+  store.holding = undefined;
+
+  releaseFirst();
+  assert.equal((await first).status, 204);
+  releaseSecond();
+  assert.equal((await second).status, 204, "a repeat, as from a device that missed the first reset");
+
+  assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 202, "the phone is under the first target");
+  assert.equal((await rotate(s, THIRD_SECRET, SECRET)).status, 410, "the second target may not bring it back");
+  assert.equal((await rotate(s, OTHER_SECRET, SECRET)).status, 204);
 });
 
 test("a rotation needs both secrets, two different ones", async () => {
