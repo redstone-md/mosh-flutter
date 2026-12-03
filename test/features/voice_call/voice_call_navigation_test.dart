@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/voice_call/call_strip.dart';
 import 'package:mosh/src/features/voice_call/call_video_stage.dart';
+import 'package:mosh/src/features/voice_call/floating_call_view.dart';
 import 'package:mosh/src/features/voice_call/voice_call_host.dart';
 import 'package:mosh/src/gateway/conversation_target.dart';
 import 'package:mosh/src/routing/app_router.dart';
@@ -183,4 +184,46 @@ void main() {
         bridge.lastCall(BridgeMethod.callEnd)!.arg<String>('callId'), 'second');
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('a minimized call leaves its video tile when the cameras go off',
+      (tester) async {
+    final gateway = ScriptableGateway()
+      ..seedSessions([
+        TestSnapshots.dm(
+            sessionId: 'origin',
+            peerDisplayName: 'Alice',
+            activeCall: TestCalls.active(callId: 'call'))
+      ]);
+    final bridge = ScriptableBridge(conversations: gateway.conversations)
+      ..seedNativeCallSnapshot(
+          nativeCallSnapshot(sessionId: 'origin', callId: 'call'));
+    final media = NativeCallOwner(bridge, () async => true);
+    addTearDown(media.dispose);
+    final container = ProviderContainer(overrides: [
+      ...settingsAudioOverrides(),
+      ...settingsCameraOverrides(),
+      gatewayProvider.overrideWithValue(gateway),
+      bridgeFacadeProvider.overrideWithValue(bridge),
+      nativeCallOwnerProvider.overrideWithValue(media),
+    ]);
+    addTearDown(container.dispose);
+    await pumpRoute(tester, AppRoutes.dmFor('origin'),
+        container: container, settle: false);
+    await _frames(tester);
+    await tester.tap(find.byTooltip('Minimize call'));
+    await _frames(tester);
+    expect(find.byType(FloatingCallView), findsOneWidget);
+
+    bridge.seedNativeCallSnapshot(nativeCallSnapshot(
+        sessionId: 'origin', callId: 'call', remoteCamera: false));
+    await _frames(tester);
+    await _frames(tester);
+    expect(find.byType(FloatingCallView), findsNothing,
+        reason: 'a voice-only call minimizes to its plate or strip again');
+    await tester.tap(find.byTooltip('Hang up'));
+    await _frames(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+  },
+      variant: TargetPlatformVariant(
+          {TargetPlatform.linux, TargetPlatform.android}));
 }

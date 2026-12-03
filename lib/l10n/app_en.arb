@@ -2270,7 +2270,7 @@
   },
   "contactRequestDelivered": "Request delivered",
   "contactRequestHint": "Write a message",
-  "contactRequestMark": "Request",
+  "contactRequestPreview": "Wants to start a chat",
   "contactRequestDelete": "Delete",
   "contactRequestBlock": "Block",
   "contactRequestBlockTitle": "Block {name}?",
