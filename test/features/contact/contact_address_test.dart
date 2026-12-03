@@ -2,6 +2,7 @@
 // link from the join step, the requests in the chat list, Accept, and the
 // "My address" card beside one-time invitations.
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -192,6 +193,21 @@ void main() {
     expect(bridge.contactRequests, isEmpty);
   });
 
+  testWidgets('the opener\'s own texts read clearly on their bubble',
+      (tester) async {
+    bridge.seedContactRequests([
+      _request(incoming: false, texts: ['здарова'])
+    ]);
+    await pumpAt(tester, AppRoutes.requestFor('r1'));
+
+    final text = onScreen(find.text('здарова'));
+    final ink = tester.renderObject<RenderParagraph>(text).text.style!.color!;
+    final bubble = tester.widget<Container>(
+        find.ancestor(of: text, matching: find.byType(Container)).first);
+    final fill = (bubble.decoration! as BoxDecoration).color!;
+    expect(_contrast(ink, fill), greaterThanOrEqualTo(4.5));
+  });
+
   testWidgets('the opener\'s request turns delivered once the owner has it',
       (tester) async {
     bridge.seedContactRequests([_request(incoming: false)]);
@@ -246,4 +262,12 @@ void main() {
       expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
     });
   });
+}
+
+/// The WCAG contrast ratio of two opaque colours.
+double _contrast(Color a, Color b) {
+  final (light, dark) = a.computeLuminance() > b.computeLuminance()
+      ? (a.computeLuminance(), b.computeLuminance())
+      : (b.computeLuminance(), a.computeLuminance());
+  return (light + 0.05) / (dark + 0.05);
 }
