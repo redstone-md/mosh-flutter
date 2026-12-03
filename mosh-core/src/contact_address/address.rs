@@ -258,12 +258,3 @@ impl Address {
             .ok_or_else(|| ContactAddressError::Failed("unreadable address name".into()))
     }
 }
-
-#[cfg(test)]
-impl Address {
-    /// The link as builds before request wakes rendered it.
-    pub fn link_without_wake(&self) -> Option<String> {
-        let state = self.state.as_ref()?;
-        ContactLink::render_without_wake(&AddressKeys::derive(&state.secret), &state.name).ok()
-    }
-}

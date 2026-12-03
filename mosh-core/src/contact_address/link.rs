@@ -41,13 +41,6 @@ impl ContactLink {
         rendered(keys, seal_key, Some(keys.wake_handle()), name)
     }
 
-    /// The link as builds before request wakes rendered it: no flag and no
-    /// handle, signed by the same address.
-    #[cfg(test)]
-    pub(crate) fn render_without_wake(keys: &AddressKeys, name: &str) -> Result<String, String> {
-        rendered(keys, keys.seal_public, None, name)
-    }
-
     pub fn parse(raw: &str) -> Result<Self, String> {
         let encoded = raw.strip_prefix(PREFIX).ok_or("not a contact link")?;
         let bytes = URL_SAFE_NO_PAD
@@ -77,7 +70,7 @@ impl ContactLink {
 
 /// The signed link for `keys`, carrying `wake_handle` under the flag when
 /// there is one.
-fn rendered(
+pub(super) fn rendered(
     keys: &AddressKeys,
     seal_key: [u8; 32],
     wake_handle: Option<[u8; 32]>,

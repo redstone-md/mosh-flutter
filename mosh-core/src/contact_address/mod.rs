@@ -23,8 +23,6 @@ pub(crate) use frames::{
     open_opener, open_owner, proof_context, proof_payload, seal_opener, seal_owner, verify_opener,
     OpenerFrame, OwnerFrame, RequestIntro, RequestText,
 };
-#[cfg(test)]
-pub(crate) use keys::request_handle;
 pub(crate) use keys::{reply_key_pair, AddressKeys};
 pub(crate) use limits::{admits_text, RequestBucket, FRAMES_PER_STEP, FRAME_BYTES_MAX};
 pub(crate) use link::{truncate_name, ContactLink};
@@ -37,6 +35,9 @@ pub(crate) use sync::SyncPage;
 pub use wake_rotations::WakeRotation;
 
 pub(crate) use keys::is_contact_channel;
+
+#[cfg(test)]
+pub(crate) mod tests;
 
 /// Why a contact address action failed.
 #[derive(Debug, Clone, PartialEq, Eq)]

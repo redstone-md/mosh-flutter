@@ -103,11 +103,4 @@ impl PrivateDmRuntime {
     pub fn contact_wake_rotated(&mut self, from: &str) -> Result<(), ContactAddressError> {
         Ok(self.contact_book()?.address.wake_rotated(from)?)
     }
-
-    /// This address's link as builds before request wakes rendered it.
-    #[cfg(test)]
-    pub(super) fn contact_link_without_wake(&mut self) -> String {
-        let book = self.contact_book().unwrap();
-        book.address.link_without_wake().unwrap()
-    }
 }

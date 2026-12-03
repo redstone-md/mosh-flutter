@@ -4,7 +4,8 @@ use super::super::tests::temp_store;
 use super::linked_tests::sync;
 use super::tests::{installation, open, requests, restart, restarted, Installation};
 use super::*;
-use crate::contact_address::{request_handle, ContactLink, WakeRotation};
+use crate::contact_address::tests::{link_without_wake, request_handle};
+use crate::contact_address::{ContactLink, WakeRotation};
 use crate::conversation::wake::tests::SERVICE;
 use crate::conversation::wake::{Wake, WakePurpose, WakeSetup};
 use crate::private_dm_runtime::transport::memory::MemoryNet;
@@ -123,7 +124,7 @@ fn an_acknowledged_request_a_build_without_a_service_and_an_old_link_wake_no_one
     let dir = TempDirectory::new("mosh-request-wake-none");
     let mut owner = installation(&net, &dir, 1);
     let link = owner.runtime.ensure_contact_address("Аня").unwrap();
-    let old_link = owner.runtime.contact_link_without_wake();
+    let old_link = link_without_wake(&owner.runtime.contact_book().unwrap().address);
     let mut answered = installation(&net, &dir, 2);
     let mut no_service = installation(&net, &dir, 3);
     let mut old = installation(&net, &dir, 4);
