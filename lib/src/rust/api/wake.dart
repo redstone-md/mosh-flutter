@@ -3,12 +3,13 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
-import '../conversation/wake.dart';
+import '../contact_address/wake_rotations.dart';
 import '../conversation/wake/preview.dart';
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `setup`, `update`
+// These functions are ignored because they are not marked as `pub`: `on_dm_runtime`, `setup`, `update`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `from`, `hash`
 
 /// This installation's wake address, announced in every chat so members
 /// can wake it through their wake service. An empty handle withdraws it.
@@ -22,8 +23,10 @@ Future<void> setWakeAddress(
 Future<void> setWakeService({required String service}) =>
     RustLib.instance.api.crateApiWakeSetWakeService(service: service);
 
-/// Why this iPhone's wake registration did not finish, for the field log;
-/// never a token or a handle. A finished one logs "wake address set".
+/// Why this phone's wake registration or one of the app's wake syncs did
+/// not finish, for the field log; never a token or a handle. A problem a
+/// sync hits every tick is written once per five minutes. A finished
+/// registration logs "wake address set".
 Future<void> noteWakeRegistration({required String problem}) =>
     RustLib.instance.api.crateApiWakeNoteWakeRegistration(problem: problem);
 
@@ -41,6 +44,74 @@ Future<List<PreviewChat>> previewChats() =>
 Future<void> wakeRefused({required String chat, required String handle}) =>
     RustLib.instance.api.crateApiWakeWakeRefused(chat: chat, handle: handle);
 
+/// The secret this phone joins its contact address's request handle with
+/// at the wake service (ADR 0056); none before the address exists here.
+/// An error means the DM runtime cannot say yet: it has not started or its
+/// address book did not open.
+Future<String?> contactRequestWakeSecret() =>
+    RustLib.instance.api.crateApiWakeContactRequestWakeSecret();
+
+/// The request wake handles of replaced contact addresses the wake service
+/// must rotate onto the current address's, so their old links wake no
+/// phone and the phones under them, closed ones included, move over.
+Future<List<WakeRotation>> contactWakeRotations() =>
+    RustLib.instance.api.crateApiWakeContactWakeRotations();
+
+/// The wake service rotated the handle of the request wake secret `from`.
+Future<void> contactWakeRotated({required String from}) =>
+    RustLib.instance.api.crateApiWakeContactWakeRotated(from: from);
+
 /// The service no longer knows `handle`, so no chat wakes it again.
 Future<void> forgetWakeHandle({required String handle}) =>
     RustLib.instance.api.crateApiWakeForgetWakeHandle(handle: handle);
+
+/// What a wake is for, as the wake service names it.
+enum WakeKind {
+  message,
+  call,
+  request,
+  ;
+}
+
+/// One wake for Dart to send: `kind` says what for. A message or call wake
+/// names its `chat`; a call wake its `call_id`, and a message wake may
+/// carry its texts sealed for the phone in `preview`. A request wake names
+/// only the contact address's request handle.
+class WakeRequest {
+  final String service;
+  final String handle;
+  final WakeKind kind;
+  final String? chat;
+  final String? callId;
+  final String? preview;
+
+  const WakeRequest({
+    required this.service,
+    required this.handle,
+    required this.kind,
+    this.chat,
+    this.callId,
+    this.preview,
+  });
+
+  @override
+  int get hashCode =>
+      service.hashCode ^
+      handle.hashCode ^
+      kind.hashCode ^
+      chat.hashCode ^
+      callId.hashCode ^
+      preview.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WakeRequest &&
+          runtimeType == other.runtimeType &&
+          service == other.service &&
+          handle == other.handle &&
+          kind == other.kind &&
+          chat == other.chat &&
+          callId == other.callId &&
+          preview == other.preview;
+}

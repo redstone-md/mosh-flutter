@@ -133,7 +133,7 @@ fn two_addresses_created_apart_merge_into_one_and_a_reset_beats_both() {
         let address = ContactLink::parse(link).unwrap().address_key;
         for device in [&first, &second] {
             assert!(
-                device.book.address.owns(&address),
+                device.book.address.keyring().owns(&address),
                 "every past link stays own"
             );
         }
@@ -157,7 +157,7 @@ fn a_reset_on_one_device_keeps_the_old_generation_only_for_its_requests() {
     assert_eq!(first.book.address.current(), Some(new));
     for device in [&first, &second] {
         assert!(
-            device.book.address.keys_for(&old).is_some(),
+            device.book.address.keyring().keys_for(&old).is_some(),
             "the pending request can still be answered"
         );
     }
@@ -167,7 +167,7 @@ fn a_reset_on_one_device_keeps_the_old_generation_only_for_its_requests() {
     second.book.requests.remove_incoming(&[1; 16]).unwrap();
     for device in [&mut first, &mut second] {
         assert_eq!(device.book.hosted_generations().unwrap().len(), 1);
-        assert!(device.book.address.keys_for(&old).is_none());
+        assert!(device.book.address.keyring().keys_for(&old).is_none());
     }
 }
 

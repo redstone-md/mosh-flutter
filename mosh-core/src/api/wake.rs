@@ -5,10 +5,62 @@
 
 use std::sync::Mutex;
 
+use crate::contact_address::WakeRotation;
 use crate::conversation::wake::preview::PreviewChat;
+pub use crate::conversation::wake::WakeAddress;
 use crate::conversation::wake::WakeSetup;
-pub use crate::conversation::wake::{WakeAddress, WakeRequest};
+use crate::conversation::wake::{Wake, WakePurpose};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
+
+/// What a wake is for, as the wake service names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum WakeKind {
+    Message,
+    Call,
+    Request,
+}
+
+/// One wake for Dart to send: `kind` says what for. A message or call wake
+/// names its `chat`; a call wake its `call_id`, and a message wake may
+/// carry its texts sealed for the phone in `preview`. A request wake names
+/// only the contact address's request handle.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WakeRequest {
+    pub service: String,
+    pub handle: String,
+    pub kind: WakeKind,
+    pub chat: Option<String>,
+    pub call_id: Option<String>,
+    pub preview: Option<String>,
+}
+
+impl From<Wake> for WakeRequest {
+    fn from(
+        Wake {
+            service,
+            handle,
+            purpose,
+        }: Wake,
+    ) -> Self {
+        let (kind, chat, call_id, preview) = match purpose {
+            WakePurpose::Message { chat, preview } => {
+                (WakeKind::Message, Some(chat), None, preview)
+            }
+            WakePurpose::Call { chat, call_id } => {
+                (WakeKind::Call, Some(chat), Some(call_id), None)
+            }
+            WakePurpose::Request => (WakeKind::Request, None, None, None),
+        };
+        Self {
+            service,
+            handle,
+            kind,
+            chat,
+            call_id,
+            preview,
+        }
+    }
+}
 
 /// What a runtime started later learns at its start.
 static SETUP: Mutex<WakeSetup> = Mutex::new(WakeSetup {
@@ -52,21 +104,23 @@ fn update(change: impl FnOnce(&mut WakeSetup)) {
     super::private_group::with_started(|runtime| runtime.set_wake(setup));
 }
 
-/// Why this iPhone's wake registration did not finish, for the field log;
-/// never a token or a handle. A finished one logs "wake address set".
+/// Why this phone's wake registration or one of the app's wake syncs did
+/// not finish, for the field log; never a token or a handle. A problem a
+/// sync hits every tick is written once per five minutes. A finished
+/// registration logs "wake address set".
 pub fn note_wake_registration(problem: String) {
-    dlog::write(LogLevel::Warn, kinds::WAKE, "registration", &problem);
+    dlog::write_repeating(LogLevel::Warn, kinds::WAKE, "registration", &problem);
 }
 
 /// The wakes asked for since the last call; Dart sends each to its service.
 pub fn take_wake_requests() -> Vec<WakeRequest> {
-    let mut requests =
+    let mut wakes =
         super::private_dm::with_started(|runtime| runtime.take_wake_requests()).unwrap_or_default();
-    requests.extend(
+    wakes.extend(
         super::private_group::with_started(|runtime| runtime.take_wake_requests())
             .unwrap_or_default(),
     );
-    requests
+    wakes.into_iter().map(WakeRequest::from).collect()
 }
 
 /// What this iPhone's notification extension needs to show previews: each
@@ -98,6 +152,35 @@ pub fn preview_chats() -> Vec<PreviewChat> {
 pub fn wake_refused(chat: String, handle: String) {
     super::private_dm::with_started(|runtime| runtime.wake_refused(&chat, &handle));
     super::private_group::with_started(|runtime| runtime.wake_refused(&chat, &handle));
+}
+
+/// The secret this phone joins its contact address's request handle with
+/// at the wake service (ADR 0056); none before the address exists here.
+/// An error means the DM runtime cannot say yet: it has not started or its
+/// address book did not open.
+pub fn contact_request_wake_secret() -> Result<Option<String>, String> {
+    on_dm_runtime(|runtime| runtime.contact_request_wake_secret())
+}
+
+/// The request wake handles of replaced contact addresses the wake service
+/// must rotate onto the current address's, so their old links wake no
+/// phone and the phones under them, closed ones included, move over.
+pub fn contact_wake_rotations() -> Result<Vec<WakeRotation>, String> {
+    on_dm_runtime(|runtime| runtime.contact_wake_rotations())
+}
+
+/// The wake service rotated the handle of the request wake secret `from`.
+pub fn contact_wake_rotated(from: String) -> Result<(), String> {
+    on_dm_runtime(|runtime| runtime.contact_wake_rotated(&from))
+}
+
+/// Runs `act` on the started DM runtime; an error when it has not started.
+fn on_dm_runtime<R, E: ToString>(
+    act: impl FnOnce(&mut crate::private_dm_runtime::PrivateDmRuntime) -> Result<R, E>,
+) -> Result<R, String> {
+    super::private_dm::with_started(act)
+        .ok_or_else(|| "the DM runtime has not started".to_string())?
+        .map_err(|error| error.to_string())
 }
 
 /// The service no longer knows `handle`, so no chat wakes it again.

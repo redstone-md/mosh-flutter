@@ -5,24 +5,50 @@ import android.os.Looper
 import android.os.SystemClock
 
 /**
- * How long a call wake push keeps Moss connected (ADR 0055): long enough for
- * the caller's 30 s ring, after which [ended] lets the waiting choice decide
- * again. A call that rings keeps Mosh connected by itself.
+ * How long a wake push keeps Moss connected (ADR 0055): its [Reason]'s
+ * length, after which [ended] lets the waiting choice decide again. A call
+ * that rings keeps Mosh connected by itself.
  */
-internal class MoshWokenWindow(ended: () -> Unit) {
-    private val main = Handler(Looper.getMainLooper())
-    private val end = Runnable(ended)
+internal class MoshWokenWindow(private val now: () -> Long, private val endIn: (Long) -> Unit) {
+    /** On the main thread by the uptime clock; [ended] runs as the window closes. */
+    constructor(ended: () -> Unit) : this(SystemClock::elapsedRealtime, mainDelay(Runnable(ended)))
+
     private var until = 0L
 
-    val open: Boolean get() = SystemClock.elapsedRealtime() < until
+    val open: Boolean get() = now() < until
 
-    fun start() {
-        until = SystemClock.elapsedRealtime() + LENGTH_MS
-        main.removeCallbacks(end)
-        main.postDelayed(end, LENGTH_MS)
+    /** Keeps the window open at least [reason]'s length from now; a longer one stays. */
+    fun start(reason: Reason) {
+        val at = now()
+        if (at + reason.lengthMs <= until) return
+        until = at + reason.lengthMs
+        endIn(reason.lengthMs)
+    }
+
+    /**
+     * What a wake push that starts Mosh is for, by the push's `kind`
+     * (mosh-wake/README.md): a call, long enough for the caller's 30 s ring,
+     * or a message request (ADR 0056), long enough for the opener's repeats,
+     * which start again at the wake.
+     */
+    enum class Reason(val kind: String, val lengthMs: Long) {
+        CALL("call", 45_000L),
+        REQUEST("request", 90_000L);
+
+        companion object {
+            /** Null for any other kind, which stands for a message. */
+            fun of(kind: String?): Reason? = entries.firstOrNull { it.kind == kind }
+        }
     }
 
     private companion object {
-        const val LENGTH_MS = 45_000L
+        /** Runs [end] once after the delay on the main thread, in place of a run still pending. */
+        fun mainDelay(end: Runnable): (Long) -> Unit {
+            val main = Handler(Looper.getMainLooper())
+            return { delay ->
+                main.removeCallbacks(end)
+                main.postDelayed(end, delay)
+            }
+        }
     }
 }

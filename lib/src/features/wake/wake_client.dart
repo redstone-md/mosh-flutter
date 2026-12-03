@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mosh/src/rust/conversation/wake.dart';
+import 'package:mosh/src/rust/contact_address/wake_rotations.dart';
+import 'package:mosh/src/rust/api/wake.dart';
 
 /// The push address a phone registers: an iPhone's APNs tokens, or an
 /// Android phone's Firebase installation id (mosh-wake/README.md).
@@ -90,6 +91,11 @@ final class WakeRegistration {
 /// call's drops the handle, as texts need the alert token a phone may lack.
 enum WakeOutcome { sent, forgotten, refused }
 
+/// How a request handle call went: `retired` means the handle it names
+/// was retired by a reset and admits no phone (mosh-wake/README.md,
+/// "Request wakes").
+enum RequestOutcome { accepted, retired, failed }
+
 const _timeout = Duration(seconds: 10);
 
 /// The wake service's HTTP API (mosh-wake/README.md).
@@ -122,42 +128,64 @@ class WakeClient {
     return true;
   }
 
-  Future<WakeOutcome> wake(WakeRequest request) async {
-    final callId = request.callId;
-    try {
-      final (status, _) =
-          await _request('POST', _at(Uri.parse(request.service), 'v1/wake'), {
+  /// Puts `registration`'s phone under the request handle of `secret`
+  /// (mosh-wake/README.md, "Request wakes").
+  Future<RequestOutcome> joinRequest(
+          WakeRegistration registration, String secret) async =>
+      _outcome(await _status(
+          'PUT', _device(registration, '/request'), {'secret': secret},
+          secret: registration.secret));
+
+  /// Moves the phones under the request handle of `rotation.from` to that
+  /// of `rotation.to`; `retired` when `to` was retired into a handle other
+  /// than `from`'s, which moves none.
+  Future<RequestOutcome> rotateRequest(
+          Uri service, WakeRotation rotation) async =>
+      _outcome(await _status('POST', _at(service, 'v1/requests/rotate'),
+          {'from': rotation.from, 'to': rotation.to}));
+
+  static RequestOutcome _outcome(int? status) => switch (status) {
+        HttpStatus.noContent => RequestOutcome.accepted,
+        HttpStatus.gone => RequestOutcome.retired,
+        _ => RequestOutcome.failed,
+      };
+
+  /// An unreachable service is like a busy one: the sender tries again with
+  /// the next call or the next queued text.
+  Future<WakeOutcome> wake(WakeRequest request) async => switch (
+          await _status('POST', _at(Uri.parse(request.service), 'v1/wake'), {
         'handle': request.handle,
-        if (callId == null) ...{
-          'kind': 'message',
-          if (request.preview != null) 'preview': request.preview,
-        } else ...{
-          'kind': 'call',
-          'call': callId
-        },
-      });
-      return switch (status) {
+        'kind': request.kind.name,
+        if (request.callId case final call?) 'call': call,
+        if (request.preview case final preview?) 'preview': preview,
+      })) {
         HttpStatus.accepted => WakeOutcome.sent,
         HttpStatus.notFound => WakeOutcome.forgotten,
         _ => WakeOutcome.refused,
       };
-    } on Object {
-      // An unreachable service is like a busy one: the sender tries again
-      // with the next call or the next queued text.
-      return WakeOutcome.refused;
-    }
-  }
 
   void close() => _client.close(force: true);
 
-  Uri _device(WakeRegistration registration) => _at(registration.service,
-      'v1/devices/${Uri.encodeComponent(registration.handle)}');
+  /// The registration's device resource, or `rest` under it.
+  Uri _device(WakeRegistration registration, [String rest = '']) => _at(
+      registration.service,
+      'v1/devices/${Uri.encodeComponent(registration.handle)}$rest');
 
   /// `path` under the service's own path, so a service behind a proxy
   /// prefix keeps it.
   static Uri _at(Uri service, String path) {
     final base = service.path.endsWith('/') ? service.path : '${service.path}/';
     return service.replace(path: '$base$path');
+  }
+
+  /// The answer's status, or null when the service could not be reached.
+  Future<int?> _status(String method, Uri uri, Object body,
+      {String? secret}) async {
+    try {
+      return (await _request(method, uri, body, secret: secret)).$1;
+    } on Object {
+      return null;
+    }
   }
 
   Future<(int, String)> _request(String method, Uri uri, Object body,

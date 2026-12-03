@@ -7,11 +7,15 @@
 //   POST   /v1/wake             {handle, kind, call?, preview?} -> 202 | 404 | 429 | 502
 //
 // The phone keeps the secret and shares only the handle with its contacts.
+// A "request" wake's handle is a contact address's request handle, which
+// reaches every phone that joined it (requests.ts).
 import { Hono, type Context } from "hono";
-import { RateLimit } from "./limits.ts";
+import { json, owned, parseDeviceHandle, parseRequestHandle, sha256 } from "./http.ts";
+import { allowAll, RateLimit, type Count } from "./limits.ts";
 import { base64url } from "./jwt.ts";
-import { sendWake, tokenFor, type Pushers, type Wake } from "./push.ts";
-import type { Device, DeviceStore, Tokens } from "./store.ts";
+import { pushFor, sendWake, type DeviceWake, type Pushers, type Wake } from "./push.ts";
+import { addRequestRoutes, addressees, type WakeOrder } from "./requests.ts";
+import type { DeviceHandle, DeviceStore, Tokens } from "./store.ts";
 
 export interface AppOptions {
   store: DeviceStore;
@@ -25,20 +29,15 @@ const MINUTE = 60_000;
 
 export function createApp({ store, pushers, clientIp, now = Date.now }: AppOptions): Hono {
   const registrations = new RateLimit(10, 60 * MINUTE, now);
-  const wakesPerAddress = new RateLimit(120, MINUTE, now);
-  // Each chat with new texts wakes the phone with their preview, at most
-  // every 10 s, so a phone takes bursts; the limit only stops a contact
-  // flooding it. A ringing call is re-sent with its offer, so it may wake
-  // every 10 s.
-  const messageWakes = new RateLimit(30, MINUTE, now);
-  const callWakes = new RateLimit(1, 10_000, now);
   const app = new Hono();
+  addWakeRoute(app, { store, pushers, clientIp, now });
+  addRequestRoutes(app, { store, clientIp, now });
 
   app.post("/v1/devices", async (c) => {
     const tokens = parseTokens(await json(c), pushers);
     if (!tokens) return c.json({ error: "invalid tokens" }, 400);
     if (!registrations.allow(clientIp(c))) return c.json({ error: "too many registrations" }, 429);
-    const handle = randomToken();
+    const handle = randomToken() as DeviceHandle;
     const secret = randomToken();
     await store.put({ handle, secretHash: await sha256(secret), ...tokens });
     return c.json({ handle, secret }, 201);
@@ -60,33 +59,60 @@ export function createApp({ store, pushers, clientIp, now = Date.now }: AppOptio
     return c.body(null, 204);
   });
 
-  app.post("/v1/wake", async (c) => {
-    const request = parseWake(await json(c));
-    if (!request) return c.json({ error: "invalid wake" }, 400);
-    if (!wakesPerAddress.allow(clientIp(c))) return c.json({ error: "too many wakes" }, 429);
-    const device = await store.get(request.handle);
-    const token = device && tokenFor(device, request.wake);
-    if (!device || !token) return c.json({ error: "nothing to wake" }, 404);
-    const limit = request.wake.kind === "call" ? callWakes : messageWakes;
-    const refund = limit.allow(`${request.handle}:${request.wake.kind}`);
-    if (!refund) return c.json({ error: "woken recently" }, 429);
-    const result = await sendWake(pushers, device, token, request.wake);
-    // Only a delivered push spends the slot, so a sender may retry at once.
-    if (result !== "sent") refund();
-    if (result === "gone") {
-      await store.forgetToken(device.handle, token);
-      return c.json({ error: "nothing to wake" }, 404);
-    }
-    return result === "sent" ? c.body(null, 202) : c.json({ error: "the push service did not take the push" }, 502);
-  });
-
   return app;
+}
+
+/** `POST /v1/wake`: one push to the device under the handle, or to each phone under a request handle. */
+function addWakeRoute(app: Hono, { store, pushers, clientIp, now }: Required<AppOptions>): void {
+  const wakesPerAddress = new RateLimit(120, MINUTE, now);
+  const messages = new RateLimit(30, MINUTE, now);
+  const calls = new RateLimit(1, 10_000, now);
+  const requests = [new RateLimit(1, 2 * MINUTE, now), new RateLimit(10, 60 * MINUTE, now)];
+  const requestsPerCaller = new RateLimit(3, 60 * MINUTE, now);
+  // Per handle. Each chat with new texts wakes the phone with their
+  // preview, at most every 10 s, so a phone takes bursts; the limit only
+  // stops a contact flooding it. A ringing call is re-sent with its offer,
+  // so it may wake every 10 s. A request handle is public in its address's
+  // link, and a woken phone hosts the address for a while and takes every
+  // request that arrives meanwhile, so a link holder gains nothing from more;
+  // each caller gets a small share of the handle's wakes, so one link holder
+  // cannot spend them all.
+  const wakeLimits: Record<Wake["kind"], (handle: string, caller: string) => Count[]> = {
+    message: (handle) => [[messages, handle]],
+    call: (handle) => [[calls, handle]],
+    request: (handle, caller) => [
+      ...requests.map((limit): Count => [limit, handle]),
+      [requestsPerCaller, `${caller} ${handle}`],
+    ],
+  };
+  app.post("/v1/wake", async (c) => {
+    const order = parseWake(await json(c));
+    if (!order) return c.json({ error: "invalid wake" }, 400);
+    const caller = clientIp(c);
+    if (!wakesPerAddress.allow(caller)) return c.json({ error: "too many wakes" }, 429);
+    const { handle, wake, devices } = await addressees(store, order);
+    const pushes = devices.flatMap((device) => pushFor(device, wake) ?? []);
+    if (pushes.length === 0) return c.json({ error: "nothing to wake" }, 404);
+    const refund = allowAll(wakeLimits[wake.kind](handle, caller));
+    if (!refund) return c.json({ error: "woken recently" }, 429);
+    const results = await Promise.all(
+      pushes.map(async (push) => {
+        const result = await sendWake(pushers, push);
+        if (result === "gone") await store.forgetToken(push.device.handle, push.token);
+        return result;
+      }),
+    );
+    if (results.includes("sent")) return c.body(null, 202);
+    // Only a delivered push spends the slot, so a sender may retry at once.
+    refund();
+    if (results.every((result) => result === "gone")) return c.json({ error: "nothing to wake" }, 404);
+    return c.json({ error: "the push service did not take the push" }, 502);
+  });
 }
 
 const HEX_TOKEN = /^[0-9a-f]{64,200}$/;
 /** Firebase installation ids: 22 base64url characters today. */
 const FCM_TOKEN = /^[A-Za-z0-9_-]{16,256}$/;
-const HANDLE = /^[A-Za-z0-9_-]{43}$/;
 const CALL_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** Sealed texts that still fit Apple's 4 KB push (mosh-core's PREVIEW_MAX_LEN). */
 const PREVIEW = /^[A-Za-z0-9_-]{1,3800}$/;
@@ -113,43 +139,24 @@ function fcmTokens({ fcm, ...rest }: Record<string, unknown>): Tokens | null {
   return { platform: "fcm", fcm };
 }
 
-function parseWake(body: Record<string, unknown>): { handle: string; wake: Wake } | null {
-  const { handle, kind, call, preview } = body;
-  if (typeof handle !== "string" || !HANDLE.test(handle)) return null;
-  if (kind === "message" && preview === undefined) return { handle, wake: { kind } };
-  if (kind === "message" && typeof preview === "string" && PREVIEW.test(preview)) {
-    return { handle, wake: { kind, preview } };
+/** A wake order: a request handle's, or a device's with what it is woken for. */
+function parseWake(body: Record<string, unknown>): WakeOrder | null {
+  if (body.kind === "request") {
+    const request = parseRequestHandle(body.handle);
+    return request ? { request } : null;
   }
-  if (kind === "call" && typeof call === "string" && CALL_ID.test(call)) return { handle, wake: { kind, call } };
+  const device = parseDeviceHandle(body.handle);
+  const wake = parseDeviceWake(body);
+  return device && wake ? { device, wake } : null;
+}
+
+function parseDeviceWake({ kind, call, preview }: Record<string, unknown>): DeviceWake | null {
+  if (kind === "message" && preview === undefined) return { kind };
+  if (kind === "message" && typeof preview === "string" && PREVIEW.test(preview)) return { kind, preview };
+  if (kind === "call" && typeof call === "string" && CALL_ID.test(call)) return { kind, call };
   return null;
-}
-
-/** The device named in the path, if the request carries its secret. */
-async function owned(c: Context, store: DeviceStore): Promise<Device | undefined> {
-  const secret = c.req.header("authorization")?.match(/^Bearer (\S+)$/)?.[1];
-  const device = await store.get(c.req.param("handle") ?? "");
-  if (!device || !secret) return undefined;
-  return sameText(await sha256(secret), device.secretHash) ? device : undefined;
-}
-
-async function json(c: Context): Promise<Record<string, unknown>> {
-  const body: unknown = await c.req.json().catch(() => null);
-  return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
 }
 
 function randomToken(): string {
   return base64url(crypto.getRandomValues(new Uint8Array(32)));
-}
-
-async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-/** Compares two equal-length hex digests without an early exit. */
-function sameText(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let difference = 0;
-  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return difference === 0;
 }

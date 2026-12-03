@@ -22,7 +22,7 @@ impl PrivateDmRuntime {
         let address = ContactLink::parse(link).map_err(|_| ContactAddressError::InvalidLink)?;
         let (outgoing, chat) = {
             let book = self.contact_book()?;
-            if book.address.owns(&address.address_key) {
+            if book.address.keyring().owns(&address.address_key) {
                 return Err(ContactAddressError::OwnAddress);
             }
             let outgoing = book.sent.outgoing_to(&address.address_key).cloned();
@@ -129,6 +129,7 @@ impl PrivateDmRuntime {
             acked: Default::default(),
             created_ms: now_ms(),
             chat: None,
+            owner_wakes: Default::default(),
         })
     }
 
@@ -246,6 +247,8 @@ impl PrivateDmRuntime {
         match frame {
             OwnerFrame::Ack { frame_id, .. } => {
                 if request.acked.insert(frame_id) {
+                    // An owner device is online: its phones need no wake.
+                    request.owner_wakes = Default::default();
                     self.contact_book()
                         .map_err(|error| error.to_string())?
                         .sent

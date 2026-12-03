@@ -4,6 +4,7 @@
 use super::address::ASKED;
 use super::book::AddressBook;
 use super::sent::{CHAT, OUTGOING, WITHDRAWN};
+use super::wake_rotations::WakeRotation;
 use crate::persistence::PersistenceError;
 
 /// How long a linked device waits for its siblings' copy of the address
@@ -21,12 +22,25 @@ pub(crate) struct Siblings {
     count: usize,
     heard: bool,
     first_ask_ms: Option<u64>,
+    first_rotation_ask_ms: Option<u64>,
 }
 
 impl Siblings {
     pub fn account(&self) -> &str {
         &self.account
     }
+
+    /// Whether a linked device may still answer: the account has others
+    /// and none answered since this start.
+    fn unheard(&self) -> bool {
+        self.count > 0 && !self.heard
+    }
+}
+
+/// Whether linked devices are still within their 10 s since `first`, the
+/// first time this wait was asked about.
+fn within_wait(first: &mut Option<u64>, now: u64) -> bool {
+    now < *first.get_or_insert(now) + SIBLING_WAIT_MS
 }
 
 impl AddressBook {
@@ -52,15 +66,25 @@ impl AddressBook {
         self.siblings.heard = true;
     }
 
+    /// The request wake rotations to send now. While a linked device may
+    /// still answer, as for showing the address, none: a rotation follows
+    /// the address state merged with theirs, and a merge that brings an
+    /// address back cancels its rotation first. Linked devices that stay
+    /// closed hold it up for 10 s only.
+    pub fn wake_rotations(&mut self, now: u64) -> Vec<WakeRotation> {
+        if self.siblings.unheard() && within_wait(&mut self.siblings.first_rotation_ask_ms, now) {
+            return Vec::new();
+        }
+        self.address.wake_rotations()
+    }
+
     /// Whether showing the address must wait for a linked device's copy
     /// instead of creating one: the account has other devices, none has
     /// answered yet, and they have had less than 10 s since the first ask.
     pub fn awaits_siblings(&mut self, now: u64) -> bool {
-        if self.address.state.is_some() || self.siblings.count == 0 || self.siblings.heard {
-            return false;
-        }
-        let first = *self.siblings.first_ask_ms.get_or_insert(now);
-        now < first + SIBLING_WAIT_MS
+        self.address.state.is_none()
+            && self.siblings.unheard()
+            && within_wait(&mut self.siblings.first_ask_ms, now)
     }
 
     fn discard_account_rows(&mut self) -> Result<(), PersistenceError> {

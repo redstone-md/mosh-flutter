@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/wake/wake_client.dart';
 import 'package:mosh/src/features/wake/wake_registration.dart';
 import 'package:mosh/src/features/wake/wake_sender.dart';
-import 'package:mosh/src/rust/conversation/wake.dart';
+import 'package:mosh/src/rust/api/wake.dart';
 
 import 'wake_service_stub.dart';
 
@@ -124,6 +124,7 @@ void main() {
         service: service.uri.toString(),
         handle: handle,
         chat: 'c',
+        kind: call == null ? WakeKind.message : WakeKind.call,
         callId: call);
     final sender = WakeSender(
         // A phone without an alert token answers 404 to texts only.
@@ -133,7 +134,7 @@ void main() {
               wake('here', call: 'd')
             ],
         forget: (handle) async => forgotten.add(handle),
-        refused: (_) async {},
+        refused: (_, __) async {},
         client: client);
 
     await sender.send();
@@ -144,7 +145,11 @@ void main() {
   test('a sender tries a refused wake again on its next round', () async {
     service.statuses.addAll([502, 202]);
     final wake = WakeRequest(
-        service: service.uri.toString(), handle: 'h', chat: 'c', callId: 'c');
+        service: service.uri.toString(),
+        handle: 'h',
+        chat: 'c',
+        kind: WakeKind.call,
+        callId: 'c');
     var waiting = [wake];
     final sender = WakeSender(
         take: () async {
@@ -153,7 +158,7 @@ void main() {
           return due;
         },
         forget: (_) async {},
-        refused: (_) async {},
+        refused: (_, __) async {},
         client: client);
 
     await sender.send();
@@ -170,6 +175,7 @@ void main() {
           service: service.uri.toString(),
           handle: 'h',
           chat: 'g',
+          kind: WakeKind.message,
           preview: 'sealed'),
     ];
     final sender = WakeSender(
@@ -179,7 +185,7 @@ void main() {
           return due;
         },
         forget: (_) async {},
-        refused: (request) async => refused.add((request.chat, request.handle)),
+        refused: (chat, handle) async => refused.add((chat, handle)),
         client: client);
 
     for (var round = 0; round < 4; round++) {

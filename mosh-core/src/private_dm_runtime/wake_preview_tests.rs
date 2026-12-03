@@ -8,6 +8,7 @@ use super::super::wake::tests::{
 };
 use super::*;
 use crate::conversation::wake::preview::{valid_key, PreviewKeys, MESSAGE_WAKE_GAP_MS, NONCE_LEN};
+use crate::conversation::wake::WakePurpose;
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -45,7 +46,10 @@ fn send(bob: &mut PrivateDmRuntime, session_id: &str, text: &str) {
 fn previews(bob: &mut PrivateDmRuntime) -> Vec<Option<String>> {
     bob.take_wake_requests()
         .into_iter()
-        .map(|request| request.preview)
+        .map(|wake| match wake.purpose {
+            WakePurpose::Message { preview, .. } => preview,
+            other => panic!("a texts wake, got {other:?}"),
+        })
         .collect()
 }
 

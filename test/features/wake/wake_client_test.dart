@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/wake/wake_client.dart';
-import 'package:mosh/src/rust/conversation/wake.dart';
+import 'package:mosh/src/rust/api/wake.dart';
 
 import 'wake_service_stub.dart';
 
@@ -51,6 +51,7 @@ void main() {
         service: service.uri.toString(),
         handle: 'h',
         chat: 'c',
+        kind: call == null ? WakeKind.message : WakeKind.call,
         callId: call,
         preview: preview);
 
@@ -71,7 +72,10 @@ void main() {
     final prefixed = service.uri.replace(path: '/wake');
 
     await client.wake(WakeRequest(
-        service: prefixed.toString(), handle: 'h', chat: 'c', callId: null));
+        service: prefixed.toString(),
+        handle: 'h',
+        chat: 'c',
+        kind: WakeKind.message));
 
     expect(service.requests.single.$2, '/wake/v1/wake');
   });
@@ -81,7 +85,10 @@ void main() {
     await service.close();
 
     final outcome = await client.wake(WakeRequest(
-        service: address.toString(), handle: 'h', chat: 'c', callId: null));
+        service: address.toString(),
+        handle: 'h',
+        chat: 'c',
+        kind: WakeKind.message));
 
     expect(outcome, WakeOutcome.refused);
   });

@@ -1,3 +1,4 @@
+use super::super::keys::request_handle;
 use super::*;
 
 fn keys() -> AddressKeys {
@@ -31,7 +32,7 @@ fn a_link_carries_the_address_keys_and_name_and_renders_identically_from_one_sec
     let name = "Ж".repeat(64);
     let link = ContactLink::render(&keys, &name).unwrap();
     assert!(link.starts_with("mosh://contact/"));
-    assert_eq!(link.len(), 403);
+    assert_eq!(link.len(), 446);
     assert_eq!(
         link,
         ContactLink::render(&AddressKeys::derive(&[7; 32]), &name).unwrap()
@@ -114,11 +115,11 @@ fn malformed_fields_are_rejected_even_when_validly_signed() {
 
 #[test]
 fn noncanonical_encodings_queries_and_fragments_are_rejected() {
-    let link = ContactLink::render(&keys(), "Аня").unwrap();
+    let link = ContactLink::render(&keys(), "Аня!").unwrap();
     for suffix in ["?x=1", "#name", "/", "="] {
         assert!(ContactLink::parse(&format!("{link}{suffix}")).is_err());
     }
-    // 169 payload bytes leave four unused bits in the last character.
+    // 202 payload bytes leave four unused bits in the last character.
     assert_eq!(payload(&link).len() % 3, 1);
     let mut trailing_bits = link.clone();
     let last = trailing_bits.pop().unwrap();
@@ -128,4 +129,61 @@ fn noncanonical_encodings_queries_and_fragments_are_rejected() {
     assert!(ContactLink::parse(&trailing_bits).is_err());
     assert!(ContactLink::parse(&link.replace("mosh://contact/", "mosh://invite/")).is_err());
     assert!(ContactLink::parse(&link.replace("mosh://contact/", "MOSH://contact/")).is_err());
+}
+
+/// HKDF-SHA256 of the address secret `[7; 32]` with info
+/// `mosh-contact-wake-v1`, then mosh-wake's handle of it, both computed
+/// outside Rust.
+const WAKE_SECRET_OF_7: &str = "6N7qrC204ICBx53iYj1XBq_eJzdoDF7sHThvwEFKL30";
+const WAKE_HANDLE_OF_7: &str = "jEbTIKVh5xsgwNRMTgXy5ca2haOAeevVzgraBefAPC0";
+
+#[test]
+fn a_link_carries_the_request_wake_handle_of_its_address_but_not_its_secret() {
+    let keys = keys();
+    let link = ContactLink::render(&keys, "Аня").unwrap();
+    let parsed = ContactLink::parse(&link).unwrap();
+    assert_eq!(
+        parsed
+            .wake_handle
+            .map(|handle| URL_SAFE_NO_PAD.encode(handle)),
+        Some(WAKE_HANDLE_OF_7.to_string())
+    );
+    assert_eq!(keys.wake_secret(), WAKE_SECRET_OF_7);
+    assert!(!link.contains(WAKE_SECRET_OF_7));
+    assert_eq!(payload(&link)[1], 1, "the wake flag");
+}
+
+// The vector mosh-wake's tests pin too (mosh-wake/test/requests.test.ts).
+#[test]
+fn the_request_handle_is_the_one_mosh_wake_derives_from_the_secret() {
+    let secret = URL_SAFE_NO_PAD.encode(std::array::from_fn::<u8, 32, _>(|index| index as u8));
+    assert_eq!(secret, "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8");
+    assert_eq!(
+        URL_SAFE_NO_PAD.encode(request_handle(&secret)),
+        "J9VsDYAx-Euop8-PPeXQ0o4HgMFMopRIw__7rrxvXzo"
+    );
+}
+
+#[test]
+fn a_link_from_before_request_wakes_still_opens_without_a_handle() {
+    let mut bytes = header(&keys());
+    bytes.extend([3, b'B', b'o', b'b']);
+    let parsed = ContactLink::parse(&signed(&bytes)).unwrap();
+    assert_eq!(parsed.wake_handle, None);
+    assert_eq!(parsed.name, "Bob");
+}
+
+#[test]
+fn a_wake_flag_needs_its_handle_and_other_flags_stay_reserved() {
+    let keys = keys();
+    let mut missing = header(&keys);
+    missing[1] = 1;
+    missing.extend([3, b'B', b'o', b'b']);
+    let mut unknown = header(&keys);
+    unknown[1] = 3;
+    unknown.extend([0; 32]);
+    unknown.extend([3, b'B', b'o', b'b']);
+    for bytes in [missing, unknown] {
+        assert!(ContactLink::parse(&signed(&bytes)).is_err());
+    }
 }

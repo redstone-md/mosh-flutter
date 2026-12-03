@@ -67,7 +67,45 @@ pub(crate) struct OutgoingRequest {
     /// until a read of the requests has shown it, so the app can open it.
     #[serde(default)]
     pub chat: Option<String>,
+    /// When the owner's phones may be woken again while no owner device
+    /// acknowledged, kept so a rejoin or restart goes on where it was; an
+    /// acknowledgement starts it afresh.
+    #[serde(default)]
+    pub owner_wakes: OwnerWakes,
 }
+
+/// When something repeated until the other side answers is due next: at
+/// once, then after `FIRST_MS`, doubling to `MAX_MS`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Backoff<const FIRST_MS: u64, const MAX_MS: u64> {
+    next_ms: u64,
+    gap_ms: u64,
+}
+
+impl<const FIRST_MS: u64, const MAX_MS: u64> Default for Backoff<FIRST_MS, MAX_MS> {
+    fn default() -> Self {
+        Self {
+            next_ms: 0,
+            gap_ms: FIRST_MS,
+        }
+    }
+}
+
+impl<const FIRST_MS: u64, const MAX_MS: u64> Backoff<FIRST_MS, MAX_MS> {
+    /// Whether to go now; if so, the next time is scheduled.
+    pub fn due(&mut self, now: u64) -> bool {
+        if now < self.next_ms {
+            return false;
+        }
+        self.next_ms = now + self.gap_ms;
+        self.gap_ms = (self.gap_ms * 2).min(MAX_MS);
+        true
+    }
+}
+
+/// The owner's phones are woken from 2 minutes apart, as often as the wake
+/// service lets a request handle be woken, doubling to an hour.
+pub(crate) type OwnerWakes = Backoff<{ 2 * 60_000 }, { 60 * 60_000 }>;
 
 impl OutgoingRequest {
     pub fn address(&self) -> ContactLink {

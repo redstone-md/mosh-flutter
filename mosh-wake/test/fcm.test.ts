@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, verify } from "node:crypto";
 import { test } from "node:test";
 import { AccessToken, FcmPusher, serviceAccount } from "../src/fcm.ts";
-import type { FcmDevice } from "../src/store.ts";
+import type { FcmDevice, DeviceHandle } from "../src/store.ts";
 
 const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const account = serviceAccount(JSON.stringify({
@@ -12,7 +12,7 @@ const account = serviceAccount(JSON.stringify({
   private_key: keys.privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
   token_uri: "https://oauth2.example/token",
 }));
-const device: FcmDevice = { handle: "h", secretHash: "s", platform: "fcm", fcm: "tok" };
+const device: FcmDevice = { handle: "h" as DeviceHandle, secretHash: "s", platform: "fcm", fcm: "tok" };
 
 /** Google's OAuth and FCM endpoints as the service sees them: FCM answers with `reply`. */
 function fakeGoogle(reply: { status: number; body?: string }) {
@@ -55,6 +55,19 @@ test("messages go as data only: a preview of its own, or one collapsing wake", a
     { fid: "tok", data: { kind: "message", preview: "c2VhbGVk" }, android: { priority: "HIGH" } },
     { fid: "tok", data: { kind: "message" }, android: { priority: "HIGH", collapse_key: "mosh-message" } },
   ]);
+});
+
+// The phone hosts the address for a while; a late one is still worth it,
+// many queued ones are one.
+test("a request goes as one collapsing data message that names nothing and lasts five minutes", async () => {
+  const { fcm, sent } = fakeGoogle({ status: 200 });
+  await fcm.send(device, "tok", { kind: "request" });
+
+  assert.deepEqual(JSON.parse(sent[0]?.body ?? "").message, {
+    fid: "tok",
+    data: { kind: "request" },
+    android: { priority: "HIGH", ttl: "300s", collapse_key: "mosh-request" },
+  });
 });
 
 test("the access token comes from the service account's signed assertion and is reused", async () => {

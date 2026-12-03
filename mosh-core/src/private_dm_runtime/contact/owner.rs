@@ -219,7 +219,7 @@ impl PrivateDmRuntime {
                 .accepted
                 .as_ref()
                 .filter(|accepted| !book.cancelled(accepted, now)),
-            book.address.keys_for(&request.address),
+            book.address.keyring().keys_for(&request.address),
         ) else {
             return;
         };

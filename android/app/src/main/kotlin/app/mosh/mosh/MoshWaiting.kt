@@ -24,7 +24,7 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
     private var revision = 0L
     private var restriction: String? = null
     private var transferInteractive: Boolean? = null
-    private val callWake = MoshWokenWindow { execution.changed(); publish() }
+    private val wakeWindow = MoshWokenWindow { execution.changed(); publish() }
     private val calls = MoshWaitingCalls(context, policy, access, ringtone, { resumed && activity != null }) {
         channel.callActionsChanged()
         publish()
@@ -79,9 +79,10 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
         return status()
     }
 
-    /** A call wake push: Moss stays connected for the caller's ring. */
-    fun woken() {
-        callWake.start()
+    /** A wake push: Moss stays connected for the caller's ring, or for the
+     * opener's repeats to reach the contact address. */
+    fun woken(reason: MoshWokenWindow.Reason) {
+        wakeWindow.start(reason)
         serviceChanged()
     }
 
@@ -103,7 +104,7 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
             val reachability = value["reachability"] as? String ?: "unavailable"
             reachable = reachability == "ready"
             if (reachable && interactive) notifications.clearWoken()
-            if (!policy.snapshot().waitingEnabled && !callWake.open && execution.canRelease(interactive)) {
+            if (!policy.snapshot().waitingEnabled && !wakeWindow.open && execution.canRelease(interactive)) {
                 MoshWaitingService.finishWaiting()
             } else MoshWaitingService.updateStatus(reachability == "ready",
                 value["limitation"] != null || status()["restriction"] != null, count(value["currentCalls"]) > 0)
@@ -189,7 +190,7 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
             .isIgnoringBatteryOptimizations(context.packageName)
         val allowed = notifications.allowed()
         return mapOf("revision" to ++revision, "intentRevision" to execution.revision(),
-            "interactive" to interactive, "waitingEnabled" to choice.waitingEnabled, "woken" to callWake.open,
+            "interactive" to interactive, "waitingEnabled" to choice.waitingEnabled, "woken" to wakeWindow.open,
             "callInteractive" to calls.interactive,
             "serviceRunning" to MoshWaitingService.running, "setupComplete" to choice.setupComplete,
             "notificationsAllowed" to allowed, "batteryExempt" to exempt,

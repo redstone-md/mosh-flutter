@@ -155,12 +155,13 @@ impl Group {
         self.runtime
             .take_wake_requests()
             .into_iter()
-            .map(|request| {
-                assert_eq!(
-                    (request.handle.as_str(), request.chat.as_str()),
-                    (HANDLE, group_id.as_str())
-                );
-                let (shown, from) = open_signed(CLEO_KEY, &request.preview?, &group_id)?;
+            .map(|wake| {
+                assert_eq!(wake.handle, HANDLE);
+                let WakePurpose::Message { chat, preview } = wake.purpose else {
+                    panic!("a texts wake, got {:?}", wake.purpose);
+                };
+                assert_eq!(chat, group_id);
+                let (shown, from) = open_signed(CLEO_KEY, &preview?, &group_id)?;
                 assert_eq!(from, self.session().crypto.signer_public(), "Mia signed it");
                 Some(shown)
             })

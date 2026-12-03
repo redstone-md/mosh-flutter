@@ -11,7 +11,26 @@ impl Persistence {
         key: &str,
         record: &[u8],
     ) -> Result<(), PersistenceError> {
-        self.put(CONTACT_ADDRESS, key, record)
+        self.put_contact_address_rows(&[(key, record)])
+    }
+
+    /// Writes `rows` in one commit: all of them or, on an error, none.
+    pub(crate) fn put_contact_address_rows(
+        &self,
+        rows: &[(&str, &[u8])],
+    ) -> Result<(), PersistenceError> {
+        let blobs = rows
+            .iter()
+            .map(|(key, record)| Ok((*key, encrypt_blob(&self.dek, record)?)))
+            .collect::<Result<Vec<_>, PersistenceError>>()?;
+        self.write(|tx| {
+            for (key, blob) in &blobs {
+                #[cfg(test)]
+                Self::check_contact_address_key(key)?;
+                Self::update_row(tx, CONTACT_ADDRESS, key, Some(blob))?;
+            }
+            Ok(())
+        })
     }
 
     /// Deletes a row and, for a request's row, its background alert.

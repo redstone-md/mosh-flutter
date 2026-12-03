@@ -18,7 +18,7 @@ use crate::conversation::wake::preview::{
     seal, PreviewAuthor, PreviewChat, PreviewKeys, PreviewMember, TextWakes,
 };
 use crate::conversation::wake::{
-    Devices, OwnWake, WakeAddress, WakeAnnouncement, WakeRequest, WakeSetup,
+    Devices, OwnWake, Wake, WakeAddress, WakeAnnouncement, WakePurpose, WakeSetup,
 };
 use crate::sender_auth::VerifiedSender;
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -64,7 +64,7 @@ pub(super) struct GroupWakeBook {
     texts: HashMap<String, TextWakes>,
     /// Texts sent before this run started were not its to wake for.
     since: u64,
-    due: Vec<WakeRequest>,
+    due: Vec<Wake>,
     dirty: bool,
 }
 
@@ -229,8 +229,12 @@ impl GroupSession {
                 .preview_key
                 .as_deref()
                 .and_then(|key| seal(key, &shown, Some(&author)));
-            let request = held.wake_address.request(&self.group_id, None, preview);
-            self.wake.due.push(request);
+            self.wake
+                .due
+                .push(held.wake_address.wake(WakePurpose::Message {
+                    chat: self.group_id.clone(),
+                    preview,
+                }));
         }
     }
 

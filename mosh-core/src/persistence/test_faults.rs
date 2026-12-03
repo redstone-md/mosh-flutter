@@ -2,7 +2,22 @@
 use super::*;
 use redb::TableDefinition;
 use redb::TableHandle;
+use std::cell::RefCell;
 use std::sync::Arc;
+
+thread_local! {
+    /// The key prefix of contact address rows this thread's writes refuse.
+    static REFUSED_CONTACT_ADDRESS_KEYS: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Refused contact address rows (`refuse_contact_address_keys`) until dropped.
+pub(crate) struct KeyFault;
+
+impl Drop for KeyFault {
+    fn drop(&mut self) {
+        REFUSED_CONTACT_ADDRESS_KEYS.set(None);
+    }
+}
 
 pub(crate) struct TableFault {
     store: Arc<Persistence>,
@@ -49,6 +64,23 @@ impl Persistence {
 
     pub(crate) fn refuse_deletion_reads(self: &Arc<Self>) -> TableFault {
         self.refuse_table_writes(MESSAGE_DELETIONS)
+    }
+
+    /// Refuses this thread's writes of contact address rows whose key starts
+    /// with `prefix`, inside their transaction, until the fault is dropped.
+    pub(crate) fn refuse_contact_address_keys(&self, prefix: &str) -> KeyFault {
+        REFUSED_CONTACT_ADDRESS_KEYS.set(Some(prefix.to_string()));
+        KeyFault
+    }
+
+    /// Fails a contact address row write [`Self::refuse_contact_address_keys`] refuses.
+    pub(super) fn check_contact_address_key(key: &str) -> Result<(), PersistenceError> {
+        REFUSED_CONTACT_ADDRESS_KEYS.with_borrow(|prefix| match prefix {
+            Some(prefix) if key.starts_with(prefix.as_str()) => Err(PersistenceError::Db(format!(
+                "refused contact address row {key}"
+            ))),
+            _ => Ok(()),
+        })
     }
 
     fn refuse_table_writes(self: &Arc<Self>, table: Rows) -> TableFault {

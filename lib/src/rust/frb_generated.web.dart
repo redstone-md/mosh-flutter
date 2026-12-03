@@ -36,12 +36,12 @@ import 'channel_runtime.dart';
 import 'channel_runtime/types.dart';
 import 'chat_names/types.dart';
 import 'contact_address/snapshot.dart';
+import 'contact_address/wake_rotations.dart';
 import 'conversation/attachments.dart';
 import 'conversation/dm_offers.dart';
 import 'conversation/mesh.dart';
 import 'conversation/read_marks.dart';
 import 'conversation/recovery.dart';
-import 'conversation/wake.dart';
 import 'conversation/wake/preview.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -617,6 +617,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<WakeRequest> dco_decode_list_wake_request(dynamic raw);
 
   @protected
+  List<WakeRotation> dco_decode_list_wake_rotation(dynamic raw);
+
+  @protected
   MeshInfo dco_decode_mesh_info(dynamic raw);
 
   @protected
@@ -921,7 +924,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VpnDetection dco_decode_vpn_detection(dynamic raw);
 
   @protected
+  WakeKind dco_decode_wake_kind(dynamic raw);
+
+  @protected
   WakeRequest dco_decode_wake_request(dynamic raw);
+
+  @protected
+  WakeRotation dco_decode_wake_rotation(dynamic raw);
 
   @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
@@ -1528,6 +1537,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<WakeRequest> sse_decode_list_wake_request(SseDeserializer deserializer);
 
   @protected
+  List<WakeRotation> sse_decode_list_wake_rotation(
+      SseDeserializer deserializer);
+
+  @protected
   MeshInfo sse_decode_mesh_info(SseDeserializer deserializer);
 
   @protected
@@ -1873,7 +1886,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VpnDetection sse_decode_vpn_detection(SseDeserializer deserializer);
 
   @protected
+  WakeKind sse_decode_wake_kind(SseDeserializer deserializer);
+
+  @protected
   WakeRequest sse_decode_wake_request(SseDeserializer deserializer);
+
+  @protected
+  WakeRotation sse_decode_wake_rotation(SseDeserializer deserializer);
 
   @protected
   void sse_encode_AnyhowException(
@@ -2521,6 +2540,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       List<WakeRequest> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_wake_rotation(
+      List<WakeRotation> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_mesh_info(MeshInfo self, SseSerializer serializer);
 
   @protected
@@ -2871,7 +2894,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_vpn_detection(VpnDetection self, SseSerializer serializer);
 
   @protected
+  void sse_encode_wake_kind(WakeKind self, SseSerializer serializer);
+
+  @protected
   void sse_encode_wake_request(WakeRequest self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_wake_rotation(WakeRotation self, SseSerializer serializer);
 }
 
 // Section: wire_class

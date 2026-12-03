@@ -50,6 +50,13 @@ export function fcmMessage(wake: Wake, fid: string): FcmMessage {
     // A call that cannot ring now is not worth delivering later.
     return { message: { fid, data: { kind: "call", call: wake.call }, android: { priority: "HIGH", ttl: "0s" } } };
   }
+  if (wake.kind === "request") {
+    // The phone hosts the contact address for a while, so the opener's
+    // repeats reach it; one wake stands for any number queued, and one
+    // older than an opener's patience is not worth delivering.
+    const android = { priority: "HIGH", ttl: "300s", collapse_key: "mosh-request" } as const;
+    return { message: { fid, data: { kind: "request" }, android } };
+  }
   if (wake.preview) {
     // Each preview is a notification of its own.
     return { message: { fid, data: { kind: "message", preview: wake.preview }, android: { priority: "HIGH" } } };

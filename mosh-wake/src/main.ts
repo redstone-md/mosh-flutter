@@ -9,7 +9,9 @@
 //   FCM_KEY_FILE    path to the Firebase service account's JSON key
 //   WAKE_DB         SQLite file (default ./wake.sqlite)
 //   WAKE_HOST/PORT  where to listen (default 127.0.0.1:8790)
-//   WAKE_TRUST_PROXY=1  take the caller's address from X-Forwarded-For
+//   WAKE_TRUST_PROXY=1  take the caller's address from X-Forwarded-For, the
+//                       entry the proxy in front appended last: earlier ones
+//                       come from the caller and prove nothing
 import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import { getConnInfo } from "@hono/node-server/conninfo";
@@ -50,7 +52,7 @@ if (!pushers.apple && !pushers.fcm) throw new Error("set APNS_KEY_FILE, FCM_KEY_
 
 const trustProxy = process.env.WAKE_TRUST_PROXY === "1";
 const clientIp = (c: Context) =>
-  (trustProxy && c.req.header("x-forwarded-for")?.split(",")[0]?.trim()) ||
+  (trustProxy && c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim()) ||
   getConnInfo(c).remote.address ||
   "unknown";
 

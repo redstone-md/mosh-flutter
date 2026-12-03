@@ -2,8 +2,10 @@
 //! generations it went through.
 use super::book::{decode, encode};
 use super::generations::{address_of, Generations, Retired};
+use super::keyring::Keyring;
 use super::keys::AddressKeys;
 use super::link::{truncate_name, ContactLink};
+use super::wake_rotations::{WakeRotation, WakeRotations};
 use super::ContactAddressError;
 use crate::persistence::{Persistence, PersistenceError};
 use serde::{Deserialize, Serialize};
@@ -66,12 +68,14 @@ pub(crate) struct Address {
     pub(super) state: Option<AddressState>,
     asked: Option<String>,
     pub generations: Generations,
+    rotations: WakeRotations,
 }
 
 impl Address {
     pub fn new(store: Arc<Persistence>) -> Self {
         Self {
             generations: Generations::new(store.clone()),
+            rotations: WakeRotations::new(store.clone()),
             store,
             state: None,
             asked: None,
@@ -80,6 +84,9 @@ impl Address {
 
     /// Takes an address row; false when `key` names none.
     pub fn load(&mut self, key: &str, row: &[u8]) -> Result<bool, PersistenceError> {
+        if self.rotations.load(key, row)? {
+            return Ok(true);
+        }
         match key {
             STATE => self.state = Some(decode(row)?),
             ASKED => self.asked = Some(decode(row)?),
@@ -141,8 +148,9 @@ impl Address {
         self.shown_link()
     }
 
-    /// Makes `next` the address. The one it replaces is remembered, and
-    /// kept as retired while requests that came through it wait.
+    /// Makes `next` the address. The one it replaces is remembered, kept
+    /// as retired while requests that came through it wait, and its request
+    /// wake handle is to be rotated onto the new one.
     pub(super) fn replace(
         &mut self,
         next: AddressState,
@@ -151,11 +159,11 @@ impl Address {
         let address = address_of(&next.secret);
         // The old state stays until the new one is saved, so a failed write
         // leaves the running account with its address.
-        if let Some(state) = self
+        let replaced = self
             .state
-            .as_ref()
-            .filter(|state| state.secret != next.secret)
-        {
+            .clone()
+            .filter(|state| state.secret != next.secret);
+        if let Some(state) = &replaced {
             let retired = Retired {
                 generation: state.generation,
                 secret: state.secret,
@@ -164,7 +172,18 @@ impl Address {
                 .retire(retired, Some(&address), has_requests)?;
         }
         self.generations.restore(&address)?;
-        self.save(next)
+        self.rotations.cancel(&address)?;
+        let Some(replaced) = replaced else {
+            return self.save(next);
+        };
+        // The old address's request wake handle goes with the address itself.
+        self.rotations.queue(
+            address_of(&replaced.secret),
+            AddressKeys::derive(&replaced.secret).wake_secret(),
+            (STATE, &encode(&next)?),
+        )?;
+        self.state = Some(next);
+        Ok(())
     }
 
     /// Names the account an address without one belongs to. Returns false
@@ -189,26 +208,9 @@ impl Address {
         self.state.as_ref().map(|state| address_of(&state.secret))
     }
 
-    /// The keys of the generation named `address`, current or retired.
-    pub fn keys_for(&self, address: &str) -> Option<AddressKeys> {
-        self.keys()
-            .find(|(name, _)| name == address)
-            .map(|(_, keys)| keys)
-    }
-
-    /// Whether `address_key` is this account's address, current or of any
-    /// earlier generation.
-    pub fn owns(&self, address_key: &[u8; 32]) -> bool {
-        self.generations.was(&hex::encode(address_key))
-            || self
-                .keys()
-                .any(|(_, keys)| keys.address_public() == *address_key)
-    }
-
-    /// The generation whose request channel is `channel`, with its keys.
-    pub fn generation_on(&self, channel: &str) -> Option<(String, AddressKeys)> {
-        self.keys()
-            .find(|(_, keys)| keys.route().request_channel() == channel)
+    /// The keys of the current and retired generations, to look up in.
+    pub fn keyring(&self) -> Keyring<'_> {
+        Keyring::new(self.state.as_ref(), &self.generations)
     }
 
     /// The generations to host: the current one and every retired one that
@@ -218,7 +220,7 @@ impl Address {
         has_requests: impl Fn(&str) -> bool,
     ) -> Result<Vec<AddressKeys>, PersistenceError> {
         self.generations.forget_decided(has_requests)?;
-        Ok(self.keys().map(|(_, keys)| keys).collect())
+        Ok(self.keyring().all().map(|(_, keys)| keys).collect())
     }
 
     /// Drops the address and its generations from memory; the rows are
@@ -226,22 +228,26 @@ impl Address {
     pub fn clear(&mut self) {
         self.state = None;
         self.generations.clear();
+        self.rotations.clear();
     }
 
-    /// The current and retired generations, by address.
-    fn keys(&self) -> impl Iterator<Item = (String, AddressKeys)> + '_ {
-        self.state
-            .iter()
-            .map(|state| state.secret)
-            .chain(
-                self.generations
-                    .retired()
-                    .map(|(_, retired)| retired.secret),
-            )
-            .map(|secret| {
-                let keys = AddressKeys::derive(&secret);
-                (hex::encode(keys.address_public()), keys)
-            })
+    /// The secret the account's phones join the address's request wake
+    /// handle with, once the address exists.
+    pub fn wake_secret(&self) -> Option<String> {
+        let state = self.state.as_ref()?;
+        Some(AddressKeys::derive(&state.secret).wake_secret())
+    }
+
+    /// The request wake handles of replaced addresses to rotate onto the
+    /// current one's; none before the address exists.
+    pub fn wake_rotations(&self) -> Vec<WakeRotation> {
+        self.wake_secret()
+            .map_or_else(Vec::new, |to| self.rotations.onto(&to))
+    }
+
+    /// The wake service rotated the handle of the request wake secret `from`.
+    pub fn wake_rotated(&mut self, from: &str) -> Result<(), PersistenceError> {
+        self.rotations.rotated(from)
     }
 
     fn save(&mut self, state: AddressState) -> Result<(), PersistenceError> {

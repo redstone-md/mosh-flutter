@@ -30,18 +30,12 @@ impl WakeAddress {
         self.handle.is_empty()
     }
 
-    pub(crate) fn request(
-        &self,
-        chat: &str,
-        call_id: Option<String>,
-        preview: Option<String>,
-    ) -> WakeRequest {
-        WakeRequest {
+    /// A wake of this address for `purpose`.
+    pub(crate) fn wake(&self, purpose: WakePurpose) -> Wake {
+        Wake {
             service: self.service.clone(),
             handle: self.handle.clone(),
-            chat: chat.to_string(),
-            call_id,
-            preview,
+            purpose,
         }
     }
 
@@ -78,16 +72,28 @@ impl WakeSetup {
     }
 }
 
-/// One wake for Dart to send: `chat` is the conversation it is for,
-/// `call_id` names a ringing call, none means texts are waiting; `preview`
-/// is those texts, sealed for the phone.
+/// What a wake is for, with what each kind carries.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) enum WakePurpose {
+    /// Texts are waiting in `chat`; `preview` may carry them, sealed for
+    /// the phone.
+    Message {
+        chat: String,
+        preview: Option<String>,
+    },
+    /// The call `call_id` in `chat` is ringing.
+    Call { chat: String, call_id: String },
+    /// A message request to a contact address waits (ADR 0056); the
+    /// handle is the address's request handle.
+    Request,
+}
+
+/// One wake for Dart to send to `handle` at `service`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WakeRequest {
+pub(crate) struct Wake {
     pub service: String,
     pub handle: String,
-    pub chat: String,
-    pub call_id: Option<String>,
-    pub preview: Option<String>,
+    pub purpose: WakePurpose,
 }
 
 /// The frame body. Its field names keep it from reading as any other body.

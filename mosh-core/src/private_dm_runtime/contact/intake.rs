@@ -28,6 +28,7 @@ impl PrivateDmRuntime {
         let book = self.contact_book().map_err(|error| error.to_string())?;
         let (address, keys) = book
             .address
+            .keyring()
             .generation_on(channel)
             .ok_or("no contact address on this route")?;
         let (frame, signed) = open_opener(&keys, payload)?;

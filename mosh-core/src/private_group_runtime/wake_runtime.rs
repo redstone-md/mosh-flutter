@@ -39,7 +39,7 @@ impl PrivateGroupRuntime {
     }
 
     /// The wakes asked for since the last call, for Dart to send.
-    pub fn take_wake_requests(&mut self) -> Vec<WakeRequest> {
+    pub(crate) fn take_wake_requests(&mut self) -> Vec<Wake> {
         self.groups
             .values_mut()
             .flat_map(|session| std::mem::take(&mut session.wake.due))

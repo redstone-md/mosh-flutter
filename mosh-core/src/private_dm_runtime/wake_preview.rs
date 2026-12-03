@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::conversation::wake::preview::{seal, PreviewChat};
-use crate::conversation::wake::WakeSetup;
+use crate::conversation::wake::{WakePurpose, WakeSetup};
 use std::collections::BTreeSet;
 
 impl PrivateDmSession {
@@ -37,8 +37,12 @@ impl PrivateDmSession {
                 .preview_key
                 .as_deref()
                 .and_then(|key| seal(key, &self.texts_of(&fresh), None));
-            let request = held.wake_address.request(&self.session_id, None, preview);
-            self.wake.due.push(request);
+            self.wake
+                .due
+                .push(held.wake_address.wake(WakePurpose::Message {
+                    chat: self.session_id.clone(),
+                    preview,
+                }));
             self.log_wake("wake requested for unacknowledged texts");
         }
     }

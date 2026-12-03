@@ -282,6 +282,7 @@ fn a_reply_naming_another_request_leaves_the_withdrawal_owed() {
         .contact_book()
         .unwrap()
         .address
+        .keyring()
         .keys_for(&hex::encode(address.address_key))
         .unwrap();
     let route = address.route();
