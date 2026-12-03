@@ -50,7 +50,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -920368657;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1501691918;
 
 // Section: executor
 
@@ -1051,7 +1051,7 @@ fn wire__crate__api__plus__confirm_series_registered_impl(
         },
     )
 }
-fn wire__crate__api__wake__contact_request_wake_impl(
+fn wire__crate__api__wake__contact_request_wake_secret_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1059,7 +1059,7 @@ fn wire__crate__api__wake__contact_request_wake_impl(
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "contact_request_wake",
+            debug_name: "contact_request_wake_secret",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
@@ -1075,8 +1075,8 @@ fn wire__crate__api__wake__contact_request_wake_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             deserializer.end();
             move |context| {
-                transform_result_sse::<_, ()>((move || {
-                    let output_ok = Result::<_, ()>::Ok(crate::api::wake::contact_request_wake())?;
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::wake::contact_request_wake_secret()?;
                     Ok(output_ok)
                 })())
             }
@@ -8588,7 +8588,12 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        29 => wire__crate__api__wake__contact_request_wake_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__wake__contact_request_wake_secret_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
         30 => {
             wire__crate__api__wake__contact_wake_revocations_impl(port, ptr, rust_vec_len, data_len)
         }

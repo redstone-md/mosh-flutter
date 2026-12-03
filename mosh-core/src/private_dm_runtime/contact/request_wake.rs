@@ -69,9 +69,10 @@ impl PrivateDmRuntime {
     }
 
     /// The secret this device's phone joins the link's request handle
-    /// with; none before the address exists here.
-    pub fn contact_request_wake(&mut self) -> Option<String> {
-        self.contact_book().ok()?.address.wake_secret()
+    /// with; none before the address exists here, an error while the
+    /// address book cannot be read.
+    pub fn contact_request_wake_secret(&mut self) -> Result<Option<String>, ContactAddressError> {
+        Ok(self.contact_book()?.address.wake_secret())
     }
 
     /// The request wake secrets of replaced addresses whose handles the

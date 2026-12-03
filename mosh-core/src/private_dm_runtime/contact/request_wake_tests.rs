@@ -189,15 +189,22 @@ fn linked_devices_share_the_request_wake_of_the_address() {
     let mut first = installation(&net, &dir, 1);
     let mut second = installation(&net, &dir, 2);
     assert_eq!(
-        second.runtime.contact_request_wake(),
+        second.runtime.contact_request_wake_secret().unwrap(),
         None,
         "no address yet"
     );
     let link = first.runtime.ensure_contact_address("Аня").unwrap();
     sync(&first, &second);
 
-    let secret = first.runtime.contact_request_wake().unwrap();
-    assert_eq!(second.runtime.contact_request_wake(), Some(secret.clone()));
+    let secret = first
+        .runtime
+        .contact_request_wake_secret()
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        second.runtime.contact_request_wake_secret().unwrap(),
+        Some(secret.clone())
+    );
     assert_eq!(
         URL_SAFE_NO_PAD.encode(request_handle(&secret)),
         handle_in(&link)
@@ -216,13 +223,21 @@ fn a_reset_makes_the_old_link_unable_to_wake() {
     let mut second = installation(&net, &dir, 2);
     let old_link = first.runtime.ensure_contact_address("Аня").unwrap();
     sync(&first, &second);
-    let old = first.runtime.contact_request_wake().unwrap();
+    let old = first
+        .runtime
+        .contact_request_wake_secret()
+        .unwrap()
+        .unwrap();
     assert!(first.runtime.contact_wake_revocations().is_empty());
 
     let new_link = first.runtime.reset_contact_address().unwrap();
     sync(&first, &second);
 
-    let new = first.runtime.contact_request_wake().unwrap();
+    let new = first
+        .runtime
+        .contact_request_wake_secret()
+        .unwrap()
+        .unwrap();
     assert_ne!(new, old);
     assert_eq!(
         URL_SAFE_NO_PAD.encode(request_handle(&new)),
@@ -233,7 +248,10 @@ fn a_reset_makes_the_old_link_unable_to_wake() {
         handle_in(&old_link)
     );
     for device in [&mut first, &mut second] {
-        assert_eq!(device.runtime.contact_request_wake(), Some(new.clone()));
+        assert_eq!(
+            device.runtime.contact_request_wake_secret().unwrap(),
+            Some(new.clone())
+        );
         assert_eq!(
             device.runtime.contact_wake_revocations(),
             std::slice::from_ref(&old)

@@ -102,8 +102,10 @@ pub fn wake_refused(chat: String, handle: String) {
 
 /// The secret this phone joins its contact address's request handle with
 /// at the wake service (ADR 0056); none before the address exists here.
-pub fn contact_request_wake() -> Option<String> {
-    super::private_dm::with_started(|runtime| runtime.contact_request_wake()).flatten()
+/// An error means the DM runtime cannot say yet: it has not started or its
+/// address book did not open.
+pub fn contact_request_wake_secret() -> Result<Option<String>, String> {
+    on_dm_runtime(|runtime| runtime.contact_request_wake_secret())
 }
 
 /// The request wake secrets of replaced contact addresses whose handles
@@ -117,6 +119,15 @@ pub fn contact_wake_revocations() -> Vec<String> {
 pub fn contact_wake_revoked(secret: String) -> Result<(), String> {
     super::private_dm::with_started(|runtime| runtime.contact_wake_revoked(&secret))
         .unwrap_or(Ok(()))
+        .map_err(|error| error.to_string())
+}
+
+/// Runs `act` on the started DM runtime; an error when it has not started.
+fn on_dm_runtime<R, E: ToString>(
+    act: impl FnOnce(&mut crate::private_dm_runtime::PrivateDmRuntime) -> Result<R, E>,
+) -> Result<R, String> {
+    super::private_dm::with_started(act)
+        .ok_or_else(|| "the DM runtime has not started".to_string())?
         .map_err(|error| error.to_string())
 }
 

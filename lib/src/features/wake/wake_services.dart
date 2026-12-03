@@ -136,7 +136,7 @@ List<Timer> _keepRegistered(Ref ref, WakeDevice device, WakeClient client) {
     final join = RequestWakeJoin(
         service: Uri.parse(kWakeServiceUrl),
         client: client,
-        current: api.contactRequestWake,
+        current: api.contactRequestWakeSecret,
         registration: device.loadRegistration);
     timers.add(_every(_requestWakeInterval, join.sync));
   }

@@ -126,7 +126,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => -920368657;
+  int get rustContentHash => 1501691918;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -226,7 +226,7 @@ abstract class RustLibApi extends BaseApi {
   Future<PlusSnapshot> crateApiPlusConfirmSeriesRegistered(
       {required String id});
 
-  Future<String?> crateApiWakeContactRequestWake();
+  Future<String?> crateApiWakeContactRequestWakeSecret();
 
   Future<List<String>> crateApiWakeContactWakeRevocations();
 
@@ -1329,7 +1329,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<String?> crateApiWakeContactRequestWake() {
+  Future<String?> crateApiWakeContactRequestWakeSecret() {
     return handler.executeNormal(NormalTask(
       callFfi: (port_) {
         final serializer = SseSerializer(generalizedFrbRustBinding);
@@ -1338,17 +1338,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       },
       codec: SseCodec(
         decodeSuccessData: sse_decode_opt_String,
-        decodeErrorData: null,
+        decodeErrorData: sse_decode_String,
       ),
-      constMeta: kCrateApiWakeContactRequestWakeConstMeta,
+      constMeta: kCrateApiWakeContactRequestWakeSecretConstMeta,
       argValues: [],
       apiImpl: this,
     ));
   }
 
-  TaskConstMeta get kCrateApiWakeContactRequestWakeConstMeta =>
+  TaskConstMeta get kCrateApiWakeContactRequestWakeSecretConstMeta =>
       const TaskConstMeta(
-        debugName: "contact_request_wake",
+        debugName: "contact_request_wake_secret",
         argNames: [],
       );
 

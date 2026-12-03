@@ -8,7 +8,7 @@ import '../conversation/wake/preview.dart';
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `setup`, `update`
+// These functions are ignored because they are not marked as `pub`: `on_dm_runtime`, `setup`, `update`
 
 /// This installation's wake address, announced in every chat so members
 /// can wake it through their wake service. An empty handle withdraws it.
@@ -43,8 +43,10 @@ Future<void> wakeRefused({required String chat, required String handle}) =>
 
 /// The secret this phone joins its contact address's request handle with
 /// at the wake service (ADR 0056); none before the address exists here.
-Future<String?> contactRequestWake() =>
-    RustLib.instance.api.crateApiWakeContactRequestWake();
+/// An error means the DM runtime cannot say yet: it has not started or its
+/// address book did not open.
+Future<String?> contactRequestWakeSecret() =>
+    RustLib.instance.api.crateApiWakeContactRequestWakeSecret();
 
 /// The request wake secrets of replaced contact addresses whose handles
 /// the wake service must revoke, so their old links wake no phone.

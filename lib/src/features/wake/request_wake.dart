@@ -4,6 +4,8 @@ import 'wake_client.dart';
 /// link carries (ADR 0056, "Waking an owner phone"), so a message request
 /// wakes it. Only a change of the address or of the phone's registration
 /// reaches the service; a failed call is tried again on the next [sync].
+/// The phone never leaves a handle from here: a reset rotates the handle's
+/// phones onto the new one at the service.
 class RequestWakeJoin {
   RequestWakeJoin({
     required this.service,
@@ -16,20 +18,23 @@ class RequestWakeJoin {
   final WakeClient client;
 
   /// The secret the phone joins with; null while the account has no
-  /// address on this device, which takes the phone out.
+  /// address on this device. Throws while the runtime cannot say yet,
+  /// which leaves the phone where it is until the next [sync].
   final Future<String?> Function() current;
 
   /// The phone's stored wake registration.
   final Future<String?> Function() registration;
 
-  (String, String?)? _joined;
+  ({String device, String secret})? _joined;
 
   Future<void> sync() async {
     final stored = WakeRegistration.tryParse(await registration());
     if (stored == null || stored.service != service) return;
-    final wanted = (stored.handle, await current());
+    final secret = await current();
+    if (secret == null) return;
+    final wanted = (device: stored.handle, secret: secret);
     if (wanted == _joined) return;
-    if (await client.joinRequests(stored, wanted.$2)) _joined = wanted;
+    if (await client.joinRequest(stored, secret)) _joined = wanted;
   }
 }
 

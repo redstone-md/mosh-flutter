@@ -431,8 +431,9 @@ carries a wake handle of the address itself:
   ([mosh-wake](../../mosh-wake/README.md), "Request wakes"). Only the
   account's devices can join, every phone of the account joins the one
   handle, and a phone is under one handle at a time. The phone joins again
-  when the address changes or its registration is replaced, and leaves when
-  its account has no address. iPhones and desktops do not join.
+  when the address changes or its registration is replaced. It never leaves
+  on its own: a phone whose runtime cannot read the address yet, or that has
+  no address yet, stays where it is. iPhones and desktops do not join.
 - **Waking.** An opener whose request no owner device has acknowledged asks
   its build's wake service for a request wake 15 s after it joins the route,
   then after 2 minutes, doubling to an hour. Each wake restarts the frame

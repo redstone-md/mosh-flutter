@@ -122,16 +122,15 @@ class WakeClient {
     return true;
   }
 
-  /// Puts `registration`'s phone under the request handle of `secret`, or
-  /// takes it out with null (mosh-wake/README.md, "Request wakes"). True
-  /// once the service has it; a handle a reset revoked counts, as asking
-  /// again changes nothing.
-  Future<bool> joinRequests(
-      WakeRegistration registration, String? secret) async {
-    final path = _at(registration.service,
-        'v1/devices/${Uri.encodeComponent(registration.handle)}/request');
-    final status = await _status(secret == null ? 'DELETE' : 'PUT', path,
-        {if (secret != null) 'secret': secret},
+  /// Puts `registration`'s phone under the request handle of `secret`
+  /// (mosh-wake/README.md, "Request wakes"); true once the service has it.
+  /// A handle a reset revoked counts, as asking again changes nothing.
+  Future<bool> joinRequest(WakeRegistration registration, String secret) async {
+    final status = await _status(
+        'PUT',
+        _at(registration.service,
+            'v1/devices/${Uri.encodeComponent(registration.handle)}/request'),
+        {'secret': secret},
         secret: registration.secret);
     return status == HttpStatus.noContent || status == HttpStatus.gone;
   }

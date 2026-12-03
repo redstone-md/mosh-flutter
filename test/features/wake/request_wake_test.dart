@@ -78,11 +78,43 @@ void main() {
     ]);
   });
 
-  test(
-      'a phone leaves once its account has no address, and a failure is retried',
+  // Only a rotation at the service moves a phone off its handle; an empty
+  // or failed read of the secret never does.
+  test('a phone without an address here joins nothing and leaves nothing',
       () async {
     stored = registration('h');
     secret = null;
+    final phone = join();
+
+    await phone.sync();
+
+    expect(service.requests, isEmpty);
+  });
+
+  test(
+      'a runtime not ready yet leaves the phone where it is, and the join '
+      'follows once it is', () async {
+    stored = registration('h');
+    var ready = false;
+    service.statuses.add(204);
+    final phone = RequestWakeJoin(
+      service: service.uri,
+      client: client,
+      current: () async =>
+          ready ? secret : throw StateError('the DM runtime has not started'),
+      registration: () async => stored,
+    );
+
+    await expectLater(phone.sync(), throwsStateError);
+    expect(service.requests, isEmpty);
+    ready = true;
+    await phone.sync();
+
+    expect(calls(), ['PUT /v1/devices/h/request']);
+  });
+
+  test('a failed join is tried again', () async {
+    stored = registration('h');
     service.statuses.addAll([502, 204]);
     final phone = join();
 
@@ -90,10 +122,7 @@ void main() {
     await phone.sync();
     await phone.sync();
 
-    expect(calls(), [
-      'DELETE /v1/devices/h/request',
-      'DELETE /v1/devices/h/request',
-    ]);
+    expect(calls(), List.filled(2, 'PUT /v1/devices/h/request'));
   });
 
   test('replaced addresses are revoked until the service takes each', () async {
