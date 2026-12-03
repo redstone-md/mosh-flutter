@@ -8,14 +8,14 @@
 //
 // The phone keeps the secret and shares only the handle with its contacts.
 // A wake of kind "request" names a contact address's request handle
-// instead (requests.ts).
+// instead, and reaches every phone that joined it (requests.ts).
 import { Hono, type Context } from "hono";
 import { json, owned, sha256, TOKEN } from "./http.ts";
-import { RateLimit } from "./limits.ts";
+import { allowAll, RateLimit } from "./limits.ts";
 import { base64url } from "./jwt.ts";
-import { sendWake, tokenFor, type DeviceWake, type Pushers, type RequestWake } from "./push.ts";
+import { sendWake, tokenFor, type Pushers, type Wake } from "./push.ts";
 import { addRequestRoutes } from "./requests.ts";
-import type { DeviceStore, Tokens } from "./store.ts";
+import type { Device, DeviceStore, Tokens } from "./store.ts";
 
 export interface AppOptions {
   store: DeviceStore;
@@ -29,15 +29,9 @@ const MINUTE = 60_000;
 
 export function createApp({ store, pushers, clientIp, now = Date.now }: AppOptions): Hono {
   const registrations = new RateLimit(10, 60 * MINUTE, now);
-  const wakesPerAddress = new RateLimit(120, MINUTE, now);
-  // Each chat with new texts wakes the phone with their preview, at most
-  // every 10 s, so a phone takes bursts; the limit only stops a contact
-  // flooding it. A ringing call is re-sent with its offer, so it may wake
-  // every 10 s.
-  const messageWakes = new RateLimit(30, MINUTE, now);
-  const callWakes = new RateLimit(1, 10_000, now);
   const app = new Hono();
-  const wakeRequest = addRequestRoutes(app, { store, pushers, clientIp, now });
+  addWakeRoute(app, { store, pushers, clientIp, now });
+  addRequestRoutes(app, { store, clientIp, now });
 
   app.post("/v1/devices", async (c) => {
     const tokens = parseTokens(await json(c), pushers);
@@ -65,28 +59,48 @@ export function createApp({ store, pushers, clientIp, now = Date.now }: AppOptio
     return c.body(null, 204);
   });
 
+  return app;
+}
+
+/** `POST /v1/wake`: one push to the device under the handle, or to each phone under a request handle. */
+function addWakeRoute(app: Hono, { store, pushers, clientIp, now }: Required<AppOptions>): void {
+  const wakesPerAddress = new RateLimit(120, MINUTE, now);
+  // Per handle. Each chat with new texts wakes the phone with their
+  // preview, at most every 10 s, so a phone takes bursts; the limit only
+  // stops a contact flooding it. A ringing call is re-sent with its offer,
+  // so it may wake every 10 s. A request handle is public in its address's
+  // link, and a woken phone hosts the address for a while and takes every
+  // request that arrives meanwhile, so a link holder gains nothing from more.
+  const wakeLimits: Record<Wake["kind"], RateLimit[]> = {
+    message: [new RateLimit(30, MINUTE, now)],
+    call: [new RateLimit(1, 10_000, now)],
+    request: [new RateLimit(1, 2 * MINUTE, now), new RateLimit(10, 60 * MINUTE, now)],
+  };
   app.post("/v1/wake", async (c) => {
     const request = parseWake(await json(c));
     if (!request) return c.json({ error: "invalid wake" }, 400);
     if (!wakesPerAddress.allow(clientIp(c))) return c.json({ error: "too many wakes" }, 429);
-    if (request.wake.kind === "request") return wakeRequest(c, request.handle);
-    const device = await store.get(request.handle);
-    const token = device && tokenFor(device, request.wake);
-    if (!device || !token) return c.json({ error: "nothing to wake" }, 404);
-    const limit = request.wake.kind === "call" ? callWakes : messageWakes;
-    const refund = limit.allow(`${request.handle}:${request.wake.kind}`);
+    const { handle, wake } = request;
+    const targets = (await devicesFor(store, handle, wake)).flatMap((device) => {
+      const token = tokenFor(device, wake);
+      return token ? [{ device, token }] : [];
+    });
+    if (targets.length === 0) return c.json({ error: "nothing to wake" }, 404);
+    const refund = allowAll(wakeLimits[wake.kind], handle);
     if (!refund) return c.json({ error: "woken recently" }, 429);
-    const result = await sendWake(pushers, device, token, request.wake);
+    const results = await Promise.all(
+      targets.map(async ({ device, token }) => {
+        const result = await sendWake(pushers, device, token, wake);
+        if (result === "gone") await store.forgetToken(device.handle, token);
+        return result;
+      }),
+    );
+    if (results.includes("sent")) return c.body(null, 202);
     // Only a delivered push spends the slot, so a sender may retry at once.
-    if (result !== "sent") refund();
-    if (result === "gone") {
-      await store.forgetToken(device.handle, token);
-      return c.json({ error: "nothing to wake" }, 404);
-    }
-    return result === "sent" ? c.body(null, 202) : c.json({ error: "the push service did not take the push" }, 502);
+    refund();
+    if (results.every((result) => result === "gone")) return c.json({ error: "nothing to wake" }, 404);
+    return c.json({ error: "the push service did not take the push" }, 502);
   });
-
-  return app;
 }
 
 const HEX_TOKEN = /^[0-9a-f]{64,200}$/;
@@ -118,7 +132,17 @@ function fcmTokens({ fcm, ...rest }: Record<string, unknown>): Tokens | null {
   return { platform: "fcm", fcm };
 }
 
-function parseWake(body: Record<string, unknown>): { handle: string; wake: DeviceWake | RequestWake } | null {
+/** More phones than one account links are not woken for a request. */
+const REQUEST_MEMBERS_MAX = 16;
+
+/** The device registered under `handle`, or for a request the phones under that request handle. */
+async function devicesFor(store: DeviceStore, handle: string, wake: Wake): Promise<Device[]> {
+  if (wake.kind === "request") return store.requestMembers(handle, REQUEST_MEMBERS_MAX);
+  const device = await store.get(handle);
+  return device ? [device] : [];
+}
+
+function parseWake(body: Record<string, unknown>): { handle: string; wake: Wake } | null {
   const { handle, kind, call, preview } = body;
   if (typeof handle !== "string" || !TOKEN.test(handle)) return null;
   if (kind === "request") return { handle, wake: { kind } };

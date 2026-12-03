@@ -55,3 +55,19 @@ export class RateLimit {
     }
   }
 }
+
+/** Counts a request under `key` in every limit, or in none once one is spent. */
+export function allowAll(limits: readonly RateLimit[], key: string): Refund | undefined {
+  const refunds: Refund[] = [];
+  for (const limit of limits) {
+    const refund = limit.allow(key);
+    if (!refund) {
+      for (const counted of refunds) counted();
+      return undefined;
+    }
+    refunds.push(refund);
+  }
+  return () => {
+    for (const counted of refunds) counted();
+  };
+}
