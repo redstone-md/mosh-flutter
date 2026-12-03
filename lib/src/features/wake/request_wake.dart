@@ -6,6 +6,19 @@ import 'wake_client.dart';
 /// the service; only changes make requests.
 const requestWakeInterval = Duration(seconds: 10);
 
+/// The build's wake service as the request handle syncs reach it: its
+/// address, the client that calls it and where their problems are written.
+class RequestWakeService {
+  const RequestWakeService(
+      {required this.uri, required this.client, required this.note});
+
+  final Uri uri;
+  final WakeClient client;
+
+  /// Writes a problem to the field log, without a handle or a secret.
+  final Future<void> Function(String problem) note;
+}
+
 /// Keeps an Android phone under the request handle its contact address's
 /// link carries (ADR 0056, "Waking an owner phone"), so a message request
 /// wakes it. Only a change of the address or of the phone's registration
@@ -15,14 +28,11 @@ const requestWakeInterval = Duration(seconds: 10);
 class RequestWakeJoin {
   RequestWakeJoin({
     required this.service,
-    required this.client,
     required this.current,
     required this.registration,
-    required this.note,
   });
 
-  final Uri service;
-  final WakeClient client;
+  final RequestWakeService service;
 
   /// The secret the phone joins with; null while the account has no
   /// address on this device. Throws while the runtime cannot say yet,
@@ -32,27 +42,24 @@ class RequestWakeJoin {
   /// The phone's stored wake registration.
   final Future<String?> Function() registration;
 
-  /// Writes a problem to the field log, without a handle or a secret.
-  final Future<void> Function(String problem) note;
-
   ({String device, String secret})? _joined;
   ({String device, String secret})? _retired;
 
   Future<void> sync() async {
     final stored = WakeRegistration.tryParse(await registration());
-    if (stored == null || stored.service != service) return;
+    if (stored == null || stored.service != service.uri) return;
     final secret = await current();
     if (secret == null) return;
     final wanted = (device: stored.handle, secret: secret);
     if (wanted == _joined) return;
-    switch (await client.joinRequest(stored, secret)) {
+    switch (await service.client.joinRequest(stored, secret)) {
       case RequestOutcome.accepted:
         _joined = wanted;
       // The phone holds a secret a reset retired; the next sync of the
       // address brings the new one.
       case RequestOutcome.retired when wanted != _retired:
         _retired = wanted;
-        await note('request handle retired by a reset');
+        await service.note('request handle retired by a reset');
       case RequestOutcome.retired || RequestOutcome.failed:
         break;
     }
@@ -66,22 +73,16 @@ class RequestWakeJoin {
 class RequestWakeRotator {
   RequestWakeRotator({
     required this.service,
-    required this.client,
     required this.rotations,
     required this.rotated,
-    required this.note,
   });
 
-  final Uri service;
-  final WakeClient client;
+  final RequestWakeService service;
 
   /// Rotations still to be sent, and the acknowledgement of one the
   /// service took; the rest are tried again on the next [sync].
   final Future<List<WakeRotation>> Function() rotations;
   final Future<void> Function(WakeRotation rotation) rotated;
-
-  /// Writes a problem to the field log, without a handle or a secret.
-  final Future<void> Function(String problem) note;
 
   /// Rotations the service refused because their target was retired. Each
   /// stays queued and goes out again once the address it targets changes,
@@ -91,12 +92,13 @@ class RequestWakeRotator {
   Future<void> sync() async {
     for (final rotation in await rotations()) {
       if (_refused.contains(rotation)) continue;
-      switch (await client.rotateRequest(service, rotation)) {
+      switch (await service.client.rotateRequest(service.uri, rotation)) {
         case RequestOutcome.accepted:
           await rotated(rotation);
         case RequestOutcome.retired:
           _refused.add(rotation);
-          await note('request handle rotation refused: the address was reset');
+          await service
+              .note('request handle rotation refused: the address was reset');
         case RequestOutcome.failed:
           break;
       }

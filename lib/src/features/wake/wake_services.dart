@@ -44,11 +44,9 @@ WakeSender? startWakeSender(Ref ref) {
   // Any device rotates the request handles a reset of the contact address
   // replaced; an Android phone also joins its own (_keepRegistered).
   final rotator = RequestWakeRotator(
-      service: service,
-      client: client,
+      service: RequestWakeService(uri: service, client: client, note: _note),
       rotations: api.contactWakeRotations,
-      rotated: (rotation) => api.contactWakeRotated(from: rotation.from),
-      note: (problem) => api.noteWakeRegistration(problem: problem));
+      rotated: (rotation) => api.contactWakeRotated(from: rotation.from));
   final rotating = syncEvery(
       requestWakeInterval, rotator.sync, _syncFailed('request rotation'));
   ref.onDispose(() {
@@ -62,8 +60,12 @@ WakeSender? startWakeSender(Ref ref) {
 /// error type only, as registration problems are; the log holds back a
 /// failure that repeats every tick. A wake lost here is asked for again
 /// with the next call or text, the rest on the next tick.
-void Function(Object error) _syncFailed(String sync) => (error) => unawaited(api
-    .noteWakeRegistration(problem: 'wake $sync failed: ${error.runtimeType}'));
+void Function(Object error) _syncFailed(String sync) =>
+    (error) => unawaited(_note('wake $sync failed: ${error.runtimeType}'));
+
+/// Writes a wake problem to the field log; never a token or a handle.
+Future<void> _note(String problem) =>
+    api.noteWakeRegistration(problem: problem);
 
 /// This phone's side of waking: the iPhone's system calls, or Android's
 /// push service; null elsewhere and in tests.
@@ -92,8 +94,8 @@ final wakeRegistrationProvider = Provider<void>((ref) {
       timers = _keepRegistered(ref, device, service, client);
     }
   },
-      onError: (Object error) => api.noteWakeRegistration(
-          problem: 'push service unknown: ${error.runtimeType}')));
+      onError: (Object error) =>
+          _note('push service unknown: ${error.runtimeType}')));
 });
 
 /// Registers now and whenever the tokens change, keeps the chats' preview
@@ -114,13 +116,12 @@ List<Timer> _keepRegistered(
   Future<void> run() async {
     try {
       if (!await registrar.run()) {
-        await api.noteWakeRegistration(problem: 'no push token yet');
+        await _note('no push token yet');
       }
     } on HttpException catch (error) {
-      await api.noteWakeRegistration(problem: error.message);
+      await _note(error.message);
     } on Object catch (error) {
-      await api.noteWakeRegistration(
-          problem: 'registration failed: ${error.runtimeType}');
+      await _note('registration failed: ${error.runtimeType}');
     }
   }
 
@@ -139,11 +140,9 @@ List<Timer> _keepRegistered(
   // Only Android takes request wakes (ADR 0056); iOS has none.
   if (defaultTargetPlatform == TargetPlatform.android) {
     final join = RequestWakeJoin(
-        service: service,
-        client: client,
+        service: RequestWakeService(uri: service, client: client, note: _note),
         current: api.contactRequestWakeSecret,
-        registration: device.loadRegistration,
-        note: (problem) => api.noteWakeRegistration(problem: problem));
+        registration: device.loadRegistration);
     timers.add(
         syncEvery(requestWakeInterval, join.sync, _syncFailed('request join')));
   }

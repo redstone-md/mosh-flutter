@@ -34,23 +34,24 @@ void main() {
           service: service.uri, handle: handle, secret: 's-$handle')
       .toJson();
 
+  RequestWakeService requests() => RequestWakeService(
+      uri: service.uri,
+      client: client,
+      note: (problem) async => notes.add(problem));
+
   RequestWakeJoin join() => RequestWakeJoin(
-        service: service.uri,
-        client: client,
+        service: requests(),
         current: () async => secret,
         registration: () async => stored,
-        note: (problem) async => notes.add(problem),
       );
 
   RequestWakeRotator rotator() => RequestWakeRotator(
-        service: service.uri,
-        client: client,
+        service: requests(),
         rotations: () async => List.of(pending),
         rotated: (done) async {
           rotated.add(done);
           pending.remove(done);
         },
-        note: (problem) async => notes.add(problem),
       );
 
   List<String> calls() =>
@@ -103,12 +104,10 @@ void main() {
     var ready = false;
     service.statuses.add(204);
     final phone = RequestWakeJoin(
-      service: service.uri,
-      client: client,
+      service: requests(),
       current: () async =>
           ready ? secret : throw StateError('the DM runtime has not started'),
       registration: () async => stored,
-      note: (problem) async => notes.add(problem),
     );
 
     await expectLater(phone.sync(), throwsStateError);
