@@ -59,23 +59,5 @@ class WakeSender {
 /// How often a refused wake is sent: once a round for a few seconds.
 const _tries = 5;
 
-/// Runs `sync` every `interval`, one run at a time. A failed run goes to
-/// `failed` and is left to the next tick.
-Timer syncEvery(Duration interval, Future<void> Function() sync,
-    void Function(Object error) failed) {
-  var running = false;
-  return Timer.periodic(interval, (_) async {
-    if (running) return;
-    running = true;
-    try {
-      await sync();
-    } on Object catch (error) {
-      failed(error);
-    } finally {
-      running = false;
-    }
-  });
-}
-
 /// The process's sender; null where nothing sends wakes (tests).
 final wakeSenderProvider = Provider<WakeSender?>((ref) => null);

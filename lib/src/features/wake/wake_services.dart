@@ -8,6 +8,7 @@ import 'package:mosh/src/rust/api/wake.dart' as api;
 import 'package:mosh/src/state/notifications_provider.dart';
 
 import 'request_wake.dart';
+import 'sync_every.dart';
 import 'wake_client.dart';
 import 'wake_previews.dart';
 import 'wake_registration.dart';
