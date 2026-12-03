@@ -66,14 +66,14 @@ class RequestWakeJoin {
     final wanted = (device: stored.handle, secret: secret);
     if (wanted == _joined) return;
     switch (await client.joinRequest(stored, secret)) {
-      case RequestJoin.joined:
+      case RequestOutcome.accepted:
         _joined = wanted;
       // The phone holds a secret a reset retired; the next sync of the
       // address brings the new one.
-      case RequestJoin.retired when wanted != _retired:
+      case RequestOutcome.retired when wanted != _retired:
         _retired = wanted;
         await note('request handle retired by a reset');
-      case RequestJoin.retired || RequestJoin.failed:
+      case RequestOutcome.retired || RequestOutcome.failed:
         break;
     }
   }
@@ -89,6 +89,7 @@ class RequestWakeRotator {
     required this.client,
     required this.rotations,
     required this.rotated,
+    required this.note,
   });
 
   final Uri service;
@@ -99,10 +100,20 @@ class RequestWakeRotator {
   final Future<List<WakeRotation>> Function() rotations;
   final Future<void> Function(WakeRotation rotation) rotated;
 
+  /// Writes a problem to the field log, without a handle or a secret.
+  final Future<void> Function(String problem) note;
+
   Future<void> sync() async {
     for (final rotation in await rotations()) {
-      if (await client.rotateRequest(service, rotation)) {
-        await rotated(rotation);
+      switch (await client.rotateRequest(service, rotation)) {
+        case RequestOutcome.accepted:
+          await rotated(rotation);
+        // Asking again cannot help: the old handle keeps its phones.
+        case RequestOutcome.retired:
+          await note('request handle rotation refused: the address was reset');
+          await rotated(rotation);
+        case RequestOutcome.failed:
+          break;
       }
     }
   }

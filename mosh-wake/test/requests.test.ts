@@ -105,19 +105,17 @@ test("a repeated rotation changes nothing and still succeeds", async () => {
   assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 202);
 });
 
-// Linked devices that merge their addresses may bring an earlier one back;
-// the device that does rotates onto it, which makes it live again.
-test("a rotation back onto a retired handle makes it live again", async () => {
+// Merges never bring a replaced address back; were one to, its handle stays
+// retired rather than taking phones no one can join.
+test("a rotation onto a retired handle is refused and moves no phone", async () => {
   const s = service();
-  const device = await joinedPhone(s);
+  await joinedPhone(s);
   await rotate(s, SECRET, OTHER_SECRET);
 
-  assert.equal((await rotate(s, OTHER_SECRET, SECRET)).status, 204);
+  assert.equal((await rotate(s, OTHER_SECRET, SECRET)).status, 410);
 
-  assert.equal((await s.wake(HANDLE, "request")).status, 202);
-  const path = `/v1/devices/${device.handle}/request`;
-  assert.equal((await s.call("PUT", path, { secret: SECRET }, device.secret)).status, 204);
-  assert.equal((await s.call("PUT", path, { secret: OTHER_SECRET }, device.secret)).status, 410);
+  assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 202);
+  assert.equal((await s.wake(HANDLE, "request")).status, 404);
 });
 
 test("a rotation needs both secrets, two different ones", async () => {

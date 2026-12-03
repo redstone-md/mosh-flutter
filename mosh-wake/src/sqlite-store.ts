@@ -89,7 +89,6 @@ export class SqliteStore implements DeviceStore {
     this.db.exec("BEGIN");
     try {
       this.db.prepare("INSERT OR IGNORE INTO retired_requests (handle) VALUES (?)").run(from);
-      this.db.prepare("DELETE FROM retired_requests WHERE handle = ?").run(to);
       this.db.prepare("UPDATE devices SET request = ? WHERE request = ?").run(to, from);
       this.db.exec("COMMIT");
     } catch (error) {

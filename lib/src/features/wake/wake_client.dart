@@ -91,10 +91,10 @@ final class WakeRegistration {
 /// call's drops the handle, as texts need the alert token a phone may lack.
 enum WakeOutcome { sent, forgotten, refused }
 
-/// How joining a request handle went: `retired` means a reset of the
-/// address moved its phones to another handle, which this one no longer
-/// admits.
-enum RequestJoin { joined, retired, failed }
+/// How a request handle call went: `retired` means the handle it names
+/// was retired by a reset and admits no phone (mosh-wake/README.md,
+/// "Request wakes").
+enum RequestOutcome { accepted, retired, failed }
 
 const _timeout = Duration(seconds: 10);
 
@@ -130,27 +130,27 @@ class WakeClient {
 
   /// Puts `registration`'s phone under the request handle of `secret`
   /// (mosh-wake/README.md, "Request wakes").
-  Future<RequestJoin> joinRequest(
-      WakeRegistration registration, String secret) async {
-    final status = await _status(
-        'PUT',
-        _at(registration.service,
-            'v1/devices/${Uri.encodeComponent(registration.handle)}/request'),
-        {'secret': secret},
-        secret: registration.secret);
-    return switch (status) {
-      HttpStatus.noContent => RequestJoin.joined,
-      HttpStatus.gone => RequestJoin.retired,
-      _ => RequestJoin.failed,
-    };
-  }
+  Future<RequestOutcome> joinRequest(
+          WakeRegistration registration, String secret) async =>
+      _outcome(await _status(
+          'PUT',
+          _at(registration.service,
+              'v1/devices/${Uri.encodeComponent(registration.handle)}/request'),
+          {'secret': secret},
+          secret: registration.secret));
 
   /// Moves the phones under the request handle of `rotation.from` to that
-  /// of `rotation.to`; true once the service took it.
-  Future<bool> rotateRequest(Uri service, WakeRotation rotation) async =>
-      await _status('POST', _at(service, 'v1/requests/rotate'),
-          {'from': rotation.from, 'to': rotation.to}) ==
-      HttpStatus.noContent;
+  /// of `rotation.to`; `retired` when `to` is retired, which moves none.
+  Future<RequestOutcome> rotateRequest(
+          Uri service, WakeRotation rotation) async =>
+      _outcome(await _status('POST', _at(service, 'v1/requests/rotate'),
+          {'from': rotation.from, 'to': rotation.to}));
+
+  static RequestOutcome _outcome(int? status) => switch (status) {
+        HttpStatus.noContent => RequestOutcome.accepted,
+        HttpStatus.gone => RequestOutcome.retired,
+        _ => RequestOutcome.failed,
+      };
 
   Future<WakeOutcome> wake(WakeRequest request) async {
     try {

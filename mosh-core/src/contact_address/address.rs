@@ -237,10 +237,8 @@ impl Address {
     /// The request wake handles of replaced addresses to rotate onto the
     /// current one's; none before the address exists.
     pub fn wake_rotations(&self) -> Vec<WakeRotation> {
-        let (Some(address), Some(new)) = (self.current(), self.wake_secret()) else {
-            return Vec::new();
-        };
-        self.rotations.due(&self.generations, (&address, &new))
+        self.wake_secret()
+            .map_or_else(Vec::new, |to| self.rotations.onto(&to))
     }
 
     /// The wake service rotated the handle of the request wake secret `from`.

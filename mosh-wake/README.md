@@ -27,7 +27,7 @@ about callers is written down.
 | `POST /v1/wake` | `{handle, kind: "message", preview?}` or `{handle, kind: "call", call}` | `202`, `404`, `429`, `502` |
 | `PUT /v1/devices/:handle/request` | `{secret}`, with `Authorization: Bearer <secret>` | `204`, `410` |
 | `DELETE /v1/devices/:handle/request` | `Authorization: Bearer <secret>` | `204` |
-| `POST /v1/requests/rotate` | `{from, to}` | `204` |
+| `POST /v1/requests/rotate` | `{from, to}` | `204`, `410` |
 | `POST /v1/wake` | `{handle, kind: "request"}` | `202`, `404`, `429`, `502` |
 
 An iPhone registers its APNs tokens in hex, with `environment` `sandbox`
@@ -64,9 +64,7 @@ drain a battery. A reset sends the old secret as `from` and the new one as `to` 
 `/v1/requests/rotate`:
 the old handle's phones move to the new one, closed phones included, and
 joining the old handle again answers `410`. A repeated rotation changes
-nothing. The new handle is live afterwards even if an earlier rotation
-retired it, so linked devices whose merged address is an earlier one can
-bring its handle back.
+nothing, and one onto a retired handle answers `410` and moves no phone.
 
 Apple gets an alert, or a VoIP push for a call. Firebase gets a
 high-priority data message to the installation id (`message.fid`) with no `notification`: `{kind: "call", call}`

@@ -458,13 +458,15 @@ carries a wake handle of the address itself:
   service sends the rotation with both secrets, and the service moves the
   old handle's phones to the new handle and refuses the old one from then
   on. The old link therefore wakes no phone, and a phone that is closed and
-  has not learned of the reset is woken by the new link. A device sends a
-  rotation only while the merged address state has retired the old
-  address, and a rotation makes its target live even if an earlier one
-  retired it. So a merge that brings a replaced address back rotates the
-  other handle onto it and its link wakes again. What remains: until some
-  device with a wake service rotates, the old link still wakes the phones
-  and the new one none; and a phone that registers anew while it still
+  has not learned of the reset is woken by the new link. A device with
+  linked devices sends its rotations only once one of them has answered
+  since it started, so they follow the address state merged with theirs,
+  and a merge that brings a replaced address back cancels that address's
+  rotation. Merges rank addresses so a replaced one does not come back;
+  should one come back after its rotation was sent, its handle stays
+  retired, a rotation onto it is refused, and its link wakes no one until
+  the next reset. Until some device with a wake service rotates, the old
+  link still wakes the phones and the new one none, and a phone that still
   holds only the old secret is refused until it syncs the new address.
 - **Old links.** A link without the flag opens and works as before, and its
   opener wakes nobody.

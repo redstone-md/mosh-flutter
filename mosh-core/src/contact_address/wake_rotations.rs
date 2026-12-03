@@ -4,7 +4,6 @@
 //! phones onto the current address's handle, closed phones included, and
 //! retired it, so the old link wakes no phone.
 use super::book::{decode, encode};
-use super::generations::Generations;
 use crate::persistence::{Persistence, PersistenceError};
 use flutter_rust_bridge::frb;
 use std::collections::BTreeMap;
@@ -68,15 +67,12 @@ impl WakeRotations {
         Ok(())
     }
 
-    /// The rotations onto `current`, the current address and its request
-    /// wake secret. Only addresses the merged address state retired are
-    /// rotated, so one a merge brought back keeps its handle.
-    pub fn due(&self, generations: &Generations, current: (&str, &str)) -> Vec<WakeRotation> {
-        let (address, to) = current;
+    /// The rotations onto the request wake secret `to`, the current
+    /// address's. An address a merge brought back was cancelled already.
+    pub fn onto(&self, to: &str) -> Vec<WakeRotation> {
         self.queued
-            .iter()
-            .filter(|(queued, _)| queued.as_str() != address && generations.was(queued))
-            .map(|(_, from)| WakeRotation {
+            .values()
+            .map(|from| WakeRotation {
                 from: from.clone(),
                 to: to.to_string(),
             })

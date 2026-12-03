@@ -53,6 +53,7 @@ void main() {
           rotated.add(done);
           pending.remove(done);
         },
+        note: (problem) async => notes.add(problem),
       );
 
   List<String> calls() =>
@@ -169,6 +170,21 @@ void main() {
       {'from': 'old-2', 'to': 'new'},
       {'from': 'old-2', 'to': 'new'},
     ]);
+  });
+
+  test('a rotation onto a retired handle is not asked again, and is logged',
+      () async {
+    const rotation = WakeRotation(from: 'old', to: 'retired');
+    pending = [rotation];
+    service.statuses.add(410);
+    final desktop = rotator();
+
+    await desktop.sync();
+    await desktop.sync();
+
+    expect(rotated, [rotation]);
+    expect(calls(), ['POST /v1/requests/rotate']);
+    expect(notes, ['request handle rotation refused: the address was reset']);
   });
 
   // The runtime paces request wakes; the service limits them per handle.

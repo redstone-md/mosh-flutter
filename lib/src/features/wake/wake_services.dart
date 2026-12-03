@@ -34,7 +34,8 @@ WakeSender? startWakeSender(Ref ref) {
       service: Uri.parse(kWakeServiceUrl),
       client: client,
       rotations: api.contactWakeRotations,
-      rotated: (rotation) => api.contactWakeRotated(from: rotation.from));
+      rotated: (rotation) => api.contactWakeRotated(from: rotation.from),
+      note: (problem) => api.noteWakeRegistration(problem: problem));
   final rotating = syncEvery(requestWakeInterval, rotator.sync, _syncFailed);
   ref.onDispose(() {
     sender.dispose();

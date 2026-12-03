@@ -4,6 +4,7 @@
 use super::address::ASKED;
 use super::book::AddressBook;
 use super::sent::{CHAT, OUTGOING};
+use super::wake_rotations::WakeRotation;
 use crate::persistence::PersistenceError;
 
 /// How long a linked device waits for its siblings' copy of the address
@@ -49,6 +50,17 @@ impl AddressBook {
     /// A linked device answered a pull, with or without an address.
     pub fn heard_from_sibling(&mut self) {
         self.siblings.heard = true;
+    }
+
+    /// The request wake rotations to send now. None until a linked device
+    /// has answered since this start, so a rotation follows the address
+    /// state merged with theirs: a merge that brings an address back
+    /// cancels its rotation first.
+    pub fn wake_rotations(&self) -> Vec<WakeRotation> {
+        if self.siblings.count > 0 && !self.siblings.heard {
+            return Vec::new();
+        }
+        self.address.wake_rotations()
     }
 
     /// Whether showing the address must wait for a linked device's copy

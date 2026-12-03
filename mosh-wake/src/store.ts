@@ -51,10 +51,7 @@ export interface DeviceStore {
   joinRequest(handle: DeviceHandle, request: RequestHandle | null): Promise<void>;
   /** The devices under the request handle `request`, at most `limit`. */
   requestMembers(request: RequestHandle, limit: number): Promise<Device[]>;
-  /**
-   * Moves the devices under `from` to `to` and retires `from`, so none joins
-   * it again; `to` is live from now on, even if an earlier rotation retired it.
-   */
+  /** Moves the devices under `from` to `to` and retires `from`, so none joins it again. */
   rotateRequest(from: RequestHandle, to: RequestHandle): Promise<void>;
   retired(request: RequestHandle): Promise<boolean>;
 }

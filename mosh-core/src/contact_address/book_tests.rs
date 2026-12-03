@@ -137,3 +137,19 @@ fn an_address_a_merge_brings_back_keeps_its_request_wake_handle() {
         [rotation(&second, &first)]
     );
 }
+
+// A device that restarted sends no rotation before its linked devices'
+// address state has merged in: that merge may bring the address back.
+#[test]
+fn rotations_wait_for_a_linked_device_to_answer() {
+    let directory = TempDirectory::new("mosh-contact-wake-siblings");
+    let mut book = AddressBook::open(store(&directory)).unwrap();
+    book.bind_account("account", 1).unwrap();
+    book.show("Аня").unwrap();
+    book.address.reset(|_| false).unwrap();
+    assert!(book.wake_rotations().is_empty());
+
+    book.heard_from_sibling();
+
+    assert_eq!(book.wake_rotations().len(), 1);
+}

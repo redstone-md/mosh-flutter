@@ -10,7 +10,7 @@
 //
 //   PUT    /v1/devices/:handle/request  Bearer secret, {secret} -> 204 | 410 retired
 //   DELETE /v1/devices/:handle/request  Bearer secret           -> 204
-//   POST   /v1/requests/rotate          {from, to}              -> 204
+//   POST   /v1/requests/rotate          {from, to}              -> 204 | 410 target retired
 import type { Context, Hono } from "hono";
 import { digest, json, owned, TOKEN } from "./http.ts";
 import { base64url } from "./jwt.ts";
@@ -59,16 +59,17 @@ export function addRequestRoutes(app: Hono, { store, clientIp, now }: RequestOpt
     return c.body(null, 204);
   });
 
-  // Knowing both secrets proves an account device: `from` may hand its
-  // phones over, and `to` may be live again after a merge of linked
-  // devices brought it back.
+  // Knowing the old secret proves an account device. A retired handle is
+  // never a target: the phones would move where no phone may join.
   app.post("/v1/requests/rotate", async (c) => {
     const body = await json(c);
     const from = secretOf(body, "from");
     const to = secretOf(body, "to");
     if (!from || !to || from === to) return c.json({ error: "invalid request secrets" }, 400);
     if (!rotations.allow(clientIp(c))) return c.json({ error: "too many rotations" }, 429);
-    await store.rotateRequest(await requestHandle(from), await requestHandle(to));
+    const target = await requestHandle(to);
+    if (await store.retired(target)) return c.json({ error: "the target was reset" }, 410);
+    await store.rotateRequest(await requestHandle(from), target);
     return c.body(null, 204);
   });
 }
