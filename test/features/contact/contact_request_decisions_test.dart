@@ -173,6 +173,21 @@ void main() {
     expect(find.byType(DmScreen), findsOneWidget);
   });
 
+  testWidgets('a request admitted through another device leaves for the list',
+      (tester) async {
+    bridge.seedContactRequests(
+        [_incoming('r1', status: ContactRequestStatus.accepting, chat: 'own')]);
+    await pumpAt(tester, AppRoutes.requestFor('r1'));
+
+    // A linked device admitted the opener, so this device's invitation
+    // was withdrawn and never became a chat here.
+    bridge.contactRequests.clear();
+    await poll(tester);
+
+    expect(find.byType(DmScreen), findsNothing);
+    expect(find.byType(ChatPaneWelcome), findsOneWidget);
+  });
+
   testWidgets('a Delete that failed does not keep an accepted chat closed',
       (tester) async {
     bridge.seedContactRequests([_incoming('r1')]);

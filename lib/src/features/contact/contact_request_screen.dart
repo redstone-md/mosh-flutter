@@ -8,9 +8,12 @@ import 'package:mosh/src/features/conversation/conversation_tools.dart'
     show isMobileBreakpoint;
 import 'package:mosh/src/features/shared/avatar.dart';
 import 'package:mosh/src/features/shared/rail_back_button.dart';
+import 'package:mosh/src/gateway/conversation_target.dart'
+    show ConversationKind;
 import 'package:mosh/src/routing/app_router.dart';
 import 'package:mosh/src/rust/contact_address/snapshot.dart';
 import 'package:mosh/src/state/contact_requests_provider.dart';
+import 'package:mosh/src/state/conversation_providers.dart';
 
 /// A message request before Accept (ADR 0056). The owner reads the texts
 /// and decides; the opener sees whether the request arrived and may keep
@@ -63,14 +66,33 @@ class _ContactRequestScreenState extends ConsumerState<ContactRequestScreen> {
     });
   }
 
-  void _left(ContactRequestSnapshot before) {
-    if (before.chatSessionId case final chat? when !_decided) {
+  /// Opens the chat an accepted request became, once the chat list holds
+  /// it. A linked device may have admitted the opener with its own
+  /// invitation instead, which reaches this one later, so without the
+  /// chat the screen gives way to the list.
+  Future<void> _left(ContactRequestSnapshot before) async {
+    final chat = before.chatSessionId;
+    final opens = chat != null && !_decided && await _listed(chat);
+    if (!mounted) return;
+    if (opens) {
       context.go(AppRoutes.dmFor(chat));
     } else if (isMobileBreakpoint(context)) {
       backToRail(context);
     } else {
       context.go(AppRoutes.chat);
     }
+  }
+
+  /// Whether the DM list, read afresh, holds [chat].
+  Future<bool> _listed(String chat) async {
+    final chats = conversationListProvider(ConversationKind.dm);
+    await ref.read(chats.notifier).refresh();
+    if (!mounted) return false;
+    return switch (ref.read(chats).value) {
+      DmConversationList(:final snapshot) =>
+        snapshot.sessions.any((session) => session.sessionId == chat),
+      _ => false,
+    };
   }
 
   @override
