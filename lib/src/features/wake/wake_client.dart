@@ -133,10 +133,7 @@ class WakeClient {
   Future<RequestOutcome> joinRequest(
           WakeRegistration registration, String secret) async =>
       _outcome(await _status(
-          'PUT',
-          _at(registration.service,
-              'v1/devices/${Uri.encodeComponent(registration.handle)}/request'),
-          {'secret': secret},
+          'PUT', _device(registration, '/request'), {'secret': secret},
           secret: registration.secret));
 
   /// Moves the phones under the request handle of `rotation.from` to that
@@ -152,31 +149,26 @@ class WakeClient {
         _ => RequestOutcome.failed,
       };
 
-  Future<WakeOutcome> wake(WakeRequest request) async {
-    try {
-      final (status, _) =
-          await _request('POST', _at(Uri.parse(request.service), 'v1/wake'), {
+  /// An unreachable service is like a busy one: the sender tries again with
+  /// the next call or the next queued text.
+  Future<WakeOutcome> wake(WakeRequest request) async => switch (
+          await _status('POST', _at(Uri.parse(request.service), 'v1/wake'), {
         'handle': request.handle,
         'kind': request.kind.name,
         if (request.callId case final call?) 'call': call,
         if (request.preview case final preview?) 'preview': preview,
-      });
-      return switch (status) {
+      })) {
         HttpStatus.accepted => WakeOutcome.sent,
         HttpStatus.notFound => WakeOutcome.forgotten,
         _ => WakeOutcome.refused,
       };
-    } on Object {
-      // An unreachable service is like a busy one: the sender tries again
-      // with the next call or the next queued text.
-      return WakeOutcome.refused;
-    }
-  }
 
   void close() => _client.close(force: true);
 
-  Uri _device(WakeRegistration registration) => _at(registration.service,
-      'v1/devices/${Uri.encodeComponent(registration.handle)}');
+  /// The registration's device resource, or `rest` under it.
+  Uri _device(WakeRegistration registration, [String rest = '']) => _at(
+      registration.service,
+      'v1/devices/${Uri.encodeComponent(registration.handle)}$rest');
 
   /// `path` under the service's own path, so a service behind a proxy
   /// prefix keeps it.
