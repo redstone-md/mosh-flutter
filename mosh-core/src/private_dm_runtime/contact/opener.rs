@@ -22,7 +22,7 @@ impl PrivateDmRuntime {
         let address = ContactLink::parse(link).map_err(|_| ContactAddressError::InvalidLink)?;
         let (outgoing, chat) = {
             let book = self.contact_book()?;
-            if book.address.owns(&address.address_key) {
+            if book.address.keyring().owns(&address.address_key) {
                 return Err(ContactAddressError::OwnAddress);
             }
             let outgoing = book.sent.outgoing_to(&address.address_key).cloned();

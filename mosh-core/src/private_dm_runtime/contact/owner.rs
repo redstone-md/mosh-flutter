@@ -210,7 +210,7 @@ impl PrivateDmRuntime {
             request.accepted.as_ref(),
             self.contact
                 .opened()
-                .and_then(|book| book.address.keys_for(&request.address)),
+                .and_then(|book| book.address.keyring().keys_for(&request.address)),
         ) else {
             return;
         };

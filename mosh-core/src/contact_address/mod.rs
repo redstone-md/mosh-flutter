@@ -6,6 +6,7 @@ mod book;
 mod decisions;
 mod frames;
 mod generations;
+mod keyring;
 mod keys;
 mod limits;
 mod link;

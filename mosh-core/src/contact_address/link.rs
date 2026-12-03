@@ -38,18 +38,14 @@ impl ContactLink {
         seal_key: [u8; 32],
         name: &str,
     ) -> Result<String, String> {
-        let name = truncate_name(name.trim());
-        if name.is_empty() {
-            return Err("contact address needs an owner name".into());
-        }
-        let mut bytes = vec![VERSION, WAKE_FLAG];
-        bytes.extend(keys.address_public());
-        bytes.extend(seal_key);
-        bytes.extend(keys.host.verifying_key().to_bytes());
-        bytes.extend(keys.wake_handle());
-        bytes.push(name.len() as u8);
-        bytes.extend(name.as_bytes());
-        Ok(encode(keys, &keys.route(), bytes))
+        rendered(keys, seal_key, Some(keys.wake_handle()), name)
+    }
+
+    /// The link as builds before request wakes rendered it: no flag and no
+    /// handle, signed by the same address.
+    #[cfg(test)]
+    pub(crate) fn render_without_wake(keys: &AddressKeys, name: &str) -> Result<String, String> {
+        rendered(keys, keys.seal_public, None, name)
     }
 
     pub fn parse(raw: &str) -> Result<Self, String> {
@@ -77,6 +73,29 @@ impl ContactLink {
     pub fn route(&self) -> Route {
         Route::of(&self.address_key)
     }
+}
+
+/// The signed link for `keys`, carrying `wake_handle` under the flag when
+/// there is one.
+fn rendered(
+    keys: &AddressKeys,
+    seal_key: [u8; 32],
+    wake_handle: Option<[u8; 32]>,
+    name: &str,
+) -> Result<String, String> {
+    let name = truncate_name(name.trim());
+    if name.is_empty() {
+        return Err("contact address needs an owner name".into());
+    }
+    let flags = if wake_handle.is_some() { WAKE_FLAG } else { 0 };
+    let mut bytes = vec![VERSION, flags];
+    bytes.extend(keys.address_public());
+    bytes.extend(seal_key);
+    bytes.extend(keys.host.verifying_key().to_bytes());
+    bytes.extend(wake_handle.into_iter().flatten());
+    bytes.push(name.len() as u8);
+    bytes.extend(name.as_bytes());
+    Ok(encode(keys, &keys.route(), bytes))
 }
 
 /// Reads the fields of a link payload; the signature is checked afterwards.

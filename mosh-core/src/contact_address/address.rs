@@ -2,6 +2,7 @@
 //! generations it went through.
 use super::book::{decode, encode};
 use super::generations::{address_of, Generations, Retired};
+use super::keyring::Keyring;
 use super::keys::AddressKeys;
 use super::link::{truncate_name, ContactLink};
 use super::wake_rotations::{WakeRotation, WakeRotations};
@@ -203,26 +204,9 @@ impl Address {
         self.state.as_ref().map(|state| address_of(&state.secret))
     }
 
-    /// The keys of the generation named `address`, current or retired.
-    pub fn keys_for(&self, address: &str) -> Option<AddressKeys> {
-        self.keys()
-            .find(|(name, _)| name == address)
-            .map(|(_, keys)| keys)
-    }
-
-    /// Whether `address_key` is this account's address, current or of any
-    /// earlier generation.
-    pub fn owns(&self, address_key: &[u8; 32]) -> bool {
-        self.generations.was(&hex::encode(address_key))
-            || self
-                .keys()
-                .any(|(_, keys)| keys.address_public() == *address_key)
-    }
-
-    /// The generation whose request channel is `channel`, with its keys.
-    pub fn generation_on(&self, channel: &str) -> Option<(String, AddressKeys)> {
-        self.keys()
-            .find(|(_, keys)| keys.route().request_channel() == channel)
+    /// The keys of the current and retired generations, to look up in.
+    pub fn keyring(&self) -> Keyring<'_> {
+        Keyring::new(self.state.as_ref(), &self.generations)
     }
 
     /// The generations to host: the current one and every retired one that
@@ -232,7 +216,7 @@ impl Address {
         has_requests: impl Fn(&str) -> bool,
     ) -> Result<Vec<AddressKeys>, PersistenceError> {
         self.generations.forget_decided(has_requests)?;
-        Ok(self.keys().map(|(_, keys)| keys).collect())
+        Ok(self.keyring().all().map(|(_, keys)| keys).collect())
     }
 
     /// Drops the address and its generations from memory; the rows are
@@ -264,22 +248,6 @@ impl Address {
         self.rotations.rotated(from)
     }
 
-    /// The current and retired generations, by address.
-    fn keys(&self) -> impl Iterator<Item = (String, AddressKeys)> + '_ {
-        self.state
-            .iter()
-            .map(|state| state.secret)
-            .chain(
-                self.generations
-                    .retired()
-                    .map(|(_, retired)| retired.secret),
-            )
-            .map(|secret| {
-                let keys = AddressKeys::derive(&secret);
-                (hex::encode(keys.address_public()), keys)
-            })
-    }
-
     fn save(&mut self, state: AddressState) -> Result<(), PersistenceError> {
         self.store
             .put_contact_address_row(STATE, &encode(&state)?)?;
@@ -295,17 +263,9 @@ impl Address {
 
 #[cfg(test)]
 impl Address {
-    /// The link as builds before request wakes rendered it: no flag and no
-    /// handle, signed by the same address.
+    /// The link as builds before request wakes rendered it.
     pub fn link_without_wake(&self) -> Option<String> {
         let state = self.state.as_ref()?;
-        let keys = AddressKeys::derive(&state.secret);
-        let mut bytes = vec![1, 0];
-        bytes.extend(keys.address_public());
-        bytes.extend(keys.seal_public);
-        bytes.extend(keys.host.verifying_key().to_bytes());
-        bytes.push(state.name.len() as u8);
-        bytes.extend(state.name.as_bytes());
-        Some(super::link::encode(&keys, &keys.route(), bytes))
+        ContactLink::render_without_wake(&AddressKeys::derive(&state.secret), &state.name).ok()
     }
 }
