@@ -124,8 +124,15 @@ jobs:
     needs: [verify, installer, msix, dmg, apk, apk-rustore]
     # Runs when the store jobs were skipped for a pre-release, but not when a
     # build was cancelled (a macOS runner that never came): its empty artifact
-    # name would download every artifact of the run into the release.
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    # name would download every artifact of the run into the release. A job
+    # GitHub never gave a runner can still report success to this caller, so
+    # the artifact names are checked too.
+    if: >-
+      ${{ !cancelled() && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
+      needs.installer.outputs.artifact != '' &&
+      needs.dmg.outputs.artifact != '' &&
+      needs.apk.outputs.artifact != '' }}
     permissions:
       contents: write
     steps:
