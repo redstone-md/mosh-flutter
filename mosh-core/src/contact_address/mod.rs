@@ -15,13 +15,14 @@ mod shared;
 mod siblings;
 pub mod snapshot;
 mod sync;
-mod wake;
 
 pub(crate) use book::AddressBook;
 pub(crate) use frames::{
     open_opener, open_owner, proof_context, proof_payload, seal_opener, seal_owner, verify_opener,
     OpenerFrame, OwnerFrame, RequestIntro, RequestText,
 };
+#[cfg(test)]
+pub(crate) use keys::request_handle;
 pub(crate) use keys::{reply_key_pair, AddressKeys};
 pub(crate) use limits::{admits_text, RequestBucket, FRAMES_PER_STEP, FRAME_BYTES_MAX};
 pub(crate) use link::{truncate_name, ContactLink};
@@ -31,8 +32,6 @@ pub use snapshot::{
     ContactOpened, ContactRequestMessage, ContactRequestSnapshot, ContactRequestStatus,
 };
 pub(crate) use sync::SyncPage;
-#[cfg(test)]
-pub(crate) use wake::RequestWake;
 
 pub(crate) use keys::is_contact_channel;
 

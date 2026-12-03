@@ -4,6 +4,10 @@
 //! still be answered; the address key of every earlier generation is kept
 //! for good, so the account still knows its old links as its own.
 //!
+//! Each device also keeps, for itself, the request wake secret of every
+//! generation it saw replaced, until the wake service revoked its handle,
+//! so the old link wakes no phone (ADR 0056, "Waking an owner phone").
+//!
 //! A generation is named by its address key, not by its counter: linked
 //! devices that reset at the same time hold two secrets of one generation
 //! until their states merge, and a request must still find the secret it
@@ -17,6 +21,8 @@ use std::sync::Arc;
 
 const RETIRED: &str = "retired:";
 const PAST: &str = "past:";
+/// A row of this device only; sync pages never carry it.
+const UNREVOKED: &str = "wake-revoke:";
 
 /// A secret that is no longer the address but still has requests.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -34,12 +40,18 @@ fn retired_key(address: &str) -> String {
     format!("{RETIRED}{address}")
 }
 
+fn unrevoked_key(address: &str) -> String {
+    format!("{UNREVOKED}{address}")
+}
+
 /// The generations before the current one: retired secrets, by address,
-/// and the addresses of all of them.
+/// the addresses of all of them, and the request wake secrets still to be
+/// revoked, by address.
 pub(crate) struct Generations {
     store: Arc<Persistence>,
     retired: BTreeMap<String, Retired>,
     past: BTreeSet<String>,
+    unrevoked: BTreeMap<String, String>,
 }
 
 impl Generations {
@@ -48,6 +60,7 @@ impl Generations {
             store,
             retired: BTreeMap::new(),
             past: BTreeSet::new(),
+            unrevoked: BTreeMap::new(),
         }
     }
 
@@ -57,6 +70,8 @@ impl Generations {
             self.retired.insert(address.to_string(), decode(row)?);
         } else if let Some(address) = key.strip_prefix(PAST) {
             self.past.insert(address.to_string());
+        } else if let Some(address) = key.strip_prefix(UNREVOKED) {
+            self.unrevoked.insert(address.to_string(), decode(row)?);
         } else {
             return Ok(false);
         }
@@ -102,11 +117,50 @@ impl Generations {
         Ok(())
     }
 
-    /// `address` became the current address again, so it is not retired.
+    /// `address` became the current address again, so it is not retired
+    /// and its request wake handle must keep waking.
     pub fn restore(&mut self, address: &str) -> Result<(), PersistenceError> {
         if self.retired.remove(address).is_some() {
             self.store
                 .delete_contact_address_row(&retired_key(address))?;
+        }
+        if self.unrevoked.remove(address).is_some() {
+            self.store
+                .delete_contact_address_row(&unrevoked_key(address))?;
+        }
+        Ok(())
+    }
+
+    /// `address`, with the request wake secret `wake_secret`, was replaced:
+    /// its handle is to be revoked. Only once the new address is saved.
+    pub(super) fn revoke(
+        &mut self,
+        address: String,
+        wake_secret: String,
+    ) -> Result<(), PersistenceError> {
+        self.store
+            .put_contact_address_row(&unrevoked_key(&address), &encode(&wake_secret)?)?;
+        self.unrevoked.insert(address, wake_secret);
+        Ok(())
+    }
+
+    /// The request wake secrets whose handles are still to be revoked.
+    pub fn unrevoked(&self) -> impl Iterator<Item = &str> {
+        self.unrevoked.values().map(String::as_str)
+    }
+
+    /// The wake service revoked the handle of `wake_secret`.
+    pub fn revoked(&mut self, wake_secret: &str) -> Result<(), PersistenceError> {
+        let done: Vec<String> = self
+            .unrevoked
+            .iter()
+            .filter(|(_, pending)| pending.as_str() == wake_secret)
+            .map(|(address, _)| address.clone())
+            .collect();
+        for address in done {
+            self.store
+                .delete_contact_address_row(&unrevoked_key(&address))?;
+            self.unrevoked.remove(&address);
         }
         Ok(())
     }
@@ -150,5 +204,6 @@ impl Generations {
     pub fn clear(&mut self) {
         self.retired.clear();
         self.past.clear();
+        self.unrevoked.clear();
     }
 }

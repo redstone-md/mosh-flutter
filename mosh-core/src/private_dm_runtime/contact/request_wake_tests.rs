@@ -3,7 +3,7 @@
 use super::linked_tests::sync;
 use super::tests::{installation, open, requests, restart, restarted, Installation};
 use super::*;
-use crate::contact_address::{ContactLink, RequestWake};
+use crate::contact_address::{request_handle, ContactLink};
 use crate::conversation::wake::tests::SERVICE;
 use crate::conversation::wake::{WakeRequest, WakeSetup};
 use crate::private_dm_runtime::transport::memory::MemoryNet;
@@ -199,7 +199,7 @@ fn linked_devices_share_the_request_wake_of_the_address() {
     let secret = first.runtime.contact_request_wake().unwrap();
     assert_eq!(second.runtime.contact_request_wake(), Some(secret.clone()));
     assert_eq!(
-        RequestWake::from_text(&secret).handle_text(),
+        URL_SAFE_NO_PAD.encode(request_handle(&secret)),
         handle_in(&link)
     );
     assert!(!link.contains(&secret));
@@ -225,11 +225,11 @@ fn a_reset_makes_the_old_link_unable_to_wake() {
     let new = first.runtime.contact_request_wake().unwrap();
     assert_ne!(new, old);
     assert_eq!(
-        RequestWake::from_text(&new).handle_text(),
+        URL_SAFE_NO_PAD.encode(request_handle(&new)),
         handle_in(&new_link)
     );
     assert_eq!(
-        RequestWake::from_text(&old).handle_text(),
+        URL_SAFE_NO_PAD.encode(request_handle(&old)),
         handle_in(&old_link)
     );
     for device in [&mut first, &mut second] {

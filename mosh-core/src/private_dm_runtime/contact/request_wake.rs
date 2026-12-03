@@ -15,33 +15,10 @@ const FIRST_WAKE_MS: u64 = 15_000;
 const WAKE_GAP_FIRST_MS: u64 = 2 * 60_000;
 const WAKE_GAP_MAX_MS: u64 = 60 * 60_000;
 
-/// When an opener next wakes the owner's phones: 15 s after it joined the
+/// When an opener wakes the owner's phones: 15 s after it joined the
 /// route, then after 2 minutes, doubling to an hour.
-pub(super) struct OwnerWakes {
-    next_ms: Option<u64>,
-    gap_ms: u64,
-}
-
-impl Default for OwnerWakes {
-    fn default() -> Self {
-        Self {
-            next_ms: None,
-            gap_ms: WAKE_GAP_FIRST_MS,
-        }
-    }
-}
-
-impl OwnerWakes {
-    /// Whether to wake now; if so, the next time is scheduled.
-    fn due(&mut self, now: u64) -> bool {
-        let next = *self.next_ms.get_or_insert(now + FIRST_WAKE_MS);
-        if now < next {
-            return false;
-        }
-        self.next_ms = Some(now + self.gap_ms);
-        self.gap_ms = (self.gap_ms * 2).min(WAKE_GAP_MAX_MS);
-        true
-    }
+pub(super) const fn owner_wakes() -> Repeats {
+    Repeats::new(FIRST_WAKE_MS, WAKE_GAP_FIRST_MS, WAKE_GAP_MAX_MS)
 }
 
 impl PrivateDmRuntime {
@@ -94,8 +71,7 @@ impl PrivateDmRuntime {
     /// The secret this device's phone joins the link's request handle
     /// with; none before the address exists here.
     pub fn contact_request_wake(&mut self) -> Option<String> {
-        let book = self.contact_book().ok()?;
-        Some(book.address.request_wake()?.secret().to_string())
+        self.contact_book().ok()?.address.wake_secret()
     }
 
     /// The request wake secrets of replaced addresses whose handles the
@@ -104,8 +80,8 @@ impl PrivateDmRuntime {
         match self.contact_book() {
             Ok(book) => book
                 .address
-                .revocations
-                .pending()
+                .generations
+                .unrevoked()
                 .map(str::to_string)
                 .collect(),
             Err(_) => Vec::new(),
@@ -114,7 +90,7 @@ impl PrivateDmRuntime {
 
     /// The wake service revoked the handle of `secret`.
     pub fn contact_wake_revoked(&mut self, secret: &str) -> Result<(), ContactAddressError> {
-        Ok(self.contact_book()?.address.revocations.revoked(secret)?)
+        Ok(self.contact_book()?.address.generations.revoked(secret)?)
     }
 
     /// This address's link as builds before request wakes rendered it.

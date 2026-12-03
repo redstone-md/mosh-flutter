@@ -1,3 +1,4 @@
+use super::super::keys::request_handle;
 use super::*;
 
 fn keys() -> AddressKeys {
@@ -147,7 +148,7 @@ fn a_link_carries_the_request_wake_handle_of_its_address_but_not_its_secret() {
             .map(|handle| URL_SAFE_NO_PAD.encode(handle)),
         Some(WAKE_HANDLE_OF_7.to_string())
     );
-    assert_eq!(RequestWake::of(&keys).secret(), WAKE_SECRET_OF_7);
+    assert_eq!(keys.wake_secret(), WAKE_SECRET_OF_7);
     assert!(!link.contains(WAKE_SECRET_OF_7));
     assert_eq!(payload(&link)[1], 1, "the wake flag");
 }
@@ -155,11 +156,10 @@ fn a_link_carries_the_request_wake_handle_of_its_address_but_not_its_secret() {
 // The vector mosh-wake's tests pin too (mosh-wake/test/requests.test.ts).
 #[test]
 fn the_request_handle_is_the_one_mosh_wake_derives_from_the_secret() {
-    let secret: [u8; 32] = std::array::from_fn(|index| index as u8);
-    let wake = RequestWake::from_secret(secret);
-    assert_eq!(wake.secret(), "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8");
+    let secret = URL_SAFE_NO_PAD.encode(std::array::from_fn::<u8, 32, _>(|index| index as u8));
+    assert_eq!(secret, "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8");
     assert_eq!(
-        wake.handle_text(),
+        URL_SAFE_NO_PAD.encode(request_handle(&secret)),
         "J9VsDYAx-Euop8-PPeXQ0o4HgMFMopRIw__7rrxvXzo"
     );
 }

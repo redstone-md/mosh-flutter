@@ -1,6 +1,5 @@
 //! `mosh://contact/` links (ADR 0056, "Link format").
 use super::keys::{AddressKeys, Route};
-use super::wake::RequestWake;
 use crate::org_envelope::{self, OrgContext, OrgSigned};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 
@@ -47,7 +46,7 @@ impl ContactLink {
         bytes.extend(keys.address_public());
         bytes.extend(seal_key);
         bytes.extend(keys.host.verifying_key().to_bytes());
-        bytes.extend(RequestWake::of(keys).handle());
+        bytes.extend(keys.wake_handle());
         bytes.push(name.len() as u8);
         bytes.extend(name.as_bytes());
         Ok(encode(keys, &keys.route(), bytes))

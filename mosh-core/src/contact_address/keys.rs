@@ -1,6 +1,7 @@
 //! Everything an address derives from its 32-byte secret (ADR 0056): the
 //! link-signing key, the sealing key pair, the Moss host key, the request
 //! wake secret and the route.
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use ed25519_dalek::SigningKey;
 use openmls_rust_crypto::RustCrypto;
 use openmls_traits::crypto::OpenMlsCrypto;
@@ -23,8 +24,23 @@ pub(crate) struct AddressKeys {
     pub host: SigningKey,
     seal_private: Vec<u8>,
     pub seal_public: [u8; 32],
-    /// The request wake secret, info `mosh-contact-wake-v1` (`wake.rs`).
-    pub wake: [u8; 32],
+    /// The request wake secret, info `mosh-contact-wake-v1`.
+    wake: [u8; 32],
+}
+
+/// mosh-wake hashes this label and a request wake secret's text into its
+/// handle.
+const WAKE_HANDLE_LABEL: &[u8] = b"mosh-wake-request-v1";
+
+/// The request wake handle of the request wake secret `secret`, in its
+/// base64url text, as mosh-wake derives it (ADR 0056, "Waking an owner
+/// phone").
+pub(crate) fn request_handle(secret: &str) -> [u8; 32] {
+    Sha256::new()
+        .chain_update(WAKE_HANDLE_LABEL)
+        .chain_update(secret.as_bytes())
+        .finalize()
+        .into()
 }
 
 impl AddressKeys {
@@ -63,6 +79,17 @@ impl AddressKeys {
 
     pub fn route(&self) -> Route {
         Route::of(&self.address_public())
+    }
+
+    /// The secret the account's phones join the request wake handle with,
+    /// as the wake service takes it: unpadded base64url.
+    pub fn wake_secret(&self) -> String {
+        URL_SAFE_NO_PAD.encode(self.wake)
+    }
+
+    /// The request wake handle the link carries; it reveals not the secret.
+    pub fn wake_handle(&self) -> [u8; 32] {
+        request_handle(&self.wake_secret())
     }
 
     /// Opens a frame sealed to this address with [`seal`].

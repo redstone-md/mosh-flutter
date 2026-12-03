@@ -4,7 +4,6 @@ use super::book::{decode, encode};
 use super::generations::{address_of, Generations, Retired};
 use super::keys::AddressKeys;
 use super::link::{truncate_name, ContactLink};
-use super::wake::{RequestWake, Revocations};
 use super::ContactAddressError;
 use crate::persistence::{Persistence, PersistenceError};
 use serde::{Deserialize, Serialize};
@@ -67,15 +66,12 @@ pub(crate) struct Address {
     pub(super) state: Option<AddressState>,
     asked: Option<String>,
     pub generations: Generations,
-    /// Request wake handles of replaced addresses still to be revoked.
-    pub revocations: Revocations,
 }
 
 impl Address {
     pub fn new(store: Arc<Persistence>) -> Self {
         Self {
             generations: Generations::new(store.clone()),
-            revocations: Revocations::new(store.clone()),
             store,
             state: None,
             asked: None,
@@ -87,7 +83,7 @@ impl Address {
         match key {
             STATE => self.state = Some(decode(row)?),
             ASKED => self.asked = Some(decode(row)?),
-            _ => return Ok(self.generations.load(key, row)? || self.revocations.load(key, row)?),
+            _ => return self.generations.load(key, row),
         }
         Ok(true)
     }
@@ -145,8 +141,9 @@ impl Address {
         self.shown_link()
     }
 
-    /// Makes `next` the address. The one it replaces is remembered, and
-    /// kept as retired while requests that came through it wait.
+    /// Makes `next` the address. The one it replaces is remembered, kept
+    /// as retired while requests that came through it wait, and its request
+    /// wake handle is to be revoked.
     pub(super) fn replace(
         &mut self,
         next: AddressState,
@@ -168,13 +165,12 @@ impl Address {
                 .retire(retired, Some(&address), has_requests)?;
         }
         self.generations.restore(&address)?;
-        self.revocations.cancel(&address)?;
         self.save(next)?;
         // Only once the old address is gone may its request wake handle go.
         match replaced {
-            Some(state) => self.revocations.queue(
-                &address_of(&state.secret),
-                &AddressKeys::derive(&state.secret),
+            Some(state) => self.generations.revoke(
+                address_of(&state.secret),
+                AddressKeys::derive(&state.secret).wake_secret(),
             ),
             None => Ok(()),
         }
@@ -239,13 +235,13 @@ impl Address {
     pub fn clear(&mut self) {
         self.state = None;
         self.generations.clear();
-        self.revocations.clear();
     }
 
-    /// The request wake of the address, once it exists.
-    pub fn request_wake(&self) -> Option<RequestWake> {
+    /// The secret the account's phones join the address's request wake
+    /// handle with, once the address exists.
+    pub fn wake_secret(&self) -> Option<String> {
         let state = self.state.as_ref()?;
-        Some(RequestWake::of(&AddressKeys::derive(&state.secret)))
+        Some(AddressKeys::derive(&state.secret).wake_secret())
     }
 
     /// The current and retired generations, by address.
@@ -274,5 +270,22 @@ impl Address {
     fn shown_link(&self) -> Result<String, ContactAddressError> {
         self.link()
             .ok_or_else(|| ContactAddressError::Failed("unreadable address name".into()))
+    }
+}
+
+#[cfg(test)]
+impl Address {
+    /// The link as builds before request wakes rendered it: no flag and no
+    /// handle, signed by the same address.
+    pub fn link_without_wake(&self) -> Option<String> {
+        let state = self.state.as_ref()?;
+        let keys = AddressKeys::derive(&state.secret);
+        let mut bytes = vec![1, 0];
+        bytes.extend(keys.address_public());
+        bytes.extend(keys.seal_public);
+        bytes.extend(keys.host.verifying_key().to_bytes());
+        bytes.push(state.name.len() as u8);
+        bytes.extend(state.name.as_bytes());
+        Some(super::link::encode(&keys, &keys.route(), bytes))
     }
 }
