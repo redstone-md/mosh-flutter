@@ -200,9 +200,10 @@ impl PrivateDmRuntime {
     /// Removes an incoming request with a tombstone and withdraws the
     /// invitation Accept minted for it. A request whose opener was admitted
     /// is already retired into its chat by the drain before any decision,
-    /// so the invitation is still unused here.
+    /// so the invitation is still unused here. An invitation a newer request
+    /// of the opener took over stays with that one.
     fn close_request(&mut self, id: &[u8; 16], now: u64) -> Result<(), ContactAddressError> {
-        let request = {
+        let unused = {
             let mut book = self.contact_book()?;
             let request = book
                 .requests
@@ -211,10 +212,15 @@ impl PrivateDmRuntime {
                 .ok_or(ContactAddressError::MissingRequest)?;
             book.decisions.tombstone(id, now)?;
             book.requests.remove_incoming(id)?;
-            request
+            request.accepted.filter(|accepted| {
+                !book
+                    .requests
+                    .incoming()
+                    .any(|other| other.accepted.as_ref() == Some(accepted))
+            })
         };
         self.contact.inviting.remove(id);
-        match request.accepted {
+        match unused {
             Some(accepted) => self.withdraw_invitation(&accepted.session_id),
             None => Ok(()),
         }

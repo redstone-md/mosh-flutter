@@ -107,6 +107,40 @@ fn a_new_request_from_the_same_opener_takes_over_its_accept() {
 }
 
 #[test]
+fn a_replacement_cut_short_after_its_tombstone_keeps_the_carried_accept() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-replace-interrupted");
+    let mut owner = installation(&net, &dir, 1);
+    let mut opener = installation(&net, &dir, 2);
+    net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
+    net.refuse_publishes(&owner.peer, true);
+    let first = open(&mut opener, &link, "Боря");
+    let start = now_ms();
+    step(&mut [&mut owner, &mut opener], start);
+    owner.runtime.accept_contact_request(&first).unwrap();
+    let older = request_id(&first).unwrap();
+    let book = owner.runtime.contact_book().unwrap();
+    let accepted = book.requests.incoming_request(&older).unwrap().clone();
+    drop(book);
+    ask_again(&mut opener, &link, &first, "после");
+    step(&mut [&mut owner, &mut opener], start + MINUTE_MS);
+    // The replacement stopped after the tombstone, before the older record
+    // went: it is back, carrying the invitation the newer one took over.
+    let mut book = owner.runtime.contact_book().unwrap();
+    book.requests.save_incoming(accepted).unwrap();
+    drop(book);
+
+    net.refuse_publishes(&owner.peer, false);
+    step(&mut [&mut owner, &mut opener], start + MINUTE_MS + 2_000);
+    step(&mut [&mut owner, &mut opener], start + MINUTE_MS + 4_000);
+    let chats = opener.runtime.list_sessions().unwrap().sessions;
+    assert_eq!(chats.len(), 1, "the carried invitation still admits");
+    assert_eq!(owner.runtime.list_sessions().unwrap().sessions.len(), 1);
+    assert!(requests(&mut owner).is_empty());
+}
+
+#[test]
 fn a_replacement_waits_for_the_bucket() {
     let net = MemoryNet::new();
     let dir = TempDirectory::new("mosh-contact-replace-bucket");

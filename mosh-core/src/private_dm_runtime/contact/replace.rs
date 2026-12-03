@@ -30,10 +30,12 @@ impl PrivateDmRuntime {
         {
             let mut book = self.contact_book()?;
             // The newer record is saved first, so a crash never loses an
-            // Accept.
+            // Accept, and the tombstone before the older one goes, so its
+            // late copies stay out. An older record left behind is settled
+            // by the service step.
             book.requests.save_incoming(newer.clone())?;
-            book.requests.remove_incoming(&older_id)?;
             book.decisions.tombstone_replaced(&older_id, now)?;
+            book.requests.remove_incoming(&older_id)?;
         }
         self.contact.inviting.remove(&older_id);
         if let Some(session_id) = unused {
