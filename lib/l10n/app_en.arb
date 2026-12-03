@@ -441,7 +441,7 @@
   "@onboardTileChannelDesc": {
     "description": "Description of the public-channel onboarding tile"
   },
-  "onboardChatStepBody": "Create an invite link and send it to one person over a channel you trust.",
+  "onboardChatStepBody": "Share your address, or create a one-time invite link for one person and send it over a channel you trust.",
   "@onboardChatStepBody": {
     "description": "Body of the chat step in onboarding"
   },
@@ -2227,5 +2227,121 @@
         "type": "String"
       }
     }
+  },
+  "onboardJoinDetectContact": "Contact address detected",
+  "onboardJoinPreviewContact": "Opens a message request to the person whose address this is.",
+  "contactAddressTitle": "My address",
+  "contactAddressDetail": "Anyone with this link can send you a message request. A chat starts once you accept it.",
+  "contactAddressCopy": "Copy",
+  "contactAddressQr": "QR",
+  "contactAddressQrTitle": "QR code of my address",
+  "contactAddressReset": "Reset",
+  "contactAddressResetTitle": "Reset your address?",
+  "contactAddressResetBody": "You get a new link, and the current one stops taking new requests. Your chats and the requests you already received stay.",
+  "chatListRequests": "Requests",
+  "contactRequestIncoming": "{name} wants to start a chat. They will not see your Moss ID until you accept.",
+  "@contactRequestIncoming": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactRequestAccept": "Accept",
+  "contactRequestAccepting": "Accepted. The chat opens when {name} is online.",
+  "@contactRequestAccepting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactRequestSending": "Request sent, it will arrive when {name} is online",
+  "@contactRequestSending": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactRequestJoined": "Request accepted",
+  "@contactRequestJoined": {
+    "description": "In the chat list, on a request this user sent once the other side accepted it and the chat exists."
+  },
+  "contactRequestDelivered": "Request delivered",
+  "contactRequestHint": "Write a message",
+  "contactRequestMark": "Request",
+  "contactRequestDelete": "Delete",
+  "contactRequestBlock": "Block",
+  "contactRequestBlockTitle": "Block {name}?",
+  "@contactRequestBlockTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactRequestBlockBody": "The request is deleted and {name} can no longer write to you through your address, without being told about the block.",
+  "@contactRequestBlockBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactRequestWithdraw": "Withdraw request",
+  "@contactRequestWithdraw": {
+    "description": "The opener's action on a request it sent, and the confirming button."
+  },
+  "contactRequestWithdrawTitle": "Withdraw this request?",
+  "contactRequestWithdrawBody": "The request and your messages are removed from this device. To write again, open the link once more.",
+  "chatBlockUnnamedTitle": "Block this person?",
+  "chatBlockBody": "The chat and its history are removed from this device. This person can no longer write to you through your address and is not told about the block.",
+  "contactRequestNotification": "New message request",
+  "contactErrorUnavailable": "Contact addresses are unavailable in this build. Invite links still work.",
+  "contactErrorInvalidLink": "This contact link is damaged or forged.",
+  "contactErrorOwnAddress": "This is your own address. Send it to the person who should write to you.",
+  "contactErrorMissingRequest": "This request no longer exists.",
+  "contactErrorTextLimit": "This message does not fit in the request. Shorten it or write more once the request is accepted.",
+  "contactRequestTextsUsed": "You can write more once {name} accepts the request",
+  "@contactRequestTextsUsed": {
+    "description": "Disabled request composer once the opener sent as many texts as a request may carry before Accept.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactRequestTextTooLong": "This message is too long",
+  "@contactRequestTextTooLong": {
+    "description": "Under the request composer while the draft is longer than a request text may be."
+  },
+  "contactErrorSyncing": "Your address is loading from your other device.",
+  "@contactErrorSyncing": {
+    "description": "Shown on the My address card while a linked device still fetches the account's address from its sibling devices."
+  },
+  "contactQrScan": "Scan QR",
+  "@contactQrScan": {
+    "description": "Button on Start a private chat that opens the camera to scan an address or invite QR."
+  },
+  "contactQrScanHint": "Point the camera at an address or invite QR",
+  "@contactQrScanHint": {
+    "description": "Under the camera while scanning an address or invite QR."
+  },
+  "contactQrCameraDenied": "Allow camera access in your phone's settings, or paste the link in Join with a link",
+  "@contactQrCameraDenied": {
+    "description": "Why the address scanner shows no camera: access is denied."
+  },
+  "contactQrCameraUnavailable": "Paste the link in Join with a link",
+  "@contactQrCameraUnavailable": {
+    "description": "The address scanner's way on when the phone has no usable camera."
+  },
+  "contactQrNotMosh": "This QR holds no Mosh link to an address or invite.",
+  "@contactQrNotMosh": {
+    "description": "A scanned or picked QR is not a Mosh address or invite."
+  },
+  "contactQrUnreadable": "No QR found in this image. Choose another one.",
+  "@contactQrUnreadable": {
+    "description": "A picked image holds no readable QR."
   }
 }

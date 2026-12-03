@@ -1,0 +1,126 @@
+//! `mosh://contact/` links (ADR 0056, "Link format").
+use super::keys::{AddressKeys, Route};
+use crate::org_envelope::{self, OrgContext, OrgSigned};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+
+pub(crate) const PREFIX: &str = "mosh://contact/";
+const VERSION: u8 = 1;
+/// Version, flags and the three public keys.
+const HEADER_BYTES: usize = 2 + 32 * 3;
+const SIGNATURE_BYTES: usize = 64;
+pub(crate) const MAX_NAME_BYTES: usize = 128;
+
+/// A verified contact link.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ContactLink {
+    pub address_key: [u8; 32],
+    pub seal_key: [u8; 32],
+    pub host_key: [u8; 32],
+    pub name: String,
+}
+
+impl ContactLink {
+    /// The link for these keys and owner name. Signatures are deterministic,
+    /// so every device holding the same secret renders the same link.
+    pub fn render(keys: &AddressKeys, name: &str) -> Result<String, String> {
+        Self::render_sealed_to(keys, keys.seal_public, name)
+    }
+
+    /// The link for these keys with `seal_key` as the key openers seal to.
+    /// Only [`Self::render`] passes the address's own; tests forge others.
+    pub(crate) fn render_sealed_to(
+        keys: &AddressKeys,
+        seal_key: [u8; 32],
+        name: &str,
+    ) -> Result<String, String> {
+        let name = truncate_name(name.trim());
+        if name.is_empty() {
+            return Err("contact address needs an owner name".into());
+        }
+        let mut bytes = vec![VERSION, 0];
+        bytes.extend(keys.address_public());
+        bytes.extend(seal_key);
+        bytes.extend(keys.host.verifying_key().to_bytes());
+        bytes.push(name.len() as u8);
+        bytes.extend(name.as_bytes());
+        Ok(encode(keys, &keys.route(), bytes))
+    }
+
+    pub fn parse(raw: &str) -> Result<Self, String> {
+        let encoded = raw.strip_prefix(PREFIX).ok_or("not a contact link")?;
+        let bytes = URL_SAFE_NO_PAD
+            .decode(encoded)
+            .map_err(|_| "invalid contact link encoding")?;
+        if URL_SAFE_NO_PAD.encode(&bytes) != encoded {
+            return Err("noncanonical contact link".into());
+        }
+        let link = fields(&bytes)?;
+        let signed_len = bytes.len() - SIGNATURE_BYTES;
+        org_envelope::verify(
+            &OrgSigned {
+                payload: bytes[..signed_len].to_vec(),
+                peer_id: hex::encode(link.address_key),
+                sig: bytes[signed_len..].to_vec(),
+            },
+            &context(&link.route().room()),
+        )
+        .map_err(|error| error.to_string())?;
+        Ok(link)
+    }
+
+    pub fn route(&self) -> Route {
+        Route::of(&self.address_key)
+    }
+}
+
+/// Reads the fields of a link payload; the signature is checked afterwards.
+fn fields(bytes: &[u8]) -> Result<ContactLink, String> {
+    if bytes.len() < HEADER_BYTES + 1 + SIGNATURE_BYTES || bytes[0] != VERSION || bytes[1] != 0 {
+        return Err("unsupported contact link".into());
+    }
+    let name_len = usize::from(bytes[HEADER_BYTES]);
+    if !(1..=MAX_NAME_BYTES).contains(&name_len)
+        || bytes.len() != HEADER_BYTES + 1 + name_len + SIGNATURE_BYTES
+    {
+        return Err("invalid contact link length".into());
+    }
+    let name = &bytes[HEADER_BYTES + 1..HEADER_BYTES + 1 + name_len];
+    let key = |start: usize| -> [u8; 32] { bytes[start..start + 32].try_into().expect("32 bytes") };
+    Ok(ContactLink {
+        address_key: key(2),
+        seal_key: key(34),
+        host_key: key(66),
+        name: String::from_utf8(name.to_vec()).map_err(|_| "contact name is not UTF-8")?,
+    })
+}
+
+/// The signing context: an empty organization, the route and a context
+/// string no invitation or sender proof uses.
+fn context(room: &str) -> OrgContext<'_> {
+    OrgContext {
+        org_pubkey: "",
+        mesh_id: room,
+        channel_kind: "contact-address-v1",
+    }
+}
+
+pub(super) fn encode(keys: &AddressKeys, route: &Route, mut bytes: Vec<u8>) -> String {
+    let room = route.room();
+    let signature = org_envelope::sign(&keys.sign, &context(&room), &bytes).sig;
+    bytes.extend(signature);
+    format!("{PREFIX}{}", URL_SAFE_NO_PAD.encode(bytes))
+}
+
+/// The longest prefix of `name` within the link's name limit that ends on a
+/// character boundary.
+pub(crate) fn truncate_name(name: &str) -> &str {
+    let mut end = name.len().min(MAX_NAME_BYTES);
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    &name[..end]
+}
+
+#[cfg(test)]
+#[path = "link_tests.rs"]
+mod tests;

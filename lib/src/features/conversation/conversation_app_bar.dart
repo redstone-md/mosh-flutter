@@ -8,6 +8,8 @@ import 'package:mosh/src/app/mosh_theme.dart'
 import 'package:mosh/src/features/conversation/chat_header_menu.dart';
 import 'package:mosh/src/features/conversation/conversation_helpers.dart';
 import 'package:mosh/src/features/conversation/conversation_chrome.dart';
+import 'package:mosh/src/features/conversation/conversation_exit.dart'
+    show ConversationExit;
 import 'package:mosh/src/features/conversation/conversation_tools.dart'
     show ConversationFilter, isMobileBreakpoint, kMobileBreakpoint;
 import 'package:mosh/src/features/shared/rail_back_button.dart';
@@ -151,7 +153,7 @@ class ConversationAppBar extends StatelessWidget
               label: leaveMenuLabel,
               icon: leaveMenuIcon,
               danger: true,
-              onSelect: chrome.onRequestLeave),
+              onSelect: () => chrome.onRequestExit(ConversationExit.leave)),
         ]),
       ];
 

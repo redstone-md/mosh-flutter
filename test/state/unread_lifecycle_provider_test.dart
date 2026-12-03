@@ -14,10 +14,10 @@
 //    or close the toast gate without running the real plugin init.
 library;
 
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/recording_notifications.dart';
 import '../support/scriptable_bridge.dart';
 import 'package:mosh/src/gateway/conversation_target.dart';
 import 'package:mosh/src/rust/channel_runtime/types.dart';

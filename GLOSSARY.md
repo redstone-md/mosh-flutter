@@ -37,6 +37,22 @@ It does not restore the old account, keys or chat history. One additional issuan
 per paid order is available; genuine old certificates retain their original expiry.
 _Avoid_: account recovery, instant revocation.
 
+## Personal chats
+
+**Contact address** (контактный адрес):
+An account's one permanent `mosh://contact/` link and its QR code. Each person
+who opens it gets a separate personal chat with their own keys. Reset replaces
+the link on all linked devices; chats already started continue. See ADR 0056.
+_Avoid_: invitation, username, inbox.
+
+**Message request** (запрос на переписку):
+Texts someone sent to the owner's contact address before the owner accepted
+them. A request shows on all the owner's devices, where the owner can read it
+and accept, delete or block it. Only Accept turns it into a personal chat; until
+then there are no calls, read receipts or typing. The sender is not told its
+state.
+_Avoid_: invitation, pending invite, spam folder.
+
 ## Send admission
 
 Acceptance of a new text for delivery after its message and provisional

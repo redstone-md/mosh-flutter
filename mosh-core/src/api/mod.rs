@@ -16,6 +16,8 @@
 //! bindings without manual glue.
 
 pub mod background;
+/// Facade for the contact address and its message requests.
+pub mod contact_address;
 pub mod device_link;
 /// Facade for app-level health: `app_diagnostics` /
 /// `native_runtime_status`.

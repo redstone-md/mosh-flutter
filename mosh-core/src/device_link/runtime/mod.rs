@@ -1,4 +1,5 @@
 mod actions;
+mod contact;
 mod deletion;
 mod exchange;
 #[cfg(test)]
@@ -46,6 +47,7 @@ pub struct DeviceLinkRuntime {
     deletion_pages: std::collections::HashMap<String, deletion::DeletionPage>,
     deletion_fragments: crate::message_deletion::fragment_buffer::FragmentBuffer,
     plus_sync: plus::SyncState,
+    contact_sync: contact::ContactSync,
 }
 
 impl DeviceLinkRuntime {
@@ -90,6 +92,7 @@ impl DeviceLinkRuntime {
             deletion_pages: Default::default(),
             deletion_fragments: Default::default(),
             plus_sync: Default::default(),
+            contact_sync: Default::default(),
         };
         runtime.expire()?;
         Ok(runtime)

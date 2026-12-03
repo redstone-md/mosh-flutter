@@ -2,6 +2,7 @@
 //!
 //! Read leases cover every FFI operation. Suspension holds the write lease, so
 //! Stop cannot race publication/media, and existing session Arcs remain valid.
+use super::anonymous::AnonymousRole;
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Deref;
@@ -13,6 +14,9 @@ pub(super) struct Registrations {
     pub subscriptions: BTreeSet<(String, String)>,
     pub global_subscriptions: BTreeSet<String>,
     pub discovery: BTreeMap<String, Vec<String>>,
+    /// Anonymous rooms by name. Moss ends them on Stop and Start does not
+    /// restore them, so a resumed handle hosts or joins them again.
+    pub anonymous: BTreeMap<String, AnonymousRole>,
     pub addresses: BTreeSet<String>,
     pub peers: BTreeSet<String>,
     pub streams: BTreeSet<u32>,
@@ -151,6 +155,9 @@ impl MossNode {
         self.start()?;
         for room in &registrations.rooms {
             self.join_room(room)?;
+        }
+        for (room, role) in &registrations.anonymous {
+            self.anonymous_room(room, *role)?;
         }
         for (room, channel) in &registrations.subscriptions {
             self.subscribe_room(room, channel)?;

@@ -1,0 +1,438 @@
+# ADR 0056: contact address and message requests
+
+Date: 2026-12-02
+Status: Accepted (MOSH-159, spec MOSH-153). Owner decisions of 2026-12-02 are
+included. Requires the Moss anonymous rooms of MOSH-166.
+Builds on [ADR 0030](0030-linked-desktop-dm-clients.md),
+[ADR 0038](0038-authenticated-group-senders-and-dm-offers.md),
+[ADR 0042](0042-durable-compact-dm-invitations.md) and the device metadata
+channel of [ADR 0047](0047-plus-production-periods-and-wallet-recovery.md).
+
+## Context
+
+A personal chat starts only from a one-time invitation: one link admits one
+counterpart, and a consumed link must be replaced. Signal, SimpleX, Tox and
+Telegram give a user one permanent address. Mosh has no server, and Moss keeps
+no messages for an offline peer (`moss/docs/KNOWN_LIMITATIONS.md`).
+
+The facts below were checked in source, not docs:
+
+- **Rooms and discovery.** Moss rooms are arbitrary strings. Without a PSK, the
+  room key and every topic derive from the mesh id.
+- **Today's rooms disclose their participants.** Peers find each other per
+  topic through overlay records that name the participant's stable Moss id and
+  relay attachments. Topic peers then prefer direct sessions, and gossip
+  envelopes carry the sender's key. A link holder could therefore see every
+  owner installation, its presence and its IP, and openers would see each
+  other.
+- **The identity claim.** An established DM sends the signed account roster,
+  with every device's name and Moss id, as soon as the counterpart joins
+  (`publish_identity_claim`).
+- **Headless invitations.** The native DM owner already mints targeted
+  invitations without UI (`create_targeted_invite`, used by org offers), on its
+  own service thread.
+
+Moss therefore gains anonymous rooms first (MOSH-166, redstone-md/moss).
+
+- **Hosting and joining.** A host listens under a throwaway identity and
+  publishes only a record signed by a host key. A guest talks only to hosts
+  whose record verifies under the host public key.
+- **API.** `Moss_HostAnonymousRoom(h, room, psk, len, seed[32])` and
+  `Moss_JoinAnonymousRoom(h, room, psk, len, pub[32])`. Subscribe, publish,
+  unsubscribe, leave and the message callback work unchanged on these rooms.
+- **No direct sessions or forwarding.** Neither side opens a direct session.
+  Both are sinks, so one guest never receives another guest's traffic.
+- **Older libraries.** They lack the two symbols, and Mosh treats that as
+  "contact address unavailable".
+
+## Decision
+
+### The address belongs to the account
+
+The address state is a 32-byte random secret, a generation counter, the owner
+name and a name revision. It is created lazily the first time the address is
+shown. A linked device first asks its reachable siblings for the state and
+creates one only when none has it.
+
+Everything else derives from the secret with HKDF-SHA256 (the OpenMLS provider
+already linked):
+
+- the address signing key, Ed25519, info `mosh-contact-sign-v1`;
+- the sealing key pair, HPKE DHKEM-X25519/HKDF-SHA256/AES-128-GCM (the DM
+  ciphersuite's HPKE), info `mosh-contact-seal-v1`;
+- the host key, Ed25519, info `mosh-contact-host-v1`, used only by Moss;
+- the route: room `contact-<hex of SHA-256("mosh-contact-route-v1" || address
+  public key)[0..16]>`, request channel `contact-<route>-req`.
+
+Ed25519 signatures are deterministic, so every device holding the same state
+renders byte-identical links.
+
+The state travels to linked devices through the roster-authenticated device
+metadata channel used by Mosh+ sync (ADR 0047): new `NameMessage` variants with
+the same digest, page and saved handshake. When two states differ, the merge
+compares, in order:
+
+1. the higher generation;
+2. the smaller SHA-256 of the secret;
+3. the higher name revision;
+4. the smaller SHA-256 of the name.
+
+Reset draws a new secret and increments the generation. A device that adopts
+another account discards the old account's address, as Mosh+ rebinds.
+
+How the sync works (MOSH-165):
+
+- **One book per installation.** The DM runtime and the device-link runtime
+  share one address book per store, behind its own lock. Each takes it while
+  holding its own lock; the book calls neither.
+- **Pages.** A page carries keyed rows in this order: admitted facts, the
+  blocklist, past addresses, requests with their texts, tombstones, retired
+  secrets and the state. A request's texts are split into chunks of about 8 KiB, and a page
+  stays below 16 KiB. Equal digests mean equal rows: texts are kept in send
+  order, a request keeps its earliest receive time, expired tombstones are
+  left out, and the account binding is not sent.
+- **Generations are named by their address key,** not by the counter. Two
+  devices that reset at once hold two secrets of one generation until they
+  merge. A request records the address it came through, and a losing state is
+  kept as retired while it still has requests. The address key of every
+  earlier generation, a losing state's included, is kept for good as a past
+  address, so the account still recognises any of its old links as its own.
+- **A merge only adds facts.** The DM runtime's service step settles requests
+  a sibling decided, because only it holds the invitations Accept minted. It
+  removes tombstoned and blocked requests with the invitation this device
+  minted. It retires a request admitted through another device's invitation
+  and withdraws this device's own one.
+- **Accept.** Each device keeps the invitation it minted. A device that has
+  none takes a sibling's and mints no second one.
+- **The first show on a linked device.** While no sibling has answered a
+  pull, the address reports `syncing` for up to 10 s instead of creating a
+  state. The card asks again every 2 s.
+- **The name.** Only a change of this installation's own display name
+  re-signs the link, so linked devices with different local names show the
+  same link.
+- **Old builds.** They fail to read the new variants and drop the packet.
+
+### Link format
+
+`mosh://contact/<base64url>`, unpadded canonical Base64URL like
+`mosh://invite/` (ADR 0042):
+
+| Bytes | Field |
+| --- | --- |
+| 1 | version `1` |
+| 1 | flags, all bits reserved, must be `0` |
+| 32 | address public key (Ed25519) |
+| 32 | sealing public key (X25519) |
+| 32 | host public key (Ed25519) |
+| 1 | name length `n`, 1 to 128 |
+| n | owner name, UTF-8 |
+| 64 | Ed25519 signature by the address key |
+
+The signature covers every preceding byte through the existing length-prefixed
+signing input with an empty organization, the route and the context
+`contact-address-v1`, so these bytes cannot be read as an invitation or sender
+proof. Parsing rejects:
+
+- another version, or any flag set;
+- a length outside its range or past the end;
+- invalid UTF-8 or trailing bytes;
+- noncanonical encoding, a URL query or a fragment;
+- a bad signature.
+
+A link is at most 291 bytes (403 characters).
+
+- **The name.** It is truncated to 128 bytes at a character boundary, so 64
+  Cyrillic characters fit. A rename re-signs the link with the same secret: the
+  shown link changes, while older links keep routing and only show the old name.
+- **What is left out.** The generation is not in the link, because every key
+  changes with it. The route is derived from the address key rather than
+  carried, so the two cannot disagree. The host key is separate from the
+  address key, so Moss never holds a key that signs links.
+- **What the link does not contain:** an installation Moss id, an MLS key, a
+  wake address or an account id.
+
+### Before Accept: a request, not a chat
+
+Nothing outside the anonymous room happens before the owner accepts: no
+invitation, no DM, no MLS group.
+
+- **Owner installations.** Every installation of the account hosts the route
+  with the host seed and subscribes to the request channel.
+- **Opening a link.** The opener checks the link and refuses its own account's
+  address locally. It returns the existing chat or request when one already
+  came from the same address key.
+- **Starting a request.** Otherwise the opener saves an outgoing request: a
+  random 16-byte request id, a one-time HPKE reply key pair, a one-time Ed25519
+  request key, the link and the texts it writes. It joins the route as a guest
+  and subscribes only to its reply channel,
+  `contact-<route>-reply-<hex of SHA-256("mosh-contact-reply-v1" || request
+  id)[0..16]>`. It publishes on the request channel without subscribing to
+  it, so a frame on that channel never reaches another opener.
+- **Frames.** Every frame is HPKE-sealed to the sealing key, with the address
+  key as `info`, and signed by the request key.
+  - The first frame, the request, carries the request id, the opener's Moss id,
+    display name, reply public key and request key, and a signature by the
+    opener's Moss identity key over these, the address key and the context
+    `contact-request-v1`.
+  - Later frames carry the request id and one text, with its message id and
+    timestamp.
+- **Owner acknowledgement.** Any owner host that stores a frame answers with a
+  small acknowledgement of its message id. The acknowledgement is signed by the
+  address key and sealed to the reply key, on the reply channel. It tells the
+  opener only that some owner device is online.
+- **Repeats.** The opener repeats every unacknowledged frame from 2 s, doubling
+  to 60 s, across restarts, until it is acknowledged or the user deletes the
+  request. A publish refused for lack of peers only reschedules. After each
+  join of the route, including the rejoin after a restart, the request frame
+  is repeated as well until an owner device answers, so an owner that
+  accepted meanwhile learns at once that the opener is back.
+- **On the owner's devices.** Hosts store the request and its texts in the
+  `contact_address` table and sync them to the account's other devices through
+  device metadata. The request appears on every owner device. Because no DM
+  exists yet, no device sends an identity claim.
+
+Before Accept the request is text only. Calls, read receipts, typing, wake
+announcements, attachments and Mosh+ proofs do not exist yet, because they all
+need a DM. The owner's notification says only "Новый запрос на переписку".
+
+### Accept turns the request into a chat
+
+1. On Accept, the accepting device mints a hidden invitation (the
+   `create_pending_invite` lifecycle) targeted at the opener's proven Moss id
+   through `authenticated_owned_invite` (ADR 0038).
+2. It saves the invitation on the request record, which moves from `pending`
+   to `accepting`.
+3. It sends the invitation, signed by the address key and sealed to the reply
+   key, on the reply channel. It repeats the invitation in answer to any
+   repeated frame of that request, and keeps it until admission or Delete.
+4. The opener verifies the address signature and that the invitation targets
+   its own Moss id. It joins through the existing admission: targeted
+   KeyPackage, cached Welcome and retries (ADR 0042). The first valid
+   invitation for a request id wins; later ones are ignored.
+5. After admission both sides import the request's texts into the new chat with
+   their original ids, authors and timestamps. The opener's texts stay
+   attributed because the admitted counterpart's Moss id is the one the request
+   key was bound to.
+6. The opener leaves the route. The owner's request record retires and becomes
+   an accepted fact in the table and in device metadata; a late copy of one of
+   its frames is ignored. The chat reaches the owner's other
+   devices through linked DM admission (ADR 0030).
+
+Two owner devices may accept at once. The opener admits the first invitation,
+and the other device closes its own invitation when device metadata reports
+the request admitted.
+
+### Request states
+
+Owner side, one record per request id:
+
+| From | Event | To |
+| --- | --- | --- |
+| none | valid request admitted by the limits | `pending` |
+| `pending` | Accept | `accepting` (invitation minted and saved) |
+| `accepting` | the opener is admitted | retired; the chat exists, texts imported |
+| `pending`, `accepting` | Delete | removed, tombstone |
+| `pending`, `accepting` | Block | removed, tombstone, opener on the blocklist |
+| `pending`, `accepting` | a new request from the same opener | replaced, tombstone; an Accept carries over |
+
+Opener side, one outgoing request per address key:
+
+| From | Event | To |
+| --- | --- | --- |
+| none | open the link | `sending` |
+| `sending` | any frame acknowledged | `delivered` |
+| `sending`, `delivered` | valid invitation | `joining` (ADR 0042 accept, texts imported, route left); the request names the chat |
+| `joining` | the app opened the chat and dismissed the request | retired |
+| `joining` | a restart before the first Welcome loses the chat | `delivered`; the route is joined again, and an owner still waiting for the opener sends the invitation again |
+| any | the user deletes it | removed; the route is left |
+
+The opener's request outlives the join until the app dismisses it after
+opening the chat, so the app, which polls, can always open the chat the
+request became. Listing requests changes nothing: frames are taken in and
+requests settled by the DM runtime's service step, so a read whose result
+the app drops loses nothing.
+
+Further rules for the owner side:
+
+- **Delete.** Deleting closes a minted invitation and leaves a tombstone of
+  the request id: its frames are dropped unacknowledged for 30 days, so the
+  opener's repeats do not bring it back. The opener keeps repeating with the
+  60 s backoff until it withdraws the request. It may then send a new
+  request, with a new id.
+- **Block.** Blocking does what Delete does and adds the opener's Moss id to
+  the account blocklist; later requests from a blocked Moss id are dropped
+  unacknowledged. After Accept, Block on the chat lists the counterpart's
+  Moss id and MLS signer and closes the chat; each linked device closes its copy once the blocklist reaches it. A personal chat's menu offers
+  it once the counterpart's Moss id is known, after the same kind of
+  confirmation as Delete.
+- **What the opener is told.** Nothing. The opener never learns whether a
+  request is pending, deleted or blocked; it sees "Запрос отправлен, дойдёт,
+  когда {имя} будет в сети" until acknowledged, then "Запрос доставлен".
+
+Device metadata carries the address state, pending requests with their texts,
+Accept, admitted facts, past addresses, tombstones (30 days, a replacement's 24 h) and the
+blocklist (at most 1000 entries, the oldest dropped first). An Accept learned from a sibling does
+not mint a second invitation.
+
+### Reset
+
+Reset hosts the new route at once. A retired generation keeps its room only
+while it still has `pending` or `accepting` requests: it answers those request
+ids and ignores new ones. The old link therefore admits no one new, chats
+continue, and requests already received can still be accepted. The opener of a
+reset address sees the same waiting status as for an offline owner. The
+account keeps the 32-byte address key of every earlier generation, so opening
+one of its own old links is refused as its own address, however long ago the
+reset was.
+
+### Limits
+
+These are account limits; each device enforces them on what it stores:
+
+| Limit | Value | When it is reached |
+| --- | --- | --- |
+| Pending requests (`pending` + `accepting`) | 50 | New requests are neither stored nor acknowledged, and nothing is evicted. The opener's repeats are served once the owner accepts or deletes one. |
+| Requests per opener Moss id and address | 1 | A new request id from the same proven Moss id replaces the undecided one, as after the opener withdrew it and asked again. A `pending` one goes with its texts; an `accepting` one passes its Accept on, and the invitation, which admits only that Moss id, goes to the new reply key. The old id leaves a tombstone that lasts 24 h, since it only has to outlive late copies of its frames; with the bucket's one new request a minute that bounds them to about 1,440. Delete and Block tombstones last 30 days. A replacement takes a bucket token but no pending slot. |
+| Texts per request before Accept | 10, each at most 2,000 bytes of UTF-8 | The owner drops the rest unacknowledged. The opener's composer enforces the same limit. |
+| Request frame size | 4 KiB | The frame is dropped. The opener refuses a text whose frame would be larger, such as one made mostly of characters JSON escapes. The signature and body are sealed as raw bytes, so any other text at 2,000 bytes fits. |
+| New requests stored per device | a bucket of 5, refilled one per minute | The request is dropped; its repeats are served later. |
+| Frames opened per service step | 32 | The rest are dropped, so a flood cannot stall the step that serves the owner's chats. |
+
+Requests that arrive from a linked device pass the same storage checks: the
+pending cap, one request per opener and address, and the text limits. Two
+devices that filled up apart may then hold different requests until one of
+them is decided; they pull from each other again only once either side
+changed. When an opener asked again while one device was offline, each
+device may have stored one of its two requests. After they sync, the DM
+runtime's service step applies the intake rule: the newer request by
+receive time, then id, stays, an Accept carries over, and the older id gets
+a tombstone. Every device judges the synced records alike. The bucket and
+the per-step frame count apply only to opener frames.
+
+A request now costs only a record, not a room or MLS state, so the cap can be
+higher than a list of live invitations. The worst case is 50 × 10 × 2 KB,
+about 1 MB stored and synced. Counters use the service step's clock, so tests
+drive them through `drain_inbound_at`. There is no proof-of-work. Reset remains
+the remedy for a flood.
+
+### Disclosure
+
+**What the link reveals:** the owner name and the address, sealing and host
+public keys.
+
+**Before Accept:**
+
+- **To the owner.** The owner's devices learn the opener's Moss id, which the
+  opener proves.
+- **To link holders.** Link holders see how many owner devices are hosting and
+  when they come and go (within Moss's 90 s record TTL), under throwaway ids.
+  They see neither the devices' Moss ids nor their IPs.
+- **Acknowledgements.** An acknowledgement reveals only that some owner device
+  is online.
+- **Between openers.** Openers do not see each other.
+- **Cores.** A link holder who also runs one of the host's Moss cores learns
+  that host device's IP, and through the parent node its stable id. The opener's
+  IP is visible to the cores it dials.
+- **Accepted by the owner.** These residual leaks are accepted.
+
+**After Accept,** the opener learns the accepting installation's Moss id from
+the invitation, and the chat has the exposure of any DM, as with one-time
+invitations.
+
+**No forward secrecy before Accept.** Texts are sealed to a static key. Anyone
+who later obtains the address secret from an owner device can open recorded
+frames of that generation. Reset rotates every key; MLS protects the chat from
+Accept on.
+
+### Storage and bridge
+
+The new encrypted rows table `contact_address`, approved by the owner, holds:
+
+- the address state;
+- the blocklist and tombstones;
+- pending requests with their texts and minted invitation ids;
+- the opener's outgoing requests with their texts.
+
+A small native address module owns the table, with its own lock.
+
+- **Locking.** The DM runtime takes that lock while holding its own; the
+  address module never calls into the DM or device-link owners.
+- **Routing.** The DM runtime claims the `contact-` channels in the inbox and
+  handles them in its service step, where Accept also mints.
+- **Moss bindings.** The two Moss symbols are optional, as
+  `Moss_SetRoomPeerDiscovery` is.
+
+**Bridge commands** are additive:
+
+- get and reset the address;
+- open an address;
+- send a text in an outgoing request;
+- list requests;
+- dismiss a sent request once the app opened the chat it became;
+- accept, delete and block a request.
+
+Request snapshots appear in the personal chat list, flagged as an incoming or
+an outgoing request. Bindings are regenerated with
+`flutter_rust_bridge_codegen generate`.
+
+**Links in Flutter.** Flutter recognizes `mosh://contact/` beside
+`mosh://invite/` in deep links, paste, join detection and the in-app QR
+scanner. Flutter only routes; the native parser verifies the signature.
+
+### Pinned cores
+
+Owner decision of 2026-12-02. Anonymous rooms attach only to the cores pinned
+in the node config, so every build must ship the same list:
+
+- **Production.** The project runs its own MossSpore core at
+  `87.58.197.134:4001`. Builds pass this list as `anonymous_room_cores`. It is
+  an IP literal because Moss matches seed addresses as strings. The list is one
+  constant beside the other Moss node settings in mosh-core.
+- **Isolated test runs.** The list is replaced by the scenario's own core from
+  `MOSH_TEST_ANONYMOUS_ROOM_CORE`, which must be a `127.0.0.1` address, with or
+  without the local test tracker. Under the tracker and without a scenario
+  core it is an empty list. No test dials the production core.
+- **Native scenarios.** The harness starts one Moss node per scenario in its
+  own process on loopback, configured to act as a relaying core, and points
+  `anonymous_room_cores` at it.
+
+**QR codes.** The QR shows the same string the Copy button copies. In-app
+scanning reuses `DeviceQrScanner` on Android and iOS: the `camera` plugin
+already brings its AVFoundation implementation, so iOS needs no new
+dependency or native code (MOSH-167). Desktops read a QR image instead. A
+system camera also opens the link through the registered `mosh` scheme.
+
+## Consequences
+
+- One shareable link per account. Reset costs no contacts: chats are ordinary
+  DMs with their own rooms and keys.
+- A request reaches the owner only while an owner device is online and the
+  opener's app runs. Until MOSH-158 there is no mailbox.
+- Every owner device hosts one anonymous room, two while a reset generation
+  still has undecided requests. Each opener joins one room per pending
+  request. In Moss each room is a child node with one or two carrier sessions.
+- Two linked devices that create an address while unable to reach each other
+  each get one. The merge keeps one, and the other link stops admitting new
+  openers, even if it was already shared.
+- Without a Moss build that has anonymous rooms the address is unavailable;
+  one-time invitations keep working.
+- Older builds cannot open a contact link. Older linked devices ignore the new
+  metadata variants and keep working.
+
+## Departures from the MOSH-153 wording
+
+- No invitation is minted before Accept, and there is no `deleted` state: a
+  request is a record until Accept, and Delete removes it with a tombstone.
+- The gates on calls, receipts and typing are replaced by their absence before
+  Accept.
+- The generation is not in the link, the route is derived from the address
+  key, and the link carries a separate host key.
+- The opener deduplicates by address key, which changes with every reset.
+
+## Implementation limits
+
+New modules stay below 400 lines. Existing runtime, session and persistence
+type and constructor exceptions from ADRs 0019, 0026, 0030, 0038 and 0042
+remain; this change adds only integration fields and calls to those files.
+Native scenario tests may exceed 50 lines where setup, the attack or limit,
+and the legitimate control belong to one case, as in ADRs 0038 and 0042.

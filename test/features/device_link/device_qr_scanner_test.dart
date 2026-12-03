@@ -219,6 +219,18 @@ void main() {
       () => ScannerPlatform(errorCode: 'CameraAccessDenied'),
       'Allow camera access'
     ),
+    // iOS refuses without asking again once the person said no, and when
+    // Screen Time restricts the camera.
+    (
+      'permission denied before',
+      () => ScannerPlatform(errorCode: 'CameraAccessDeniedWithoutPrompt'),
+      'Allow camera access'
+    ),
+    (
+      'restricted camera',
+      () => ScannerPlatform(errorCode: 'CameraAccessRestricted'),
+      'Allow camera access'
+    ),
     (
       'no camera',
       () => ScannerPlatform(cameras: const []),

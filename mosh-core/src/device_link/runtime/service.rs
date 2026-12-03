@@ -15,6 +15,7 @@ impl DeviceLinkRuntime {
         self.identity.reload()?;
         self.reload_names()?;
         self.reload_plus()?;
+        self.reload_contact()?;
         self.reconcile_removal()?;
         self.expire()?;
         for message in self.transport.drain() {
@@ -31,6 +32,7 @@ impl DeviceLinkRuntime {
         self.sync_names()?;
         self.sync_deletions()?;
         self.sync_plus()?;
+        self.sync_contact()?;
         Ok(())
     }
 

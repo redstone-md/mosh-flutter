@@ -91,6 +91,22 @@ void main() {
     expect(find.text('Private chat invite detected'), findsOneWidget);
   });
 
+  testWidgets('a contact link opens /join recognised as a contact address',
+      (tester) async {
+    const contactUri = 'mosh://contact/AQBhbmlh';
+    final controller = StreamController<Uri>();
+    addTearDown(controller.close);
+    final intake = startMoshDeepLinkIntake(linkStream: controller.stream);
+    addTearDown(intake.dispose);
+    await pumpApp(tester);
+
+    controller.add(Uri.parse(contactUri));
+    await tester.pumpAndSettle();
+
+    expect(find.text(contactUri), findsOneWidget);
+    expect(find.text('Contact address detected'), findsOneWidget);
+  });
+
   // The intake alone, without the app: a link the gate turns away does not
   // reach the router.
   testWidgets('non-mosh scheme is ignored (ADR 0015 single scheme)',

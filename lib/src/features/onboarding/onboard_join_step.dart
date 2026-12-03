@@ -12,16 +12,7 @@ import 'package:mosh/src/features/shared/conversation_action_error.dart';
 import 'package:mosh/src/invite/invite_detection.dart';
 import 'package:mosh/src/invite/invite_uri.dart' show parseMoshGroupInvite;
 import 'package:mosh/src/features/onboarding/join_preview.dart';
-import 'package:mosh/src/routing/app_router.dart';
-import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
-import 'package:mosh/src/rust/private_group_runtime.dart';
-import 'package:mosh/src/rust/org_runtime.dart';
-import 'package:mosh/src/gateway/conversation_target.dart'
-    show ConversationKind;
-import 'package:mosh/src/state/conversation_providers.dart'
-    show conversationListProvider;
-import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
-import 'package:mosh/src/state/org_providers.dart';
+import 'package:mosh/src/features/onboarding/link_joiner.dart';
 import 'package:mosh/src/state/session_providers.dart';
 
 class OnboardJoinStep extends ConsumerStatefulWidget {
@@ -80,6 +71,7 @@ class _OnboardJoinStepState extends ConsumerState<OnboardJoinStep> {
     InviteDetectionKind.dm,
     InviteDetectionKind.group,
     InviteDetectionKind.org,
+    InviteDetectionKind.contact,
   };
   bool get _detected => _detectedKinds.contains(_detection.kind);
 
@@ -89,6 +81,7 @@ class _OnboardJoinStepState extends ConsumerState<OnboardJoinStep> {
         InviteDetectionKind.dm => l.onboardJoinDetectChat,
         InviteDetectionKind.group => l.onboardJoinDetectGroup,
         InviteDetectionKind.org => l.onboardJoinDetectOrg,
+        InviteDetectionKind.contact => l.onboardJoinDetectContact,
         InviteDetectionKind.unknown => l.onboardJoinDetectBad,
         InviteDetectionKind.empty => l.onboardJoinDetectNone,
       };
@@ -104,15 +97,9 @@ class _OnboardJoinStepState extends ConsumerState<OnboardJoinStep> {
       _error = null;
     });
     try {
-      final destination = await switch (kind) {
-        InviteDetectionKind.dm => _acceptDm(uri, flow),
-        InviteDetectionKind.group => _joinGroup(uri, flow),
-        InviteDetectionKind.org => _joinOrg(uri, flow),
-        // Unreachable: _detectedKinds filtered these above.
-        InviteDetectionKind.empty ||
-        InviteDetectionKind.unknown =>
-          Future.value(''),
-      };
+      final destination =
+          await LinkJoiner(ProviderScope.containerOf(context, listen: false))
+              .join(kind, uri, flow);
       if (!mounted) return;
       context.go(destination);
     } catch (e) {
@@ -120,55 +107,6 @@ class _OnboardJoinStepState extends ConsumerState<OnboardJoinStep> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  Future<String> _acceptDm(String uri, InviteFlowState flow) async {
-    final snapshot = await ref.read(bridgeFacadeProvider).acceptInvite(
-          request: AcceptInviteRequest(
-            inviteUri: uri,
-            displayName: flow.senderDisplayName,
-            listenPort: flow.listenPort,
-            staticPeer: flow.staticPeer,
-          ),
-        );
-    await ref
-        .read(conversationListProvider(ConversationKind.dm).notifier)
-        .refresh();
-    return AppRoutes.dmFor(snapshot.sessionId);
-  }
-
-  Future<String> _joinGroup(String uri, InviteFlowState flow) async {
-    // orgPubkey is null -- a paste/deep-link join is a direct group
-    // invite, not an org group-offer.
-    final snapshot = await ref.read(bridgeFacadeProvider).joinGroup(
-          request: JoinGroupRequest(
-            inviteUri: uri,
-            displayName: flow.senderDisplayName,
-            orgPubkey: null,
-            listenPort: flow.listenPort,
-            staticPeer: flow.staticPeer,
-          ),
-        );
-    await ref
-        .read(conversationListProvider(ConversationKind.group).notifier)
-        .refresh();
-    return AppRoutes.groupFor(snapshot.groupId);
-  }
-
-  // Orgs are a container, not a chat; there is no dedicated org screen
-  // yet, so land on the sessions list (where leaving a channel or group
-  // also returns).
-  Future<String> _joinOrg(String uri, InviteFlowState flow) async {
-    await ref.read(bridgeFacadeProvider).joinOrg(
-          request: JoinOrgRequest(
-            bundleUri: uri,
-            displayName: flow.senderDisplayName,
-            listenPort: flow.listenPort,
-            staticPeer: flow.staticPeer,
-          ),
-        );
-    await ref.read(orgsProvider.notifier).refresh();
-    return AppRoutes.sessions;
   }
 
   /// The name the link carries, for a group or an organization. Two

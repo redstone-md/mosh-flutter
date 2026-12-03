@@ -95,3 +95,44 @@ fn memory_call_packets_honor_drop_rules_without_reporting_send_failure() {
     assert!(b.drain().is_empty());
     assert!(b.send_call_packet("a", b"unreachable").is_err());
 }
+
+// The memory model must keep Moss's anonymous-room sinks, or scenarios that
+// assert openers never see each other would pass by construction.
+#[test]
+fn anonymous_room_guests_reach_hosts_and_hosts_reach_only_subscribed_guests() {
+    let net = memory::MemoryNet::new();
+    let (host, first, second) = (
+        net.endpoint("host"),
+        net.endpoint("first"),
+        net.endpoint("second"),
+    );
+    let channels = |names: &[&str]| {
+        names
+            .iter()
+            .map(|name| name.to_string())
+            .collect::<Vec<_>>()
+    };
+    host.host("room", &[1; 32], &channels(&["req"])).unwrap();
+    first
+        .join("room", &[2; 32], &channels(&["req", "reply-1"]))
+        .unwrap();
+    second
+        .join("room", &[2; 32], &channels(&["req", "reply-2"]))
+        .unwrap();
+    first.publish("room", "req", b"from first").unwrap();
+    assert_eq!(host.drain().len(), 1);
+    assert!(second.drain().is_empty());
+    host.publish("room", "reply-1", b"to first").unwrap();
+    assert_eq!(first.drain()[0].payload, b"to first");
+    assert!(second.drain().is_empty());
+    host.leave("room", &channels(&["req"]));
+    assert!(matches!(
+        first.publish("room", "req", b"again"),
+        Err(PublishError::NoPeers(_))
+    ));
+    net.refuse_anonymous_rooms("second");
+    assert_eq!(
+        second.host("other", &[3; 32], &[]),
+        Err(crate::contact_address::ContactAddressError::Unavailable)
+    );
+}

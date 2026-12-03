@@ -53,6 +53,19 @@ pub(super) enum NameMessage {
     Saved {
         digest: String,
     },
+    /// The account's contact address (ADR 0056). Builds without these
+    /// variants fail to read the packet and drop it.
+    ContactRequest {
+        after: Option<String>,
+        request_id: [u8; 16],
+    },
+    ContactBatch {
+        page: crate::contact_address::SyncPage,
+        request_id: [u8; 16],
+    },
+    ContactSaved {
+        digest: String,
+    },
 }
 
 #[derive(Serialize, Deserialize)]

@@ -2,6 +2,7 @@ mod admission_authentication;
 mod background;
 mod background_calls;
 mod compact_invite;
+mod contact;
 pub(crate) mod contracts;
 mod devices;
 mod invitation_admission;
@@ -121,6 +122,7 @@ pub struct PrivateDmRuntime {
     device_link: Option<devices::DeviceDmLink>,
     background_calls: Option<Vec<crate::persistence::background_calls::BackgroundCallState>>,
     wake: crate::conversation::wake::WakeSetup,
+    contact: contact::ContactDesk,
 }
 
 struct PrivateDmSession {
@@ -286,6 +288,7 @@ impl PrivateDmRuntime {
             device_link: None,
             background_calls: None,
             wake: Default::default(),
+            contact: Default::default(),
         }
     }
 

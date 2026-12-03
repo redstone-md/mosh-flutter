@@ -22,6 +22,9 @@ use crate::moss_ffi::MossReceivedMessage;
 use crate::shared_node::SharedMossNode;
 use flutter_rust_bridge::frb;
 
+mod anonymous;
+pub use anonymous::AnonymousRooms;
+
 /// How the counterpart is reachable through the transport right now.
 #[frb(non_opaque)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,6 +85,11 @@ pub trait DmTransport: Send + Sync {
     }
 
     fn reach(&self, peer_moss_id: &str) -> PeerTransport;
+
+    /// Anonymous rooms, when this transport can carry them (ADR 0056).
+    fn anonymous_rooms(&self) -> Option<&dyn AnonymousRooms> {
+        None
+    }
 
     /// This installation's own moss peer id, once the node is up.
     fn local_peer_id(&self) -> Option<String>;
@@ -163,6 +171,7 @@ pub(crate) fn is_private_dm_inbound(channel: &str) -> bool {
         // drain, so the runtime sees the ordinary blob/data/control channel
         // inside — but the queue has to claim the frame when it lands.
         || crate::stream_transport::is_stream_inbound(channel)
+        || crate::contact_address::is_contact_channel(channel)
 }
 
 pub(crate) fn is_directed_dm_channel(channel: &str) -> bool {
@@ -220,6 +229,9 @@ impl MossDmTransport {
 }
 
 impl DmTransport for MossDmTransport {
+    fn anonymous_rooms(&self) -> Option<&dyn AnonymousRooms> {
+        Some(self)
+    }
     fn send_to_peer_frame(&self, peer_id: &str, payload: &[u8]) -> Result<(), String> {
         let node = self.node()?;
         if self.reach(peer_id) == PeerTransport::Relayed {

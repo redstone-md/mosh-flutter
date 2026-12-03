@@ -20,16 +20,23 @@ impl PrivateDmRuntime {
     /// [`Self::drain_inbound`] on a given clock: the frames drained here are
     /// stamped with `now` when the tick records the counterpart's proof.
     pub(super) fn drain_inbound_at(&mut self, now: u64) {
-        self.receive_inbound();
+        self.receive_inbound_at(now);
         self.tick(now);
     }
 
     /// Receive membership/control updates without publishing queued messages.
     /// Deletion must persist cancellation before the next outbox tick.
     pub(super) fn receive_inbound(&mut self) {
+        self.receive_inbound_at(now_ms());
+    }
+
+    /// [`Self::receive_inbound`] on a given clock, which the contact
+    /// address limits count on. Each call is one service step for them.
+    fn receive_inbound_at(&mut self, now: u64) {
         self.prepare_devices();
+        self.start_contact_step();
         for message in self.transport.drain() {
-            self.route_frame(message);
+            self.route_frame(message, now);
         }
     }
 
@@ -41,7 +48,10 @@ impl PrivateDmRuntime {
     /// re-delivers already-consumed MLS messages; decrypting those fails with
     /// "secret deleted to preserve forward secrecy". That is expected, so the
     /// frame is dropped and the drain keeps going.
-    pub(super) fn route_frame(&mut self, message: MossReceivedMessage) {
+    pub(super) fn route_frame(&mut self, message: MossReceivedMessage, now: u64) {
+        if crate::contact_address::is_contact_channel(&message.channel) {
+            return self.route_contact_frame(&message, now);
+        }
         if message.channel == devices::DEVICE_CHANNEL {
             if let Err(error) = self.receive_device_packet(&message.payload) {
                 dlog::write(LogLevel::Warn, kinds::VERIFY, KIND, &error.to_string());
@@ -98,6 +108,7 @@ impl PrivateDmRuntime {
             dirty.extend(changed.map(|message_id| (session_id.clone(), message_id)));
         }
         self.run_outboxes(dirty, ready, now);
+        self.pump_contacts(now);
         self.pump_devices(now);
         self.reconcile_call_authority();
         self.save_tails();

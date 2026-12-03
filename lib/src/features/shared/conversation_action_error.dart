@@ -2,23 +2,37 @@ import 'package:flutter/material.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/shared/toasts/toaster.dart';
+import 'package:mosh/src/rust/api/contact_address.dart';
 import 'package:mosh/src/rust/api/conversation_bridge.dart';
 import 'package:mosh/src/util/format.dart' show readableError;
 
 class ConversationActionError {
   const ConversationActionError.bridge(
-      ConversationBridgeErrorKind this.kind, this.message);
+      ConversationBridgeErrorKind this.kind, this.message)
+      : contactKind = null;
 
-  const ConversationActionError.text(this.message) : kind = null;
+  const ConversationActionError.contact(
+      ContactAddressErrorKind this.contactKind, this.message)
+      : kind = null;
+
+  const ConversationActionError.text(this.message)
+      : kind = null,
+        contactKind = null;
 
   /// Classifies whatever a Gateway call threw.
-  factory ConversationActionError.of(Object error) =>
-      error is ConversationBridgeError
-          ? ConversationActionError.bridge(error.kind, error.message)
-          : ConversationActionError.text(readableError(error));
+  factory ConversationActionError.of(Object error) => switch (error) {
+        ConversationBridgeError(:final kind, :final message) =>
+          ConversationActionError.bridge(kind, message),
+        ContactAddressFailure(:final kind, :final message) =>
+          ConversationActionError.contact(kind, message),
+        _ => ConversationActionError.text(readableError(error)),
+      };
 
   /// Null when the error did not come from the bridge.
   final ConversationBridgeErrorKind? kind;
+
+  /// Set instead of [kind] when a contact address action failed.
+  final ContactAddressErrorKind? contactKind;
 
   /// The runtime's diagnostic sentence, or the ready-made text. Shown only
   /// where the kind has nothing better to say.
@@ -27,7 +41,7 @@ class ConversationActionError {
   /// The sentence the screen shows. Exhaustive over the bridge taxonomy, so a
   /// new kind is a compile error here rather than a silent fallback.
   String describe(AppLocalizations l) => switch (kind) {
-        null => message,
+        null => _describeContact(l),
         ConversationBridgeErrorKind.invalidInput =>
           l.chatActionErrorInvalidInput(message),
         ConversationBridgeErrorKind.unavailable => l.chatActionErrorUnavailable,
@@ -48,6 +62,16 @@ class ConversationActionError {
           l.chatNamePermissionDenied,
         ConversationBridgeErrorKind.internal =>
           l.chatActionErrorInternal(message),
+      };
+
+  String _describeContact(AppLocalizations l) => switch (contactKind) {
+        null || ContactAddressErrorKind.failed => message,
+        ContactAddressErrorKind.unavailable => l.contactErrorUnavailable,
+        ContactAddressErrorKind.invalidLink => l.contactErrorInvalidLink,
+        ContactAddressErrorKind.ownAddress => l.contactErrorOwnAddress,
+        ContactAddressErrorKind.missingRequest => l.contactErrorMissingRequest,
+        ContactAddressErrorKind.textLimit => l.contactErrorTextLimit,
+        ContactAddressErrorKind.syncing => l.contactErrorSyncing,
       };
 }
 

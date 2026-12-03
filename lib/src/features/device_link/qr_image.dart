@@ -1,5 +1,6 @@
 import 'dart:typed_data' show Int8List;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:zxing2/qrcode.dart';
@@ -29,6 +30,18 @@ class QrFrame {
 
 /// Decode a desktop QR image off the UI thread.
 Future<String> decodeDeviceQr(Uint8List bytes) => compute(_decode, bytes);
+
+/// The QR text in an image the person picks, or null when they pick none.
+/// Throws a [FormatException] when the image holds no readable QR.
+Future<String?> pickQrImage() async {
+  final file = await FilePicker.pickFile(
+      type: FileType.custom, allowedExtensions: ['png', 'jpg', 'jpeg', 'webp']);
+  if (file == null) return null;
+  if (file.size > _maxImageBytes) {
+    throw const FormatException(_invalidQrImage);
+  }
+  return decodeDeviceQr(await file.readAsBytes());
+}
 
 /// The QR text in a camera frame, or null when the frame holds none.
 Future<String?> decodeQrFrame(QrFrame frame) => compute(_decodeFrame, frame);

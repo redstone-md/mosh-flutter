@@ -1,12 +1,25 @@
 //! Real-network scenarios: a network for each, and how long each took.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Instant;
 
 static LAN: Mutex<()> = Mutex::new(());
 thread_local! {
     static SCOPE: Cell<u64> = const { Cell::new(0) };
+    static ANONYMOUS_CORE: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Pins the anonymous room core of the scenario this thread runs: every
+/// installation started afterwards, and every restart, attaches its
+/// anonymous rooms to it.
+#[allow(dead_code, reason = "Only the contact address scenarios run a core.")]
+pub fn use_anonymous_core(address: String) {
+    ANONYMOUS_CORE.with(|core| *core.borrow_mut() = Some(address));
+}
+
+pub(super) fn anonymous_core() -> Option<String> {
+    ANONYMOUS_CORE.with(|core| core.borrow().clone())
 }
 
 /// The network of the scenario this thread runs: its peers find only each
@@ -23,6 +36,7 @@ pub fn isolated_network_scenario() -> NetworkScenario {
     let shared_discovery = std::env::var_os("MOSH_TEST_TRACKER_URL").is_none();
     let turn = shared_discovery.then(|| LAN.lock().unwrap_or_else(|error| error.into_inner()));
     SCOPE.with(|scope| scope.set(rand::random()));
+    ANONYMOUS_CORE.with(|core| core.borrow_mut().take());
     super::host::watch();
     NetworkScenario {
         _turn: turn,
