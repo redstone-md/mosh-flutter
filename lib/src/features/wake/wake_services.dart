@@ -1,11 +1,12 @@
 import 'dart:async';
-import 'dart:io' show HttpException;
+import 'dart:io' show HttpException, Platform;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/platform/ios_system_calls.dart';
 import 'package:mosh/src/rust/api/wake.dart' as api;
 import 'package:mosh/src/state/notifications_provider.dart';
 
+import 'request_wake.dart';
 import 'wake_client.dart';
 import 'wake_previews.dart';
 import 'wake_registration.dart';
@@ -25,7 +26,41 @@ WakeSender? startWakeSender(Ref ref) {
           api.wakeRefused(chat: request.chat, handle: request.handle));
   sender.start(const Duration(seconds: 1));
   ref.onDispose(sender.dispose);
+  // Any device revokes the request handles a reset of the contact address
+  // replaced; an Android phone also joins its own (_keepRegistered).
+  final client = WakeClient();
+  final revoker = RequestWakeRevoker(
+      service: Uri.parse(kWakeServiceUrl),
+      client: client,
+      revocations: api.contactWakeRevocations,
+      revoked: (secret) => api.contactWakeRevoked(secret: secret));
+  final revoking = _every(_requestWakeInterval, revoker.sync);
+  ref.onDispose(() {
+    revoking.cancel();
+    client.close();
+  });
   return sender;
+}
+
+/// How often the contact address's request wake is brought in step with
+/// the service; only changes make requests.
+const _requestWakeInterval = Duration(seconds: 10);
+
+/// Runs `work` every `interval`, one run at a time; a failed one is left
+/// to the next.
+Timer _every(Duration interval, Future<void> Function() work) {
+  var running = false;
+  return Timer.periodic(interval, (_) async {
+    if (running) return;
+    running = true;
+    try {
+      await work();
+    } on Object {
+      // Asked again on the next tick.
+    } finally {
+      running = false;
+    }
+  });
 }
 
 /// This phone's side of waking: the iPhone's system calls, or Android's
@@ -40,25 +75,28 @@ final wakeRegistrationProvider = Provider<void>((ref) {
   final device = ref.watch(wakeDeviceProvider);
   if (device == null || kWakeServiceUrl.isEmpty) return;
   final client = WakeClient();
-  Timer? sync;
+  var timers = const <Timer>[];
   var disposed = false;
   ref.onDispose(() {
     disposed = true;
-    sync?.cancel();
+    for (final timer in timers) {
+      timer.cancel();
+    }
     device.onTokens = null;
     client.close();
   });
   unawaited(device.wakeable().then((wakeable) {
-    if (wakeable && !disposed) sync = _keepRegistered(ref, device, client);
+    if (wakeable && !disposed) timers = _keepRegistered(ref, device, client);
   },
       onError: (Object error) => api.noteWakeRegistration(
           problem: 'push service unknown: ${error.runtimeType}')));
 });
 
-/// Registers now and whenever the tokens change, and keeps the chats'
-/// preview keys where the push's receiver reads them; the timer that does
-/// the latter is returned for disposal.
-Timer _keepRegistered(Ref ref, WakeDevice device, WakeClient client) {
+/// Registers now and whenever the tokens change, keeps the chats' preview
+/// keys where the push's receiver reads them and, on Android, the phone
+/// under its contact address's request handle; the timers that do the
+/// latter are returned for disposal.
+List<Timer> _keepRegistered(Ref ref, WakeDevice device, WakeClient client) {
   final registrar = WakeRegistrar(
       service: Uri.parse(kWakeServiceUrl),
       device: device,
@@ -89,6 +127,18 @@ Timer _keepRegistered(Ref ref, WakeDevice device, WakeClient client) {
   // "New message" for a chat whose key it lacks.
   final previews =
       WakePreviews(read: api.previewChats, save: device.savePreviews);
-  return Timer.periodic(const Duration(seconds: 1),
-      (_) => unawaited(previews.sync().catchError((Object _) {})));
+  final timers = [
+    Timer.periodic(const Duration(seconds: 1),
+        (_) => unawaited(previews.sync().catchError((Object _) {}))),
+  ];
+  // Only Android takes request wakes (ADR 0056); iOS has none.
+  if (Platform.isAndroid) {
+    final join = RequestWakeJoin(
+        service: Uri.parse(kWakeServiceUrl),
+        client: client,
+        current: api.contactRequestWake,
+        registration: device.loadRegistration);
+    timers.add(_every(_requestWakeInterval, join.sync));
+  }
+  return timers;
 }

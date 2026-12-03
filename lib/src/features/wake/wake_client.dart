@@ -122,13 +122,36 @@ class WakeClient {
     return true;
   }
 
+  /// Puts `registration`'s phone under the request handle of `secret`, or
+  /// takes it out with null (mosh-wake/README.md, "Request wakes"). True
+  /// once the service has it; a handle a reset revoked counts, as asking
+  /// again changes nothing.
+  Future<bool> joinRequests(
+      WakeRegistration registration, String? secret) async {
+    final path = _at(registration.service,
+        'v1/devices/${Uri.encodeComponent(registration.handle)}/request');
+    final status = await _status(secret == null ? 'DELETE' : 'PUT', path,
+        {if (secret != null) 'secret': secret},
+        secret: registration.secret);
+    return status == HttpStatus.noContent || status == HttpStatus.gone;
+  }
+
+  /// Revokes the request handle of `secret` for good; true once the
+  /// service took it.
+  Future<bool> revokeRequests(Uri service, String secret) async =>
+      await _status(
+          'POST', _at(service, 'v1/requests/revoke'), {'secret': secret}) ==
+      HttpStatus.noContent;
+
   Future<WakeOutcome> wake(WakeRequest request) async {
     final callId = request.callId;
     try {
       final (status, _) =
           await _request('POST', _at(Uri.parse(request.service), 'v1/wake'), {
         'handle': request.handle,
-        if (callId == null) ...{
+        if (request.request)
+          'kind': 'request'
+        else if (callId == null) ...{
           'kind': 'message',
           if (request.preview != null) 'preview': request.preview,
         } else ...{
@@ -158,6 +181,16 @@ class WakeClient {
   static Uri _at(Uri service, String path) {
     final base = service.path.endsWith('/') ? service.path : '${service.path}/';
     return service.replace(path: '$base$path');
+  }
+
+  /// The answer's status, or null when the service could not be reached.
+  Future<int?> _status(String method, Uri uri, Object body,
+      {String? secret}) async {
+    try {
+      return (await _request(method, uri, body, secret: secret)).$1;
+    } on Object {
+      return null;
+    }
   }
 
   Future<(int, String)> _request(String method, Uri uri, Object body,
