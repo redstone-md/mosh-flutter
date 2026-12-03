@@ -271,14 +271,21 @@ test("a rotation needs both secrets, two different ones", async () => {
   assert.equal((await s.wake(HANDLE, "request")).status, 202);
 });
 
-// iOS has no request wakes; an iPhone that joined must not get an alert push.
-test("an iPhone under a request handle is not pushed", async () => {
+// iOS has no process to take the request with, so an iPhone gets only an
+// alert that invites its owner to open Mosh, and a reset moves it as it
+// moves an Android phone.
+test("an iPhone under a request handle gets the request alert on its alert token, and a reset moves it", async () => {
   const s = service();
   const iphone = await s.register({ apns: APNS, voip: VOIP });
   await s.call("PUT", `/v1/devices/${iphone.handle}/request`, { secret: SECRET }, iphone.secret);
 
-  assert.equal((await s.wake(HANDLE, "request")).status, 404);
-  assert.deepEqual(s.apple.sent, []);
+  assert.equal((await s.wake(HANDLE, "request")).status, 202);
+  assert.equal((await rotate(s, SECRET, OTHER_SECRET)).status, 204);
+  assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 202);
+  assert.deepEqual(s.apple.sent.map(({ token, wake }) => ({ token, wake })), [
+    { token: APNS, wake: { kind: "request" } },
+    { token: APNS, wake: { kind: "request" } },
+  ]);
 });
 
 test("a dead FCM token under a request handle is forgotten, and a failed push spends no slot", async () => {

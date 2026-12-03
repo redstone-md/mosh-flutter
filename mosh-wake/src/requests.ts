@@ -3,7 +3,7 @@
 // request secret, which every device of the account derives from the
 // address. A phone joins the handle with its own secret and the request
 // secret, so only the account's devices can; anyone holding the link may
-// ask for a wake (app.ts), which reaches every Android phone that joined
+// ask for a wake (app.ts), which reaches every phone that joined
 // (addressees).
 // A reset rotates the old handle onto the new one, from whichever device
 // holds both secrets: its phones move over, closed ones included, and the

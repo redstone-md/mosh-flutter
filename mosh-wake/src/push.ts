@@ -8,34 +8,34 @@ import type { AppleDevice, Device, FcmDevice } from "./store.ts";
 /** `preview`: the texts sealed for the phone, opaque here (base64url). */
 export type Wake = { kind: "message"; preview?: string } | { kind: "call"; call: string } | { kind: "request" };
 
-/** What a device's own wake handle is woken for; an iPhone takes only these, as iOS has no request wakes. */
+/** What a device's own wake handle is woken for; a request wakes a request handle (requests.ts). */
 export type DeviceWake = Exclude<Wake, { kind: "request" }>;
 
 /** `gone`: the push service says the token no longer reaches an app. */
 export type PushResult = "sent" | "gone" | "failed";
 
-export interface Pusher<D extends Device = Device, W extends Wake = Wake> {
-  send(device: D, token: string, wake: W): Promise<PushResult>;
+export interface Pusher<D extends Device = Device> {
+  send(device: D, token: string, wake: Wake): Promise<PushResult>;
 }
 
 /** The push services this host can reach; a host may have either or both. */
 export interface Pushers {
-  apple?: Pusher<AppleDevice, DeviceWake>;
+  apple?: Pusher<AppleDevice>;
   fcm?: Pusher<FcmDevice>;
 }
 
 /** One push: a device, its token for the wake, and the wake, by the push service that carries it. */
 export type Push =
-  | { platform: "apple"; device: AppleDevice; token: string; wake: DeviceWake }
+  | { platform: "apple"; device: AppleDevice; token: string; wake: Wake }
   | { platform: "fcm"; device: FcmDevice; token: string; wake: Wake };
 
 /**
  * The push `wake` takes to `device`, or none when the phone gave no token
- * for it. An iPhone is never woken for a request: iOS has no request wakes.
+ * for it. An iPhone rings on its PushKit token and shows everything else
+ * as an alert.
  */
 export function pushFor(device: Device, wake: Wake): Push | null {
   if (device.platform === "fcm") return device.fcm ? { platform: "fcm", device, token: device.fcm, wake } : null;
-  if (wake.kind === "request") return null;
   const token = wake.kind === "call" ? device.voip : device.apns;
   return token ? { platform: "apple", device, token, wake } : null;
 }

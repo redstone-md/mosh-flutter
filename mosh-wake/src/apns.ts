@@ -1,8 +1,9 @@
 // What a wake sends to Apple, independent of how it reaches Apple: a
 // message wake is a fixed localized alert, maybe with the sealed preview the
-// phone's notification extension opens, and a call wake is a VoIP push.
+// phone's notification extension opens, a request wake is a fixed localized
+// alert too, and a call wake is a VoIP push.
 import { signJwt } from "./jwt.ts";
-import type { DeviceWake, PushResult } from "./push.ts";
+import type { PushResult, Wake } from "./push.ts";
 
 export interface ApnsRequest {
   path: string;
@@ -11,7 +12,7 @@ export interface ApnsRequest {
 }
 
 /** The APNs HTTP/2 request for `wake`; `topic` is the app's bundle id. */
-export function apnsRequest(wake: DeviceWake, token: string, topic: string, jwt: string): ApnsRequest {
+export function apnsRequest(wake: Wake, token: string, topic: string, jwt: string): ApnsRequest {
   const common = { authorization: `bearer ${jwt}`, "apns-priority": "10" };
   if (wake.kind === "call") {
     return {
@@ -22,6 +23,17 @@ export function apnsRequest(wake: DeviceWake, token: string, topic: string, jwt:
     };
   }
   const message = { ...common, "apns-topic": topic, "apns-push-type": "alert" };
+  if (wake.kind === "request") {
+    return {
+      path: `/3/device/${token}`,
+      // iOS gives a closed app no process to take the request with, so the
+      // alert only asks the owner to open Mosh. Each wake of the address
+      // replaces the last one, and without content-available a
+      // backgrounded app is not started to alert the request again.
+      headers: { ...message, "apns-collapse-id": "mosh-request" },
+      body: JSON.stringify({ aps: { alert: { "loc-key": "WAKE_REQUEST" }, sound: "default" } }),
+    };
+  }
   const alert = { "loc-key": "WAKE_MESSAGE" };
   if (wake.preview) {
     return {
