@@ -9,20 +9,20 @@ import android.os.SystemClock
  * length, after which [ended] lets the waiting choice decide again. A call
  * that rings keeps Mosh connected by itself.
  */
-internal class MoshWokenWindow(ended: () -> Unit) {
-    private val main = Handler(Looper.getMainLooper())
-    private val end = Runnable(ended)
+internal class MoshWokenWindow(private val now: () -> Long, private val endIn: (Long) -> Unit) {
+    /** On the main thread by the uptime clock; [ended] runs as the window closes. */
+    constructor(ended: () -> Unit) : this(SystemClock::elapsedRealtime, mainDelay(Runnable(ended)))
+
     private var until = 0L
 
-    val open: Boolean get() = SystemClock.elapsedRealtime() < until
+    val open: Boolean get() = now() < until
 
     /** Keeps the window open at least [reason]'s length from now; a longer one stays. */
     fun start(reason: Reason) {
-        val now = SystemClock.elapsedRealtime()
-        if (now + reason.lengthMs <= until) return
-        until = now + reason.lengthMs
-        main.removeCallbacks(end)
-        main.postDelayed(end, reason.lengthMs)
+        val at = now()
+        if (at + reason.lengthMs <= until) return
+        until = at + reason.lengthMs
+        endIn(reason.lengthMs)
     }
 
     /**
@@ -38,6 +38,17 @@ internal class MoshWokenWindow(ended: () -> Unit) {
         companion object {
             /** Null for any other kind, which stands for a message. */
             fun of(kind: String?): Reason? = entries.firstOrNull { it.kind == kind }
+        }
+    }
+
+    private companion object {
+        /** Runs [end] once after the delay on the main thread, in place of a run still pending. */
+        fun mainDelay(end: Runnable): (Long) -> Unit {
+            val main = Handler(Looper.getMainLooper())
+            return { delay ->
+                main.removeCallbacks(end)
+                main.postDelayed(end, delay)
+            }
         }
     }
 }

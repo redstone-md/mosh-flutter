@@ -40,8 +40,12 @@ class MoshWaitingService : Service() {
         }
         if (intent?.action == WAKE) {
             // A wake push: started whatever the waiting choice, which it leaves as it is.
-            val reason = MoshWokenWindow.Reason.of(intent.getStringExtra(WAKE)) ?: MoshWokenWindow.Reason.CALL
-            if (getSystemService(UserManager::class.java).isUserUnlocked != true) { finishWaiting(); return START_NOT_STICKY }
+            // wake() always names its reason; an intent without one starts nothing.
+            val reason = MoshWokenWindow.Reason.of(intent.getStringExtra(WAKE))
+            if (reason == null || getSystemService(UserManager::class.java).isUserUnlocked != true) {
+                finishWaiting()
+                return START_NOT_STICKY
+            }
             startupWake.acquire(15_000)
             if (!startRuntime { it.waiting.woken(reason) }) refused(this, reason)
             return START_NOT_STICKY
@@ -150,12 +154,15 @@ class MoshWaitingService : Service() {
         }
 
         /** Android refused the start, or Mosh could not start in it. A call
-         * cannot ring, so the user learns of it and can open Mosh. A request
-         * push names nothing, so it shows nothing either; the request arrives
-         * when Mosh next connects. */
-        private fun refused(context: Context, reason: MoshWokenWindow.Reason) {
-            if (reason == MoshWokenWindow.Reason.CALL) MoshWaitingNotifications.standalone(context).publishMissedCall()
+         * cannot ring, so the user learns of it through [missedCall] and can
+         * open Mosh. A request push names nothing, so it shows nothing either;
+         * the request arrives when Mosh next connects. */
+        internal fun refused(reason: MoshWokenWindow.Reason, missedCall: () -> Unit) {
+            if (reason == MoshWokenWindow.Reason.CALL) missedCall()
         }
+
+        private fun refused(context: Context, reason: MoshWokenWindow.Reason) =
+            refused(reason) { MoshWaitingNotifications.standalone(context).publishMissedCall() }
 
         fun finishWaiting() {
             current?.let { service ->
