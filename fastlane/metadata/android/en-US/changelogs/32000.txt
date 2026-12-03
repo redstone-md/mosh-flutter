@@ -1,0 +1,5 @@
+• A message request to your contact address wakes Mosh even when it is closed. Update both phones: 0.31.0 cannot open the new links.
+• A request withdrawn by the sender disappears and can no longer be accepted.
+• Your texts in a sent request are readable in dark mode.
+• A minimized call goes back to the strip once both cameras are off.
+• Opening a Mosh link from another app no longer leaves a black screen.

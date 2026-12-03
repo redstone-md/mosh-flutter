@@ -1,7 +1,7 @@
 name: mosh
 description: "Mosh - desktop-first decentralized E2EE messenger, Flutter shell"
 publish_to: "none"
-version: 0.31.0+31000
+version: 0.32.0+32000
 
 environment:
   sdk: ">=3.5.0 <4.0.0"

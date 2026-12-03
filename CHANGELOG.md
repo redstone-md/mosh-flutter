@@ -6,6 +6,29 @@ All notable changes to Mosh are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-03
+
+### Added
+
+- Android: a message request to your contact address wakes Mosh even when it
+  is closed, through the same wake service as messages and calls, and shows
+  "New message request". Links made by this version carry the wake; Mosh
+  0.31.0 cannot open them, so update both sides. Reset moves your phones to
+  the new link and the old one stops waking them.
+
+### Fixed
+
+- A request withdrawn by the sender now leaves every device of the recipient
+  and can no longer be accepted, even if Accept was already pressed.
+- Your own texts in a sent request are readable in dark mode and use the
+  chat's bubbles.
+- A request in the chat list says "Wants to start a chat" instead of
+  repeating "Request" under the Requests heading.
+- Calls: a minimized call that had video goes back to the plate on the
+  desktop and the strip on the phone once both cameras are off.
+- Android: opening a Mosh link from another app no longer leaves a black
+  screen when you later return through a notification.
+
 ## [0.31.0] - 2026-12-03
 
 ### Added
