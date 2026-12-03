@@ -75,13 +75,14 @@ impl AddressBook {
             || self.decisions.blocks(&request.intro.opener)
     }
 
-    /// Whether `accepted` no longer holds: the request it was made for was
+    /// Whether `accepted` no longer holds: a request that held it was
     /// withdrawn or deleted, possibly after a newer request of its opener
     /// took it over. A withdrawal always cancels an Accept.
     pub fn cancelled(&self, accepted: &Accepted, now: u64) -> bool {
         accepted
-            .minted_for
-            .is_some_and(|id| self.decisions.cancels_accept(&id, now))
+            .held_by
+            .iter()
+            .any(|id| self.decisions.cancels_accept(id, now))
     }
 
     /// The incoming requests still waiting for a decision. A request that

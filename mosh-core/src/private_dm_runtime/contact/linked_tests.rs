@@ -5,7 +5,7 @@ use super::limit_tests::step;
 use super::tests::{installation, open, requests, restarted, service, Installation};
 use super::withdrawal_tests::{accept_unheard, owed, MINUTE_MS};
 use super::*;
-use crate::contact_address::{lock, shared_book, ContactRequestStatus};
+use crate::contact_address::{lock, shared_book, ContactLink, ContactRequestStatus};
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::test_temp_directory::TempDirectory;
 
@@ -25,18 +25,18 @@ fn sync(first: &Installation, second: &Installation) {
 }
 
 /// Pulls `from`'s pages into `into` as the device-link runtime does, with
-/// service steps of `into` between pages; returns how many pages came.
+/// service steps of `into` between pages but not after the last; returns
+/// how many pages came.
 fn pull_page_by_page(into: &mut Installation, from: &Installation) -> usize {
     let books = [&*into, from].map(|device| shared_book(&device.store).unwrap());
     let mut after = None;
     for pages in 1.. {
         let page = lock(&books[1]).export_sync(after.as_deref(), now_ms());
-        let next = lock(&books[0]).merge_sync(page, now_ms()).unwrap();
-        service(&mut [&mut *into]);
-        match next {
+        match lock(&books[0]).merge_sync(page, now_ms()).unwrap() {
             Some(next) => after = Some(next),
             None => return pages,
         }
+        service(&mut [&mut *into]);
     }
     unreachable!("a pull ends")
 }
@@ -210,28 +210,28 @@ fn two_requests_of_one_opener_from_two_devices_merge_into_the_newer() {
     }
 }
 
-/// The opener withdrew its accepted request and asked again, with long
-/// texts, while the accepting device was offline; the other device took
-/// both. Its pages bring the new request before the withdrawn one's
-/// tombstone, and the accepting device settles in between. The new request
-/// still waits for a fresh Accept: a withdrawal always cancels an Accept.
-#[test]
-fn a_new_request_synced_before_the_withdrawal_does_not_keep_the_accept() {
-    let net = MemoryNet::new();
-    let dir = TempDirectory::new("mosh-contact-linked-withdraw-accepted");
+/// The opener withdrew the request the first device accepted unheard and
+/// asked again, with ten long texts, while that device was offline; the
+/// second device took the withdrawal and the new request. Returns the
+/// account, its first device offline, with the invitation the Accept
+/// minted and the new request.
+fn withdrawn_and_asked_again(
+    net: &Arc<MemoryNet>,
+    dir: &TempDirectory,
+) -> (Account, String, String) {
     let Account {
         mut first,
         second,
         link,
-    } = account(&net, &dir);
-    let mut opener = installation(&net, &dir, 3);
+    } = account(net, dir);
+    let mut opener = installation(net, dir, 3);
     net.take_offline(&second.peer);
     let old = open(&mut opener, &link, "Боря");
     service(&mut [&mut first, &mut opener]);
-    let minted = accept_unheard(&net, &mut first, &old);
+    let minted = accept_unheard(net, &mut first, &old);
 
     net.take_offline(&first.peer);
-    let mut second = restarted(&net, second);
+    let mut second = restarted(net, second);
     opener.runtime.delete_contact_request(&old).unwrap();
     let new = open(&mut opener, &link, "Боря");
     for index in 0..10 {
@@ -248,11 +248,45 @@ fn a_new_request_synced_before_the_withdrawal_does_not_keep_the_accept() {
         "the second device took the withdrawal"
     );
     assert_eq!(pending_ids(&mut second), [new.as_str()]);
-
     net.take_offline(&opener.peer);
+    let account = Account {
+        first,
+        second,
+        link,
+    };
+    (account, minted, new)
+}
+
+/// The second device's pages bring the new request before the withdrawn
+/// one's tombstone, and the first device settles in between, so the new
+/// request takes the Accept over. The tombstone cancels it: the invitation
+/// is not sent again, and the new request waits for a fresh Accept.
+#[test]
+fn a_new_request_synced_before_the_withdrawal_does_not_keep_the_accept() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-linked-withdraw-accepted");
+    let (
+        Account {
+            first,
+            second,
+            link,
+        },
+        minted,
+        new,
+    ) = withdrawn_and_asked_again(&net, &dir);
     let mut first = restarted(&net, first);
+    let mut second = second;
     net.refuse_publishes(&first.peer, false);
     assert!(pull_page_by_page(&mut first, &second) > 1);
+    let replies = ContactLink::parse(&link)
+        .unwrap()
+        .route()
+        .reply_channel(&super::request_id(&new).unwrap());
+    let invited = net.publish_attempts(&first.peer, &replies);
+    assert!(invited > 0, "the new request took the Accept over");
+    first.runtime.drain_inbound_at(now_ms() + MINUTE_MS);
+    assert_eq!(net.publish_attempts(&first.peer, &replies), invited);
+
     sync(&first, &second);
     service(&mut [&mut first, &mut second]);
     for device in [&mut first, &mut second] {

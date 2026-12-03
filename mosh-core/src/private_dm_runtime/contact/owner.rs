@@ -95,7 +95,7 @@ impl PrivateDmRuntime {
             Ok(invite_uri) => Ok(Accepted {
                 session_id: invite.session_id,
                 invite_uri,
-                minted_for: Some(request.intro.request_id),
+                held_by: vec![request.intro.request_id],
             }),
             Err(error) => {
                 let _ = self.delete_pending_invite(&invite.session_id);

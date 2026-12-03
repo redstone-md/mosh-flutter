@@ -28,12 +28,28 @@ pub(crate) struct IncomingRequest {
 pub(crate) struct Accepted {
     pub session_id: String,
     pub invite_uri: String,
-    /// The request the owner accepted. A newer request of its opener may
-    /// take the Accept over; withdrawing or deleting this one still cancels
-    /// it. Absent on Accepts saved before it was kept: those count as made
-    /// for the request holding them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub minted_for: Option<[u8; 16]>,
+    /// The requests that held this Accept: the one the owner accepted,
+    /// then each newer request of its opener that took it over. A
+    /// withdrawal or Delete of any of them cancels it. Empty on Accepts
+    /// saved before it was kept.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_by: Vec<[u8; 16]>,
+}
+
+/// The most requests an Accept records as its holders; later ones are not
+/// recorded, so a record stays well inside a sync page.
+const HOLDERS_MAX: usize = 16;
+
+impl Accepted {
+    /// This Accept as `newer` takes it over from `older`.
+    pub fn taken_over(mut self, older: [u8; 16], newer: [u8; 16]) -> Self {
+        for id in [older, newer] {
+            if !self.held_by.contains(&id) && self.held_by.len() < HOLDERS_MAX {
+                self.held_by.push(id);
+            }
+        }
+        self
+    }
 }
 
 /// A request this installation sent through someone's address.

@@ -315,7 +315,7 @@ fn concurrent_accepts_keep_each_devices_own_invitation() {
     let accepted = |session: &str| Accepted {
         session_id: session.into(),
         invite_uri: format!("mosh://invite/{session}"),
-        minted_for: Some([1; 16]),
+        held_by: vec![[1; 16]],
     };
     for (device, session) in [(&mut first, "first"), (&mut second, "second")] {
         let requests = &mut device.book.requests;
@@ -372,7 +372,7 @@ fn an_accept_after_a_sibling_decided_the_request_keeps_no_invitation() {
         let minted = Accepted {
             session_id: "second".into(),
             invite_uri: "mosh://invite/second".into(),
-            minted_for: Some(id),
+            held_by: vec![id],
         };
         assert_eq!(second.book.record_accept(&id, minted, NOW).unwrap(), None);
         let kept = second.book.requests.incoming_request(&id).unwrap();

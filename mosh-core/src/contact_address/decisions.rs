@@ -143,7 +143,7 @@ impl Decisions {
     }
 
     /// Whether this request was deleted, blocked or withdrawn rather than
-    /// replaced, which cancels an Accept made for it wherever it went.
+    /// replaced, which cancels an Accept it held wherever that went.
     pub fn cancels_accept(&self, request_id: &[u8; 16], now: u64) -> bool {
         self.tombstones
             .get(&hex::encode(request_id))

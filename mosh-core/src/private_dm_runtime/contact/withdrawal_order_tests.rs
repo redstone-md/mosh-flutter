@@ -97,3 +97,47 @@ fn a_request_that_arrives_after_its_withdrawal_stays_out() {
     step(&mut [&mut owner], now + 2 * MINUTE_MS);
     assert!(incoming(&mut owner).is_empty(), "the request came back");
 }
+
+/// The opener, reinstalled, asked again without withdrawing its accepted
+/// request, so the new one took the Accept over. Withdrawing that one
+/// cancels the Accept too, even when the owner hears the request after it
+/// first.
+#[test]
+fn withdrawing_a_request_that_took_an_accept_over_cancels_it() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-withdraw-took-over");
+    let (mut owner, mut opener, link) = delivered(&net, &dir);
+    let first = requests(&mut opener)[0].request_id.clone();
+    let minted = accept_unheard(&net, &mut owner, &first);
+    net.take_offline(&owner.peer);
+    opener.runtime.delete_contact_request(&first).unwrap();
+    let mut book = opener.runtime.contact_book().unwrap();
+    book.sent
+        .remove_withdrawal(&request_id(&first).unwrap())
+        .unwrap();
+    drop(book);
+    open(&mut opener, &link, "Боря");
+    let mut owner = restarted(&net, owner);
+    let now = now_ms();
+    step(&mut [&mut owner, &mut opener], now + MINUTE_MS);
+    assert_eq!(
+        requests(&mut owner)[0].status,
+        ContactRequestStatus::Accepting
+    );
+
+    net.take_offline(&owner.peer);
+    let second = requests(&mut opener)[0].request_id.clone();
+    opener.runtime.delete_contact_request(&second).unwrap();
+    let third = open(&mut opener, &link, "Боря");
+    let (address, third_frame) = copy_of_request_frame(&mut opener);
+    let mut owner = restarted(&net, owner);
+    step(&mut [&mut owner], now + MINUTE_MS);
+    deliver_late(&net, "relay", &address, &third_frame);
+    step(&mut [&mut owner], now + MINUTE_MS);
+    step(&mut [&mut owner, &mut opener], now + 3 * MINUTE_MS);
+    let held = requests(&mut owner);
+    assert_eq!(held.len(), 1, "{held:?}");
+    assert_eq!(held[0].request_id, third);
+    assert_eq!(held[0].status, ContactRequestStatus::Pending);
+    assert!(owner.runtime.poll_session(&minted).is_err());
+}

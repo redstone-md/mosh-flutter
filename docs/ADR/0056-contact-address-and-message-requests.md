@@ -104,7 +104,7 @@ How the sync works (MOSH-165):
   and withdraws this device's own one.
 - **Accept.** Each device keeps the invitation it minted. A device that has
   none takes a sibling's and mints no second one, unless a withdrawal or
-  Delete of the request it was made for cancelled it.
+  Delete of a request that held it cancelled it.
 - **The first show on a linked device.** While no sibling has answered a
   pull, the address reports `syncing` for up to 10 s instead of creating a
   state. The card asks again every 2 s.
@@ -273,10 +273,10 @@ in between. The withdrawal goes before the new request, so an owner that
 hears both closes the withdrawn request and its invitation first. An owner
 that hears the new request first, because the withdrawal was lost or a
 linked device's pages brought the request before the tombstone, lets it
-take the Accept over. The Accept names the request it was made for, so the
-withdrawal still cancels it whenever it arrives: no device sends that
-invitation again or takes it from a sibling, the service step withdraws it,
-and the newer request waits for a new Accept.
+take the Accept over. The Accept records every request that held it, up to
+16, so a withdrawal of any of them still cancels it whenever it arrives: no
+device sends that invitation again or takes it from a sibling, the service
+step withdraws it, and the newer request waits for a new Accept.
 
 The opener's request outlives the join until the app dismisses it after
 opening the chat, so the app, which polls, can always open the chat the

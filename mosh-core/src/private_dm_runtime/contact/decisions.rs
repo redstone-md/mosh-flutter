@@ -108,6 +108,9 @@ impl PrivateDmRuntime {
                 );
             }
         }
+        // After the merge, so an Accept a merge carried over from a
+        // withdrawn request goes in the same step.
+        self.merge_duplicate_requests(now);
         if let Err(error) = self.drop_cancelled_accepts(now) {
             dlog::write(
                 LogLevel::Warn,
@@ -116,11 +119,10 @@ impl PrivateDmRuntime {
                 &format!("could not cancel an Accept: {error}"),
             );
         }
-        self.merge_duplicate_requests(now);
     }
 
     /// Returns to `pending` every request holding an Accept that a
-    /// withdrawal or Delete of the request it was made for cancelled, and
+    /// withdrawal or Delete of a request that held it cancelled, and
     /// withdraws that invitation. It reaches a request that took the Accept
     /// over before the withdrawal arrived, directly or from a linked device.
     pub(super) fn drop_cancelled_accepts(&mut self, now: u64) -> Result<(), ContactAddressError> {
@@ -262,10 +264,12 @@ impl PrivateDmRuntime {
             }
             book.requests.remove_incoming(id)?;
             request.accepted.filter(|accepted| {
-                !book
-                    .requests
-                    .incoming()
-                    .any(|other| other.accepted.as_ref() == Some(accepted))
+                !book.requests.incoming().any(|other| {
+                    other
+                        .accepted
+                        .as_ref()
+                        .is_some_and(|taken| taken.session_id == accepted.session_id)
+                })
             })
         };
         self.contact.inviting.remove(id);

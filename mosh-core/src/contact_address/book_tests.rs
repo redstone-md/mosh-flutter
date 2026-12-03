@@ -1,4 +1,5 @@
 use super::*;
+use crate::contact_address::frames::RequestIntro;
 use crate::contact_address::link::ContactLink;
 use crate::test_temp_directory::TempDirectory;
 
@@ -106,4 +107,36 @@ fn two_installations_get_different_addresses() {
         ContactLink::parse(&a).unwrap().address_key,
         ContactLink::parse(&b).unwrap().address_key
     );
+}
+
+/// A sibling that has yet to learn of a withdrawal does not hand over the
+/// Accept it cancelled, which a newer request had taken over.
+#[test]
+fn a_merged_request_comes_without_an_accept_a_withdrawal_cancelled() {
+    const NOW: u64 = 1_000_000;
+    let directory = TempDirectory::new("mosh-contact-merge-cancelled");
+    let mut book = AddressBook::open(store(&directory)).unwrap();
+    book.show("Аня").unwrap();
+    book.decisions.tombstone(&[1; 16], NOW).unwrap();
+    let accepted = Accepted {
+        session_id: "minted".into(),
+        invite_uri: "mosh://invite/minted".into(),
+        held_by: vec![[1; 16], [2; 16]],
+    };
+    let remote = IncomingRequest {
+        intro: RequestIntro {
+            request_id: [2; 16],
+            opener: "opener".into(),
+            name: "Боря".into(),
+            reply_key: [1; 32],
+            request_key: [2; 32],
+            proof: Vec::new(),
+        },
+        texts: Vec::new(),
+        received_ms: NOW,
+        accepted: Some(accepted),
+        address: book.address.current().unwrap(),
+    };
+    let merged = book.merge_incoming(remote, NOW).unwrap().unwrap();
+    assert_eq!(merged.accepted, None);
 }
