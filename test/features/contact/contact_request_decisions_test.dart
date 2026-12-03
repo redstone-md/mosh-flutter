@@ -99,20 +99,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a request is marked in the chat list and a chat is not',
+  testWidgets('a request with no texts yet says what it is in the chat list',
       (tester) async {
-    gateway.conversations.seedSessions([
-      fakeSession(
-          sessionId: 'chat-1',
-          displayName: 'Вера',
-          role: 'invitee',
-          inviteUri: '',
-          fingerprint: 'AABBCCDDEEFF0011')
+    final quiet = _incoming('r1');
+    bridge.seedContactRequests([
+      ContactRequestSnapshot(
+          requestId: quiet.requestId,
+          incoming: true,
+          name: quiet.name,
+          status: quiet.status,
+          messages: const [],
+          createdMs: quiet.createdMs)
     ]);
-    bridge.seedContactRequests([_incoming('r1')]);
     await pumpAt(tester, AppRoutes.sessions);
 
-    expect(find.text(strings(tester).contactRequestMark), findsOneWidget);
+    expect(find.text(strings(tester).contactRequestPreview), findsOneWidget);
   });
 
   testWidgets('the panel replaces the composer and Delete leaves for the list',

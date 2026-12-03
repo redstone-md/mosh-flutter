@@ -15,8 +15,8 @@ import 'package:mosh/src/rust/contact_address/snapshot.dart';
 import 'package:mosh/src/state/contact_request_alerts_provider.dart';
 import 'package:mosh/src/state/contact_requests_provider.dart';
 
-/// The chat list's "Requests" section: one row per message request, marked
-/// as one, which opens it. Empty when there are none. It also keeps the
+/// The chat list's "Requests" section: one row per message request, under
+/// the section's heading, which opens it. Empty when there are none. It also keeps the
 /// request notifications running for as long as the chat list lives.
 class ContactRequestRows extends ConsumerWidget {
   const ContactRequestRows({super.key});
@@ -43,7 +43,6 @@ class ContactRequestRows extends ConsumerWidget {
           kind: ConversationKind.dm,
           leading: Avatar(name: request.name, radius: 20),
           title: request.name,
-          mark: l.contactRequestMark,
           subtitle: _subtitle(l, request),
           onTap: () => _open(context, ref, request),
         ),
@@ -77,6 +76,6 @@ class ContactRequestRows extends ConsumerWidget {
               ContactRequestStatus.accepting =>
                 l.contactRequestAccepting(request.name),
               ContactRequestStatus.pending =>
-                request.messages.lastOrNull?.body ?? l.chatListRequests,
+                request.messages.lastOrNull?.body ?? l.contactRequestPreview,
             };
 }
