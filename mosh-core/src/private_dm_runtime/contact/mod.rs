@@ -90,7 +90,7 @@ pub(super) struct ContactDesk {
     /// Opener frames opened in the current service step.
     frames_opened_this_step: usize,
     /// Request wakes for Dart to send.
-    request_wakes: Vec<crate::conversation::wake::WakeRequest>,
+    request_wakes: Vec<crate::conversation::wake::Wake>,
 }
 
 impl ContactDesk {

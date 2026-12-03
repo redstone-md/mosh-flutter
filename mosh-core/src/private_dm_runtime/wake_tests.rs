@@ -5,7 +5,7 @@ use super::super::state_tests::{accept, connect, invite, memory_pair, state_of, 
 use super::super::tests::temp_store;
 use super::*;
 use crate::conversation::wake::preview::MESSAGE_WAKE_GAP_MS;
-use crate::conversation::wake::WakeKind;
+use crate::conversation::wake::{Wake, WakePurpose};
 use crate::private_dm_runtime::tests::fresh_store;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 
@@ -43,24 +43,33 @@ pub(crate) fn after_silence() -> u64 {
     now_ms() + LOST_WINDOW_MS
 }
 
-fn call_wake(session_id: &str, call_id: &str) -> WakeRequest {
-    WakeRequest {
-        service: SERVICE.to_string(),
-        handle: HANDLE.to_string(),
+fn call_wake(session_id: &str, call_id: &str) -> Wake {
+    address(HANDLE).wake(WakePurpose::Call {
         chat: session_id.to_string(),
-        kind: WakeKind::Call,
-        call_id: Some(call_id.to_string()),
+        call_id: call_id.to_string(),
+    })
+}
+
+fn text_wake(session_id: &str) -> Wake {
+    address(HANDLE).wake(WakePurpose::Message {
+        chat: session_id.to_string(),
         preview: None,
-    }
+    })
 }
 
 /// The text wakes taken, without their sealed previews (wake_preview_tests).
-fn text_wakes(bob: &mut PrivateDmRuntime) -> Vec<WakeRequest> {
+fn text_wakes(bob: &mut PrivateDmRuntime) -> Vec<Wake> {
     bob.take_wake_requests()
         .into_iter()
-        .map(|request| WakeRequest {
-            preview: None,
-            ..request
+        .map(|wake| match wake.purpose {
+            WakePurpose::Message { chat, .. } => Wake {
+                purpose: WakePurpose::Message {
+                    chat,
+                    preview: None,
+                },
+                ..wake
+            },
+            _ => wake,
         })
         .collect()
 }
@@ -210,11 +219,7 @@ fn a_withdrawn_address_wakes_nothing() {
 fn queued_texts_wake_an_absent_device_once_per_batch() {
     let (net, _alice, mut bob, session_id) = announced_pair();
     net.link_both(ALICE_ID, BOB_ID, PeerTransport::None);
-    let text_wake = WakeRequest {
-        kind: WakeKind::Message,
-        call_id: None,
-        ..call_wake(&session_id, "")
-    };
+    let text_wake = text_wake(&session_id);
     let send = |bob: &mut PrivateDmRuntime, body: &str| {
         bob.send_message(&session_id, body.to_string())
             .expect("a text for an absent peer queues");
@@ -248,11 +253,7 @@ fn an_unacknowledged_text_wakes_a_device_that_went_away() {
 
     bob.drain_inbound_at(after_silence());
 
-    let text_wake = WakeRequest {
-        kind: WakeKind::Message,
-        call_id: None,
-        ..call_wake(&session_id, "")
-    };
+    let text_wake = text_wake(&session_id);
     assert_eq!(text_wakes(&mut bob), vec![text_wake]);
 }
 

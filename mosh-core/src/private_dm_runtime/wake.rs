@@ -5,8 +5,9 @@
 
 use super::*;
 use crate::conversation::wake::preview::TextWakes;
+pub use crate::conversation::wake::WakeAddress;
 use crate::conversation::wake::{Devices, OwnWake, WakeAnnouncement, WakeSetup};
-pub use crate::conversation::wake::{WakeAddress, WakeRequest};
+use crate::conversation::wake::{Wake, WakePurpose};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A call wakes a device not heard for a keepalive and a little more: the
@@ -29,7 +30,7 @@ pub(super) struct WakeBook {
     call_woken: Option<(String, BTreeSet<String>)>,
     /// Which texts the wakes to each device carried.
     pub(super) texts: HashMap<String, TextWakes>,
-    pub(super) due: Vec<WakeRequest>,
+    pub(super) due: Vec<Wake>,
 }
 
 impl Default for WakeBook {
@@ -179,10 +180,12 @@ impl PrivateDmSession {
         };
         for (signer, held) in self.wake_targets(now, CALL_QUIET_MS, setup) {
             if self.wake.mark_call(&call_id, &signer) {
-                let request =
-                    held.wake_address
-                        .request(&self.session_id, Some(call_id.clone()), None);
-                self.wake.due.push(request);
+                self.wake
+                    .due
+                    .push(held.wake_address.wake(WakePurpose::Call {
+                        chat: self.session_id.clone(),
+                        call_id: call_id.clone(),
+                    }));
                 self.log_wake(&format!("wake requested for call {call_id}"));
             }
         }
@@ -198,8 +201,8 @@ impl PrivateDmRuntime {
 
     /// The wakes asked for since the last call, for Dart to send, message
     /// requests' among them.
-    pub fn take_wake_requests(&mut self) -> Vec<WakeRequest> {
-        let mut due: Vec<WakeRequest> = self
+    pub(crate) fn take_wake_requests(&mut self) -> Vec<Wake> {
+        let mut due: Vec<Wake> = self
             .sessions
             .values_mut()
             .flat_map(|session| std::mem::take(&mut session.wake.due))

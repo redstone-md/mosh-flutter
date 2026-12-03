@@ -30,23 +30,12 @@ impl WakeAddress {
         self.handle.is_empty()
     }
 
-    pub(crate) fn request(
-        &self,
-        chat: &str,
-        call_id: Option<String>,
-        preview: Option<String>,
-    ) -> WakeRequest {
-        WakeRequest {
+    /// A wake of this address for `purpose`.
+    pub(crate) fn wake(&self, purpose: WakePurpose) -> Wake {
+        Wake {
             service: self.service.clone(),
             handle: self.handle.clone(),
-            chat: chat.to_string(),
-            kind: if call_id.is_some() {
-                WakeKind::Call
-            } else {
-                WakeKind::Message
-            },
-            call_id,
-            preview,
+            purpose,
         }
     }
 
@@ -83,28 +72,28 @@ impl WakeSetup {
     }
 }
 
-/// What a wake is for, as the wake service names it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum WakeKind {
-    /// Texts are waiting; `preview` may carry them, sealed for the phone.
-    Message,
-    /// The call `call_id` is ringing.
-    Call,
-    /// A message request to a contact address (ADR 0056): `handle` is the
-    /// address's request handle and `chat` the request id.
-    Request,
+/// What a wake is for, with what each kind carries.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) enum WakePurpose {
+    /// Texts are waiting in `chat`; `preview` may carry them, sealed for
+    /// the phone.
+    Message {
+        chat: String,
+        preview: Option<String>,
+    },
+    /// The call `call_id` in `chat` is ringing.
+    Call { chat: String, call_id: String },
+    /// The message request `request_id` to a contact address (ADR 0056);
+    /// the handle is the address's request handle.
+    Request { request_id: String },
 }
 
-/// One wake for Dart to send: `chat` is the conversation it is for, and
-/// `kind` what for.
+/// One wake for Dart to send to `handle` at `service`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WakeRequest {
+pub(crate) struct Wake {
     pub service: String,
     pub handle: String,
-    pub chat: String,
-    pub kind: WakeKind,
-    pub call_id: Option<String>,
-    pub preview: Option<String>,
+    pub purpose: WakePurpose,
 }
 
 /// The frame body. Its field names keep it from reading as any other body.

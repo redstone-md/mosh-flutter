@@ -7,9 +7,60 @@ use std::sync::Mutex;
 
 use crate::contact_address::WakeRotation;
 use crate::conversation::wake::preview::PreviewChat;
+pub use crate::conversation::wake::WakeAddress;
 use crate::conversation::wake::WakeSetup;
-pub use crate::conversation::wake::{WakeAddress, WakeKind, WakeRequest};
+use crate::conversation::wake::{Wake, WakePurpose};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
+
+/// What a wake is for, as the wake service names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum WakeKind {
+    Message,
+    Call,
+    Request,
+}
+
+/// One wake for Dart to send: `kind` says what for. A message or call wake
+/// names its `chat`; a call wake its `call_id`, and a message wake may
+/// carry its texts sealed for the phone in `preview`. A request wake names
+/// only the contact address's request handle.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WakeRequest {
+    pub service: String,
+    pub handle: String,
+    pub kind: WakeKind,
+    pub chat: Option<String>,
+    pub call_id: Option<String>,
+    pub preview: Option<String>,
+}
+
+impl From<Wake> for WakeRequest {
+    fn from(
+        Wake {
+            service,
+            handle,
+            purpose,
+        }: Wake,
+    ) -> Self {
+        let (kind, chat, call_id, preview) = match purpose {
+            WakePurpose::Message { chat, preview } => {
+                (WakeKind::Message, Some(chat), None, preview)
+            }
+            WakePurpose::Call { chat, call_id } => {
+                (WakeKind::Call, Some(chat), Some(call_id), None)
+            }
+            WakePurpose::Request { .. } => (WakeKind::Request, None, None, None),
+        };
+        Self {
+            service,
+            handle,
+            kind,
+            chat,
+            call_id,
+            preview,
+        }
+    }
+}
 
 /// What a runtime started later learns at its start.
 static SETUP: Mutex<WakeSetup> = Mutex::new(WakeSetup {
@@ -61,13 +112,13 @@ pub fn note_wake_registration(problem: String) {
 
 /// The wakes asked for since the last call; Dart sends each to its service.
 pub fn take_wake_requests() -> Vec<WakeRequest> {
-    let mut requests =
+    let mut wakes =
         super::private_dm::with_started(|runtime| runtime.take_wake_requests()).unwrap_or_default();
-    requests.extend(
+    wakes.extend(
         super::private_group::with_started(|runtime| runtime.take_wake_requests())
             .unwrap_or_default(),
     );
-    requests
+    wakes.into_iter().map(WakeRequest::from).collect()
 }
 
 /// What this iPhone's notification extension needs to show previews: each

@@ -3,7 +3,7 @@ import 'package:mosh/src/features/wake/request_wake.dart';
 import 'package:mosh/src/features/wake/wake_client.dart';
 import 'package:mosh/src/features/wake/wake_sender.dart';
 import 'package:mosh/src/rust/contact_address/wake_rotations.dart';
-import 'package:mosh/src/rust/conversation/wake.dart';
+import 'package:mosh/src/rust/api/wake.dart';
 
 import 'wake_service_stub.dart';
 
@@ -176,7 +176,6 @@ void main() {
       WakeRequest(
           service: service.uri.toString(),
           handle: 'request-handle',
-          chat: 'request-id',
           kind: WakeKind.request),
     ];
     final sender = WakeSender(
@@ -186,7 +185,7 @@ void main() {
           return due;
         },
         forget: (handle) async => handed.add('forget $handle'),
-        refused: (request) async => handed.add('refused ${request.chat}'),
+        refused: (chat, _) async => handed.add('refused $chat'),
         client: client);
 
     await sender.send();

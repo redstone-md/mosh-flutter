@@ -42,7 +42,6 @@ import 'conversation/dm_offers.dart';
 import 'conversation/mesh.dart';
 import 'conversation/read_marks.dart';
 import 'conversation/recovery.dart';
-import 'conversation/wake.dart';
 import 'conversation/wake/preview.dart';
 import 'dart:async';
 import 'dart:convert';

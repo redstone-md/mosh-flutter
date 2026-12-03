@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/wake/wake_client.dart';
-import 'package:mosh/src/rust/conversation/wake.dart';
+import 'package:mosh/src/rust/api/wake.dart';
 
 import 'wake_service_stub.dart';
 

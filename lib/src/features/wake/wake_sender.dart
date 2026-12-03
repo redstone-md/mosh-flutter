@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mosh/src/rust/conversation/wake.dart';
+import 'package:mosh/src/rust/api/wake.dart';
 
 import 'wake_client.dart';
 
@@ -23,7 +23,9 @@ class WakeSender {
 
   final Future<List<WakeRequest>> Function() take;
   final Future<void> Function(String handle) forget;
-  final Future<void> Function(WakeRequest request) refused;
+
+  /// A texts wake for `chat` to `handle` was refused on every try.
+  final Future<void> Function(String chat, String handle) refused;
   final WakeClient _client;
   // Refused wakes and the tries each has left: the runtime asks for a wake
   // once, so a service that was briefly unreachable must be asked again.
@@ -38,16 +40,16 @@ class WakeSender {
       final outcome = await _client.wake(request);
       debugPrint('wake ${request.kind.name}: ${outcome.name}');
       final left = (_retry.remove(request) ?? _tries) - 1;
-      switch ((request.kind, outcome)) {
+      switch ((request.kind, outcome, request.chat)) {
         // The runtime paces request wakes and the service limits them per
         // handle, so one refused is not asked again here.
-        case (WakeKind.request, _):
+        case (WakeKind.request, _, _):
           break;
-        case (_, WakeOutcome.refused) when left > 0:
+        case (_, WakeOutcome.refused, _) when left > 0:
           _retry[request] = left;
-        case (WakeKind.message, WakeOutcome.refused):
-          await refused(request);
-        case (WakeKind.call, WakeOutcome.forgotten):
+        case (WakeKind.message, WakeOutcome.refused, final String chat):
+          await refused(chat, request.handle);
+        case (WakeKind.call, WakeOutcome.forgotten, _):
           await forget(request.handle);
         default:
           break;

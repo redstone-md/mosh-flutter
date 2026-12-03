@@ -22,8 +22,7 @@ WakeSender? startWakeSender(Ref ref) {
   final sender = WakeSender(
       take: api.takeWakeRequests,
       forget: (handle) => api.forgetWakeHandle(handle: handle),
-      refused: (request) =>
-          api.wakeRefused(chat: request.chat, handle: request.handle));
+      refused: (chat, handle) => api.wakeRefused(chat: chat, handle: handle));
   sender.start(const Duration(seconds: 1));
   ref.onDispose(sender.dispose);
   // Any device rotates the request handles a reset of the contact address

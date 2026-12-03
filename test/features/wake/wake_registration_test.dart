@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/wake/wake_client.dart';
 import 'package:mosh/src/features/wake/wake_registration.dart';
 import 'package:mosh/src/features/wake/wake_sender.dart';
-import 'package:mosh/src/rust/conversation/wake.dart';
+import 'package:mosh/src/rust/api/wake.dart';
 
 import 'wake_service_stub.dart';
 
@@ -134,7 +134,7 @@ void main() {
               wake('here', call: 'd')
             ],
         forget: (handle) async => forgotten.add(handle),
-        refused: (_) async {},
+        refused: (_, __) async {},
         client: client);
 
     await sender.send();
@@ -158,7 +158,7 @@ void main() {
           return due;
         },
         forget: (_) async {},
-        refused: (_) async {},
+        refused: (_, __) async {},
         client: client);
 
     await sender.send();
@@ -185,7 +185,7 @@ void main() {
           return due;
         },
         forget: (_) async {},
-        refused: (request) async => refused.add((request.chat, request.handle)),
+        refused: (chat, handle) async => refused.add((chat, handle)),
         client: client);
 
     for (var round = 0; round < 4; round++) {

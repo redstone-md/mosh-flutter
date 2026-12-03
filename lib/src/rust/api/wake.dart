@@ -4,12 +4,12 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../contact_address/wake_rotations.dart';
-import '../conversation/wake.dart';
 import '../conversation/wake/preview.dart';
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `on_dm_runtime`, `setup`, `update`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `from`, `hash`
 
 /// This installation's wake address, announced in every chat so members
 /// can wake it through their wake service. An empty handle withdraws it.
@@ -62,3 +62,54 @@ Future<void> contactWakeRotated({required String from}) =>
 /// The service no longer knows `handle`, so no chat wakes it again.
 Future<void> forgetWakeHandle({required String handle}) =>
     RustLib.instance.api.crateApiWakeForgetWakeHandle(handle: handle);
+
+/// What a wake is for, as the wake service names it.
+enum WakeKind {
+  message,
+  call,
+  request,
+  ;
+}
+
+/// One wake for Dart to send: `kind` says what for. A message or call wake
+/// names its `chat`; a call wake its `call_id`, and a message wake may
+/// carry its texts sealed for the phone in `preview`. A request wake names
+/// only the contact address's request handle.
+class WakeRequest {
+  final String service;
+  final String handle;
+  final WakeKind kind;
+  final String? chat;
+  final String? callId;
+  final String? preview;
+
+  const WakeRequest({
+    required this.service,
+    required this.handle,
+    required this.kind,
+    this.chat,
+    this.callId,
+    this.preview,
+  });
+
+  @override
+  int get hashCode =>
+      service.hashCode ^
+      handle.hashCode ^
+      kind.hashCode ^
+      chat.hashCode ^
+      callId.hashCode ^
+      preview.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WakeRequest &&
+          runtimeType == other.runtimeType &&
+          service == other.service &&
+          handle == other.handle &&
+          kind == other.kind &&
+          chat == other.chat &&
+          callId == other.callId &&
+          preview == other.preview;
+}

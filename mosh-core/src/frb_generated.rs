@@ -6932,15 +6932,13 @@ impl SseDecode for Vec<crate::persistence::user_transfers::types::UserTransfer> 
     }
 }
 
-impl SseDecode for Vec<crate::conversation::wake::WakeRequest> {
+impl SseDecode for Vec<crate::api::wake::WakeRequest> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut len_ = <i32>::sse_decode(deserializer);
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
-            ans_.push(<crate::conversation::wake::WakeRequest>::sse_decode(
-                deserializer,
-            ));
+            ans_.push(<crate::api::wake::WakeRequest>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -8487,33 +8485,33 @@ impl SseDecode for crate::api::vpn::VpnDetection {
     }
 }
 
-impl SseDecode for crate::conversation::wake::WakeKind {
+impl SseDecode for crate::api::wake::WakeKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <i32>::sse_decode(deserializer);
         return match inner {
-            0 => crate::conversation::wake::WakeKind::Message,
-            1 => crate::conversation::wake::WakeKind::Call,
-            2 => crate::conversation::wake::WakeKind::Request,
+            0 => crate::api::wake::WakeKind::Message,
+            1 => crate::api::wake::WakeKind::Call,
+            2 => crate::api::wake::WakeKind::Request,
             _ => unreachable!("Invalid variant for WakeKind: {}", inner),
         };
     }
 }
 
-impl SseDecode for crate::conversation::wake::WakeRequest {
+impl SseDecode for crate::api::wake::WakeRequest {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_service = <String>::sse_decode(deserializer);
         let mut var_handle = <String>::sse_decode(deserializer);
-        let mut var_chat = <String>::sse_decode(deserializer);
-        let mut var_kind = <crate::conversation::wake::WakeKind>::sse_decode(deserializer);
+        let mut var_kind = <crate::api::wake::WakeKind>::sse_decode(deserializer);
+        let mut var_chat = <Option<String>>::sse_decode(deserializer);
         let mut var_callId = <Option<String>>::sse_decode(deserializer);
         let mut var_preview = <Option<String>>::sse_decode(deserializer);
-        return crate::conversation::wake::WakeRequest {
+        return crate::api::wake::WakeRequest {
             service: var_service,
             handle: var_handle,
-            chat: var_chat,
             kind: var_kind,
+            chat: var_chat,
             call_id: var_callId,
             preview: var_preview,
         };
@@ -11892,7 +11890,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::vpn::VpnDetection>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::conversation::wake::WakeKind {
+impl flutter_rust_bridge::IntoDart for crate::api::wake::WakeKind {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
             Self::Message => 0.into_dart(),
@@ -11902,39 +11900,31 @@ impl flutter_rust_bridge::IntoDart for crate::conversation::wake::WakeKind {
         }
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::conversation::wake::WakeKind
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::conversation::wake::WakeKind>
-    for crate::conversation::wake::WakeKind
-{
-    fn into_into_dart(self) -> crate::conversation::wake::WakeKind {
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::wake::WakeKind {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::wake::WakeKind> for crate::api::wake::WakeKind {
+    fn into_into_dart(self) -> crate::api::wake::WakeKind {
         self
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::conversation::wake::WakeRequest {
+impl flutter_rust_bridge::IntoDart for crate::api::wake::WakeRequest {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.service.into_into_dart().into_dart(),
             self.handle.into_into_dart().into_dart(),
-            self.chat.into_into_dart().into_dart(),
             self.kind.into_into_dart().into_dart(),
+            self.chat.into_into_dart().into_dart(),
             self.call_id.into_into_dart().into_dart(),
             self.preview.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::conversation::wake::WakeRequest
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::wake::WakeRequest {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::wake::WakeRequest>
+    for crate::api::wake::WakeRequest
 {
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::conversation::wake::WakeRequest>
-    for crate::conversation::wake::WakeRequest
-{
-    fn into_into_dart(self) -> crate::conversation::wake::WakeRequest {
+    fn into_into_dart(self) -> crate::api::wake::WakeRequest {
         self
     }
 }
@@ -13442,12 +13432,12 @@ impl SseEncode for Vec<crate::persistence::user_transfers::types::UserTransfer> 
     }
 }
 
-impl SseEncode for Vec<crate::conversation::wake::WakeRequest> {
+impl SseEncode for Vec<crate::api::wake::WakeRequest> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
-            <crate::conversation::wake::WakeRequest>::sse_encode(item, serializer);
+            <crate::api::wake::WakeRequest>::sse_encode(item, serializer);
         }
     }
 }
@@ -14600,14 +14590,14 @@ impl SseEncode for crate::api::vpn::VpnDetection {
     }
 }
 
-impl SseEncode for crate::conversation::wake::WakeKind {
+impl SseEncode for crate::api::wake::WakeKind {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(
             match self {
-                crate::conversation::wake::WakeKind::Message => 0,
-                crate::conversation::wake::WakeKind::Call => 1,
-                crate::conversation::wake::WakeKind::Request => 2,
+                crate::api::wake::WakeKind::Message => 0,
+                crate::api::wake::WakeKind::Call => 1,
+                crate::api::wake::WakeKind::Request => 2,
                 _ => {
                     unimplemented!("");
                 }
@@ -14617,13 +14607,13 @@ impl SseEncode for crate::conversation::wake::WakeKind {
     }
 }
 
-impl SseEncode for crate::conversation::wake::WakeRequest {
+impl SseEncode for crate::api::wake::WakeRequest {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.service, serializer);
         <String>::sse_encode(self.handle, serializer);
-        <String>::sse_encode(self.chat, serializer);
-        <crate::conversation::wake::WakeKind>::sse_encode(self.kind, serializer);
+        <crate::api::wake::WakeKind>::sse_encode(self.kind, serializer);
+        <Option<String>>::sse_encode(self.chat, serializer);
         <Option<String>>::sse_encode(self.call_id, serializer);
         <Option<String>>::sse_encode(self.preview, serializer);
     }

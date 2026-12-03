@@ -39,7 +39,6 @@ import 'conversation/dm_offers.dart';
 import 'conversation/mesh.dart';
 import 'conversation/read_marks.dart';
 import 'conversation/recovery.dart';
-import 'conversation/wake.dart';
 import 'conversation/wake/preview.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -6886,8 +6885,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return WakeRequest(
       service: dco_decode_String(arr[0]),
       handle: dco_decode_String(arr[1]),
-      chat: dco_decode_String(arr[2]),
-      kind: dco_decode_wake_kind(arr[3]),
+      kind: dco_decode_wake_kind(arr[2]),
+      chat: dco_decode_opt_String(arr[3]),
       callId: dco_decode_opt_String(arr[4]),
       preview: dco_decode_opt_String(arr[5]),
     );
@@ -10058,15 +10057,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_service = sse_decode_String(deserializer);
     var var_handle = sse_decode_String(deserializer);
-    var var_chat = sse_decode_String(deserializer);
     var var_kind = sse_decode_wake_kind(deserializer);
+    var var_chat = sse_decode_opt_String(deserializer);
     var var_callId = sse_decode_opt_String(deserializer);
     var var_preview = sse_decode_opt_String(deserializer);
     return WakeRequest(
         service: var_service,
         handle: var_handle,
-        chat: var_chat,
         kind: var_kind,
+        chat: var_chat,
         callId: var_callId,
         preview: var_preview);
   }
@@ -12595,8 +12594,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.service, serializer);
     sse_encode_String(self.handle, serializer);
-    sse_encode_String(self.chat, serializer);
     sse_encode_wake_kind(self.kind, serializer);
+    sse_encode_opt_String(self.chat, serializer);
     sse_encode_opt_String(self.callId, serializer);
     sse_encode_opt_String(self.preview, serializer);
   }

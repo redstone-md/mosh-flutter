@@ -5,7 +5,7 @@ use super::tests::{installation, open, requests, restart, restarted, Installatio
 use super::*;
 use crate::contact_address::{request_handle, ContactLink, WakeRotation};
 use crate::conversation::wake::tests::SERVICE;
-use crate::conversation::wake::{WakeKind, WakeRequest, WakeSetup};
+use crate::conversation::wake::{Wake, WakePurpose, WakeSetup};
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::test_temp_directory::TempDirectory;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
@@ -19,12 +19,12 @@ fn step(installations: &mut [&mut Installation], now: u64) {
 }
 
 /// The request wakes `opener` asked for since the last take.
-fn request_wakes(opener: &mut Installation) -> Vec<WakeRequest> {
+fn request_wakes(opener: &mut Installation) -> Vec<Wake> {
     opener
         .runtime
         .take_wake_requests()
         .into_iter()
-        .filter(|wake| wake.kind == WakeKind::Request)
+        .filter(|wake| matches!(wake.purpose, WakePurpose::Request { .. }))
         .collect()
 }
 
@@ -82,13 +82,12 @@ fn an_unanswered_request_wakes_the_owner_phones_on_a_backoff_and_names_nothing_e
         "an online owner answers first"
     );
 
-    let expected = WakeRequest {
+    let expected = Wake {
         service: SERVICE.to_string(),
         handle: handle_in(&link),
-        chat: request,
-        kind: WakeKind::Request,
-        call_id: None,
-        preview: None,
+        purpose: WakePurpose::Request {
+            request_id: request,
+        },
     };
     let mut woken_at = Vec::new();
     for second in 1..=(15 + 120 + 240 + 1) {

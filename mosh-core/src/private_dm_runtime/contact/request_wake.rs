@@ -5,7 +5,7 @@
 //! handles of replaced addresses the service must rotate onto it.
 use super::*;
 use crate::contact_address::{OutgoingRequest, OwnerWakes, WakeRotation};
-use crate::conversation::wake::{WakeKind, WakeRequest};
+use crate::conversation::wake::{Wake, WakePurpose};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 
 /// An owner device that is online answers well within this after the
@@ -64,13 +64,12 @@ impl PrivateDmRuntime {
             }
             guest.repeats = Repeats::default();
             request.owner_wakes = Some(woken(now, request.owner_wakes));
-            self.contact.request_wakes.push(WakeRequest {
+            self.contact.request_wakes.push(Wake {
                 service: service.clone(),
                 handle: URL_SAFE_NO_PAD.encode(handle),
-                chat: hex::encode(request.intro.request_id),
-                kind: WakeKind::Request,
-                call_id: None,
-                preview: None,
+                purpose: WakePurpose::Request {
+                    request_id: hex::encode(request.intro.request_id),
+                },
             });
             self.save_owner_wakes(request);
         }
@@ -92,7 +91,7 @@ impl PrivateDmRuntime {
     }
 
     /// The request wakes asked for since the last call.
-    pub(in crate::private_dm_runtime) fn take_request_wakes(&mut self) -> Vec<WakeRequest> {
+    pub(in crate::private_dm_runtime) fn take_request_wakes(&mut self) -> Vec<Wake> {
         std::mem::take(&mut self.contact.request_wakes)
     }
 

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mosh/src/rust/contact_address/wake_rotations.dart';
-import 'package:mosh/src/rust/conversation/wake.dart';
+import 'package:mosh/src/rust/api/wake.dart';
 
 /// The push address a phone registers: an iPhone's APNs tokens, or an
 /// Android phone's Firebase installation id (mosh-wake/README.md).

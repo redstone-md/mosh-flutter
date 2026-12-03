@@ -379,7 +379,8 @@ A small native address module owns the table, with its own lock.
 - accept, delete and block a request;
 - in the wake bridge, the request wake secret, the rotations of replaced
   addresses' handles still to be sent and their acknowledgement; a `WakeRequest` names its `kind`,
-  `request` among them ("Waking an owner phone").
+  `request` among them, and a request wake names no chat ("Waking an owner
+  phone").
 
 Request snapshots appear in the personal chat list, flagged as an incoming or
 an outgoing request. Bindings are regenerated with
