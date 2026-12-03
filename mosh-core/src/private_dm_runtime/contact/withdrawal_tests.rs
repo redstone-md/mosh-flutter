@@ -27,7 +27,7 @@ fn room(link: &str) -> String {
 
 /// A withdrawal of `opener`'s only outgoing request, sealed and signed by
 /// `signer`, or by its own request key when `None`.
-fn withdrawal_frame(opener: &mut Installation, signer: Option<[u8; 32]>) -> Vec<u8> {
+pub(super) fn withdrawal_frame(opener: &mut Installation, signer: Option<[u8; 32]>) -> Vec<u8> {
     let request = opener
         .runtime
         .contact_book()
