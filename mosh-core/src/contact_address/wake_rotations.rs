@@ -49,11 +49,19 @@ impl WakeRotations {
         Ok(true)
     }
 
-    /// `address`, with the request wake secret `wake_secret`, was replaced:
-    /// its handle is to be rotated. Only once the new address is saved.
-    pub fn queue(&mut self, address: String, wake_secret: String) -> Result<(), PersistenceError> {
+    /// `address`, with the request wake secret `wake_secret`, was replaced
+    /// by the address whose state row is `state`: its handle is to be
+    /// rotated. Both rows are one write, so the rotation is queued exactly
+    /// when the new address is saved.
+    pub fn queue(
+        &mut self,
+        address: String,
+        wake_secret: String,
+        state: (&str, &[u8]),
+    ) -> Result<(), PersistenceError> {
+        let row = encode(&wake_secret)?;
         self.store
-            .put_contact_address_row(&queued_key(&address), &encode(&wake_secret)?)?;
+            .put_contact_address_rows(&[state, (&queued_key(&address), &row)])?;
         self.queued.insert(address, wake_secret);
         Ok(())
     }

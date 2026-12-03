@@ -173,15 +173,17 @@ impl Address {
         }
         self.generations.restore(&address)?;
         self.rotations.cancel(&address)?;
-        self.save(next)?;
-        // Only once the old address is gone may its request wake handle go.
-        match replaced {
-            Some(state) => self.rotations.queue(
-                address_of(&state.secret),
-                AddressKeys::derive(&state.secret).wake_secret(),
-            ),
-            None => Ok(()),
-        }
+        let Some(replaced) = replaced else {
+            return self.save(next);
+        };
+        // The old address's request wake handle goes with the address itself.
+        self.rotations.queue(
+            address_of(&replaced.secret),
+            AddressKeys::derive(&replaced.secret).wake_secret(),
+            (STATE, &encode(&next)?),
+        )?;
+        self.state = Some(next);
+        Ok(())
     }
 
     /// Names the account an address without one belongs to. Returns false

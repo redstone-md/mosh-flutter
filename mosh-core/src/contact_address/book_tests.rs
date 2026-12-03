@@ -74,6 +74,24 @@ fn a_reset_that_cannot_be_saved_keeps_the_address() {
     assert_eq!(book.address.link(), Some(link));
 }
 
+// The new address and the rotation of the one it replaced are one write, so
+// a saved address never leaves the old link's phones without a rotation.
+#[test]
+fn a_reset_whose_rotation_cannot_be_saved_keeps_the_address() {
+    let directory = TempDirectory::new("mosh-contact-reset-rotation-unsaved");
+    let rows = store(&directory);
+    let mut book = AddressBook::open(rows.clone()).unwrap();
+    let link = book.show("Аня").unwrap();
+    let fault = rows.refuse_contact_address_keys("wake-rotate:");
+    assert!(book.reset().is_err());
+    drop(fault);
+    assert_eq!(book.address.link().as_deref(), Some(link.as_str()));
+    assert!(book.address.wake_rotations().is_empty());
+    drop((book, rows));
+    let reopened = AddressBook::open(store(&directory)).unwrap();
+    assert_eq!(reopened.address.link(), Some(link));
+}
+
 #[test]
 fn a_binding_that_cannot_be_saved_binds_no_account() {
     let directory = TempDirectory::new("mosh-contact-bind-unsaved");
