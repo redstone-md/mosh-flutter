@@ -292,7 +292,7 @@ fn a_reset_rotates_the_old_request_handle_onto_the_new_one() {
         );
         assert_eq!(
             device.runtime.contact_wake_rotations().unwrap(),
-            [rotation.clone()]
+            std::slice::from_ref(&rotation)
         );
     }
 
