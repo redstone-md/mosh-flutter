@@ -10,7 +10,7 @@
 // A "request" wake's handle is a contact address's request handle, which
 // reaches every phone that joined it (requests.ts).
 import { Hono, type Context } from "hono";
-import { isHandle, json, owned, sha256 } from "./http.ts";
+import { isToken, json, owned, sha256 } from "./http.ts";
 import { allowAll, RateLimit } from "./limits.ts";
 import { base64url } from "./jwt.ts";
 import { pushFor, sendWake, type Pushers, type Wake } from "./push.ts";
@@ -144,8 +144,8 @@ async function devicesFor(store: DeviceStore, to: WakeTarget): Promise<Device[]>
 
 function parseWake(body: Record<string, unknown>): { to: WakeTarget; wake: Wake } | null {
   const { handle, kind, call, preview } = body;
-  if (kind === "request") return isHandle<RequestHandle>(handle) ? { to: { request: handle }, wake: { kind } } : null;
-  if (!isHandle<DeviceHandle>(handle)) return null;
+  if (kind === "request") return isToken<RequestHandle>(handle) ? { to: { request: handle }, wake: { kind } } : null;
+  if (!isToken<DeviceHandle>(handle)) return null;
   const to = { device: handle };
   if (kind === "message" && preview === undefined) return { to, wake: { kind } };
   if (kind === "message" && typeof preview === "string" && PREVIEW.test(preview)) return { to, wake: { kind, preview } };

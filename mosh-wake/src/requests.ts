@@ -11,7 +11,7 @@
 //   PUT    /v1/devices/:handle/request  Bearer secret, {secret} -> 204 | 410 retired
 //   POST   /v1/requests/rotate          {from, to}              -> 204 | 410 target retired
 import type { Context, Hono } from "hono";
-import { digest, json, owned, TOKEN } from "./http.ts";
+import { digest, isToken, json, owned } from "./http.ts";
 import { base64url } from "./jwt.ts";
 import { RateLimit } from "./limits.ts";
 import type { DeviceStore, RequestHandle } from "./store.ts";
@@ -27,7 +27,7 @@ async function requestHandle(secret: string): Promise<RequestHandle> {
 /** The request secret under `field`, if it has the shape of one. */
 function secretOf(body: Record<string, unknown>, field: string): string | undefined {
   const value = body[field];
-  return typeof value === "string" && TOKEN.test(value) ? value : undefined;
+  return isToken(value) ? value : undefined;
 }
 
 export interface RequestOptions {

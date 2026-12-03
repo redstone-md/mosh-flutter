@@ -1,13 +1,13 @@
 // What every route reads from a request: its JSON body and the device its
 // secret proves.
 import type { Context } from "hono";
-import type { Device, DeviceHandle, DeviceStore, RequestHandle } from "./store.ts";
+import type { Device, DeviceHandle, DeviceStore } from "./store.ts";
 
 /** 32 random bytes in unpadded base64url: device handles and secrets, and request secrets and handles. */
-export const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
-/** Whether `text` has the shape of a handle; the caller says which kind it names. */
-export function isHandle<H extends DeviceHandle | RequestHandle>(text: unknown): text is H {
+/** Whether `text` has the shape of a handle or a secret; the caller says which it names. */
+export function isToken<T extends string = string>(text: unknown): text is T {
   return typeof text === "string" && TOKEN.test(text);
 }
 
@@ -15,7 +15,7 @@ export function isHandle<H extends DeviceHandle | RequestHandle>(text: unknown):
 export async function owned(c: Context, store: DeviceStore): Promise<Device | undefined> {
   const secret = c.req.header("authorization")?.match(/^Bearer (\S+)$/)?.[1];
   const handle = c.req.param("handle");
-  if (!secret || !isHandle<DeviceHandle>(handle)) return undefined;
+  if (!secret || !isToken<DeviceHandle>(handle)) return undefined;
   const device = await store.get(handle);
   if (!device) return undefined;
   return sameText(await sha256(secret), device.secretHash) ? device : undefined;
