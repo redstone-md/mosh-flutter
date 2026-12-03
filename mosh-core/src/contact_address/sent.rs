@@ -41,6 +41,13 @@ impl Sent {
         self.outgoing.values()
     }
 
+    /// The outgoing requests no owner device has acknowledged yet.
+    pub fn unacknowledged(&self) -> impl Iterator<Item = &OutgoingRequest> {
+        self.outgoing
+            .values()
+            .filter(|request| request.acked.is_empty() && request.chat.is_none())
+    }
+
     pub fn outgoing_to(&self, address_key: &[u8; 32]) -> Option<&OutgoingRequest> {
         self.outgoing.get(&hex::encode(address_key))
     }

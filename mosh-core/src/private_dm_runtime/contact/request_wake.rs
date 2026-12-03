@@ -36,14 +36,12 @@ impl PrivateDmRuntime {
         let Some(service) = self.wake.service.clone() else {
             return;
         };
-        let waiting: Vec<OutgoingRequest> = match self.contact.opened() {
-            Some(book) => book
-                .sent
-                .outgoing()
-                .filter(|request| request.acked.is_empty() && request.chat.is_none())
-                .cloned()
-                .collect(),
-            None => return,
+        let Some(waiting) = self
+            .contact
+            .opened()
+            .map(|book| book.sent.unacknowledged().cloned().collect::<Vec<_>>())
+        else {
+            return;
         };
         for mut request in waiting {
             let address = request.address();
