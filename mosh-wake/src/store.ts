@@ -1,4 +1,6 @@
-// The one thing the service keeps: which push tokens a wake handle reaches.
+// What the service keeps: which push tokens a wake handle reaches, which
+// contact address's request handle each device joined, and the request
+// handles revoked by a reset.
 // Async, so a worker port can put it in D1 or KV unchanged.
 
 /** APNs has a separate sandbox for development builds. */
@@ -39,4 +41,11 @@ export interface DeviceStore {
   delete(handle: string): Promise<void>;
   /** Drops `token` from the device if it still has it (the push service said it is dead). */
   forgetToken(handle: string, token: string): Promise<void>;
+  /** Puts the device under the request handle `request` (ADR 0056), or takes it out with null; one at a time. */
+  joinRequest(handle: string, request: string | null): Promise<void>;
+  /** The devices under the request handle `request`, at most `limit`. */
+  requestMembers(request: string, limit: number): Promise<Device[]>;
+  /** Forgets `request` for good: its devices leave it and none joins it again. */
+  revokeRequest(request: string): Promise<void>;
+  revoked(request: string): Promise<boolean>;
 }

@@ -2,7 +2,7 @@
 // environment open as Apple asks providers to.
 import { connect, type ClientHttp2Session } from "node:http2";
 import { apnsRequest, apnsResult, type ProviderToken } from "./apns.ts";
-import type { Pusher, PushResult, Wake } from "./push.ts";
+import type { DeviceWake, Pusher, PushResult } from "./push.ts";
 import type { AppleDevice, Environment } from "./store.ts";
 
 export const APPLE_ORIGINS: Record<Environment, string> = {
@@ -10,7 +10,7 @@ export const APPLE_ORIGINS: Record<Environment, string> = {
   sandbox: "https://api.sandbox.push.apple.com",
 };
 
-export class Http2Apns implements Pusher<AppleDevice> {
+export class Http2Apns implements Pusher<AppleDevice, DeviceWake> {
   private readonly sessions = new Map<Environment, ClientHttp2Session>();
   private readonly token: ProviderToken;
   private readonly topic: string;
@@ -22,7 +22,7 @@ export class Http2Apns implements Pusher<AppleDevice> {
     this.origins = origins;
   }
 
-  async send(device: AppleDevice, token: string, wake: Wake): Promise<PushResult> {
+  async send(device: AppleDevice, token: string, wake: DeviceWake): Promise<PushResult> {
     try {
       const request = apnsRequest(wake, token, this.topic, await this.token.current());
       const { status, body } = await this.post(device.environment, request.path, request.headers, request.body);

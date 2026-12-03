@@ -7,11 +7,15 @@
 //   POST   /v1/wake             {handle, kind, call?, preview?} -> 202 | 404 | 429 | 502
 //
 // The phone keeps the secret and shares only the handle with its contacts.
+// A wake of kind "request" names a contact address's request handle
+// instead (requests.ts).
 import { Hono, type Context } from "hono";
+import { json, owned, sha256, TOKEN } from "./http.ts";
 import { RateLimit } from "./limits.ts";
 import { base64url } from "./jwt.ts";
-import { sendWake, tokenFor, type Pushers, type Wake } from "./push.ts";
-import type { Device, DeviceStore, Tokens } from "./store.ts";
+import { sendWake, tokenFor, type DeviceWake, type Pushers, type RequestWake } from "./push.ts";
+import { addRequestRoutes } from "./requests.ts";
+import type { DeviceStore, Tokens } from "./store.ts";
 
 export interface AppOptions {
   store: DeviceStore;
@@ -33,6 +37,7 @@ export function createApp({ store, pushers, clientIp, now = Date.now }: AppOptio
   const messageWakes = new RateLimit(30, MINUTE, now);
   const callWakes = new RateLimit(1, 10_000, now);
   const app = new Hono();
+  const wakeRequest = addRequestRoutes(app, { store, pushers, clientIp, now });
 
   app.post("/v1/devices", async (c) => {
     const tokens = parseTokens(await json(c), pushers);
@@ -64,6 +69,7 @@ export function createApp({ store, pushers, clientIp, now = Date.now }: AppOptio
     const request = parseWake(await json(c));
     if (!request) return c.json({ error: "invalid wake" }, 400);
     if (!wakesPerAddress.allow(clientIp(c))) return c.json({ error: "too many wakes" }, 429);
+    if (request.wake.kind === "request") return wakeRequest(c, request.handle);
     const device = await store.get(request.handle);
     const token = device && tokenFor(device, request.wake);
     if (!device || !token) return c.json({ error: "nothing to wake" }, 404);
@@ -86,7 +92,6 @@ export function createApp({ store, pushers, clientIp, now = Date.now }: AppOptio
 const HEX_TOKEN = /^[0-9a-f]{64,200}$/;
 /** Firebase installation ids: 22 base64url characters today. */
 const FCM_TOKEN = /^[A-Za-z0-9_-]{16,256}$/;
-const HANDLE = /^[A-Za-z0-9_-]{43}$/;
 const CALL_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** Sealed texts that still fit Apple's 4 KB push (mosh-core's PREVIEW_MAX_LEN). */
 const PREVIEW = /^[A-Za-z0-9_-]{1,3800}$/;
@@ -113,9 +118,10 @@ function fcmTokens({ fcm, ...rest }: Record<string, unknown>): Tokens | null {
   return { platform: "fcm", fcm };
 }
 
-function parseWake(body: Record<string, unknown>): { handle: string; wake: Wake } | null {
+function parseWake(body: Record<string, unknown>): { handle: string; wake: DeviceWake | RequestWake } | null {
   const { handle, kind, call, preview } = body;
-  if (typeof handle !== "string" || !HANDLE.test(handle)) return null;
+  if (typeof handle !== "string" || !TOKEN.test(handle)) return null;
+  if (kind === "request") return { handle, wake: { kind } };
   if (kind === "message" && preview === undefined) return { handle, wake: { kind } };
   if (kind === "message" && typeof preview === "string" && PREVIEW.test(preview)) {
     return { handle, wake: { kind, preview } };
@@ -124,32 +130,6 @@ function parseWake(body: Record<string, unknown>): { handle: string; wake: Wake 
   return null;
 }
 
-/** The device named in the path, if the request carries its secret. */
-async function owned(c: Context, store: DeviceStore): Promise<Device | undefined> {
-  const secret = c.req.header("authorization")?.match(/^Bearer (\S+)$/)?.[1];
-  const device = await store.get(c.req.param("handle") ?? "");
-  if (!device || !secret) return undefined;
-  return sameText(await sha256(secret), device.secretHash) ? device : undefined;
-}
-
-async function json(c: Context): Promise<Record<string, unknown>> {
-  const body: unknown = await c.req.json().catch(() => null);
-  return typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
-}
-
 function randomToken(): string {
   return base64url(crypto.getRandomValues(new Uint8Array(32)));
-}
-
-async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-/** Compares two equal-length hex digests without an early exit. */
-function sameText(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let difference = 0;
-  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return difference === 0;
 }

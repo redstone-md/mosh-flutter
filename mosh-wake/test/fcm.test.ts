@@ -57,6 +57,19 @@ test("messages go as data only: a preview of its own, or one collapsing wake", a
   ]);
 });
 
+// The phone hosts the address for a while; a late one is still worth it,
+// many queued ones are one.
+test("a request goes as one collapsing data message that names nothing and lasts five minutes", async () => {
+  const { fcm, sent } = fakeGoogle({ status: 200 });
+  await fcm.send(device, "tok", { kind: "request" });
+
+  assert.deepEqual(JSON.parse(sent[0]?.body ?? "").message, {
+    fid: "tok",
+    data: { kind: "request" },
+    android: { priority: "HIGH", ttl: "300s", collapse_key: "mosh-request" },
+  });
+});
+
 test("the access token comes from the service account's signed assertion and is reused", async () => {
   const assertions: string[] = [];
   const base = fakeGoogle({ status: 200 });

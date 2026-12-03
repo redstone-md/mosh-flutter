@@ -11,10 +11,11 @@ when Mosh connects. The plan and its trade-offs are in
 [docs/Proposals/ios-background-delivery.plan.md](../docs/Proposals/ios-background-delivery.plan.md)
 and, for Android, [ADR 0055](../docs/ADR/0055-android-wakes-through-fcm.md).
 
-The service keeps one table: a random wake handle and the phone's push
-tokens. It does not see who asks for a wake or what the wake is for beyond
-"message" or "call". Request limits live in memory and nothing about callers
-is written down.
+The service keeps a random wake handle and the phone's push tokens, the
+request handle each phone joined, and the request handles revoked by a
+reset. It does not see who asks for a wake or what the wake is for beyond
+"message", "call" or "request". Request limits live in memory and nothing
+about callers is written down.
 
 ## API
 
@@ -24,6 +25,10 @@ is written down.
 | `PUT /v1/devices/:handle` | same, with `Authorization: Bearer <secret>` | `204` |
 | `DELETE /v1/devices/:handle` | `Authorization: Bearer <secret>` | `204` |
 | `POST /v1/wake` | `{handle, kind: "message", preview?}` or `{handle, kind: "call", call}` | `202`, `404`, `429`, `502` |
+| `PUT /v1/devices/:handle/request` | `{secret}`, with `Authorization: Bearer <secret>` | `204`, `410` |
+| `DELETE /v1/devices/:handle/request` | `Authorization: Bearer <secret>` | `204` |
+| `POST /v1/requests/revoke` | `{secret}` | `204` |
+| `POST /v1/wake` | `{handle, kind: "request"}` | `202`, `404`, `429`, `502` |
 
 An iPhone registers its APNs tokens in hex, with `environment` `sandbox`
 (Xcode builds) or `production` (TestFlight and the App Store). An Android
@@ -39,9 +44,29 @@ stop floods, they do not pace. `preview` is base64url
 of at most 3800 characters, so the push stays within the 4 KB Apple and
 FCM take.
 
+### Request wakes
+
+A message request to a contact address
+([ADR 0056](../docs/ADR/0056-contact-address-and-message-requests.md))
+has no chat to carry a wake handle, so the address's link carries a
+request handle instead. Every device of the account derives the same
+request secret from the address, and the handle is
+`base64url(SHA-256("mosh-wake-request-v1" || secret))`, both 43
+characters. A phone joins the handle by sending the secret along with its
+own device secret, so only the account's devices can join and the link
+alone joins nothing; a phone is under one request handle at a time, and
+`DELETE` takes it out. A request wake fans out to every Android phone
+under the handle with `{kind: "request"}` and nothing else; an iPhone
+under it is never pushed, as iOS has no request wakes. It answers `404`
+when no phone can be woken, and `429` when the handle was woken in the
+last 2 minutes or 10 times in the current hour, so a public link cannot
+drain a battery. A reset sends the old secret to `/v1/requests/revoke`:
+the handle loses its phones for good, and joining it again answers `410`.
+
 Apple gets an alert, or a VoIP push for a call. Firebase gets a
 high-priority data message to the installation id (`message.fid`) with no `notification`: `{kind: "call", call}`
-that expires at once, or `{kind: "message", preview?}`. Mosh's own
+that expires at once, `{kind: "message", preview?}`, or `{kind: "request"}`
+that collapses and lives 5 minutes. Mosh's own
 messaging service shows it, as FCM expects every high-priority message to
 end in a notification.
 
@@ -64,10 +89,12 @@ Generate new private key; the account needs permission to send FCM
 messages. All of them stay on the host. The service listens on 127.0.0.1:8790; put HTTPS in front
 of it and set `WAKE_TRUST_PROXY=1` so the limits see callers' addresses.
 
-`src/app.ts`, `src/push.ts`, `src/apns.ts`, `src/fcm.ts`, `src/jwt.ts` and
-`src/store.ts` use only web-standard APIs, so they move to a worker as they
-are; `src/apns-http2.ts` and `src/sqlite-store.ts` are the Node side. A
-file from before FCM is rebuilt once at start, keeping its devices.
+`src/app.ts`, `src/requests.ts`, `src/http.ts`, `src/push.ts`,
+`src/apns.ts`, `src/fcm.ts`, `src/jwt.ts` and `src/store.ts` use only
+web-standard APIs, so they move to a worker as they are;
+`src/apns-http2.ts` and `src/sqlite-store.ts` are the Node side. A file
+from before FCM is rebuilt once at start, keeping its devices, and one
+from before request wakes gains their column and table.
 
 ## Checks
 

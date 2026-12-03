@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { APNS, FCM, service, VOIP } from "./service.ts";
+
+// Mosh-core derives both from the contact address (ADR 0056); this pins the
+// same vector as its tests: the secret is bytes 0..31 in base64url.
+const SECRET = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+const HANDLE = "J9VsDYAx-Euop8-PPeXQ0o4HgMFMopRIw__7rrxvXzo";
+const OTHER_SECRET = "B".repeat(43);
+const OTHER_HANDLE = "YbwF8xfX0H7GHVNYGrRVY0WHShLlAJrqb96-_0xISD0";
+
+/** A registered Android phone that joined the request handle of `secret`. */
+async function joinedPhone(s: ReturnType<typeof service>, secret = SECRET, fcm = FCM) {
+  const device = await s.register({ fcm });
+  const joined = await s.call("PUT", `/v1/devices/${device.handle}/request`, { secret }, device.secret);
+  assert.equal(joined.status, 204);
+  return device;
+}
+
+test("a request wake reaches every phone that joined the address, and says only that it is a request", async () => {
+  const s = service();
+  await joinedPhone(s, SECRET, FCM);
+  await joinedPhone(s, SECRET, "second_installation_id");
+
+  assert.equal((await s.wake(HANDLE, "request")).status, 202);
+
+  assert.deepEqual(s.google.sent.map(({ token }) => token).sort(), [FCM, "second_installation_id"]);
+  assert.deepEqual(s.google.sent.map(({ wake }) => wake), [{ kind: "request" }, { kind: "request" }]);
+});
+
+test("only the device's own secret and the address's secret join it", async () => {
+  const s = service();
+  const device = await s.register({ fcm: FCM });
+  const path = `/v1/devices/${device.handle}/request`;
+
+  assert.equal((await s.call("PUT", path, { secret: SECRET }, "wrong")).status, 401);
+  assert.equal((await s.call("PUT", path, { secret: "short" }, device.secret)).status, 400);
+  assert.equal((await s.wake(HANDLE, "request")).status, 404);
+  // The handle itself is what the link shows; it is no secret.
+  assert.equal((await s.call("PUT", path, { secret: HANDLE }, device.secret)).status, 204);
+  assert.equal((await s.wake(HANDLE, "request")).status, 404);
+});
+
+// A public link must not drain the phone's battery.
+test("a request handle is woken at most once in two minutes and ten times an hour", async () => {
+  const s = service();
+  await joinedPhone(s);
+
+  assert.equal((await s.wake(HANDLE, "request")).status, 202);
+  assert.equal((await s.wake(HANDLE, "request")).status, 429);
+  for (let i = 1; i < 10; i++) {
+    s.advance(2 * 60_000);
+    assert.equal((await s.wake(HANDLE, "request")).status, 202, `wake ${i + 1}`);
+  }
+  s.advance(2 * 60_000);
+  assert.equal((await s.wake(HANDLE, "request")).status, 429, "the hour's ten are spent");
+  s.advance(60 * 60_000);
+  assert.equal((await s.wake(HANDLE, "request")).status, 202);
+  assert.equal(s.google.sent.length, 11);
+});
+
+test("a phone joins one address at a time and leaves it on request", async () => {
+  const s = service();
+  const device = await joinedPhone(s);
+  const path = `/v1/devices/${device.handle}/request`;
+
+  assert.equal((await s.call("PUT", path, { secret: OTHER_SECRET }, device.secret)).status, 204);
+  assert.equal((await s.wake(HANDLE, "request")).status, 404, "moved to the other address");
+  assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 202);
+
+  assert.equal((await s.call("DELETE", path, undefined, device.secret)).status, 204);
+  s.advance(60 * 60_000);
+  assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 404);
+});
+
+// A reset happens on any linked device while the phone may be closed.
+test("a revoked request handle wakes no one and admits no phone again", async () => {
+  const s = service();
+  const device = await joinedPhone(s);
+
+  assert.equal((await s.call("POST", "/v1/requests/revoke", { secret: SECRET })).status, 204);
+  assert.equal((await s.wake(HANDLE, "request")).status, 404);
+  const rejoin = await s.call("PUT", `/v1/devices/${device.handle}/request`, { secret: SECRET }, device.secret);
+  assert.equal(rejoin.status, 410);
+  assert.equal((await s.call("POST", "/v1/requests/revoke", { secret: SECRET })).status, 204, "again changes nothing");
+  assert.equal((await s.call("POST", "/v1/requests/revoke", { secret: "x" })).status, 400);
+  assert.deepEqual(s.google.sent, []);
+});
+
+// iOS has no request wakes; an iPhone that joined must not get an alert push.
+test("an iPhone under a request handle is not pushed", async () => {
+  const s = service();
+  const iphone = await s.register({ apns: APNS, voip: VOIP });
+  await s.call("PUT", `/v1/devices/${iphone.handle}/request`, { secret: SECRET }, iphone.secret);
+
+  assert.equal((await s.wake(HANDLE, "request")).status, 404);
+  assert.deepEqual(s.apple.sent, []);
+});
+
+test("a dead FCM token under a request handle is forgotten, and a failed push spends no slot", async () => {
+  const s = service();
+  await joinedPhone(s);
+  s.google.result = "failed";
+  assert.equal((await s.wake(HANDLE, "request")).status, 502);
+  s.google.result = "gone";
+  assert.equal((await s.wake(HANDLE, "request")).status, 404);
+  s.google.result = "sent";
+  assert.equal((await s.wake(HANDLE, "request")).status, 404);
+  assert.equal(s.google.sent.length, 2);
+});
+
+test("a request handle never reaches a device registered under the same text", async () => {
+  const s = service();
+  const device = await s.register({ fcm: FCM });
+
+  assert.equal((await s.wake(device.handle, "request")).status, 404);
+  assert.equal((await s.wake(HANDLE, "message")).status, 404);
+});

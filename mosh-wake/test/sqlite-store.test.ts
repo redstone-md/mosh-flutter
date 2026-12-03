@@ -27,3 +27,26 @@ test("a file from before FCM keeps its devices and takes FCM ones", async () => 
   await store.forgetToken("android", "tok");
   assert.deepEqual(await store.get("android"), { handle: "android", secretHash: "hash", platform: "fcm", fcm: null });
 });
+
+// The deployed file of 0.31.0 has FCM but no request handles.
+test("a file from before request wakes keeps its devices, and they may join one", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mosh-wake-"));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, "wake.sqlite");
+  const old = new DatabaseSync(path);
+  old.exec(`CREATE TABLE devices (handle TEXT PRIMARY KEY, secret_hash TEXT NOT NULL,
+    platform TEXT NOT NULL CHECK (platform IN ('apple', 'fcm')), apns TEXT, voip TEXT, environment TEXT, fcm TEXT) STRICT`);
+  old.prepare("INSERT INTO devices (handle, secret_hash, platform, fcm) VALUES (?, ?, 'fcm', ?)").run("android", "hash", "tok");
+  old.close();
+
+  const store = new SqliteStore(path);
+  await store.joinRequest("android", "request");
+  await store.put({ handle: "android", secretHash: "hash", platform: "fcm", fcm: "new-tok" });
+
+  assert.deepEqual(await store.requestMembers("request", 16), [
+    { handle: "android", secretHash: "hash", platform: "fcm", fcm: "new-tok" },
+  ]);
+  await store.revokeRequest("request");
+  assert.deepEqual(await new SqliteStore(path).requestMembers("request", 16), []);
+  assert.equal(await new SqliteStore(path).revoked("request"), true);
+});
