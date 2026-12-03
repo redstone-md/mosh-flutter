@@ -2,7 +2,7 @@
 // message wake is a fixed localized alert, maybe with the sealed preview the
 // phone's notification extension opens, and a call wake is a VoIP push.
 import { signJwt } from "./jwt.ts";
-import type { AppleWake, PushResult } from "./push.ts";
+import type { DeviceWake, PushResult } from "./push.ts";
 
 export interface ApnsRequest {
   path: string;
@@ -11,7 +11,7 @@ export interface ApnsRequest {
 }
 
 /** The APNs HTTP/2 request for `wake`; `topic` is the app's bundle id. */
-export function apnsRequest(wake: AppleWake, token: string, topic: string, jwt: string): ApnsRequest {
+export function apnsRequest(wake: DeviceWake, token: string, topic: string, jwt: string): ApnsRequest {
   const common = { authorization: `bearer ${jwt}`, "apns-priority": "10" };
   if (wake.kind === "call") {
     return {

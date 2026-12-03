@@ -13,9 +13,9 @@ import { Hono, type Context } from "hono";
 import { json, owned, parseDeviceHandle, parseRequestHandle, sha256 } from "./http.ts";
 import { allowAll, RateLimit, type Count } from "./limits.ts";
 import { base64url } from "./jwt.ts";
-import { pushFor, sendWake, type Pushers, type Wake } from "./push.ts";
-import { addRequestRoutes } from "./requests.ts";
-import type { Device, DeviceHandle, DeviceStore, RequestHandle, Tokens } from "./store.ts";
+import { pushFor, sendWake, type DeviceWake, type Pushers, type Wake } from "./push.ts";
+import { addRequestRoutes, addressees, type WakeOrder } from "./requests.ts";
+import type { DeviceHandle, DeviceStore, Tokens } from "./store.ts";
 
 export interface AppOptions {
   store: DeviceStore;
@@ -86,14 +86,14 @@ function addWakeRoute(app: Hono, { store, pushers, clientIp, now }: Required<App
     ],
   };
   app.post("/v1/wake", async (c) => {
-    const request = parseWake(await json(c));
-    if (!request) return c.json({ error: "invalid wake" }, 400);
+    const order = parseWake(await json(c));
+    if (!order) return c.json({ error: "invalid wake" }, 400);
     const caller = clientIp(c);
     if (!wakesPerAddress.allow(caller)) return c.json({ error: "too many wakes" }, 429);
-    const { to, wake } = request;
-    const pushes = (await devicesFor(store, to)).flatMap((device) => pushFor(device, wake) ?? []);
+    const { handle, wake, devices } = await addressees(store, order);
+    const pushes = devices.flatMap((device) => pushFor(device, wake) ?? []);
     if (pushes.length === 0) return c.json({ error: "nothing to wake" }, 404);
-    const refund = allowAll(wakeLimits[wake.kind]("request" in to ? to.request : to.device, caller));
+    const refund = allowAll(wakeLimits[wake.kind](handle, caller));
     if (!refund) return c.json({ error: "woken recently" }, 429);
     const results = await Promise.all(
       pushes.map(async (push) => {
@@ -139,31 +139,21 @@ function fcmTokens({ fcm, ...rest }: Record<string, unknown>): Tokens | null {
   return { platform: "fcm", fcm };
 }
 
-/** More phones than one account links are not woken for a request. */
-const REQUEST_MEMBERS_MAX = 16;
-
-/** Whom a wake is for: a request wake names a request handle, any other a device's. */
-type WakeTarget = { request: RequestHandle } | { device: DeviceHandle };
-
-/** The device registered under the handle, or the phones under the request handle. */
-async function devicesFor(store: DeviceStore, to: WakeTarget): Promise<Device[]> {
-  if ("request" in to) return store.requestMembers(to.request, REQUEST_MEMBERS_MAX);
-  const device = await store.get(to.device);
-  return device ? [device] : [];
-}
-
-function parseWake(body: Record<string, unknown>): { to: WakeTarget; wake: Wake } | null {
-  const { kind, call, preview } = body;
-  if (kind === "request") {
+/** A wake order: a request handle's, or a device's with what it is woken for. */
+function parseWake(body: Record<string, unknown>): WakeOrder | null {
+  if (body.kind === "request") {
     const request = parseRequestHandle(body.handle);
-    return request ? { to: { request }, wake: { kind } } : null;
+    return request ? { request } : null;
   }
   const device = parseDeviceHandle(body.handle);
-  if (!device) return null;
-  const to = { device };
-  if (kind === "message" && preview === undefined) return { to, wake: { kind } };
-  if (kind === "message" && typeof preview === "string" && PREVIEW.test(preview)) return { to, wake: { kind, preview } };
-  if (kind === "call" && typeof call === "string" && CALL_ID.test(call)) return { to, wake: { kind, call } };
+  const wake = parseDeviceWake(body);
+  return device && wake ? { device, wake } : null;
+}
+
+function parseDeviceWake({ kind, call, preview }: Record<string, unknown>): DeviceWake | null {
+  if (kind === "message" && preview === undefined) return { kind };
+  if (kind === "message" && typeof preview === "string" && PREVIEW.test(preview)) return { kind, preview };
+  if (kind === "call" && typeof call === "string" && CALL_ID.test(call)) return { kind, call };
   return null;
 }
 

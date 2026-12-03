@@ -8,8 +8,8 @@ import type { AppleDevice, Device, FcmDevice } from "./store.ts";
 /** `preview`: the texts sealed for the phone, opaque here (base64url). */
 export type Wake = { kind: "message"; preview?: string } | { kind: "call"; call: string } | { kind: "request" };
 
-/** What an iPhone is woken for: iOS has no request wakes. */
-export type AppleWake = Exclude<Wake, { kind: "request" }>;
+/** What a device's own wake handle is woken for; an iPhone takes only these, as iOS has no request wakes. */
+export type DeviceWake = Exclude<Wake, { kind: "request" }>;
 
 /** `gone`: the push service says the token no longer reaches an app. */
 export type PushResult = "sent" | "gone" | "failed";
@@ -20,13 +20,13 @@ export interface Pusher<D extends Device = Device, W extends Wake = Wake> {
 
 /** The push services this host can reach; a host may have either or both. */
 export interface Pushers {
-  apple?: Pusher<AppleDevice, AppleWake>;
+  apple?: Pusher<AppleDevice, DeviceWake>;
   fcm?: Pusher<FcmDevice>;
 }
 
 /** One push: a device, its token for the wake, and the wake, by the push service that carries it. */
 export type Push =
-  | { platform: "apple"; device: AppleDevice; token: string; wake: AppleWake }
+  | { platform: "apple"; device: AppleDevice; token: string; wake: DeviceWake }
   | { platform: "fcm"; device: FcmDevice; token: string; wake: Wake };
 
 /**
