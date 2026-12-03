@@ -1311,7 +1311,7 @@
   "contactRequestDelivered": "Запрос доставлен",
   "contactRequestJoined": "Запрос принят",
   "contactRequestHint": "Напишите сообщение",
-  "contactRequestMark": "Запрос",
+  "contactRequestPreview": "Хочет начать переписку",
   "contactRequestDelete": "Удалить",
   "contactRequestBlock": "Заблокировать",
   "contactRequestBlockTitle": "Заблокировать {name}?",

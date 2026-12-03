@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/features/contact/contact_request_composer.dart';
 import 'package:mosh/src/features/contact/contact_request_panel.dart';
+import 'package:mosh/src/features/conversation/conversation_helpers.dart'
+    show messageBodyStyle;
 import 'package:mosh/src/features/conversation/conversation_tools.dart'
     show isMobileBreakpoint;
+import 'package:mosh/src/features/conversation/message_bubble.dart';
+import 'package:mosh/src/features/conversation/message_tone.dart';
 import 'package:mosh/src/features/shared/avatar.dart';
 import 'package:mosh/src/features/shared/rail_back_button.dart';
 import 'package:mosh/src/gateway/conversation_target.dart'
@@ -113,7 +118,12 @@ class _ContactRequestScreenState extends ConsumerState<ContactRequestScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              for (final message in request.messages) _Bubble(message),
+              for (final (index, message) in request.messages.indexed)
+                _Bubble(message,
+                    grouped: index > 0 &&
+                        request.messages[index - 1].own == message.own,
+                    continuesBelow: index + 1 < request.messages.length &&
+                        request.messages[index + 1].own == message.own),
             ],
           ),
         ),
@@ -130,26 +140,31 @@ class _ContactRequestScreenState extends ConsumerState<ContactRequestScreen> {
   }
 }
 
+/// A text of the request in the chat's own bubble: the user's on the
+/// outgoing fill with its ink, the other side's on a surface.
 class _Bubble extends StatelessWidget {
-  const _Bubble(this.message);
+  const _Bubble(this.message,
+      {required this.grouped, required this.continuesBelow});
 
   final ContactRequestMessage message;
+  final bool grouped, continuesBelow;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final tone = MessageTone.of(context, own: message.own);
     return Align(
-      alignment: message.own ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: message.own
-              ? scheme.primaryContainer
-              : scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(12),
+      alignment: message.own
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: EdgeInsets.only(top: grouped ? 2 : MoshSpace.s2),
+        child: MessageBubble(
+          id: message.messageId,
+          tone: tone,
+          grouped: grouped,
+          continuesBelow: continuesBelow,
+          child: Text(message.body, style: messageBodyStyle(context, tone)),
         ),
-        child: Text(message.body),
       ),
     );
   }
