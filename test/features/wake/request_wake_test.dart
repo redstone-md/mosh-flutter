@@ -13,6 +13,7 @@ void main() {
   String? stored;
   late List<String> pending;
   late List<String> revoked;
+  late List<String> notes;
 
   setUp(() async {
     service = await WakeServiceStub.start();
@@ -21,6 +22,7 @@ void main() {
     stored = null;
     pending = [];
     revoked = [];
+    notes = [];
     addTearDown(() async {
       client.close();
       await service.close();
@@ -36,6 +38,7 @@ void main() {
         client: client,
         current: () async => secret,
         registration: () async => stored,
+        note: (problem) async => notes.add(problem),
       );
 
   RequestWakeRevoker revoker() => RequestWakeRevoker(
@@ -103,6 +106,7 @@ void main() {
       current: () async =>
           ready ? secret : throw StateError('the DM runtime has not started'),
       registration: () async => stored,
+      note: (problem) async => notes.add(problem),
     );
 
     await expectLater(phone.sync(), throwsStateError);
@@ -123,6 +127,24 @@ void main() {
     await phone.sync();
 
     expect(calls(), List.filled(2, 'PUT /v1/devices/h/request'));
+  });
+
+  // A phone that has not synced a reset yet still holds the old secret;
+  // the service moved it to the new handle already.
+  test('a handle a reset retired is not joined, and the log says so once',
+      () async {
+    stored = registration('h');
+    service.statuses.addAll([410, 410, 204]);
+    final phone = join();
+
+    await phone.sync();
+    await phone.sync();
+    secret = 'secret-2';
+    await phone.sync();
+    await phone.sync();
+
+    expect(calls(), List.filled(3, 'PUT /v1/devices/h/request'));
+    expect(notes, ['request handle retired by a reset']);
   });
 
   test('replaced addresses are revoked until the service takes each', () async {

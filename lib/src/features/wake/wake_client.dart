@@ -90,6 +90,11 @@ final class WakeRegistration {
 /// call's drops the handle, as texts need the alert token a phone may lack.
 enum WakeOutcome { sent, forgotten, refused }
 
+/// How joining a request handle went: `retired` means a reset of the
+/// address moved its phones to another handle, which this one no longer
+/// admits.
+enum RequestJoin { joined, retired, failed }
+
 const _timeout = Duration(seconds: 10);
 
 /// The wake service's HTTP API (mosh-wake/README.md).
@@ -123,16 +128,20 @@ class WakeClient {
   }
 
   /// Puts `registration`'s phone under the request handle of `secret`
-  /// (mosh-wake/README.md, "Request wakes"); true once the service has it.
-  /// A handle a reset revoked counts, as asking again changes nothing.
-  Future<bool> joinRequest(WakeRegistration registration, String secret) async {
+  /// (mosh-wake/README.md, "Request wakes").
+  Future<RequestJoin> joinRequest(
+      WakeRegistration registration, String secret) async {
     final status = await _status(
         'PUT',
         _at(registration.service,
             'v1/devices/${Uri.encodeComponent(registration.handle)}/request'),
         {'secret': secret},
         secret: registration.secret);
-    return status == HttpStatus.noContent || status == HttpStatus.gone;
+    return switch (status) {
+      HttpStatus.noContent => RequestJoin.joined,
+      HttpStatus.gone => RequestJoin.retired,
+      _ => RequestJoin.failed,
+    };
   }
 
   /// Revokes the request handle of `secret` for good; true once the

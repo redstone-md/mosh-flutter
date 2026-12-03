@@ -137,7 +137,8 @@ List<Timer> _keepRegistered(Ref ref, WakeDevice device, WakeClient client) {
         service: Uri.parse(kWakeServiceUrl),
         client: client,
         current: api.contactRequestWakeSecret,
-        registration: device.loadRegistration);
+        registration: device.loadRegistration,
+        note: (problem) => api.noteWakeRegistration(problem: problem));
     timers.add(_every(_requestWakeInterval, join.sync));
   }
   return timers;

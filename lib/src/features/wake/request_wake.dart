@@ -12,6 +12,7 @@ class RequestWakeJoin {
     required this.client,
     required this.current,
     required this.registration,
+    required this.note,
   });
 
   final Uri service;
@@ -25,7 +26,11 @@ class RequestWakeJoin {
   /// The phone's stored wake registration.
   final Future<String?> Function() registration;
 
+  /// Writes a problem to the field log, without a handle or a secret.
+  final Future<void> Function(String problem) note;
+
   ({String device, String secret})? _joined;
+  ({String device, String secret})? _retired;
 
   Future<void> sync() async {
     final stored = WakeRegistration.tryParse(await registration());
@@ -34,7 +39,17 @@ class RequestWakeJoin {
     if (secret == null) return;
     final wanted = (device: stored.handle, secret: secret);
     if (wanted == _joined) return;
-    if (await client.joinRequest(stored, secret)) _joined = wanted;
+    switch (await client.joinRequest(stored, secret)) {
+      case RequestJoin.joined:
+        _joined = wanted;
+      // The phone holds a secret a reset retired; the next sync of the
+      // address brings the new one.
+      case RequestJoin.retired when wanted != _retired:
+        _retired = wanted;
+        await note('request handle retired by a reset');
+      case RequestJoin.retired || RequestJoin.failed:
+        break;
+    }
   }
 }
 
