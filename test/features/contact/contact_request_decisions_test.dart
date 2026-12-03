@@ -30,18 +30,20 @@ import '../../support/scriptable_gateway.dart';
 
 ContactRequestSnapshot _incoming(String id,
         {ContactRequestStatus status = ContactRequestStatus.pending,
-        String? chat}) =>
+        String? chat,
+        bool texts = true}) =>
     ContactRequestSnapshot(
       requestId: id,
       incoming: true,
       name: 'Боря',
       status: status,
       messages: [
-        ContactRequestMessage(
-            messageId: 'm-$id',
-            body: 'Привет, это Боря',
-            sentAtMs: BigInt.one,
-            own: false),
+        if (texts)
+          ContactRequestMessage(
+              messageId: 'm-$id',
+              body: 'Привет, это Боря',
+              sentAtMs: BigInt.one,
+              own: false),
       ],
       createdMs: BigInt.zero,
       chatSessionId: chat,
@@ -101,16 +103,7 @@ void main() {
 
   testWidgets('a request with no texts yet says what it is in the chat list',
       (tester) async {
-    final quiet = _incoming('r1');
-    bridge.seedContactRequests([
-      ContactRequestSnapshot(
-          requestId: quiet.requestId,
-          incoming: true,
-          name: quiet.name,
-          status: quiet.status,
-          messages: const [],
-          createdMs: quiet.createdMs)
-    ]);
+    bridge.seedContactRequests([_incoming('r1', texts: false)]);
     await pumpAt(tester, AppRoutes.sessions);
 
     expect(find.text(strings(tester).contactRequestPreview), findsOneWidget);

@@ -18,6 +18,7 @@ import 'package:mosh/src/rust/api/contact_address.dart';
 import 'package:mosh/src/rust/contact_address/snapshot.dart';
 import 'package:mosh/src/state/contact_requests_provider.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
+import '../../support/contrast.dart';
 import '../../support/gateway_snapshots.dart';
 import '../../support/pump.dart';
 import '../../support/pump_route.dart';
@@ -205,7 +206,7 @@ void main() {
     final bubble = tester.widget<Container>(
         find.ancestor(of: text, matching: find.byType(Container)).first);
     final fill = (bubble.decoration! as BoxDecoration).color!;
-    expect(_contrast(ink, fill), greaterThanOrEqualTo(4.5));
+    expect(contrastRatio(ink, fill), greaterThanOrEqualTo(4.5));
   });
 
   testWidgets('the opener\'s request turns delivered once the owner has it',
@@ -262,12 +263,4 @@ void main() {
       expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
     });
   });
-}
-
-/// The WCAG contrast ratio of two opaque colours.
-double _contrast(Color a, Color b) {
-  final (light, dark) = a.computeLuminance() > b.computeLuminance()
-      ? (a.computeLuminance(), b.computeLuminance())
-      : (b.computeLuminance(), a.computeLuminance());
-  return (light + 0.05) / (dark + 0.05);
 }

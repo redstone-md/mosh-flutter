@@ -16,8 +16,9 @@ import 'package:mosh/src/state/contact_request_alerts_provider.dart';
 import 'package:mosh/src/state/contact_requests_provider.dart';
 
 /// The chat list's "Requests" section: one row per message request, under
-/// the section's heading, which opens it. Empty when there are none. It also keeps the
-/// request notifications running for as long as the chat list lives.
+/// the section's heading, which opens it. Empty when there are none. It
+/// also keeps the request notifications running for as long as the chat
+/// list lives.
 class ContactRequestRows extends ConsumerWidget {
   const ContactRequestRows({super.key});
 

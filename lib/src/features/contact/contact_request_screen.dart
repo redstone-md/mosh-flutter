@@ -7,10 +7,10 @@ import 'package:mosh/src/features/contact/contact_request_composer.dart';
 import 'package:mosh/src/features/contact/contact_request_panel.dart';
 import 'package:mosh/src/features/conversation/conversation_helpers.dart'
     show messageBodyStyle;
-import 'package:mosh/src/features/conversation/message_bubble.dart';
-import 'package:mosh/src/features/conversation/message_tone.dart';
 import 'package:mosh/src/features/conversation/conversation_tools.dart'
     show isMobileBreakpoint;
+import 'package:mosh/src/features/conversation/message_bubble.dart';
+import 'package:mosh/src/features/conversation/message_tone.dart';
 import 'package:mosh/src/features/shared/avatar.dart';
 import 'package:mosh/src/features/shared/rail_back_button.dart';
 import 'package:mosh/src/gateway/conversation_target.dart'
