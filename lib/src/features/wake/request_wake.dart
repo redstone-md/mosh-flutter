@@ -19,10 +19,11 @@ class RequestWakeService {
   final Future<void> Function(String problem) note;
 }
 
-/// Keeps an Android phone under the request handle its contact address's
-/// link carries (ADR 0056, "Waking an owner phone"), so a message request
-/// wakes it. Only a change of the address or of the phone's registration
-/// reaches the service; a failed call is tried again on the next [sync].
+/// Keeps a phone under the request handle its contact address's link
+/// carries (ADR 0056, "Waking an owner phone"), so a message request wakes
+/// an Android phone and alerts an iPhone. Only a change of the address or
+/// of the phone's registration reaches the service; a failed call is tried
+/// again on the next [sync].
 /// The phone never leaves a handle from here: a reset rotates the handle's
 /// phones onto the new one at the service.
 class RequestWakeJoin {

@@ -1,2 +1,4 @@
 /* The alert the wake service shows for waiting messages (mosh-wake). */
 "WAKE_MESSAGE" = "New message";
+/* The alert the wake service shows for a message request to the contact address. */
+"WAKE_REQUEST" = "New message request";

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io' show HttpException;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/platform/ios_system_calls.dart';
 import 'package:mosh/src/rust/api/wake.dart' as api;
@@ -42,7 +41,7 @@ WakeSender? startWakeSender(Ref ref) {
   final sending = syncEvery(
       const Duration(seconds: 1), sender.send, _syncFailed('sending'));
   // Any device rotates the request handles a reset of the contact address
-  // replaced; an Android phone also joins its own (_keepRegistered).
+  // replaced; a phone also joins its own (_keepRegistered).
   final rotator = RequestWakeRotator(
       service: RequestWakeService(uri: service, client: client, note: _note),
       rotations: api.contactWakeRotations,
@@ -99,9 +98,9 @@ final wakeRegistrationProvider = Provider<void>((ref) {
 });
 
 /// Registers now and whenever the tokens change, keeps the chats' preview
-/// keys where the push's receiver reads them and, on Android, the phone
-/// under its contact address's request handle; the timers that do the
-/// latter are returned for disposal.
+/// keys where the push's receiver reads them and the phone under its
+/// contact address's request handle; the timers that do the latter are
+/// returned for disposal.
 List<Timer> _keepRegistered(
     Ref ref, WakeDevice device, Uri service, WakeClient client) {
   final registrar = WakeRegistrar(
@@ -133,18 +132,13 @@ List<Timer> _keepRegistered(
   // "New message" for a chat whose key it lacks.
   final previews =
       WakePreviews(read: api.previewChats, save: device.savePreviews);
-  final timers = [
+  final join = RequestWakeJoin(
+      service: RequestWakeService(uri: service, client: client, note: _note),
+      current: api.contactRequestWakeSecret,
+      registration: device.loadRegistration);
+  return [
     syncEvery(
         const Duration(seconds: 1), previews.sync, _syncFailed('previews')),
+    syncEvery(requestWakeInterval, join.sync, _syncFailed('request join')),
   ];
-  // Only Android takes request wakes (ADR 0056); iOS has none.
-  if (defaultTargetPlatform == TargetPlatform.android) {
-    final join = RequestWakeJoin(
-        service: RequestWakeService(uri: service, client: client, note: _note),
-        current: api.contactRequestWakeSecret,
-        registration: device.loadRegistration);
-    timers.add(
-        syncEvery(requestWakeInterval, join.sync, _syncFailed('request join')));
-  }
-  return timers;
 }
