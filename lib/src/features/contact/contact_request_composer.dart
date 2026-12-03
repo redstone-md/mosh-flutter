@@ -35,6 +35,7 @@ class _ContactRequestComposerState
     extends ConsumerState<ContactRequestComposer> {
   final _text = TextEditingController();
   ConversationActionError? _error;
+  bool _sending = false;
 
   bool get _full => widget.request.messages.length >= _textsMax;
 
@@ -47,11 +48,16 @@ class _ContactRequestComposerState
     super.dispose();
   }
 
+  /// Sends the draft. The field is read-only until the runtime answers, so
+  /// a text that fails returns to it without replacing a newer draft.
   Future<void> _send() async {
     final body = _text.text.trim();
-    if (body.isEmpty || _full || _tooLong(body)) return;
+    if (_sending || body.isEmpty || _full || _tooLong(body)) return;
     _text.clear();
-    setState(() => _error = null);
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
     try {
       await ref
           .read(contactRequestsProvider.notifier)
@@ -60,6 +66,8 @@ class _ContactRequestComposerState
       if (!mounted) return;
       _text.text = body;
       setState(() => _error = ConversationActionError.of(error));
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
   }
 
@@ -105,6 +113,7 @@ class _ContactRequestComposerState
           return TextField(
             controller: _text,
             enabled: !_full,
+            readOnly: _sending,
             onSubmitted: (_) => _send(),
             decoration: InputDecoration(
               hintText: _full
@@ -115,7 +124,7 @@ class _ContactRequestComposerState
               suffixIcon: IconButton(
                   tooltip: l.contactRequestHint,
                   icon: const Icon(MoshIcons.send),
-                  onPressed: _full || tooLong ? null : _send),
+                  onPressed: _full || tooLong || _sending ? null : _send),
             ),
           );
         },

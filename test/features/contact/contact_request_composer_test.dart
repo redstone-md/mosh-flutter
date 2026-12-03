@@ -1,5 +1,7 @@
 // The opener's request composer at the limits a request carries before
 // Accept (ADR 0056, "Limits"): 10 texts of at most 2,000 bytes each.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -89,5 +91,20 @@ void main() {
     await send(tester, '"' * 1500);
     expect(find.text(l.contactErrorTextLimit), findsOneWidget);
     expect(find.text('"' * 1500), findsOneWidget);
+  });
+
+  testWidgets('no second text is sent while one is on its way', (tester) async {
+    await pumpComposer(tester, 0);
+    final first = Completer<ContactRequestSnapshot>();
+    bridge.respondNext(BridgeMethod.sendContactRequestText, first.future);
+
+    await send(tester, 'первый');
+    await send(tester, 'второй');
+    expect(bridge.countOf(BridgeMethod.sendContactRequestText), 1);
+
+    first.completeError(Exception('offline'));
+    await tester.pumpAndSettle();
+    expect(find.text('первый'), findsOneWidget,
+        reason: 'the failed text is back in the field');
   });
 }
