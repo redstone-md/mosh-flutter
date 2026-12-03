@@ -191,8 +191,8 @@ invitation, no DM, no MLS group.
   request. A deleted request is withdrawn the same way: the opener keeps a
   withdrawal record and repeats the withdrawal until an owner device
   acknowledges it or 30 days pass, the length of a Delete tombstone, and then
-  leaves the route. A request to the same address goes before withdrawals
-  owed there. A publish refused for lack of peers only reschedules. After each
+  leaves the route. Withdrawals owed on a route go before a new request to
+  the same address. A publish refused for lack of peers only reschedules. After each
   join of the route, including the rejoin after a restart, the request frame
   is repeated as well until an owner device answers, so an owner that
   accepted meanwhile learns at once that the opener is back.
@@ -265,9 +265,10 @@ Opener side, one outgoing request per address key:
 
 Every withdrawal is owed on its own: an opener may withdraw, ask again and
 withdraw again while the owner is offline, and both withdrawals reach it.
-An owner that hears the new request first, as one back from offline does,
-lets it replace the withdrawn one, Accept included; one that heard the
-withdrawal first holds the new request as a fresh one.
+A withdrawal always cancels an Accept: since it goes before the new
+request, the owner closes the withdrawn request and its invitation first,
+and a request made after a withdrawal is a fresh `pending` one, whether or
+not the owner was offline in between.
 
 The opener's request outlives the join until the app dismisses it after
 opening the chat, so the app, which polls, can always open the chat the
@@ -324,7 +325,7 @@ These are account limits; each device enforces them on what it stores:
 | Limit | Value | When it is reached |
 | --- | --- | --- |
 | Pending requests (`pending` + `accepting`) | 50 | New requests are neither stored nor acknowledged, and nothing is evicted. The opener's repeats are served once the owner accepts or deletes one. |
-| Requests per opener Moss id and address | 1 | A new request id from the same proven Moss id replaces the undecided one, as when the opener withdrew it and asked again while this device was offline, or on a build that does not send withdrawals. A `pending` one goes with its texts; an `accepting` one passes its Accept on, and the invitation, which admits only that Moss id, goes to the new reply key. The old id leaves a tombstone that lasts 24 h, since it only has to outlive late copies of its frames; with the bucket's one new request a minute that bounds them to about 1,440. Delete and Block tombstones last 30 days. A replacement takes a bucket token but no pending slot. |
+| Requests per opener Moss id and address | 1 | A new request id from the same proven Moss id replaces the undecided one, as when an opener on a build that does not send withdrawals drops its request and asks again. A withdrawal that reaches the owner closes the old request first, so a request made after it replaces nothing. A `pending` one goes with its texts; an `accepting` one passes its Accept on, and the invitation, which admits only that Moss id, goes to the new reply key. The old id leaves a tombstone that lasts 24 h, since it only has to outlive late copies of its frames; with the bucket's one new request a minute that bounds them to about 1,440. Delete and Block tombstones last 30 days. A replacement takes a bucket token but no pending slot. |
 | Texts per request before Accept | 10, each at most 2,000 bytes of UTF-8 | The owner drops the rest unacknowledged. The opener's composer enforces the same limit. |
 | Request frame size | 4 KiB | The frame is dropped. The opener refuses a text whose frame would be larger, such as one made mostly of characters JSON escapes. The signature and body are sealed as raw bytes, so any other text at 2,000 bytes fits. |
 | New requests stored per device | a bucket of 5, refilled one per minute | The request is dropped; its repeats are served later. A withdrawal of a request the device does not hold takes a token too, since its tombstone is stored and synced; without one it goes unacknowledged and its repeats are served later. |

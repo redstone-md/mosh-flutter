@@ -1,7 +1,9 @@
-//! An opener that withdrew its request and asked again while the owner was
-//! offline (ADR 0056, "Limits"): the new request replaces its undecided one
-//! on the address, a pending one with its texts, an accepting one keeping
-//! the Accept. A replacement takes a bucket token but no pending slot.
+//! An opener on a build without withdrawals that dropped its request and
+//! asked again (ADR 0056, "Limits"): the new request replaces its undecided
+//! one on the address, a pending one with its texts, an accepting one
+//! keeping the Accept. A replacement takes a bucket token but no pending
+//! slot. A withdrawal that reaches the owner closes the old request instead
+//! (`withdrawal_tests`).
 use super::delivery_tests::{copy_of_request_frame, deliver_late};
 use super::limit_tests::{step, Forged};
 use super::pending_limit_tests::fill;
@@ -19,11 +21,10 @@ fn held(owner: &mut Installation) -> Vec<String> {
         .collect()
 }
 
-/// While `owner` is offline, the opener withdraws `old` and opens `link`
-/// again, writing `body` in the new request. Back online, the owner hears
-/// the new request before the withdrawal, which then finds the old one
-/// replaced. An owner online at the withdrawal closes the old request
-/// instead (`withdrawal_tests`).
+/// While `owner` is offline, the opener drops `old` without withdrawing it
+/// there, as a build without withdrawals does, and opens `link` again,
+/// writing `body` in the new request. The owner comes back to the new
+/// request alone.
 fn ask_again(
     net: &Arc<MemoryNet>,
     owner: Installation,
@@ -34,6 +35,13 @@ fn ask_again(
 ) -> (Installation, String) {
     net.take_offline(&owner.peer);
     opener.runtime.delete_contact_request(old).unwrap();
+    opener
+        .runtime
+        .contact_book()
+        .unwrap()
+        .sent
+        .remove_withdrawal(&super::request_id(old).unwrap())
+        .unwrap();
     let again = open(opener, link, "Боря");
     opener
         .runtime

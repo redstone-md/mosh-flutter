@@ -161,9 +161,9 @@ impl PrivateDmRuntime {
 
     /// What each route, by address key, carries: the request to the
     /// address unless it became a chat here, and every withdrawal owed
-    /// there. The request goes first, so an owner back from offline lets
-    /// it replace the withdrawn one, Accept included, as the intake rule
-    /// for an opener asking again has it.
+    /// there. Withdrawals go first, so an owner closes a withdrawn request,
+    /// Accept included, before a new one of the opener could replace it:
+    /// asking again after a withdrawal is always a fresh request.
     fn routes_to_serve(&mut self) -> Option<BTreeMap<String, Vec<Sending>>> {
         let (asking, withdrawn): (Vec<OutgoingRequest>, Vec<OutgoingRequest>) = {
             let book = self.contact.opened()?;
@@ -179,15 +179,15 @@ impl PrivateDmRuntime {
                 self.joined_chat(request).is_none() && !self.forget_lost_chat(request)
             })
             .collect();
-        let sending = asking
+        let sending = withdrawn
             .into_iter()
             .map(|request| Sending {
                 request,
-                withdrawn: false,
-            })
-            .chain(withdrawn.into_iter().map(|request| Sending {
-                request,
                 withdrawn: true,
+            })
+            .chain(asking.into_iter().map(|request| Sending {
+                request,
+                withdrawn: false,
             }));
         let mut routes: BTreeMap<String, Vec<Sending>> = BTreeMap::new();
         for sent in sending {

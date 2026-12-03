@@ -6,7 +6,8 @@ use crate::contact_address::IncomingRequest;
 
 impl PrivateDmRuntime {
     /// Replaces `older`, its opener's undecided request on the same address,
-    /// with `newer`, as after the opener withdrew that one and asked again.
+    /// with `newer`, as when an opener whose withdrawal never reached this
+    /// device, or that sends none, asked again.
     /// The older one goes with its texts and leaves a tombstone, so late
     /// copies of it stay out. Its Accept carries over unless `newer` has
     /// one: the invitation admits only the opener's Moss id, which the newer

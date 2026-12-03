@@ -5,7 +5,7 @@ use super::delivery_tests::{copy_of_request_frame, deliver_late};
 use super::limit_tests::{accepted_chat, step};
 use super::tests::{installation, open, requests, restarted, Installation};
 use super::*;
-use crate::contact_address::{seal_opener, ContactLink, OpenerFrame};
+use crate::contact_address::{seal_opener, ContactLink, ContactRequestStatus, OpenerFrame};
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::test_temp_directory::TempDirectory;
 use ed25519_dalek::SigningKey;
@@ -151,6 +151,39 @@ fn an_accepted_request_withdrawn_before_the_opener_joined_takes_its_invitation_a
     step(&mut [&mut owner, &mut opener], now + 2 * MINUTE_MS);
     assert!(opener.runtime.list_sessions().unwrap().sessions.is_empty());
     assert!(owner.runtime.list_sessions().unwrap().sessions.is_empty());
+}
+
+/// A withdrawal always cancels an Accept: asking again, even past an owner
+/// that was offline, starts a fresh request that waits for a new Accept.
+#[test]
+fn asking_again_after_a_withdrawal_needs_a_new_accept_even_past_an_offline_owner() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-withdraw-ask-again");
+    let (mut owner, mut opener, link) = delivered(&net, &dir);
+    let first = requests(&mut opener)[0].request_id.clone();
+    // The owner's answers are lost: the opener never learns of the Accept.
+    net.refuse_publishes(&owner.peer, true);
+    let minted = owner
+        .runtime
+        .accept_contact_request(&first)
+        .unwrap()
+        .chat_session_id
+        .unwrap();
+    net.take_offline(&owner.peer);
+    opener.runtime.delete_contact_request(&first).unwrap();
+    let second = open(&mut opener, &link, "Боря");
+
+    let mut owner = restarted(&net, owner);
+    net.refuse_publishes(&owner.peer, false);
+    let now = now_ms();
+    step(&mut [&mut owner, &mut opener], now + MINUTE_MS);
+    step(&mut [&mut owner, &mut opener], now + 2 * MINUTE_MS);
+    let held = requests(&mut owner);
+    assert_eq!(held.len(), 1);
+    assert_eq!(held[0].request_id, second);
+    assert_eq!(held[0].status, ContactRequestStatus::Pending);
+    assert!(owner.runtime.poll_session(&minted).is_err());
+    assert!(opener.runtime.list_sessions().unwrap().sessions.is_empty());
 }
 
 #[test]
