@@ -23,13 +23,23 @@ impl ContactLink {
     /// The link for these keys and owner name. Signatures are deterministic,
     /// so every device holding the same secret renders the same link.
     pub fn render(keys: &AddressKeys, name: &str) -> Result<String, String> {
+        Self::render_sealed_to(keys, keys.seal_public, name)
+    }
+
+    /// The link for these keys with `seal_key` as the key openers seal to.
+    /// Only [`Self::render`] passes the address's own; tests forge others.
+    pub(crate) fn render_sealed_to(
+        keys: &AddressKeys,
+        seal_key: [u8; 32],
+        name: &str,
+    ) -> Result<String, String> {
         let name = truncate_name(name.trim());
         if name.is_empty() {
             return Err("contact address needs an owner name".into());
         }
         let mut bytes = vec![VERSION, 0];
         bytes.extend(keys.address_public());
-        bytes.extend(keys.seal_public);
+        bytes.extend(seal_key);
         bytes.extend(keys.host.verifying_key().to_bytes());
         bytes.push(name.len() as u8);
         bytes.extend(name.as_bytes());

@@ -4,8 +4,8 @@
 use super::tests::{bodies, installation, open, requests, Installation};
 use super::*;
 use crate::contact_address::{
-    proof_context, proof_payload, reply_key_pair, seal_opener, ContactLink, OpenerFrame,
-    RequestIntro,
+    proof_context, proof_payload, reply_key_pair, seal_opener, AddressKeys, ContactLink,
+    OpenerFrame, RequestIntro,
 };
 use crate::private_dm_runtime::transport::memory::{MemoryNet, MemoryTransport};
 use crate::private_dm_runtime::transport::AnonymousRooms;
@@ -46,6 +46,21 @@ pub(super) fn names(owner: &mut Installation) -> Vec<String> {
         .into_iter()
         .map(|request| request.name)
         .collect()
+}
+
+#[test]
+fn a_text_to_an_address_nothing_can_be_sealed_to_is_not_called_too_long() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-unsealable");
+    let mut opener = installation(&net, &dir, 2);
+    let keys = AddressKeys::derive(&[9; 32]);
+    let link = ContactLink::render_sealed_to(&keys, [0; 32], "Аня").unwrap();
+    let request = open(&mut opener, &link, "Боря");
+    let error = opener
+        .runtime
+        .send_contact_request_text(&request, "Привет".into())
+        .unwrap_err();
+    assert!(matches!(error, ContactAddressError::Failed(_)), "{error:?}");
 }
 
 /// An opener built by hand: it sends what an honest client refuses to, such

@@ -74,8 +74,8 @@ impl PrivateDmRuntime {
             request_id: id,
             text: text.clone(),
         };
-        let fits = seal(&request, &frame).is_ok_and(|sealed| sealed.len() <= FRAME_BYTES_MAX);
-        if !admits_text(&request.texts, &text) || !fits {
+        let sealed = seal(&request, &frame).map_err(failed)?;
+        if !admits_text(&request.texts, &text) || sealed.len() > FRAME_BYTES_MAX {
             return Err(ContactAddressError::TextLimit);
         }
         request.texts.push(text);
