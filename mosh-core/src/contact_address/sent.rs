@@ -86,7 +86,8 @@ impl Sent {
         Ok(())
     }
 
-    /// Drops an outgoing request that needs no withdrawal: its chat exists.
+    /// Drops the outgoing request to `address_key`: one whose chat exists
+    /// here, or one a withdrawal record has just replaced.
     pub fn remove_outgoing(&mut self, address_key: &[u8; 32]) -> Result<(), PersistenceError> {
         let address = hex::encode(address_key);
         self.store
