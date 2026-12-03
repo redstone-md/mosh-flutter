@@ -10,12 +10,12 @@
 // A wake of kind "request" names a contact address's request handle
 // instead, and reaches every phone that joined it (requests.ts).
 import { Hono, type Context } from "hono";
-import { json, owned, sha256, TOKEN } from "./http.ts";
+import { isHandle, json, owned, sha256 } from "./http.ts";
 import { allowAll, RateLimit } from "./limits.ts";
 import { base64url } from "./jwt.ts";
 import { pushFor, sendWake, type Pushers, type Wake } from "./push.ts";
 import { addRequestRoutes } from "./requests.ts";
-import type { Device, DeviceStore, Tokens } from "./store.ts";
+import type { Device, DeviceHandle, DeviceStore, RequestHandle, Tokens } from "./store.ts";
 
 export interface AppOptions {
   store: DeviceStore;
@@ -37,7 +37,7 @@ export function createApp({ store, pushers, clientIp, now = Date.now }: AppOptio
     const tokens = parseTokens(await json(c), pushers);
     if (!tokens) return c.json({ error: "invalid tokens" }, 400);
     if (!registrations.allow(clientIp(c))) return c.json({ error: "too many registrations" }, 429);
-    const handle = randomToken();
+    const handle = randomToken() as DeviceHandle;
     const secret = randomToken();
     await store.put({ handle, secretHash: await sha256(secret), ...tokens });
     return c.json({ handle, secret }, 201);
@@ -80,10 +80,10 @@ function addWakeRoute(app: Hono, { store, pushers, clientIp, now }: Required<App
     const request = parseWake(await json(c));
     if (!request) return c.json({ error: "invalid wake" }, 400);
     if (!wakesPerAddress.allow(clientIp(c))) return c.json({ error: "too many wakes" }, 429);
-    const { handle, wake } = request;
-    const pushes = (await devicesFor(store, handle, wake)).flatMap((device) => pushFor(device, wake) ?? []);
+    const { to, wake } = request;
+    const pushes = (await devicesFor(store, to)).flatMap((device) => pushFor(device, wake) ?? []);
     if (pushes.length === 0) return c.json({ error: "nothing to wake" }, 404);
-    const refund = allowAll(wakeLimits[wake.kind], handle);
+    const refund = allowAll(wakeLimits[wake.kind], "request" in to ? to.request : to.device);
     if (!refund) return c.json({ error: "woken recently" }, 429);
     const results = await Promise.all(
       pushes.map(async (push) => {
@@ -132,22 +132,24 @@ function fcmTokens({ fcm, ...rest }: Record<string, unknown>): Tokens | null {
 /** More phones than one account links are not woken for a request. */
 const REQUEST_MEMBERS_MAX = 16;
 
-/** The device registered under `handle`, or for a request the phones under that request handle. */
-async function devicesFor(store: DeviceStore, handle: string, wake: Wake): Promise<Device[]> {
-  if (wake.kind === "request") return store.requestMembers(handle, REQUEST_MEMBERS_MAX);
-  const device = await store.get(handle);
+/** Whom a wake is for: a request wake names a request handle, any other a device's. */
+type WakeTarget = { request: RequestHandle } | { device: DeviceHandle };
+
+/** The device registered under the handle, or the phones under the request handle. */
+async function devicesFor(store: DeviceStore, to: WakeTarget): Promise<Device[]> {
+  if ("request" in to) return store.requestMembers(to.request, REQUEST_MEMBERS_MAX);
+  const device = await store.get(to.device);
   return device ? [device] : [];
 }
 
-function parseWake(body: Record<string, unknown>): { handle: string; wake: Wake } | null {
+function parseWake(body: Record<string, unknown>): { to: WakeTarget; wake: Wake } | null {
   const { handle, kind, call, preview } = body;
-  if (typeof handle !== "string" || !TOKEN.test(handle)) return null;
-  if (kind === "request") return { handle, wake: { kind } };
-  if (kind === "message" && preview === undefined) return { handle, wake: { kind } };
-  if (kind === "message" && typeof preview === "string" && PREVIEW.test(preview)) {
-    return { handle, wake: { kind, preview } };
-  }
-  if (kind === "call" && typeof call === "string" && CALL_ID.test(call)) return { handle, wake: { kind, call } };
+  if (kind === "request") return isHandle<RequestHandle>(handle) ? { to: { request: handle }, wake: { kind } } : null;
+  if (!isHandle<DeviceHandle>(handle)) return null;
+  const to = { device: handle };
+  if (kind === "message" && preview === undefined) return { to, wake: { kind } };
+  if (kind === "message" && typeof preview === "string" && PREVIEW.test(preview)) return { to, wake: { kind, preview } };
+  if (kind === "call" && typeof call === "string" && CALL_ID.test(call)) return { to, wake: { kind, call } };
   return null;
 }
 

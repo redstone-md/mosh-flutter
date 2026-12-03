@@ -3,6 +3,12 @@
 // handles a reset retired.
 // Async, so a worker port can put it in D1 or KV unchanged.
 
+declare const handleKind: unique symbol;
+/** A device's own wake handle: whoever holds it may wake that one phone. */
+export type DeviceHandle = string & { readonly [handleKind]: "device" };
+/** A contact address's request handle (requests.ts): it wakes every phone that joined it. */
+export type RequestHandle = string & { readonly [handleKind]: "request" };
+
 /** APNs has a separate sandbox for development builds. */
 export type Environment = "sandbox" | "production";
 
@@ -27,7 +33,7 @@ export type Platform = Tokens["platform"];
 
 export type Device = {
   /** Shared with contacts; anyone holding it may ask for a push. */
-  handle: string;
+  handle: DeviceHandle;
   /** SHA-256 of the secret only the phone holds, for updates and removal. */
   secretHash: string;
 } & Tokens;
@@ -36,19 +42,19 @@ export type AppleDevice = Extract<Device, { platform: "apple" }>;
 export type FcmDevice = Extract<Device, { platform: "fcm" }>;
 
 export interface DeviceStore {
-  get(handle: string): Promise<Device | undefined>;
+  get(handle: DeviceHandle): Promise<Device | undefined>;
   put(device: Device): Promise<void>;
-  delete(handle: string): Promise<void>;
+  delete(handle: DeviceHandle): Promise<void>;
   /** Drops `token` from the device if it still has it (the push service said it is dead). */
-  forgetToken(handle: string, token: string): Promise<void>;
+  forgetToken(handle: DeviceHandle, token: string): Promise<void>;
   /** Puts the device under the request handle `request` (ADR 0056), or takes it out with null; one at a time. */
-  joinRequest(handle: string, request: string | null): Promise<void>;
+  joinRequest(handle: DeviceHandle, request: RequestHandle | null): Promise<void>;
   /** The devices under the request handle `request`, at most `limit`. */
-  requestMembers(request: string, limit: number): Promise<Device[]>;
+  requestMembers(request: RequestHandle, limit: number): Promise<Device[]>;
   /**
    * Moves the devices under `from` to `to` and retires `from`, so none joins
    * it again; `to` is live from now on, even if an earlier rotation retired it.
    */
-  rotateRequest(from: string, to: string): Promise<void>;
-  retired(request: string): Promise<boolean>;
+  rotateRequest(from: RequestHandle, to: RequestHandle): Promise<void>;
+  retired(request: RequestHandle): Promise<boolean>;
 }

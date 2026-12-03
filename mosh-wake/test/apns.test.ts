@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { after, test } from "node:test";
 import { Http2Apns } from "../src/apns-http2.ts";
 import { ProviderToken } from "../src/apns.ts";
-import type { AppleDevice } from "../src/store.ts";
+import type { AppleDevice, DeviceHandle } from "../src/store.ts";
 
 const keys = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const p8 = keys.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -32,7 +32,7 @@ async function fakeApns(reply: { status: number; body?: string }) {
 }
 
 const device: AppleDevice = {
-  handle: "h", secretHash: "s", platform: "apple", apns: "aa", voip: "bb", environment: "production",
+  handle: "h" as DeviceHandle, secretHash: "s", platform: "apple", apns: "aa", voip: "bb", environment: "production",
 };
 
 test("a call goes as a VoIP push that expires at once, signed by the team's key", async () => {

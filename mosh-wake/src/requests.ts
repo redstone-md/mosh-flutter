@@ -15,14 +15,14 @@ import type { Context, Hono } from "hono";
 import { digest, json, owned, TOKEN } from "./http.ts";
 import { base64url } from "./jwt.ts";
 import { RateLimit } from "./limits.ts";
-import type { DeviceStore } from "./store.ts";
+import type { DeviceStore, RequestHandle } from "./store.ts";
 
 const LABEL = "mosh-wake-request-v1";
 const HOUR = 60 * 60_000;
 
 /** The request handle of a request secret: what the address's link shows. */
-async function requestHandle(secret: string): Promise<string> {
-  return base64url(await digest(LABEL + secret));
+async function requestHandle(secret: string): Promise<RequestHandle> {
+  return base64url(await digest(LABEL + secret)) as RequestHandle;
 }
 
 /** The request secret under `field`, if it has the shape of one. */

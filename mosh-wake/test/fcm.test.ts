@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, verify } from "node:crypto";
 import { test } from "node:test";
 import { AccessToken, FcmPusher, serviceAccount } from "../src/fcm.ts";
-import type { FcmDevice } from "../src/store.ts";
+import type { FcmDevice, DeviceHandle } from "../src/store.ts";
 
 const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const account = serviceAccount(JSON.stringify({
@@ -12,7 +12,7 @@ const account = serviceAccount(JSON.stringify({
   private_key: keys.privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
   token_uri: "https://oauth2.example/token",
 }));
-const device: FcmDevice = { handle: "h", secretHash: "s", platform: "fcm", fcm: "tok" };
+const device: FcmDevice = { handle: "h" as DeviceHandle, secretHash: "s", platform: "fcm", fcm: "tok" };
 
 /** Google's OAuth and FCM endpoints as the service sees them: FCM answers with `reply`. */
 function fakeGoogle(reply: { status: number; body?: string }) {

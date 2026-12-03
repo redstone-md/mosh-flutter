@@ -1,7 +1,7 @@
 // The Node host keeps devices, the request handle each joined and the
 // retired request handles in one SQLite file.
 import { DatabaseSync } from "node:sqlite";
-import type { Device, DeviceStore } from "./store.ts";
+import type { Device, DeviceHandle, DeviceStore, RequestHandle } from "./store.ts";
 
 // `apns`, `voip` and `environment` are an iPhone's, `fcm` an Android phone's.
 const SCHEMA = `CREATE TABLE IF NOT EXISTS devices (
@@ -19,7 +19,8 @@ const COLUMNS = "handle, secret_hash, platform, apns, voip, environment, fcm";
 /** A device row read back; `request` stays in the table. */
 function deviceOf(row: Record<string, unknown>): Device {
   const text = (value: unknown) => (value === null ? null : String(value));
-  const owner = { handle: String(row.handle), secretHash: String(row.secret_hash) };
+  // Only Device rows are written, so the handle column holds device handles.
+  const owner = { handle: String(row.handle) as DeviceHandle, secretHash: String(row.secret_hash) };
   if (row.platform === "fcm") return { ...owner, platform: "fcm", fcm: text(row.fcm) };
   return {
     ...owner,
@@ -41,7 +42,7 @@ export class SqliteStore implements DeviceStore {
     this.addRequests();
   }
 
-  async get(handle: string): Promise<Device | undefined> {
+  async get(handle: DeviceHandle): Promise<Device | undefined> {
     const row = this.db.prepare(`SELECT ${COLUMNS} FROM devices WHERE handle = ?`).get(handle);
     return row && deviceOf(row);
   }
@@ -59,11 +60,11 @@ export class SqliteStore implements DeviceStore {
       );
   }
 
-  async delete(handle: string): Promise<void> {
+  async delete(handle: DeviceHandle): Promise<void> {
     this.db.prepare("DELETE FROM devices WHERE handle = ?").run(handle);
   }
 
-  async forgetToken(handle: string, token: string): Promise<void> {
+  async forgetToken(handle: DeviceHandle, token: string): Promise<void> {
     this.db
       .prepare(`UPDATE devices SET
         apns = CASE WHEN apns = ?1 THEN NULL ELSE apns END,
@@ -73,18 +74,18 @@ export class SqliteStore implements DeviceStore {
       .run(token, handle);
   }
 
-  async joinRequest(handle: string, request: string | null): Promise<void> {
+  async joinRequest(handle: DeviceHandle, request: RequestHandle | null): Promise<void> {
     this.db.prepare("UPDATE devices SET request = ? WHERE handle = ?").run(request, handle);
   }
 
-  async requestMembers(request: string, limit: number): Promise<Device[]> {
+  async requestMembers(request: RequestHandle, limit: number): Promise<Device[]> {
     return this.db
       .prepare(`SELECT ${COLUMNS} FROM devices WHERE request = ? ORDER BY handle LIMIT ?`)
       .all(request, limit)
       .map(deviceOf);
   }
 
-  async rotateRequest(from: string, to: string): Promise<void> {
+  async rotateRequest(from: RequestHandle, to: RequestHandle): Promise<void> {
     this.db.exec("BEGIN");
     try {
       this.db.prepare("INSERT OR IGNORE INTO retired_requests (handle) VALUES (?)").run(from);
@@ -97,7 +98,7 @@ export class SqliteStore implements DeviceStore {
     }
   }
 
-  async retired(request: string): Promise<boolean> {
+  async retired(request: RequestHandle): Promise<boolean> {
     return this.db.prepare("SELECT 1 FROM retired_requests WHERE handle = ?").get(request) !== undefined;
   }
 
