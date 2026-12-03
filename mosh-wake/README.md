@@ -13,7 +13,7 @@ and, for Android, [ADR 0055](../docs/ADR/0055-android-wakes-through-fcm.md).
 
 The service keeps a random wake handle and the phone's push tokens, the
 request handle each phone joined, and the request handles a reset
-retired. It does not see who asks for a wake or what the wake is for beyond
+retired, each with the handle it was rotated into. It does not see who asks for a wake or what the wake is for beyond
 "message", "call" or "request". Request limits live in memory and nothing
 about callers is written down.
 
