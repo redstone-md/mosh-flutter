@@ -193,7 +193,9 @@ invitation, no DM, no MLS group.
 
 Before Accept the request is text only. Calls, read receipts, typing, wake
 announcements, attachments and Mosh+ proofs do not exist yet, because they all
-need a DM. The owner's notification says only "Новый запрос на переписку".
+need a DM. The owner's notification says only "Новый запрос на переписку",
+on Android in the background too, where background delivery raises it once
+per request.
 
 ### Accept turns the request into a chat
 

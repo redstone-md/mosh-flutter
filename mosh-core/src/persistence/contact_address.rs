@@ -14,7 +14,11 @@ impl Persistence {
         self.put(CONTACT_ADDRESS, key, record)
     }
 
+    /// Deletes a row and, for a request's row, its background alert.
     pub(crate) fn delete_contact_address_row(&self, key: &str) -> Result<(), PersistenceError> {
-        self.write(|tx| Self::update_row(tx, CONTACT_ADDRESS, key, None))
+        self.write(|tx| {
+            Self::forget_request_alert(tx, key)?;
+            Self::update_row(tx, CONTACT_ADDRESS, key, None)
+        })
     }
 }

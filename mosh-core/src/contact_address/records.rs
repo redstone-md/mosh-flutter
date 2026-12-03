@@ -115,14 +115,18 @@ impl Requests {
     }
 
     /// Saves a request with its texts in send order, the order every
-    /// linked device keeps them in.
+    /// linked device keeps them in. Its first save alerts an owner whose
+    /// Mosh is off screen (MOSH-168).
     pub fn save_incoming(&mut self, mut request: IncomingRequest) -> Result<(), PersistenceError> {
         request
             .texts
             .sort_by(|a, b| (a.sent_at_ms, &a.message_id).cmp(&(b.sent_at_ms, &b.message_id)));
         let id = hex::encode(request.intro.request_id);
-        self.store
-            .put_contact_address_row(&format!("{INCOMING}{id}"), &encode(&request)?)?;
+        self.store.put_incoming_contact_request(
+            &format!("{INCOMING}{id}"),
+            &id,
+            &encode(&request)?,
+        )?;
         self.incoming.insert(id, request);
         Ok(())
     }

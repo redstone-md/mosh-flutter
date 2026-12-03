@@ -313,7 +313,10 @@ Block also lists the opener's Moss id; the owner drops their later frames
 without an acknowledgement, so the opener is told nothing. Requests, decisions
 and the blocklist live in the `contact_address` table and sync across linked
 devices. Reset draws a new secret; the old room stays hosted only while
-requests it received wait for a decision.
+requests it received wait for a decision. A new request alerts "Новый запрос
+на переписку" with no name or text. While Android Mosh is off screen, the
+request's first row queues that alert in the background delivery ledger in
+the same transaction, and deleting the row takes the alert with it.
 See [ADR 0056](ADR/0056-contact-address-and-message-requests.md).
 
 Image offers include a JPEG miniature bounded to 2 KiB of base64 and a separate

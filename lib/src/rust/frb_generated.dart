@@ -4516,8 +4516,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BackgroundNotification dco_decode_background_notification(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return BackgroundNotification(
       id: dco_decode_String(arr[0]),
       revision: dco_decode_u_64(arr[1]),
@@ -4528,6 +4528,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       sender: dco_decode_opt_String(arr[6]),
       text: dco_decode_opt_String(arr[7]),
       call: dco_decode_opt_box_autoadd_background_call_notification(arr[8]),
+      request: dco_decode_bool(arr[9]),
     );
   }
 
@@ -7075,6 +7076,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_text = sse_decode_opt_String(deserializer);
     var var_call =
         sse_decode_opt_box_autoadd_background_call_notification(deserializer);
+    var var_request = sse_decode_bool(deserializer);
     return BackgroundNotification(
         id: var_id,
         revision: var_revision,
@@ -7084,7 +7086,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         messageCount: var_messageCount,
         sender: var_sender,
         text: var_text,
-        call: var_call);
+        call: var_call,
+        request: var_request);
   }
 
   @protected
@@ -10181,6 +10184,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.text, serializer);
     sse_encode_opt_box_autoadd_background_call_notification(
         self.call, serializer);
+    sse_encode_bool(self.request, serializer);
   }
 
   @protected

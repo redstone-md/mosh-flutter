@@ -19,6 +19,10 @@ class BackgroundNotification {
   final String? text;
   final BackgroundCallNotification? call;
 
+  /// A message request through the contact address (ADR 0056): no chat
+  /// yet, so `target` names the request, and no sender or text.
+  final bool request;
+
   const BackgroundNotification({
     required this.id,
     required this.revision,
@@ -29,6 +33,7 @@ class BackgroundNotification {
     this.sender,
     this.text,
     this.call,
+    required this.request,
   });
 
   @override
@@ -41,7 +46,8 @@ class BackgroundNotification {
       messageCount.hashCode ^
       sender.hashCode ^
       text.hashCode ^
-      call.hashCode;
+      call.hashCode ^
+      request.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -56,5 +62,6 @@ class BackgroundNotification {
           messageCount == other.messageCount &&
           sender == other.sender &&
           text == other.text &&
-          call == other.call;
+          call == other.call &&
+          request == other.request;
 }

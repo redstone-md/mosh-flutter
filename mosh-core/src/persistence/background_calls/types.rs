@@ -101,6 +101,7 @@ impl CallRecord {
             message_count: 0,
             sender: Some(self.state.sender),
             text: None,
+            request: false,
             call: Some(BackgroundCallNotification {
                 phase: self.state.phase,
                 call_id: self.state.call_id,

@@ -217,6 +217,8 @@ fn request_id(hex_id: &str) -> Result<[u8; 16], ContactAddressError> {
 }
 
 #[cfg(test)]
+mod background_tests;
+#[cfg(test)]
 mod decision_tests;
 #[cfg(test)]
 mod tests;

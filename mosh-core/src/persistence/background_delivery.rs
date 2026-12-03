@@ -22,6 +22,9 @@ pub struct BackgroundNotification {
     pub sender: Option<String>,
     pub text: Option<String>,
     pub call: Option<super::background_calls::BackgroundCallNotification>,
+    /// A message request through the contact address (ADR 0056): no chat
+    /// yet, so `target` names the request, and no sender or text.
+    pub request: bool,
 }
 
 /// Only the already-authenticated kind admission creates these facts.
@@ -105,8 +108,7 @@ impl Persistence {
         tx: &redb::WriteTransaction,
         message: &BackgroundMessageAdmission,
     ) -> Result<bool, PersistenceError> {
-        let control: Option<Control> = self.background_tx_row(tx, CONTROL)?;
-        if control.is_none_or(|control| control.interactive) {
+        if !self.background_off_screen(tx)? {
             return Ok(false);
         }
         let row_key = Self::history_message_key(
@@ -137,6 +139,16 @@ impl Persistence {
         let bytes = encrypt_blob(&self.dek, &encode(&summary)?)?;
         Self::update_row(tx, BACKGROUND_DELIVERY, &key, Some(&bytes))?;
         Ok(true)
+    }
+
+    /// Whether background delivery owns alerts now: Mosh is off screen and
+    /// has saved that once. Without a saved intent nothing is news yet.
+    pub(super) fn background_off_screen(
+        &self,
+        tx: &redb::WriteTransaction,
+    ) -> Result<bool, PersistenceError> {
+        let control: Option<Control> = self.background_tx_row(tx, CONTROL)?;
+        Ok(control.is_some_and(|control| !control.interactive))
     }
 
     fn background_row<T: serde::de::DeserializeOwned>(
