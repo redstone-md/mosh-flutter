@@ -24,11 +24,9 @@ about callers is written down.
 | `POST /v1/devices` | `{apns?, voip?, environment}` or `{fcm}` | `201 {handle, secret}` |
 | `PUT /v1/devices/:handle` | same, with `Authorization: Bearer <secret>` | `204` |
 | `DELETE /v1/devices/:handle` | `Authorization: Bearer <secret>` | `204` |
-| `POST /v1/wake` | `{handle, kind: "message", preview?}` or `{handle, kind: "call", call}` | `202`, `404`, `429`, `502` |
+| `POST /v1/wake` | `{handle, kind: "message", preview?}`, `{handle, kind: "call", call}` or `{handle, kind: "request"}` | `202`, `404`, `429`, `502` |
 | `PUT /v1/devices/:handle/request` | `{secret}`, with `Authorization: Bearer <secret>` | `204`, `410` |
-| `DELETE /v1/devices/:handle/request` | `Authorization: Bearer <secret>` | `204` |
 | `POST /v1/requests/rotate` | `{from, to}` | `204`, `410` |
-| `POST /v1/wake` | `{handle, kind: "request"}` | `202`, `404`, `429`, `502` |
 
 An iPhone registers its APNs tokens in hex, with `environment` `sandbox`
 (Xcode builds) or `production` (TestFlight and the App Store). An Android
@@ -54,8 +52,8 @@ request secret from the address, and the handle is
 `base64url(SHA-256("mosh-wake-request-v1" || secret))`, both 43
 characters. A phone joins the handle by sending the secret along with its
 own device secret, so only the account's devices can join and the link
-alone joins nothing; a phone is under one request handle at a time, and
-`DELETE` takes it out. A request wake fans out to every Android phone
+alone joins nothing; a phone is under one request handle at a time. A
+request wake fans out to every Android phone
 under the handle with `{kind: "request"}` and nothing else; an iPhone
 under it is never pushed, as iOS has no request wakes. It answers `404`
 when no phone can be woken, and `429` when the handle was woken in the

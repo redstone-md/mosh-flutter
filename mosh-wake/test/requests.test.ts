@@ -59,7 +59,7 @@ test("a request handle is woken at most once in two minutes and ten times an hou
   assert.equal(s.google.sent.length, 11);
 });
 
-test("a phone joins one address at a time and leaves it on request", async () => {
+test("a phone joins one address at a time", async () => {
   const s = service();
   const device = await joinedPhone(s);
   const path = `/v1/devices/${device.handle}/request`;
@@ -67,10 +67,6 @@ test("a phone joins one address at a time and leaves it on request", async () =>
   assert.equal((await s.call("PUT", path, { secret: OTHER_SECRET }, device.secret)).status, 204);
   assert.equal((await s.wake(HANDLE, "request")).status, 404, "moved to the other address");
   assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 202);
-
-  assert.equal((await s.call("DELETE", path, undefined, device.secret)).status, 204);
-  s.advance(60 * 60_000);
-  assert.equal((await s.wake(OTHER_HANDLE, "request")).status, 404);
 });
 
 /** Rotates the request handle of `from` onto that of `to`, as a reset does. */

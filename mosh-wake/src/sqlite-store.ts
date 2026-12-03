@@ -74,7 +74,7 @@ export class SqliteStore implements DeviceStore {
       .run(token, handle);
   }
 
-  async joinRequest(handle: DeviceHandle, request: RequestHandle | null): Promise<void> {
+  async joinRequest(handle: DeviceHandle, request: RequestHandle): Promise<void> {
     this.db.prepare("UPDATE devices SET request = ? WHERE handle = ?").run(request, handle);
   }
 

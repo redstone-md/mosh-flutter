@@ -47,8 +47,8 @@ export interface DeviceStore {
   delete(handle: DeviceHandle): Promise<void>;
   /** Drops `token` from the device if it still has it (the push service said it is dead). */
   forgetToken(handle: DeviceHandle, token: string): Promise<void>;
-  /** Puts the device under the request handle `request` (ADR 0056), or takes it out with null; one at a time. */
-  joinRequest(handle: DeviceHandle, request: RequestHandle | null): Promise<void>;
+  /** Puts the device under the request handle `request` (ADR 0056), one at a time. */
+  joinRequest(handle: DeviceHandle, request: RequestHandle): Promise<void>;
   /** The devices under the request handle `request`, at most `limit`. */
   requestMembers(request: RequestHandle, limit: number): Promise<Device[]>;
   /** Moves the devices under `from` to `to` and retires `from`, so none joins it again. */

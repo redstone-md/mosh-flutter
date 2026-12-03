@@ -7,8 +7,8 @@
 //   POST   /v1/wake             {handle, kind, call?, preview?} -> 202 | 404 | 429 | 502
 //
 // The phone keeps the secret and shares only the handle with its contacts.
-// A wake of kind "request" names a contact address's request handle
-// instead, and reaches every phone that joined it (requests.ts).
+// A "request" wake's handle is a contact address's request handle, which
+// reaches every phone that joined it (requests.ts).
 import { Hono, type Context } from "hono";
 import { isHandle, json, owned, sha256 } from "./http.ts";
 import { allowAll, RateLimit } from "./limits.ts";

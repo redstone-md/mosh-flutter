@@ -9,7 +9,6 @@
 // old handle admits no phone again.
 //
 //   PUT    /v1/devices/:handle/request  Bearer secret, {secret} -> 204 | 410 retired
-//   DELETE /v1/devices/:handle/request  Bearer secret           -> 204
 //   POST   /v1/requests/rotate          {from, to}              -> 204 | 410 target retired
 import type { Context, Hono } from "hono";
 import { digest, json, owned, TOKEN } from "./http.ts";
@@ -49,13 +48,6 @@ export function addRequestRoutes(app: Hono, { store, clientIp, now }: RequestOpt
     const handle = await requestHandle(secret);
     if (await store.retired(handle)) return c.json({ error: "the address was reset" }, 410);
     await store.joinRequest(device.handle, handle);
-    return c.body(null, 204);
-  });
-
-  app.delete("/v1/devices/:handle/request", async (c) => {
-    const device = await owned(c, store);
-    if (!device) return c.json({ error: "unknown handle or wrong secret" }, 401);
-    await store.joinRequest(device.handle, null);
     return c.body(null, 204);
   });
 
