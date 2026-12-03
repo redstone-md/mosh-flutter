@@ -54,8 +54,8 @@ card of the Components page; `callPresentationProvider` chooses the form and
   The strip moves the screen down and covers none of it.
 - **Video:** a tile (`FloatingCallView`) the user can drag anywhere in the
   window. A press on the picture opens the call, and the desktop's tile has
-  a button for it as well. A call that has shown video keeps the tile when
-  the cameras go off.
+  a button for it as well. When both cameras go off, the call goes back to
+  the plate or the strip.
 
 A minimized call has one line beside the name: a warning or an error takes
 the place of the time, and a muted microphone is named after it.
@@ -117,8 +117,8 @@ Old incorrectly attributed rows lack reliable origin data and are not rewritten.
 While a call's video is on screen, your own camera or the other side's, Mosh
 asks the system to keep the display on, and the desktop awake
 (`CallScreenAwake` in `MainWindowCallHost`). A platform may refuse, as Linux
-does without a screen saver service, and then sleeps as usual. A call that
-has had video shows open or as a tile, so its pictures are on screen. The
+does without a screen saver service, and then sleeps as usual. A call with
+a camera on shows open or as a tile, so its pictures are on screen. The
 hold goes through `ScreenAwake`, the one counted switch the media viewer's
 videos share, so closing a video during the call keeps the display on. The
 usual auto-lock returns when the call ends, both cameras go off or the app

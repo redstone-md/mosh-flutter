@@ -2270,7 +2270,7 @@
   },
   "contactRequestDelivered": "Request delivered",
   "contactRequestHint": "Write a message",
-  "contactRequestMark": "Request",
+  "contactRequestPreview": "Wants to start a chat",
   "contactRequestDelete": "Delete",
   "contactRequestBlock": "Block",
   "contactRequestBlockTitle": "Block {name}?",
@@ -2294,7 +2294,7 @@
     "description": "The opener's action on a request it sent, and the confirming button."
   },
   "contactRequestWithdrawTitle": "Withdraw this request?",
-  "contactRequestWithdrawBody": "The request and your messages are removed from this device. To write again, open the link once more.",
+  "contactRequestWithdrawBody": "The request and your messages are removed here at once, and for the recipient as soon as their device is online. To write again, open the link once more.",
   "chatBlockUnnamedTitle": "Block this person?",
   "chatBlockBody": "The chat and its history are removed from this device. This person can no longer write to you through your address and is not told about the block.",
   "contactRequestNotification": "New message request",

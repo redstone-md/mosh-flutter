@@ -3,7 +3,7 @@
 //! account").
 use super::address::ASKED;
 use super::book::AddressBook;
-use super::sent::{CHAT, OUTGOING};
+use super::sent::{CHAT, OUTGOING, WITHDRAWN};
 use super::wake_rotations::WakeRotation;
 use crate::persistence::PersistenceError;
 
@@ -12,8 +12,9 @@ use crate::persistence::PersistenceError;
 const SIBLING_WAIT_MS: u64 = 10_000;
 
 /// Rows that belong to this installation rather than to the account: its
-/// own outgoing requests, the chats they became and the name it asked for.
-const INSTALLATION_ROWS: [&str; 3] = [OUTGOING, CHAT, ASKED];
+/// own outgoing requests, its withdrawals, the chats they became and the
+/// name it asked for.
+const INSTALLATION_ROWS: [&str; 4] = [OUTGOING, WITHDRAWN, CHAT, ASKED];
 
 #[derive(Default)]
 pub(crate) struct Siblings {

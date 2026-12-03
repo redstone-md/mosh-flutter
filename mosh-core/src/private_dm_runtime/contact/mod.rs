@@ -6,9 +6,12 @@ mod decisions;
 mod intake;
 mod joining;
 mod opener;
+mod opener_withdrawal;
 mod owner;
+mod owner_withdrawal;
 mod replace;
 mod request_wake;
+mod route;
 
 use super::*;
 use crate::contact_address::{
@@ -42,6 +45,8 @@ pub(super) struct Guest {
     /// The owner's phones are not woken before this, so an owner device
     /// that is online answers first; set at the first step after a join.
     wakes_from: Option<u64>,
+    /// The reply channels this installation listens on there.
+    channels: Vec<String>,
 }
 
 /// The contact address state a running DM runtime keeps beside the table.
@@ -55,8 +60,8 @@ pub(super) struct ContactDesk {
     /// No anonymous rooms on this transport; nothing is retried.
     unavailable: bool,
     host_retry_ms: u64,
-    /// Outgoing requests whose route this installation joined, by address
-    /// key.
+    /// Routes this installation joined for its outgoing requests and
+    /// withdrawals, by address key.
     joined: BTreeMap<String, Guest>,
     /// Accepted requests whose invitation is repeated until the opener is
     /// admitted, by request id.
@@ -224,3 +229,7 @@ mod guest_tests;
 mod linked_tests;
 #[cfg(test)]
 mod request_wake_tests;
+#[cfg(test)]
+mod withdrawal_order_tests;
+#[cfg(test)]
+mod withdrawal_tests;

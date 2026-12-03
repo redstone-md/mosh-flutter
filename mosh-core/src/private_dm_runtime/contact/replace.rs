@@ -6,11 +6,13 @@ use crate::contact_address::IncomingRequest;
 
 impl PrivateDmRuntime {
     /// Replaces `older`, its opener's undecided request on the same address,
-    /// with `newer`, as after the opener withdrew that one and asked again.
+    /// with `newer`, as when an opener whose withdrawal never reached this
+    /// device, or that sends none, asked again.
     /// The older one goes with its texts and leaves a tombstone, so late
     /// copies of it stay out. Its Accept carries over unless `newer` has
     /// one: the invitation admits only the opener's Moss id, which the newer
-    /// request proved too, and is sent to the new reply key from now on.
+    /// request proved too, and is sent to the new reply key from now on. A
+    /// withdrawal of either request, whenever it arrives, still cancels it.
     /// Returns the record kept.
     pub(super) fn replace_request(
         &mut self,
@@ -18,15 +20,18 @@ impl PrivateDmRuntime {
         mut newer: IncomingRequest,
         now: u64,
     ) -> Result<IncomingRequest, ContactAddressError> {
+        let older_id = older.intro.request_id;
         let unused = match (&newer.accepted, &older.accepted) {
-            (None, carried) => {
-                newer.accepted = carried.clone();
+            (None, Some(carried)) => {
+                let carried = carried.clone();
+                newer.accepted = Some(carried.taken_over(older_id, newer.intro.request_id));
                 None
             }
-            (Some(kept), Some(other)) if kept != other => Some(other.session_id.clone()),
+            (Some(kept), Some(other)) if kept.session_id != other.session_id => {
+                Some(other.session_id.clone())
+            }
             _ => None,
         };
-        let older_id = older.intro.request_id;
         {
             let mut book = self.contact_book()?;
             // The newer record is saved first, so a crash never loses an

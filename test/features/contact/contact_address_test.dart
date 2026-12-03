@@ -2,6 +2,7 @@
 // link from the join step, the requests in the chat list, Accept, and the
 // "My address" card beside one-time invitations.
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,6 +18,7 @@ import 'package:mosh/src/rust/api/contact_address.dart';
 import 'package:mosh/src/rust/contact_address/snapshot.dart';
 import 'package:mosh/src/state/contact_requests_provider.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
+import '../../support/contrast.dart';
 import '../../support/gateway_snapshots.dart';
 import '../../support/pump.dart';
 import '../../support/pump_route.dart';
@@ -190,6 +192,21 @@ void main() {
     expect(find.byType(ChatPaneWelcome), findsNothing);
     expect(bridge.countOf(BridgeMethod.dismissJoinedContactRequest), 1);
     expect(bridge.contactRequests, isEmpty);
+  });
+
+  testWidgets('the opener\'s own texts read clearly on their bubble',
+      (tester) async {
+    bridge.seedContactRequests([
+      _request(incoming: false, texts: ['здарова'])
+    ]);
+    await pumpAt(tester, AppRoutes.requestFor('r1'));
+
+    final text = onScreen(find.text('здарова'));
+    final ink = tester.renderObject<RenderParagraph>(text).text.style!.color!;
+    final bubble = tester.widget<Container>(
+        find.ancestor(of: text, matching: find.byType(Container)).first);
+    final fill = (bubble.decoration! as BoxDecoration).color!;
+    expect(contrastRatio(ink, fill), greaterThanOrEqualTo(4.5));
   });
 
   testWidgets('the opener\'s request turns delivered once the owner has it',

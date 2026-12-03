@@ -30,18 +30,20 @@ import '../../support/scriptable_gateway.dart';
 
 ContactRequestSnapshot _incoming(String id,
         {ContactRequestStatus status = ContactRequestStatus.pending,
-        String? chat}) =>
+        String? chat,
+        bool texts = true}) =>
     ContactRequestSnapshot(
       requestId: id,
       incoming: true,
       name: 'Боря',
       status: status,
       messages: [
-        ContactRequestMessage(
-            messageId: 'm-$id',
-            body: 'Привет, это Боря',
-            sentAtMs: BigInt.one,
-            own: false),
+        if (texts)
+          ContactRequestMessage(
+              messageId: 'm-$id',
+              body: 'Привет, это Боря',
+              sentAtMs: BigInt.one,
+              own: false),
       ],
       createdMs: BigInt.zero,
       chatSessionId: chat,
@@ -99,20 +101,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a request is marked in the chat list and a chat is not',
+  testWidgets('a request with no texts yet says what it is in the chat list',
       (tester) async {
-    gateway.conversations.seedSessions([
-      fakeSession(
-          sessionId: 'chat-1',
-          displayName: 'Вера',
-          role: 'invitee',
-          inviteUri: '',
-          fingerprint: 'AABBCCDDEEFF0011')
-    ]);
-    bridge.seedContactRequests([_incoming('r1')]);
+    bridge.seedContactRequests([_incoming('r1', texts: false)]);
     await pumpAt(tester, AppRoutes.sessions);
 
-    expect(find.text(strings(tester).contactRequestMark), findsOneWidget);
+    expect(find.text(strings(tester).contactRequestPreview), findsOneWidget);
   });
 
   testWidgets('the panel replaces the composer and Delete leaves for the list',

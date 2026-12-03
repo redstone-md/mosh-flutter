@@ -1,7 +1,9 @@
 //! The owner's side: host the route, store and acknowledge requests, and
 //! turn an accepted request into a chat.
 use super::*;
-use crate::contact_address::{seal_owner, Accepted, AddressKeys, IncomingRequest, OwnerFrame};
+use crate::contact_address::{
+    seal_owner, Accepted, AddressKeys, IncomingRequest, OwnerFrame, RequestIntro,
+};
 
 impl PrivateDmRuntime {
     /// This account's contact link, created the first time it is shown.
@@ -93,6 +95,7 @@ impl PrivateDmRuntime {
             Ok(invite_uri) => Ok(Accepted {
                 session_id: invite.session_id,
                 invite_uri,
+                held_by: vec![request.intro.request_id],
             }),
             Err(error) => {
                 let _ = self.delete_pending_invite(&invite.session_id);
@@ -199,24 +202,31 @@ impl PrivateDmRuntime {
                 .entry(request.intro.request_id)
                 .or_default();
             if repeats.due(now) {
-                self.answer(&request);
+                self.answer(&request, now);
             }
         }
     }
 
-    /// Sends the invitation of an accepted request (again).
-    pub(super) fn answer(&self, request: &IncomingRequest) {
+    /// Sends the invitation of an accepted request (again), unless a
+    /// withdrawal cancelled its Accept and the service step has yet to drop
+    /// it.
+    pub(super) fn answer(&self, request: &IncomingRequest, now: u64) {
+        let Some(book) = self.contact.opened() else {
+            return;
+        };
         let (Some(accepted), Some(keys)) = (
-            request.accepted.as_ref(),
-            self.contact
-                .opened()
-                .and_then(|book| book.address.keyring().keys_for(&request.address)),
+            request
+                .accepted
+                .as_ref()
+                .filter(|accepted| !book.cancelled(accepted, now)),
+            book.address.keyring().keys_for(&request.address),
         ) else {
             return;
         };
+        drop(book);
         self.reply(
             &keys,
-            request,
+            &request.intro,
             OwnerFrame::Invite {
                 request_id: request.intro.request_id,
                 invite_uri: accepted.invite_uri.clone(),
@@ -224,17 +234,18 @@ impl PrivateDmRuntime {
         );
     }
 
-    pub(super) fn reply(&self, keys: &AddressKeys, request: &IncomingRequest, frame: OwnerFrame) {
+    /// Sends `frame` on the reply channel of the request `intro` opened.
+    pub(super) fn reply(&self, keys: &AddressKeys, intro: &RequestIntro, frame: OwnerFrame) {
         let route = keys.route();
-        let sent = seal_owner(&frame, keys, &request.intro.reply_key).and_then(|bytes| match self
-            .transport
-            .publish(
+        let sent = seal_owner(&frame, keys, &intro.reply_key).and_then(|bytes| {
+            match self.transport.publish(
                 &route.room(),
-                &route.reply_channel(&request.intro.request_id),
+                &route.reply_channel(&intro.request_id),
                 &bytes,
             ) {
-            Ok(()) | Err(PublishError::NoPeers(_)) => Ok(()),
-            Err(PublishError::Other(error)) => Err(error),
+                Ok(()) | Err(PublishError::NoPeers(_)) => Ok(()),
+                Err(PublishError::Other(error)) => Err(error),
+            }
         });
         if let Err(error) = sent {
             dlog::write(

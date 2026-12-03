@@ -6,7 +6,7 @@ import 'call_video_textures.dart';
 
 /// Keeps the display awake, and on the desktop the system too, while the
 /// call's video is on screen: your own camera or the other side's, as
-/// FaceTime and Telegram do. A call that has had video shows open or as a
+/// FaceTime and Telegram do. A call with a camera on shows open or as a
 /// tile, never as a plate or strip, so a live picture is on screen. The usual
 /// auto-lock returns when the call ends or both cameras go off; a call
 /// without video never touches the display. [ScreenAwake] shares the hold

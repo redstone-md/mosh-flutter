@@ -1,9 +1,11 @@
 //! Two owner devices of one account on the memory network. Their address
 //! books exchange pages directly, standing in for the device metadata a
 //! device-link runtime carries.
+use super::limit_tests::step;
 use super::tests::{installation, open, requests, restarted, service, Installation};
+use super::withdrawal_tests::{accept_unheard, owed, MINUTE_MS};
 use super::*;
-use crate::contact_address::{lock, shared_book, ContactRequestStatus};
+use crate::contact_address::{lock, shared_book, ContactLink, ContactRequestStatus};
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::test_temp_directory::TempDirectory;
 
@@ -20,6 +22,23 @@ pub(super) fn sync(first: &Installation, second: &Installation) {
             }
         }
     }
+}
+
+/// Pulls `from`'s pages into `into` as the device-link runtime does, with
+/// service steps of `into` between pages but not after the last; returns
+/// how many pages came.
+fn pull_page_by_page(into: &mut Installation, from: &Installation) -> usize {
+    let books = [&*into, from].map(|device| shared_book(&device.store).unwrap());
+    let mut after = None;
+    for pages in 1.. {
+        let page = lock(&books[1]).export_sync(after.as_deref(), now_ms());
+        match lock(&books[0]).merge_sync(page, now_ms()).unwrap() {
+            Some(next) => after = Some(next),
+            None => return pages,
+        }
+        service(&mut [&mut *into]);
+    }
+    unreachable!("a pull ends")
 }
 
 struct Account {
@@ -189,4 +208,126 @@ fn two_requests_of_one_opener_from_two_devices_merge_into_the_newer() {
             .decisions
             .deleted(&old_id, now_ms()));
     }
+}
+
+/// The opener withdrew the request the first device accepted unheard and
+/// asked again, with ten long texts, while that device was offline; the
+/// second device took the withdrawal and the new request. Returns the
+/// account, its first device offline, with the invitation the Accept
+/// minted and the new request.
+fn withdrawn_and_asked_again(
+    net: &Arc<MemoryNet>,
+    dir: &TempDirectory,
+) -> (Account, String, String) {
+    let Account {
+        mut first,
+        second,
+        link,
+    } = account(net, dir);
+    let mut opener = installation(net, dir, 3);
+    net.take_offline(&second.peer);
+    let old = open(&mut opener, &link, "Боря");
+    service(&mut [&mut first, &mut opener]);
+    let minted = accept_unheard(net, &mut first, &old);
+
+    net.take_offline(&first.peer);
+    let mut second = restarted(net, second);
+    opener.runtime.delete_contact_request(&old).unwrap();
+    let new = open(&mut opener, &link, "Боря");
+    for index in 0..10 {
+        let body = index.to_string().repeat(2_000);
+        opener
+            .runtime
+            .send_contact_request_text(&new, body)
+            .unwrap();
+    }
+    step(&mut [&mut second, &mut opener], now_ms() + MINUTE_MS);
+    assert_eq!(
+        owed(&mut opener),
+        0,
+        "the second device took the withdrawal"
+    );
+    assert_eq!(pending_ids(&mut second), [new.as_str()]);
+    net.take_offline(&opener.peer);
+    let account = Account {
+        first,
+        second,
+        link,
+    };
+    (account, minted, new)
+}
+
+/// The second device's pages bring the new request before the withdrawn
+/// one's tombstone, and the first device settles in between, so the new
+/// request takes the Accept over. The tombstone cancels it: the invitation
+/// is not sent again, and the new request waits for a fresh Accept.
+#[test]
+fn a_new_request_synced_before_the_withdrawal_does_not_keep_the_accept() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-linked-withdraw-accepted");
+    let (
+        Account {
+            first,
+            second,
+            link,
+        },
+        minted,
+        new,
+    ) = withdrawn_and_asked_again(&net, &dir);
+    let mut first = restarted(&net, first);
+    let mut second = second;
+    net.refuse_publishes(&first.peer, false);
+    assert!(pull_page_by_page(&mut first, &second) > 1);
+    let replies = ContactLink::parse(&link)
+        .unwrap()
+        .route()
+        .reply_channel(&super::request_id(&new).unwrap());
+    let invited = net.publish_attempts(&first.peer, &replies);
+    assert!(invited > 0, "the new request took the Accept over");
+    first.runtime.drain_inbound_at(now_ms() + MINUTE_MS);
+    assert_eq!(net.publish_attempts(&first.peer, &replies), invited);
+
+    sync(&first, &second);
+    service(&mut [&mut first, &mut second]);
+    for device in [&mut first, &mut second] {
+        let held = requests(device);
+        assert_eq!(held.len(), 1, "{held:?}");
+        assert_eq!(held[0].request_id, new);
+        assert_eq!(held[0].status, ContactRequestStatus::Pending);
+    }
+    assert!(
+        first.runtime.poll_session(&minted).is_err(),
+        "the invitation was withdrawn"
+    );
+}
+
+/// The request reached only the second device; the withdrawal reached only
+/// the first. The first leaves a tombstone of the id it never held, and the
+/// second drops the request once they sync.
+#[test]
+fn a_withdrawal_reaches_the_device_holding_the_request_through_its_sibling() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-linked-withdraw");
+    let Account {
+        first,
+        mut second,
+        link,
+    } = account(&net, &dir);
+    let mut opener = installation(&net, &dir, 3);
+    net.take_offline(&first.peer);
+    let request = open(&mut opener, &link, "Боря");
+    service(&mut [&mut second, &mut opener]);
+    assert_eq!(pending_ids(&mut second), [request.as_str()]);
+
+    net.take_offline(&second.peer);
+    let mut first = restarted(&net, first);
+    service(&mut [&mut first]);
+    opener.runtime.delete_contact_request(&request).unwrap();
+    service(&mut [&mut first, &mut opener]);
+    assert_eq!(owed(&mut opener), 0, "the first device acknowledged it");
+
+    let mut second = restarted(&net, second);
+    sync(&first, &second);
+    service(&mut [&mut first, &mut second]);
+    assert!(pending_ids(&mut second).is_empty());
 }

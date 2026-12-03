@@ -22,12 +22,9 @@ impl PrivateDmRuntime {
         payload: &[u8],
         now: u64,
     ) -> Result<(), String> {
-        if payload.len() > FRAME_BYTES_MAX
-            || self.contact.frames_opened_this_step >= FRAMES_PER_STEP
-        {
+        if !self.takes_frame(payload) {
             return Ok(());
         }
-        self.contact.frames_opened_this_step += 1;
         let book = self.contact_book().map_err(|error| error.to_string())?;
         let (address, keys) = book
             .address
@@ -35,6 +32,10 @@ impl PrivateDmRuntime {
             .generation_on(channel)
             .ok_or("no contact address on this route")?;
         let (frame, signed) = open_opener(&keys, payload)?;
+        if let OpenerFrame::Withdraw(carried) = frame {
+            drop(book);
+            return self.receive_withdrawal(&keys, &address, carried, signed, now);
+        }
         // Admitted, deleted and blocked requests stay closed, however often
         // the opener repeats them: it re-sends its request after a restart.
         let id = frame.request_id();
@@ -65,6 +66,18 @@ impl PrivateDmRuntime {
             }
         }
         self.store_and_acknowledge(&keys, request, frame.frame_id(), now)
+    }
+
+    /// Whether a frame of this size may be opened in this step, where it
+    /// then counts.
+    fn takes_frame(&mut self, payload: &[u8]) -> bool {
+        if payload.len() > FRAME_BYTES_MAX
+            || self.contact.frames_opened_this_step >= FRAMES_PER_STEP
+        {
+            return false;
+        }
+        self.contact.frames_opened_this_step += 1;
+        true
     }
 
     /// A new request replaces its opener's undecided one on the address.
@@ -109,13 +122,13 @@ impl PrivateDmRuntime {
         };
         self.reply(
             keys,
-            &request,
+            &request.intro,
             OwnerFrame::Ack {
                 request_id: request.intro.request_id,
                 frame_id: frame_id.to_string(),
             },
         );
-        self.answer(&request);
+        self.answer(&request, now);
         Ok(())
     }
 }
@@ -170,5 +183,6 @@ fn request_for(
             address: address.to_string(),
         })),
         (None, OpenerFrame::Text { .. }) => Err("text before its request".into()),
+        (None, OpenerFrame::Withdraw(_)) => Err("a withdrawal is not a request".into()),
     }
 }

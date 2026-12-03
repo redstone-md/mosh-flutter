@@ -38,10 +38,14 @@
         <service android:name=".MoshTransferLegacyService" android:exported="false"
             android:stopWithTask="false" android:foregroundServiceType="dataSync"/>
         <receiver android:name=".MoshTransferControl" android:exported="false"/>
+        <!-- singleTask: the app has one retained engine, so it has one
+             activity. A mosh:// link opened from another app reaches it
+             through onNewIntent instead of starting a second instance in that
+             app's task, which would take the engine and leave this one black. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
