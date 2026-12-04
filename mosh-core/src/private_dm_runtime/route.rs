@@ -6,10 +6,11 @@
 //! trusts it, and describes exactly that before every outbound frame.
 
 use super::*;
+use serde::{Deserialize, Serialize};
 use transport::Counterpart;
 
 /// The facts the route depends on, kept with the session record.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct ContactRoute {
     /// Pinned at admission: the invitation, the KeyPackage or the Welcome.
     pub peer_onion: Option<OnionAddress>,

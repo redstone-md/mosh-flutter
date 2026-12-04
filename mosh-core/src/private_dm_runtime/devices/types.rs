@@ -187,6 +187,10 @@ pub(super) struct DmOffer {
     pub own_name: String,
     pub peer_name: String,
     pub topology: DmTopology,
+    /// The chat's onion and trust, so the new device takes the path the
+    /// user chose for this contact (MOSH-175).
+    #[serde(default)]
+    pub route: crate::private_dm_runtime::route::ContactRoute,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

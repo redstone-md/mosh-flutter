@@ -80,6 +80,7 @@ impl PrivateDmRuntime {
             Arc::clone(self.sessions.attachment_store()),
         );
         session.peer_display_name = Some(offer.peer_name);
+        session.route = offer.route;
         session.peer_account = offer
             .topology
             .clients

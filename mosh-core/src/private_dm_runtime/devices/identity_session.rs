@@ -255,6 +255,7 @@ impl PrivateDmSession {
             own_name: self.device_id.clone(),
             peer_name: self.peer_display_name.clone().unwrap_or_default(),
             topology: membership.topology.clone(),
+            route: self.route,
         }
     }
 }
