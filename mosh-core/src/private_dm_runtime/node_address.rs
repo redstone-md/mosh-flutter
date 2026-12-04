@@ -28,13 +28,6 @@ pub(super) struct AddressAdvertisement {
     hello_ms: u64,
 }
 
-impl AddressAdvertisement {
-    /// Whether the counterpart was told a node of this installation.
-    pub(super) fn told(&self) -> bool {
-        self.sent.is_some()
-    }
-}
-
 impl PrivateDmSession {
     pub(super) fn pump_node_address(&mut self) {
         if !self.route.trusted {

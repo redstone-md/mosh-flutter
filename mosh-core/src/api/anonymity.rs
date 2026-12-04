@@ -91,11 +91,25 @@ pub fn set_always_anonymous(enabled: bool) -> Result<(), String> {
         anonymity.tor.demand();
     }
     if enabled && !was {
-        crate::api::private_dm::ensure_runtime()
-            .map_err(|error| error.message)?
-            .move_node();
+        move_node();
     }
     Ok(())
+}
+
+/// Moves the node once every chat left the direct path. Without a chat
+/// runtime there is no chat to leave, so the node, if any, moves at once.
+fn move_node() {
+    match crate::api::private_dm::ensure_runtime() {
+        Ok(runtime) => runtime.move_node(),
+        Err(_) => {
+            if let Some(node) = crate::api::shared_runtime::ensure_shared_resources()
+                .ok()
+                .and_then(|resources| resources.shared_node.current())
+            {
+                node.rotate_network_id();
+            }
+        }
+    }
 }
 
 /// Trusts a contact with the direct path, or takes that back.

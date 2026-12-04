@@ -47,10 +47,11 @@ recovery, diagnostics) asks it; an account it does not know is not dialled.
   nobody hears yet is retried with a doubling pause. Moss names the
   publishing node of each room frame, so a claim counts only from the node it
   names. A DM room is on Moss only while its route is direct, that is while
-  its contact is trusted and "always anonymous" is off, so it reaches the
-  same members as the MLS frame. Before the node moves, every DM room
-  follows its route, so a room that lost the direct path is left before the
-  new node could be announced in it.
+  its contact is trusted and "always anonymous" is off. Linked devices that
+  joined the chat later, or restarted, learn nodes there before any MLS frame
+  reaches them. Taking trust back always moves the node, and before it moves
+  every DM room follows its route, so a room that lost the direct path is
+  left before the new node could be announced in it.
 - Own devices: a pairing room named after the QR secret during linking, then
   an own-devices room named after a secret the approval hands to the joining
   device (`device_link/rooms.rs`). Both names are hashes.

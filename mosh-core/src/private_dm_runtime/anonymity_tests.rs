@@ -166,6 +166,32 @@ fn contacts_who_trust_each_other_never_start_tor() {
     assert!(!pair.tor.started(BOB_ID));
 }
 
+// Bob trusts Alice, and she is in their room on Moss but silent: he gives
+// Moss its chance before he brings Tor up for her (MOSH-177).
+#[test]
+fn a_trusted_contact_silent_on_moss_gets_tor_only_after_the_grace() {
+    let mut pair = Pair::new();
+    let invite = invite(&mut pair.alice);
+    pair.alice
+        .set_contact_trusted(&invite.session_id, true)
+        .unwrap();
+    pair.bob
+        .accept_invite(AcceptInviteRequest {
+            invite_uri: invite.invite_uri.clone(),
+            display_name: "Bob".to_string(),
+            listen_port: 0,
+            static_peer: None,
+            in_person: true,
+        })
+        .unwrap();
+    pair.bob.poll_session(&invite.session_id).unwrap();
+    assert!(!pair.tor.started(BOB_ID), "Bob gives Moss its chance first");
+
+    pair.wait(Duration::from_secs(60));
+    pair.bob.poll_session(&invite.session_id).unwrap();
+    assert!(pair.tor.started(BOB_ID), "Alice is silent on Moss");
+}
+
 #[test]
 fn a_text_waits_in_the_queue_while_tor_has_no_path() {
     let mut pair = Pair::new();
