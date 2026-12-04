@@ -34,7 +34,7 @@ impl DeviceLinkRuntime {
         let qr = PairingQr::parse(&uri, now())?;
         if self.identity.record.consumed(&qr, now())
             || qr.device.device_id == self.identity.device().device_id
-            || qr.device.moss_peer_id == self.identity.device().moss_peer_id
+            || qr.device.account_id == self.identity.device().account_id
         {
             return Err(DeviceLinkError::new(DeviceLinkErrorKind::InvalidQr));
         }
@@ -129,7 +129,7 @@ impl DeviceLinkRuntime {
         let rejection = self
             .exchange
             .as_ref()
-            .and_then(|e| e.peer().map(|peer| (peer.to_owned(), &e.qr)))
+            .and_then(|e| e.peer().map(|peer| (peer, &e.qr)))
             .map(|(peer, qr)| {
                 wire::seal(qr, &self.identity.key(), LinkMessage::Rejected)
                     .map(|packet| (peer, packet))

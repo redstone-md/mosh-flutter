@@ -54,7 +54,7 @@ impl PrivateDmRuntime {
         batch.batch.epoch = session.crypto.epoch();
         while !DevicePacket::fits_stream(
             identity,
-            &sender.moss_peer_id,
+            &sender.account_id,
             DeviceMessage::RecoveryBatch(batch.clone()),
         ) {
             batch.batch.shrink()?;

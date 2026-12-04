@@ -62,11 +62,11 @@ pub(crate) fn device_id(key: &VerifyingKey) -> String {
 }
 
 impl DeviceDescriptor {
-    pub(crate) fn new(key: &SigningKey, peer: &str) -> Self {
+    pub(crate) fn new(key: &SigningKey, account: &str) -> Self {
         Self {
             device_id: device_id(&key.verifying_key()),
             signing_public_key: hex::encode(key.verifying_key().as_bytes()),
-            moss_peer_id: peer.into(),
+            account_id: account.into(),
             name: DEFAULT_DEVICE_NAME.into(),
         }
     }
@@ -74,7 +74,7 @@ impl DeviceDescriptor {
     /// The account this device speaks as. Its node is the transport's
     /// business (ADR 0057).
     pub fn account(&self) -> crate::account_id::AccountId {
-        crate::account_id::AccountId::new(self.moss_peer_id.as_str())
+        crate::account_id::AccountId::new(self.account_id.as_str())
     }
 
     pub(crate) fn validate(&self) -> Result<()> {
@@ -86,7 +86,7 @@ impl DeviceDescriptor {
         {
             return Err(invalid());
         }
-        public_key(&self.moss_peer_id)?;
+        public_key(&self.account_id)?;
         Ok(())
     }
 }
@@ -182,7 +182,7 @@ impl DeviceRoster {
                 }
                 devices.retain(|d| d.device_id != entry.device.device_id);
             } else if devices.iter().any(|d| {
-                d.device_id == entry.device.device_id || d.moss_peer_id == entry.device.moss_peer_id
+                d.device_id == entry.device.device_id || d.account_id == entry.device.account_id
             }) {
                 return Err(invalid());
             } else {

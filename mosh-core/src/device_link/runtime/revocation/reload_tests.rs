@@ -47,7 +47,7 @@ fn removed_authorizer_process() {
     runtime.identity.update(record).unwrap();
     advance_authorization(&mut runtime);
     // A separate identity owner uses the same public CAS boundary as DM adoption.
-    let mut other_owner = DeviceIdentity::open(store, &own.moss_peer_id).unwrap();
+    let mut other_owner = DeviceIdentity::open(store, &own.account_id).unwrap();
     let removed = other_owner
         .roster()
         .revoke(&own.device_id, &root_key)

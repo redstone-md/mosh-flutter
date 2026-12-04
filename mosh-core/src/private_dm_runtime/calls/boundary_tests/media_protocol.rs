@@ -39,7 +39,7 @@ fn outgoing_call(f: &mut Fixture) {
 fn an_offer_from_another_engine_is_refused_once_with_update_required() {
     let f = &mut Fixture::new();
     let device = f.contact.device().device_id.clone();
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     for sequence in 1..=2 {
         let offer = remote_control_on(
             f,
@@ -66,7 +66,7 @@ fn an_answer_from_another_engine_ends_the_outgoing_call() {
     let f = &mut Fixture::new();
     outgoing_call(f);
     let device = f.contact.device().device_id.clone();
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     let answer = remote_control_on(
         f,
         &device,
@@ -87,7 +87,7 @@ fn an_engine_refusal_rings_on_then_asks_to_update() {
     let f = &mut Fixture::new();
     outgoing_call(f);
     let device = f.contact.device().device_id.clone();
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     let decline = remote_control(
         f,
         &device,

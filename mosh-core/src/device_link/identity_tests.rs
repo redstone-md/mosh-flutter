@@ -22,7 +22,7 @@ fn stale_identity_writer_cannot_restore_a_revoked_device() {
         .extend(target.clone(), &author.key())
         .unwrap();
     author.adopt_roster(roster).unwrap();
-    let mut stale = DeviceIdentity::open(store.clone(), &author.device().moss_peer_id).unwrap();
+    let mut stale = DeviceIdentity::open(store.clone(), &author.device().account_id).unwrap();
     let revoked = author
         .roster()
         .revoke(&target.device_id, &author.key())

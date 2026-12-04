@@ -340,11 +340,11 @@ impl MemoryTransport {
 
 /// An endpoint is always up: its device link speaks for its own account.
 impl super::super::devices::DeviceNode for Arc<MemoryTransport> {
-    fn peer_id(
+    fn account(
         &mut self,
         _store: &crate::persistence::Persistence,
-    ) -> Result<String, super::super::PrivateDmRuntimeError> {
-        Ok(self.account.clone())
+    ) -> Result<AccountId, super::super::PrivateDmRuntimeError> {
+        Ok(AccountId::new(self.account.as_str()))
     }
 }
 

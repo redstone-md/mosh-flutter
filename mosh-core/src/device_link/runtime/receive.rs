@@ -87,7 +87,7 @@ impl DeviceLinkRuntime {
             .roster()
             .devices()?
             .iter()
-            .any(|d| d.device_id == device.device_id || d.moss_peer_id == device.moss_peer_id)
+            .any(|d| d.device_id == device.device_id || d.account_id == device.account_id)
         {
             return Err(invalid());
         }
@@ -120,7 +120,7 @@ impl DeviceLinkRuntime {
         if signer != r.trusted.signing_public_key || roster.digest()? != r.roster_hash {
             return Err(invalid());
         }
-        let _ = self.transport.send(&r.trusted.moss_peer_id, &r.packet);
+        let _ = self.transport.send(&r.trusted.account(), &r.packet);
         Ok(true)
     }
 
@@ -213,7 +213,7 @@ impl DeviceLinkRuntime {
             packet: ack.clone(),
         });
         self.identity.update(record)?;
-        let _ = self.transport.send(&trusted.moss_peer_id, &ack);
+        let _ = self.transport.send(&trusted.account(), &ack);
         self.exchange = None;
         self.phase = DeviceLinkPhase::Linked;
         self.error = None;

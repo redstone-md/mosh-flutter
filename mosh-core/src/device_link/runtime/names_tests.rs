@@ -19,7 +19,7 @@ struct Fixture {
 }
 
 /// The Moss peer id of the installation a key seed stands for.
-fn moss_peer_id(seed: u8) -> String {
+fn account_id(seed: u8) -> String {
     hex::encode(
         SigningKey::from_bytes(&[seed; 32])
             .verifying_key()
@@ -30,7 +30,7 @@ fn moss_peer_id(seed: u8) -> String {
 /// This installation's runtime over `store`, on a transport that reaches no
 /// one: each test delivers the packets it wants by hand.
 fn offline_runtime(store: &Arc<Persistence>) -> DeviceLinkRuntime {
-    DeviceLinkRuntime::with_transport(LinkTransport::offline(&moss_peer_id(41)), store.clone())
+    DeviceLinkRuntime::with_transport(LinkTransport::offline(&account_id(41)), store.clone())
         .unwrap()
 }
 
@@ -43,7 +43,7 @@ impl Fixture {
         let mut runtime = offline_runtime(&store);
         let remote_store =
             Arc::new(Persistence::open_with_dek(&directory.path().join("peer"), [42; 32]).unwrap());
-        let mut peer = DeviceIdentity::open(remote_store, &moss_peer_id(42)).unwrap();
+        let mut peer = DeviceIdentity::open(remote_store, &account_id(42)).unwrap();
         let roster = runtime
             .identity
             .roster()

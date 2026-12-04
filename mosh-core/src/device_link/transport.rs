@@ -2,8 +2,10 @@ use std::collections::HashSet;
 use std::sync::{Arc, OnceLock};
 
 use super::types::{DeviceLinkError, DeviceLinkErrorKind, Result};
+use crate::account_id::AccountId;
 use crate::inbox::{self, Inbox};
 use crate::moss_ffi::{MossNode, MossReceivedMessage};
+use crate::private_dm_runtime::transport::moss_route;
 use crate::shared_node::SharedMossNode;
 
 pub const LINK_CHANNEL: &str = "mosh-device-link";
@@ -12,7 +14,7 @@ static INBOX: OnceLock<Inbox> = OnceLock::new();
 
 pub(crate) struct LinkTransport {
     carrier: Carrier,
-    requested: HashSet<String>,
+    requested: HashSet<AccountId>,
     #[cfg(test)]
     pub(crate) sent_packets: Vec<Vec<u8>>,
 }
@@ -25,7 +27,7 @@ enum Carrier {
     /// Reaches no one and receives nothing: a runtime test reads what was
     /// sent from `sent_packets` and hands packets to the runtime itself.
     #[cfg(test)]
-    Offline { peer_id: String },
+    Offline { account: AccountId },
 }
 
 impl LinkTransport {
@@ -42,9 +44,9 @@ impl LinkTransport {
     /// A transport for runtime tests that touches no Moss node, so those
     /// tests share no process-global network state and run in parallel.
     #[cfg(test)]
-    pub(crate) fn offline(peer_id: &str) -> Self {
+    pub(crate) fn offline(account: &str) -> Self {
         Self::carried_by(Carrier::Offline {
-            peer_id: peer_id.to_owned(),
+            account: account.into(),
         })
     }
 
@@ -57,15 +59,19 @@ impl LinkTransport {
         }
     }
 
-    pub fn peer_id(&self) -> Result<String> {
+    /// This installation's account.
+    pub fn account(&self) -> Result<AccountId> {
         match &self.carrier {
-            Carrier::Moss { node, .. } => node.public_key_hex().ok_or_else(unavailable),
+            Carrier::Moss { node, .. } => node
+                .public_key_hex()
+                .map(|node| moss_route::account_of(&node))
+                .ok_or_else(unavailable),
             #[cfg(test)]
-            Carrier::Offline { peer_id } => Ok(peer_id.clone()),
+            Carrier::Offline { account } => Ok(account.clone()),
         }
     }
 
-    pub fn send(&mut self, peer: &str, packet: &[u8]) -> Result<()> {
+    pub fn send(&mut self, peer: &AccountId, packet: &[u8]) -> Result<()> {
         #[cfg(test)]
         self.sent_packets.push(packet.to_vec());
         let node = match &self.carrier {
@@ -73,15 +79,16 @@ impl LinkTransport {
             #[cfg(test)]
             Carrier::Offline { .. } => return Ok(()),
         };
+        let route = moss_route::node_of(peer);
         if !self.requested.contains(peer) {
             // Moss retains this target and retries its handshake itself.
-            node.connect_to_peer(peer).map_err(|_| disconnected())?;
-            self.requested.insert(peer.to_owned());
+            node.connect_to_peer(route).map_err(|_| disconnected())?;
+            self.requested.insert(peer.clone());
         }
         // SendStream starts its reader itself. OpenStream would perform a
         // blocking overlay lookup while the runtime holds the service lock;
         // the retained connect request and protocol retries own discovery.
-        node.send_stream(peer, LINK_STREAM_ID, packet)
+        node.send_stream(route, LINK_STREAM_ID, packet)
             .map_err(|_| disconnected())
     }
 

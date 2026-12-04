@@ -5,7 +5,7 @@ use crate::private_dm_runtime::CallPhase;
 fn media_retries_cannot_suppress_the_callers_selection() {
     let f = &mut Fixture::new();
     let device = f.contact.device().device_id.clone();
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     let caller = hex::encode(f.peers.get(&device).unwrap().signer_public());
     let session = f.runtime.session_mut(&f.session).unwrap();
     let receiver = hex::encode(session.crypto.signer_public());
@@ -43,7 +43,7 @@ fn only_the_selected_leaf_can_submit_bound_native_media() {
     let f = &mut Fixture::new();
     admit_second_contact(f);
     selected_call(f);
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     f.runtime
         .session_mut(&f.session)
         .unwrap()
@@ -52,7 +52,7 @@ fn only_the_selected_leaf_can_submit_bound_native_media() {
         .unwrap()
         .remote_peer = Some(peer.as_str().into());
     let device = f.outsider.device().device_id.clone();
-    let outside_peer = f.outsider.device().moss_peer_id.clone();
+    let outside_peer = f.outsider.device().account_id.clone();
     let signal = json!({"Media":{"Candidates":{"nonce":vec![7;16],"candidates":["candidate"]}}});
     let unselected = remote_control(
         f,
@@ -172,7 +172,7 @@ fn reordered_camera_state_cannot_reenable_a_stopped_remote_track() {
     let f = &mut Fixture::new();
     selected_call(f);
     let device = f.contact.device().device_id.clone();
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     for (sequence, enabled) in [(100, false), (99, true)] {
         let control = remote_control(
             f,

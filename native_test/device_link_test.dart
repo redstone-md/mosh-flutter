@@ -98,7 +98,7 @@ void main() {
     expect(linked!.userId, other!['user_id']);
     expect(linked.devices.length, 2);
     expect(find.text(_peerName), findsOneWidget);
-    expect(linked.devices.map((d) => d.mossPeerId).toSet().length, 2);
+    expect(linked.devices.map((d) => d.accountId).toSet().length, 2);
     await tapVisible(tester, find.byTooltip(_l.deviceLinkRemove));
     await pumpUntil(tester, find.text(_l.deviceLinkRemoveTitle(_peerName)));
     await tapVisible(tester, find.text(_l.dialogCancel));

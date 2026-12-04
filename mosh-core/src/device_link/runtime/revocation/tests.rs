@@ -63,7 +63,7 @@ fn early_roster_notice_process() {
     trusted.adopt_roster(removed).unwrap();
     let removal_notice = RosterNotice::seal(
         &trusted,
-        &rt.identity.device().moss_peer_id,
+        &rt.identity.device().account_id,
         trusted.roster().clone(),
         false,
     )
@@ -108,7 +108,7 @@ fn early_roster_notice_process() {
     )
     .unwrap();
     let notice =
-        RosterNotice::seal(&trusted, &rt.identity.device().moss_peer_id, roster, false).unwrap();
+        RosterNotice::seal(&trusted, &rt.identity.device().account_id, roster, false).unwrap();
     rt.receive(&notice).unwrap();
     assert!(
         !rt.identity.can_join().unwrap(),
@@ -129,13 +129,13 @@ fn early_roster_notice_process() {
         // DM can commit the newer removal before its duplicate notice is handled.
         if owner == "dm" {
             let mut dm_owner =
-                DeviceIdentity::open(store, &rt.identity.device().moss_peer_id).unwrap();
+                DeviceIdentity::open(store, &rt.identity.device().account_id).unwrap();
             dm_owner.adopt_roster(revoked.clone()).unwrap();
             rt.service().unwrap();
         }
         let notice = RosterNotice::seal(
             &trusted,
-            &rt.identity.device().moss_peer_id,
+            &rt.identity.device().account_id,
             revoked.clone(),
             false,
         )
@@ -168,7 +168,7 @@ fn early_roster_notice_process() {
         .unwrap();
     trusted.adopt_roster(roster.clone()).unwrap();
     let notice =
-        RosterNotice::seal(&trusted, &rt.identity.device().moss_peer_id, roster, false).unwrap();
+        RosterNotice::seal(&trusted, &rt.identity.device().account_id, roster, false).unwrap();
     rt.receive(&notice).unwrap();
     rt.receive(&approved).unwrap();
     assert!(

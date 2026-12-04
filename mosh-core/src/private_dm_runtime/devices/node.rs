@@ -1,7 +1,9 @@
-//! The moss node a device link speaks for: its peer id is the moss half of
+//! The moss node a device link speaks for: its account is the moss half of
 //! this installation's device identity.
 use super::super::{Persistence, PrivateDmRuntimeError};
 use super::invalid;
+use crate::account_id::AccountId;
+use crate::private_dm_runtime::transport::moss_route;
 use crate::shared_node::SharedMossNode;
 use std::sync::Arc;
 
@@ -10,8 +12,8 @@ use std::sync::Arc;
 pub(in crate::private_dm_runtime) trait DeviceNode:
     Send + Sync
 {
-    /// This installation's moss peer id, starting the node if it is down.
-    fn peer_id(&mut self, store: &Persistence) -> Result<String, PrivateDmRuntimeError>;
+    /// This installation's account, starting the node if it is down.
+    fn account(&mut self, store: &Persistence) -> Result<AccountId, PrivateDmRuntimeError>;
 }
 
 /// The shared moss node, started on first demand and held until the link
@@ -31,7 +33,7 @@ impl MossDeviceNode {
 }
 
 impl DeviceNode for MossDeviceNode {
-    fn peer_id(&mut self, store: &Persistence) -> Result<String, PrivateDmRuntimeError> {
+    fn account(&mut self, store: &Persistence) -> Result<AccountId, PrivateDmRuntimeError> {
         if self.shared.current().is_none() {
             if store.get_device_link()?.is_none() {
                 return Err(invalid());
@@ -43,7 +45,9 @@ impl DeviceNode for MossDeviceNode {
         // Start readers promptly for recently connected device streams.
         node.register_stream_handler(crate::stream_transport::ATTACHMENT_STREAM_ID)
             .map_err(|_| invalid())?;
-        node.public_key_hex().ok_or_else(invalid)
+        node.public_key_hex()
+            .map(|node| moss_route::account_of(&node))
+            .ok_or_else(invalid)
     }
 }
 

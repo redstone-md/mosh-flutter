@@ -14,8 +14,8 @@ use crate::inbox;
 use crate::moss_ffi::MossReceivedMessage;
 use crate::shared_node::SharedMossNode;
 
-mod route;
-pub(crate) use route::node_of;
+pub(crate) mod route;
+use route::node_of;
 
 fn packet_inbox() -> &'static inbox::Inbox {
     static INBOX: std::sync::OnceLock<inbox::Inbox> = std::sync::OnceLock::new();

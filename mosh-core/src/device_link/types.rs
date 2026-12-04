@@ -17,7 +17,9 @@ const UNAVAILABLE: &str = "device linking unavailable";
 pub struct DeviceDescriptor {
     pub device_id: String,
     pub signing_public_key: String,
-    pub moss_peer_id: String,
+    /// The account this device speaks as. Serialized as `moss_peer_id`.
+    #[serde(rename = "moss_peer_id")]
+    pub account_id: String,
     pub name: String,
 }
 

@@ -85,7 +85,7 @@ impl DeviceLinkRuntime {
         if !due(e.last_send) {
             return;
         }
-        let sent = self.transport.send(peer, packet).is_ok();
+        let sent = self.transport.send(&peer, packet).is_ok();
         e.last_send = Some(Instant::now());
         if e.last_response.elapsed() >= CONNECTION_NOTICE_AFTER {
             self.error = Some(DeviceLinkErrorKind::ConnectionLost);
@@ -103,7 +103,7 @@ impl DeviceLinkRuntime {
         }
         let sent = self
             .transport
-            .send(&delivery.joining_device().moss_peer_id, &delivery.packet)
+            .send(&delivery.joining_device().account(), &delivery.packet)
             .is_ok();
         self.delivery_last_send = Some(Instant::now());
         // Sending is insufficient proof. Require the signed durable-save ack.

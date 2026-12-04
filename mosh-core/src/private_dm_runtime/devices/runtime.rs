@@ -11,8 +11,8 @@ pub(in crate::private_dm_runtime) struct DeviceDmLink {
 
 impl DeviceDmLink {
     fn identity(&mut self, store: Arc<Persistence>) -> Result<DeviceIdentity> {
-        let peer = self.node.peer_id(&store)?;
-        DeviceIdentity::open(store, &peer).map_err(|_| invalid())
+        let account = self.node.account(&store)?;
+        DeviceIdentity::open(store, account.as_str()).map_err(|_| invalid())
     }
 }
 

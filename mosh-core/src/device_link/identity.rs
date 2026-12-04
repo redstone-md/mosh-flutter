@@ -121,12 +121,14 @@ impl DeviceIdentity {
     pub(crate) fn persistence(&self) -> &Arc<Persistence> {
         &self.store
     }
-    pub fn open(store: Arc<Persistence>, peer_id: &str) -> Result<Self> {
+    /// Opens this installation's device identity for `account`, creating it
+    /// on first use. A stored identity of another account fails.
+    pub fn open(store: Arc<Persistence>, account: &str) -> Result<Self> {
         let persisted = match store.get_device_link().map_err(storage_error)? {
             Some(bytes) => bytes,
             None => {
                 let key = SigningKey::generate(&mut OsRng);
-                let device = DeviceDescriptor::new(&key, peer_id);
+                let device = DeviceDescriptor::new(&key, account);
                 let roster = DeviceRoster::genesis(device.clone(), &key)?;
                 let candidate = LocalIdentity {
                     seed: key.to_bytes(),
@@ -153,11 +155,11 @@ impl DeviceIdentity {
             signing_key,
             record,
         };
-        identity.validate(peer_id)?;
+        identity.validate(account)?;
         Ok(identity)
     }
 
-    fn validate(&self, peer_id: &str) -> Result<()> {
+    fn validate(&self, account: &str) -> Result<()> {
         if let Some(certificate) = &self.record.account_certificate {
             certificate.verify()?;
             if certificate.root != self.roster().user_id()
@@ -167,7 +169,7 @@ impl DeviceIdentity {
             }
         }
         let device = self.device();
-        if device.moss_peer_id != peer_id
+        if device.account_id != account
             || hex::encode(self.key().verifying_key().as_bytes()) != device.signing_public_key
             || self.roster().known_device(&device.device_id)?.as_ref() != Some(device)
         {
@@ -182,9 +184,9 @@ impl DeviceIdentity {
                 || (self.revoked()? && !pending.base.extends(self.roster())?)
                 || self.record.delivery.is_some()
                 || !devices.contains(&pending.trusted)
-                || devices.iter().any(|d| {
-                    d.device_id == device.device_id || d.moss_peer_id == device.moss_peer_id
-                })
+                || devices
+                    .iter()
+                    .any(|d| d.device_id == device.device_id || d.account_id == device.account_id)
             {
                 return Err(invalid());
             }
@@ -295,7 +297,7 @@ impl DeviceIdentity {
     }
 
     pub(crate) fn reload(&mut self) -> Result<()> {
-        let next = Self::open(self.store.clone(), &self.device().moss_peer_id)?;
+        let next = Self::open(self.store.clone(), &self.device().account_id)?;
         self.signing_key = next.signing_key;
         self.record = next.record;
         self.persisted = next.persisted;

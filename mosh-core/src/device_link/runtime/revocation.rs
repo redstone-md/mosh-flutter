@@ -87,11 +87,11 @@ impl DeviceLinkRuntime {
         for recipient in &self.identity.record.roster_delivery {
             if let Ok(packet) = RosterNotice::seal(
                 &self.identity,
-                &recipient.moss_peer_id,
+                &recipient.account_id,
                 self.identity.roster().clone(),
                 false,
             ) {
-                let _ = self.transport.send(&recipient.moss_peer_id, &packet);
+                let _ = self.transport.send(&recipient.account(), &packet);
             }
         }
         self.roster_last_send = Some(Instant::now());
@@ -105,7 +105,7 @@ impl DeviceLinkRuntime {
             return Err(invalid());
         }
         let notice: RosterNotice = serde_json::from_slice(bytes).map_err(|_| invalid())?;
-        if notice.recipient != self.identity.device().moss_peer_id {
+        if notice.recipient != self.identity.device().account_id {
             return Err(invalid());
         }
         let sender = notice
@@ -135,9 +135,8 @@ impl DeviceLinkRuntime {
                 self.identity.adopt_roster(notice.roster.clone())?;
             }
             self.reconcile_removal()?;
-            let ack =
-                RosterNotice::seal(&self.identity, &sender.moss_peer_id, notice.roster, true)?;
-            let _ = self.transport.send(&sender.moss_peer_id, &ack);
+            let ack = RosterNotice::seal(&self.identity, &sender.account_id, notice.roster, true)?;
+            let _ = self.transport.send(&sender.account(), &ack);
         }
         Ok(true)
     }

@@ -1,5 +1,6 @@
 //! The shared moss node behind a device link, on a real node.
 use super::{DeviceNode, MossDeviceNode};
+use crate::account_id::AccountId;
 use crate::attachment_store::AttachmentStore;
 use crate::device_link::identity::DeviceIdentity;
 use crate::moss_ffi::{MossFfiRuntime, MOSS_TEST_LOCK};
@@ -52,7 +53,10 @@ mod peer_id {
         let running = shared.acquire(0, None).unwrap();
         let mut node = MossDeviceNode::new(shared.clone());
 
-        assert_eq!(node.peer_id(&store).ok(), running.public_key_hex());
+        assert_eq!(
+            node.account(&store).ok().map(AccountId::into_string),
+            running.public_key_hex()
+        );
         drop(node);
         assert!(shared.current().is_some(), "the link never held the node");
         shared.release();
@@ -66,8 +70,8 @@ mod peer_id {
         let shared = shared_node();
         let mut node = MossDeviceNode::new(shared.clone());
 
-        let peer = node.peer_id(&store).unwrap();
-        assert_eq!(Some(peer), shared.current().unwrap().public_key_hex());
+        let account = node.account(&store).unwrap().into_string();
+        assert_eq!(Some(account), shared.current().unwrap().public_key_hex());
         drop(node);
         assert!(
             shared.current().is_none(),
@@ -84,7 +88,7 @@ mod peer_id {
         let mut node = MossDeviceNode::new(shared.clone());
 
         assert_eq!(
-            node.peer_id(&store).unwrap_err().to_string(),
+            node.account(&store).unwrap_err().to_string(),
             "codec error: invalid DM device authorization"
         );
         assert!(shared.current().is_none());

@@ -172,7 +172,7 @@ fn stale_nonparticipant_terminals_do_not_end_selected_media() {
     let f = &mut Fixture::new();
     admit_second_contact(f);
     let device = f.outsider.device().device_id.clone();
-    let peer = f.outsider.device().moss_peer_id.clone();
+    let peer = f.outsider.device().account_id.clone();
     // A real admitted leaf signed these controls before another device was selected.
     let decline = remote_control(
         f,
@@ -195,7 +195,7 @@ fn stale_nonparticipant_terminals_do_not_end_selected_media() {
     apply(f, end);
     assert!(f.snapshot().active_call.is_some());
     let device = f.contact.device().device_id.clone();
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     let end = remote_control(
         f,
         &device,
@@ -212,7 +212,7 @@ fn stale_nonparticipant_terminals_do_not_end_selected_media() {
 fn delayed_occupancy_cannot_replace_a_newer_reservation() {
     let f = &mut Fixture::new();
     let device = f.source.device().device_id.clone();
-    let peer = f.source.device().moss_peer_id.clone();
+    let peer = f.source.device().account_id.clone();
     let caller = hex::encode(f.peers.get(&device).unwrap().signer_public());
     let old = remote_control(
         f,
@@ -263,7 +263,7 @@ fn claimed_transport_identity_must_match_the_authenticated_leaf() {
     let f = &mut Fixture::new();
     selected_call(f);
     let device = f.contact.device().device_id.clone();
-    let wrong_peer = f.source.device().moss_peer_id.clone();
+    let wrong_peer = f.source.device().account_id.clone();
     let forged = remote_control(
         f,
         &device,
@@ -279,7 +279,7 @@ fn claimed_transport_identity_must_match_the_authenticated_leaf() {
         .handle_call_control(forged)
         .is_err());
     assert!(f.snapshot().active_call.is_some());
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     let valid = remote_control(
         f,
         &device,
@@ -296,7 +296,7 @@ fn claimed_transport_identity_must_match_the_authenticated_leaf() {
 fn known_sibling_occupancy_blocks_an_incoming_call_in_the_same_dm() {
     let f = &mut Fixture::new();
     let device = f.source.device().device_id.clone();
-    let peer = f.source.device().moss_peer_id.clone();
+    let peer = f.source.device().account_id.clone();
     let caller = hex::encode(f.peers.get(&device).unwrap().signer_public());
     let busy = remote_control(
         f,
@@ -311,7 +311,7 @@ fn known_sibling_occupancy_blocks_an_incoming_call_in_the_same_dm() {
     // that a loaded runner can take longer than that to give up on.
     assert_eq!(f.snapshot().call_availability, Some(CallAvailability::Busy));
     let contact = f.contact.device().device_id.clone();
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     let offer = remote_control(f, &contact, &peer, "another-call", 1, json!({"Offer":{}}));
     // The offline fixture may refuse transmission of busy; it must refuse admission.
     let _ = f
@@ -327,7 +327,7 @@ fn partition_conflict_preserves_the_existing_call_and_reports_admission() {
     let f = &mut Fixture::new();
     selected_call(f);
     let device = f.source.device().device_id.clone();
-    let peer = f.source.device().moss_peer_id.clone();
+    let peer = f.source.device().account_id.clone();
     let caller = hex::encode(f.peers.get(&device).unwrap().signer_public());
     let competing = remote_control(
         f,

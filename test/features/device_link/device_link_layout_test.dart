@@ -15,12 +15,12 @@ import '../../support/device_link_fixture.dart';
 const _own = DeviceDescriptor(
     deviceId: 'aaaaaaaa',
     signingPublicKey: 'key',
-    mossPeerId: 'peer',
+    accountId: 'peer',
     name: 'A very long computer name that should wrap on a small phone');
 const _other = DeviceDescriptor(
     deviceId: 'bbbbbbbb',
     signingPublicKey: 'other-key',
-    mossPeerId: 'other-peer',
+    accountId: 'other-peer',
     name: 'Another desktop');
 
 DeviceLinkSnapshot _snapshot(DeviceLinkPhase phase) => DeviceLinkSnapshot(

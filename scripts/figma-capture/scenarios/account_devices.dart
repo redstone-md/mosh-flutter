@@ -22,7 +22,7 @@ import 'harness.dart';
 DeviceDescriptor _device(String name, String hex) => DeviceDescriptor(
     deviceId: hex * 8,
     signingPublicKey: 'k$hex',
-    mossPeerId: 'p$hex',
+    accountId: 'p$hex',
     name: name);
 
 final _own = _device('alex-workstation', '7f3a9c1e');

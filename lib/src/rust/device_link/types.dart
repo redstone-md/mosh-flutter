@@ -9,13 +9,15 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 class DeviceDescriptor {
   final String deviceId;
   final String signingPublicKey;
-  final String mossPeerId;
+
+  /// The account this device speaks as. Serialized as `moss_peer_id`.
+  final String accountId;
   final String name;
 
   const DeviceDescriptor({
     required this.deviceId,
     required this.signingPublicKey,
-    required this.mossPeerId,
+    required this.accountId,
     required this.name,
   });
 
@@ -23,7 +25,7 @@ class DeviceDescriptor {
   int get hashCode =>
       deviceId.hashCode ^
       signingPublicKey.hashCode ^
-      mossPeerId.hashCode ^
+      accountId.hashCode ^
       name.hashCode;
 
   @override
@@ -33,7 +35,7 @@ class DeviceDescriptor {
           runtimeType == other.runtimeType &&
           deviceId == other.deviceId &&
           signingPublicKey == other.signingPublicKey &&
-          mossPeerId == other.mossPeerId &&
+          accountId == other.accountId &&
           name == other.name;
 }
 

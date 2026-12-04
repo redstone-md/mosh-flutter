@@ -6008,12 +6008,12 @@ impl SseDecode for crate::device_link::types::DeviceDescriptor {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_deviceId = <String>::sse_decode(deserializer);
         let mut var_signingPublicKey = <String>::sse_decode(deserializer);
-        let mut var_mossPeerId = <String>::sse_decode(deserializer);
+        let mut var_accountId = <String>::sse_decode(deserializer);
         let mut var_name = <String>::sse_decode(deserializer);
         return crate::device_link::types::DeviceDescriptor {
             device_id: var_deviceId,
             signing_public_key: var_signingPublicKey,
-            moss_peer_id: var_mossPeerId,
+            account_id: var_accountId,
             name: var_name,
         };
     }
@@ -10121,7 +10121,7 @@ impl flutter_rust_bridge::IntoDart for crate::device_link::types::DeviceDescript
         [
             self.device_id.into_into_dart().into_dart(),
             self.signing_public_key.into_into_dart().into_dart(),
-            self.moss_peer_id.into_into_dart().into_dart(),
+            self.account_id.into_into_dart().into_dart(),
             self.name.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -12693,7 +12693,7 @@ impl SseEncode for crate::device_link::types::DeviceDescriptor {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.device_id, serializer);
         <String>::sse_encode(self.signing_public_key, serializer);
-        <String>::sse_encode(self.moss_peer_id, serializer);
+        <String>::sse_encode(self.account_id, serializer);
         <String>::sse_encode(self.name, serializer);
     }
 }

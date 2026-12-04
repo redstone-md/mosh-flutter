@@ -66,7 +66,7 @@ mod others_pulled {
         DeviceDescriptor {
             device_id: id.into(),
             signing_public_key: String::new(),
-            moss_peer_id: String::new(),
+            account_id: String::new(),
             name: String::new(),
         }
     }

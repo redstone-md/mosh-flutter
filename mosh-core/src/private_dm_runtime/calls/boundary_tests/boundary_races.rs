@@ -11,7 +11,7 @@ fn signer(f: &Fixture, identity: &DeviceIdentity) -> String {
 
 fn occupied(f: &mut Fixture, id: &str, sequence: u64) -> ControlEnvelope {
     let device = f.source.device().device_id.clone();
-    let peer = f.source.device().moss_peer_id.clone();
+    let peer = f.source.device().account_id.clone();
     let receiver = signer(f, &f.source);
     let caller = signer(f, &f.contact);
     remote_control(
@@ -28,7 +28,7 @@ fn occupied(f: &mut Fixture, id: &str, sequence: u64) -> ControlEnvelope {
 fn canceled_local_presentation_tracks_the_selected_sibling() {
     let f = &mut Fixture::new();
     let contact = f.contact.device().device_id.clone();
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     let offer = remote_control(f, &contact, &peer, "race-call", 1, json!({"Offer":{}}));
     apply(f, offer);
     // Local presentation ended before its decline could reach the caller.
@@ -49,7 +49,7 @@ fn unconfirmed_sibling_end_cannot_hide_a_selected_call() {
     let f = &mut Fixture::new();
     admit_outsider(f, true);
     let device = f.outsider.device().device_id.clone();
-    let peer = f.outsider.device().moss_peer_id.clone();
+    let peer = f.outsider.device().account_id.clone();
     let caller = signer(f, &f.contact);
     let stale = remote_control(
         f,
@@ -72,7 +72,7 @@ fn a_selection_cannot_replace_a_different_live_reservation() {
     let busy = occupied(f, "original-call", 1);
     apply(f, busy);
     let device = f.outsider.device().device_id.clone();
-    let peer = f.outsider.device().moss_peer_id.clone();
+    let peer = f.outsider.device().account_id.clone();
     let receiver = signer(f, &f.source);
     let unrelated = remote_control(
         f,
@@ -100,7 +100,7 @@ fn a_newer_offer_cannot_discard_an_older_authorized_end() {
     let f = &mut Fixture::new();
     selected_call(f);
     let contact = f.contact.device().device_id.clone();
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     let end = remote_control(
         f,
         &contact,
@@ -135,7 +135,7 @@ fn native_failure_is_durable_before_releasing_media() {
 fn late_offer_after_restart_cannot_reopen(f: &mut Fixture) {
     f.runtime.rehydrate();
     let contact = f.contact.device().device_id.clone();
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     let late = remote_control(f, &contact, &peer, "selected-call", 1, json!({"Offer":{}}));
     apply(f, late);
     assert!(f.snapshot().pending_call.is_none());

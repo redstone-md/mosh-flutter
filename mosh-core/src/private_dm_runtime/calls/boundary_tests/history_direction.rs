@@ -19,7 +19,7 @@ fn outgoing_and_incoming_history_retain_the_caller() {
     assert_eq!(message.call_event.as_ref().unwrap().duration_ms, 86_000);
 
     let device = f.contact.device().device_id.clone();
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     let offer = remote_control(
         f,
         &device,

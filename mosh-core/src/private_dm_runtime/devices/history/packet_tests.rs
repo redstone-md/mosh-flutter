@@ -166,7 +166,7 @@ impl Fixture {
     }
 
     fn packet(&self, signer: &DeviceIdentity, message: DeviceMessage) -> Vec<u8> {
-        DevicePacket::seal(signer, &self.receiver.device().moss_peer_id, message).unwrap()
+        DevicePacket::seal(signer, &self.receiver.device().account_id, message).unwrap()
     }
 
     fn snapshot(&mut self) -> SessionSnapshot {

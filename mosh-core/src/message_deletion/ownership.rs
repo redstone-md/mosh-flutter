@@ -152,14 +152,14 @@ pub(crate) fn moss_accounts(
     Ok(OwnAccounts {
         revoked: removed
             .iter()
-            .flat_map(|d| [d.moss_peer_id.clone(), d.signing_public_key.clone()])
+            .flat_map(|d| [d.account_id.clone(), d.signing_public_key.clone()])
             .collect(),
         accounts: devices
             .into_iter()
             .chain(removed)
             .flat_map(|device| {
                 [
-                    (device.moss_peer_id, user.clone()),
+                    (device.account_id, user.clone()),
                     (device.signing_public_key, user.clone()),
                 ]
             })

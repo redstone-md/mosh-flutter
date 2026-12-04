@@ -5293,7 +5293,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return DeviceDescriptor(
       deviceId: dco_decode_String(arr[0]),
       signingPublicKey: dco_decode_String(arr[1]),
-      mossPeerId: dco_decode_String(arr[2]),
+      accountId: dco_decode_String(arr[2]),
       name: dco_decode_String(arr[3]),
     );
   }
@@ -7918,12 +7918,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_deviceId = sse_decode_String(deserializer);
     var var_signingPublicKey = sse_decode_String(deserializer);
-    var var_mossPeerId = sse_decode_String(deserializer);
+    var var_accountId = sse_decode_String(deserializer);
     var var_name = sse_decode_String(deserializer);
     return DeviceDescriptor(
         deviceId: var_deviceId,
         signingPublicKey: var_signingPublicKey,
-        mossPeerId: var_mossPeerId,
+        accountId: var_accountId,
         name: var_name);
   }
 
@@ -10953,7 +10953,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.deviceId, serializer);
     sse_encode_String(self.signingPublicKey, serializer);
-    sse_encode_String(self.mossPeerId, serializer);
+    sse_encode_String(self.accountId, serializer);
     sse_encode_String(self.name, serializer);
   }
 

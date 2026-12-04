@@ -24,6 +24,9 @@ use flutter_rust_bridge::frb;
 mod anonymous;
 mod moss;
 pub use anonymous::AnonymousRooms;
+/// The Moss route lookup, for the other Moss carriers of an account: the
+/// device-link stream and the diagnostics RTT probe.
+pub(crate) use moss::route as moss_route;
 pub use moss::MossDmTransport;
 
 /// How the counterpart is reachable through the transport right now.

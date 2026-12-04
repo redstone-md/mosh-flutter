@@ -5,7 +5,7 @@ const OTHER_ENGINE: u32 = 0xFFFF;
 
 fn offer(f: &mut Fixture, id: &str, protocol: u32) {
     let device = f.contact.device().device_id.clone();
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     let control = remote_control_on(f, &device, &peer, id, 1, json!({"Offer": {}}), protocol);
     if protocol == OTHER_ENGINE {
         // The offline fixture may refuse to transmit the update_required
@@ -22,9 +22,9 @@ fn offer(f: &mut Fixture, id: &str, protocol: u32) {
 
 fn select(f: &mut Fixture, id: &str, device: &str, receiver: &str, sequence: u64) {
     let peer = if device == f.contact.device().device_id {
-        f.contact.device().moss_peer_id.clone()
+        f.contact.device().account_id.clone()
     } else {
-        f.outsider.device().moss_peer_id.clone()
+        f.outsider.device().account_id.clone()
     };
     let control = remote_control(
         f,
@@ -112,7 +112,7 @@ fn selected_sibling_heartbeats_keep_the_admitted_call_busy() {
     assert_eq!(f.snapshot().call_availability, None);
     select(f, "known-call", &caller, &receiver, 3);
     assert_eq!(f.snapshot().call_availability, Some(CallAvailability::Busy));
-    let peer = f.contact.device().moss_peer_id.clone();
+    let peer = f.contact.device().account_id.clone();
     let end = remote_control(
         f,
         &caller,
@@ -147,7 +147,7 @@ fn restart_restores_busy_only_from_a_trusted_sibling() {
     assert_eq!(f.snapshot().call_availability, None);
     let caller = hex::encode(f.peers[&caller_device].signer_public());
     let sibling_device = f.source.device().device_id.clone();
-    let peer = f.source.device().moss_peer_id.clone();
+    let peer = f.source.device().account_id.clone();
     let occupied = remote_control(
         f,
         &sibling_device,
