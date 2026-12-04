@@ -36,16 +36,24 @@ fn lock() -> std::sync::MutexGuard<'static, Option<Arc<dyn AccountKeyStore>>> {
 /// The account key from the registered store, created and saved the first
 /// time. Without a store, a fresh key nobody keeps.
 pub(crate) fn load_or_create() -> Result<SigningKey, String> {
-    let store = lock().clone();
-    let Some(store) = store else {
-        return Ok(SigningKey::generate(&mut OsRng));
+    Ok(stored_signer()?.unwrap_or_else(|| SigningKey::generate(&mut OsRng)))
+}
+
+/// The account key from the registered store, created and saved the first
+/// time, whether or not a node runs. `None` without a store: such a process
+/// has no account key apart from each node's own.
+pub(crate) fn stored_signer() -> Result<Option<SigningKey>, String> {
+    // Held across the load and the save, so two first uses mint one key.
+    let store = lock();
+    let Some(store) = store.as_ref() else {
+        return Ok(None);
     };
     if let Some(blob) = store.load_account_key()? {
-        return decode(&blob).map_err(|error| error.to_string());
+        return decode(&blob).map(Some).map_err(|error| error.to_string());
     }
     let key = SigningKey::generate(&mut OsRng);
     store.save_account_key(&encode(&key))?;
-    Ok(key)
+    Ok(Some(key))
 }
 
 /// The account of the registered store's key, without creating one.

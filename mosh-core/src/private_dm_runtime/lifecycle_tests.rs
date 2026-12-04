@@ -208,6 +208,83 @@ fn real_moss_keys_join_a_targeted_dm_and_pending_recovery_keeps_the_authenticate
     target.shared.release();
 }
 
+// Regression: an untrusted invite's room is on Tor, so no Moss node runs,
+// and signing it with the account key failed with "moss node is not
+// running" (ADR 0058, ADR 0059).
+#[test]
+fn an_untrusted_invite_is_signed_by_the_account_without_starting_a_node() {
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let _keystore = crate::account_key::preserve_test_keystore();
+    let directory = TempDirectory::new("mosh-dm-untrusted-invite");
+    let (mut runtime, shared) = app_runtime(&directory);
+
+    let invitation = runtime.create_invite(Fixture::request()).unwrap();
+
+    assert!(shared.current().is_none(), "the invite put nothing on Moss");
+    let invite = ParsedInvite::parse(&invitation.invite_uri).unwrap();
+    let owner = invite_ownership::verify_invite_owner(&invitation.invite_uri, &invite)
+        .unwrap()
+        .expect("the invite carries its owner's proof");
+    let account = crate::account_key::stored_account().unwrap();
+    assert_eq!(owner.account, account);
+    assert_eq!(shared.acquire(0, None).unwrap().account(), account);
+    shared.release();
+}
+
+// The accepting side of the same regression: a targeted invite needs the
+// KeyPackage signed by the account, and accepting it starts no node either.
+#[test]
+fn a_targeted_invite_is_accepted_with_an_account_proof_without_starting_a_node() {
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let _keystore = crate::account_key::preserve_test_keystore();
+    let directory = TempDirectory::new("mosh-dm-untrusted-accept");
+    let (mut runtime, shared) = app_runtime(&directory);
+    let account = AccountId::of_signer(&crate::account_key::stored_signer().unwrap().unwrap());
+    let net = crate::private_dm_runtime::transport::memory::MemoryNet::new();
+    let creator_key = ed25519_dalek::SigningKey::from_bytes(&[82; 32]);
+    let mut creator = PrivateDmRuntime::with_transport(
+        net.authenticated_endpoint(&creator_key),
+        super::super::tests::temp_store(),
+        None,
+    );
+    let invitation = creator.create_invite(Fixture::request()).unwrap();
+    let uri = creator
+        .authenticated_owned_invite(&invitation.invite_uri, account.as_str())
+        .unwrap();
+
+    runtime.accept_invite(Fixture::join_request(&uri)).unwrap();
+
+    assert!(shared.current().is_none(), "accepting put nothing on Moss");
+    let pending = runtime
+        .sessions
+        .get(&invitation.session_id)
+        .unwrap()
+        .pending_key_package
+        .clone()
+        .unwrap();
+    assert!(matches!(
+        decode_json::<ControlEnvelope>(&pending).unwrap(),
+        ControlEnvelope::AuthenticatedKeyPackage { .. }
+    ));
+}
+
+/// The app's runtime on a Moss node that is not running, Tor stood in by
+/// the memory net, and the account key in a fresh registered store.
+fn app_runtime(directory: &TempDirectory) -> (PrivateDmRuntime, Arc<SharedMossNode>) {
+    let store = fresh_store(&directory.path().join("history.redb"), [81; 32]);
+    crate::account_key::set_account_keystore(store.clone());
+    let shared = SharedMossNode::new(Arc::new(MossFfiRuntime::load_default().unwrap()));
+    let tor = crate::private_dm_runtime::transport::memory::MemoryNet::onion_net();
+    let runtime = PrivateDmRuntime::anonymous(
+        shared.clone(),
+        Arc::new(AttachmentStore::new(directory.path()).unwrap()),
+        Some(store),
+        tor.endpoint("tor"),
+        AnonymitySettings::new(false),
+    );
+    (runtime, shared)
+}
+
 #[test]
 fn refused_creator_snapshot_never_leaves_a_session_or_room() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());

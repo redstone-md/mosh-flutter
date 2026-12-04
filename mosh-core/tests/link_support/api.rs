@@ -10,6 +10,8 @@ mod attachments;
 mod background;
 #[path = "calls.rs"]
 mod calls;
+#[path = "contact.rs"]
+mod contact;
 #[path = "plus.rs"]
 mod plus;
 
@@ -36,6 +38,9 @@ fn answer(action: &str, command: &Value) -> Value {
     }
     if action.starts_with("dm_") {
         return dm_command(action, argument, command);
+    }
+    if action.starts_with("contact_") {
+        return contact::command(action, command);
     }
     if matches!(action, "names" | "name_set" | "name_reset") {
         return names_command(action, &argument, command);
