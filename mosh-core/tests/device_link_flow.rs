@@ -225,7 +225,7 @@ fn pairing_preserves_a_real_existing_dm_and_its_counterpart_after_restart() {
     );
     trusted.ask(json!({"action":"dm_send","argument":session,"body":"After linking and restart"}));
     let restored_dm = counterpart.wait_dm_text(session, "After linking and restart");
-    assert_eq!(restored_dm["peer_moss_id"], old_dm["peer_moss_id"]);
+    assert_eq!(restored_dm["peer_account_id"], old_dm["peer_account_id"]);
     assert!(restored_dm["messages"]
         .as_array()
         .unwrap()
