@@ -32,26 +32,33 @@ nothing else grants or preserves membership.
 
 ## Member
 
-A person in an org, identified by their **moss peer-id**. In any org context
-the peer-id is the sole durable identity anchor, at every layer including
-the crypto layer.
+A person in an org, identified by their [[account id]]. In any org context
+the account id is the sole durable identity anchor, at every layer including
+the crypto layer (ADR 0057).
+
+## Account id
+
+The durable public name of one installation: the hex public key of its
+identity signing key. Who sent a frame, who is in a roster or a DM, who a
+call rings, is always an account id. Sender authenticity against it is
+proven by the org signed envelope; the gossip transport itself does not
+authenticate senders. See ADR 0057.
 
 ## Moss peer-id
 
-Stable per-installation identity from the moss node, persisted across
-restarts. Durable. Sender authenticity against it is proven by the org
-signed envelope — the gossip transport itself does not authenticate
-senders; only the relay path pins it.
+The network address of an installation's Moss node. Only the transport
+resolves an [[account id]] to it, and it may change (MOSH-178). Today it is
+the same key as the account id.
 
 ## Mosh user
 
 A person represented by one stable user id across linked installations.
 The first device's public signing key anchors that id. It differs from a
-device id, a Moss peer-id and a conversation's MLS fingerprint.
+device id, an [[account id]] and a conversation's MLS fingerprint.
 
 ## Device
 
-One installation with its own signing key, Moss peer-id, MLS clients and
+One installation with its own signing key, account id, MLS clients and
 connections. Its device id identifies its signing public key. Linking
 authorizes a device without copying another installation's private keys.
 
@@ -77,7 +84,7 @@ the conversation's contact and message ids, not private keys or MLS state.
 
 Derived from a per-conversation MLS signature key. Ephemeral relative to a
 person: differs per conversation, not usable as a durable member identifier.
-Contrast: [[moss peer-id]].
+Contrast: [[account id]].
 
 ## Org admin
 
@@ -87,7 +94,7 @@ from [[Group admin]].
 
 ## Confirmation code
 
-The first 12 hex characters of a joining member's [[moss peer-id]], shown to
+The first 12 hex characters of a joining member's [[account id]], shown to
 them at join time and relayed to the org admin out-of-band. Proof that a
 pending join request belongs to a known person. Approval is impossible
 without it. (Not a "short hash for disambiguation" — that meaning is dead.)

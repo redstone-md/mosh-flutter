@@ -491,7 +491,7 @@ records are encrypted. Security UI displays real runtime snapshots. Read
 [ADR 0011](ADR/0011-secure-storage-and-threat-model.md) for the storage threat model.
 
 Org control uses signed envelopes and roster-bound MLS credentials
-([ADR 0004](ADR/0004-org-credential-identity-is-moss-peer-id.md),
+([ADR 0057](ADR/0057-account-id-is-not-the-node-id.md),
 [ADR 0007](ADR/0007-signed-envelope-over-gossip.md)). Group text, typing,
 attachments and DM offers bind the Moss author to the full MLS sender key through
 one transcript signed by both keys. DM offers encrypt their invitation with MLS,

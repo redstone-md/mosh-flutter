@@ -37,6 +37,20 @@ It does not restore the old account, keys or chat history. One additional issuan
 per paid order is available; genuine old certificates retain their original expiry.
 _Avoid_: account recovery, instant revocation.
 
+## Identity
+
+**Account id** (идентификатор аккаунта):
+The durable public name of one installation in conversations: the hex public
+key of its identity signing key. DMs, calls, contact requests, linked devices,
+orgs and groups name people by it. Linked devices of one Mosh user each have
+their own. See ADR 0057.
+_Avoid_: peer id, node id, Mosh account (the Mosh user behind Mosh+).
+
+**Node id**:
+The network address of an installation's Moss node. Only a transport resolves
+an account id to it, and it may change.
+_Avoid_: identity, member id.
+
 ## Personal chats
 
 **Contact address** (контактный адрес):
