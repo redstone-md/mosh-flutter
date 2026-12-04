@@ -33,17 +33,25 @@ impl Peer {
 
     /// Polls until the expected state is observed, with a bounded deadline.
     fn wait_for(&mut self, expected: &str, ready: impl Fn(&Value) -> bool) -> Value {
+        self.wait_reply(expected, json!({"action":"snapshot"}), ready)
+    }
+
+    /// Asks `command` until its reply is `ready`, with a bounded deadline.
+    pub fn wait_reply(
+        &mut self,
+        expected: &str,
+        command: Value,
+        ready: impl Fn(&Value) -> bool,
+    ) -> Value {
         let deadline = Instant::now() + OBSERVATION_BUDGET;
         loop {
-            let snapshot = self.ask_until(json!({"action":"snapshot"}), deadline);
-            if ready(&snapshot) {
-                return snapshot;
+            let reply = self.ask_until(command.clone(), deadline);
+            if ready(&reply) {
+                return reply;
             }
             assert!(
                 Instant::now() < deadline,
-                "expected {expected} within {OBSERVATION_BUDGET:?}, got phase={}, error={}",
-                snapshot["phase"],
-                snapshot["error"]
+                "expected {expected} within {OBSERVATION_BUDGET:?}, got {reply}"
             );
             std::thread::sleep(Duration::from_millis(100));
         }

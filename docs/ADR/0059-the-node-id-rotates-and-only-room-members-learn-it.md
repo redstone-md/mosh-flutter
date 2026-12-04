@@ -19,7 +19,10 @@ node.
 (`mosh-core/src/account_key.rs`). It signs invitations, KeyPackages, org and
 signed envelopes, channel and group proofs, and the account id is its public
 key. It lives in the encrypted store where Moss's identity used to (the table
-keeps its name `moss_identity`) and never reaches Moss.
+keeps its name `moss_identity`) and never reaches Moss. Signing needs no
+running node: an untrusted contact's invitation opens no room on Moss
+(ADR 0058), so while no node runs the DM transport signs with the key read
+from the store, the same key the next node loads.
 
 **Node id.** Moss gets no keystore, so every node it births has a fresh
 network key. The node id changes on every launch, after a suspend, when a
