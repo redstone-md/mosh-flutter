@@ -324,23 +324,27 @@ where
     if let Some(guest) = lock(&shared.routes.0).guests.get_mut(room) {
         guest.writer = Some(sender);
     }
-    loop {
-        tokio::select! {
-            frame = queued.recv() => match frame {
-                Some(frame) if write_frame(&mut writer, &frame).await.is_ok() => {}
-                _ => break,
-            },
-            frame = read_frame(&mut reader) => match frame {
-                Ok(Some(frame)) => {
-                    if let Some(message) = framed_message(&frame)
-                        .filter(|message| channels.contains(&message.channel))
-                    {
-                        shared.routes.take(message);
-                    }
-                }
-                _ => break,
-            },
+    let sending = async {
+        while let Some(frame) = queued.recv().await {
+            if write_frame(&mut writer, &frame).await.is_err() {
+                return;
+            }
         }
+    };
+    let hearing = async {
+        while let Ok(Some(frame)) = read_frame(&mut reader).await {
+            if let Some(message) =
+                framed_message(&frame).filter(|message| channels.contains(&message.channel))
+            {
+                shared.routes.take(message);
+            }
+        }
+    };
+    // Each side lives as long as the stream, so neither drops a frame it
+    // has half read or half written while the other side is busy.
+    tokio::select! {
+        () = sending => {}
+        () = hearing => {}
     }
     drop(queued);
     if let Some(guest) = lock(&shared.routes.0).guests.get_mut(room) {
