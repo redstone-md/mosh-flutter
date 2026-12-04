@@ -16,7 +16,9 @@ use std::time::Duration;
 use futures::stream::BoxStream;
 use futures::StreamExt as _;
 use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::runtime::Handle;
 use tokio::sync::mpsc;
+use tokio::task::AbortHandle;
 
 use super::framing::{read_frame, write_frame};
 use super::network::{Connection, Hosting, PORT};
@@ -50,6 +52,18 @@ struct Guest {
     onion: OnionAddress,
     channels: Vec<String>,
     writer: Option<Writer>,
+    /// The one task that keeps this guest's stream open while the engine
+    /// runs. It ends with the guest, so a route left or joined again never
+    /// has a second stream knocking the first one out.
+    dialer: Option<AbortHandle>,
+}
+
+impl Drop for Guest {
+    fn drop(&mut self) {
+        if let Some(dialer) = &self.dialer {
+            dialer.abort();
+        }
+    }
 }
 
 #[derive(Default)]
@@ -82,6 +96,7 @@ impl Routes {
                 onion,
                 channels: channels.to_vec(),
                 writer: None,
+                dialer: None,
             },
         );
     }
@@ -146,6 +161,7 @@ impl Routes {
         }
         for guest in inner.guests.values_mut() {
             guest.writer = None;
+            guest.dialer = None;
         }
     }
 
@@ -243,9 +259,22 @@ where
     }
 }
 
+/// Starts the dialer of the joined `room` on the engine's `runtime`,
+/// unless it has one.
+pub(super) fn keep_dialing(shared: &Arc<Shared>, runtime: &Handle, room: &str) {
+    let mut inner = lock(&shared.routes.0);
+    let Some(guest) = inner.guests.get_mut(room) else {
+        return;
+    };
+    if guest.dialer.is_none() {
+        let dialer = runtime.spawn(dial(Arc::downgrade(shared), room.to_string()));
+        guest.dialer = Some(dialer.abort_handle());
+    }
+}
+
 /// Keeps a stream to the host of the joined `room` open while it stays
 /// joined and the engine runs.
-pub(super) async fn dial(shared: Weak<Shared>, room: String) {
+async fn dial(shared: Weak<Shared>, room: String) {
     let mut retry = FIRST_RETRY;
     loop {
         let Some(owner) = shared.upgrade() else {
@@ -313,7 +342,8 @@ where
             },
         }
     }
+    drop(queued);
     if let Some(guest) = lock(&shared.routes.0).guests.get_mut(room) {
-        guest.writer = None;
+        guest.writer.take_if(|writer| writer.is_closed());
     }
 }

@@ -116,7 +116,7 @@ impl Shared {
             runtime.spawn(links::dial(Arc::downgrade(self), peer));
         }
         for room in self.routes.joined() {
-            runtime.spawn(routes::dial(Arc::downgrade(self), room));
+            routes::keep_dialing(self, runtime, &room);
         }
     }
 
@@ -325,7 +325,9 @@ impl ContactRoutes for TorDmTransport {
         let onion = OnionAddress::from_bytes(*host_public);
         self.shared.routes.join(room, onion, channels);
         self.demand();
-        self.spawn(|shared| routes::dial(shared, room.to_string()));
+        if let Some(runtime) = self.engine.handle() {
+            routes::keep_dialing(&self.shared, &runtime, room);
+        }
         Ok(())
     }
 
@@ -348,6 +350,8 @@ impl ContactRoutes for TorDmTransport {
     }
 }
 
+#[cfg(test)]
+mod redial_tests;
 #[cfg(test)]
 mod route_tests;
 #[cfg(test)]
