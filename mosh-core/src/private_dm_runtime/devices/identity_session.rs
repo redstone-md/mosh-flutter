@@ -193,7 +193,10 @@ impl PrivateDmSession {
         Ok(())
     }
 
-    pub(super) fn device_packets(&self, identity: &DeviceIdentity) -> Vec<(String, DeviceMessage)> {
+    pub(super) fn device_packets(
+        &self,
+        identity: &DeviceIdentity,
+    ) -> Vec<(AccountId, DeviceMessage)> {
         let Some(membership) = &self.membership else {
             return Vec::new();
         };
@@ -236,7 +239,7 @@ impl PrivateDmSession {
                     .iter()
                     .any(|client| client.device_id == device.device_id)
             })
-            .map(|device| (device.moss_peer_id, DeviceMessage::Offer(offer.clone())))
+            .map(|device| (device.account(), DeviceMessage::Offer(offer.clone())))
             .collect();
         packets.extend(self.history_request());
         packets

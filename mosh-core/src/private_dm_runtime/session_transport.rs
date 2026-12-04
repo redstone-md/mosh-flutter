@@ -67,12 +67,12 @@ impl PrivateDmSession {
         }
     }
 
-    /// Remember the peer's Moss address at admission or from authenticated
+    /// Remember the counterpart's account at admission or from authenticated
     /// conversation traffic. Callers reject cleartext changes after admission.
-    pub(super) fn note_peer_moss_id(&mut self, id: Option<String>) {
+    pub(super) fn note_peer_account(&mut self, id: Option<AccountId>) {
         if let Some(id) = id {
-            if self.peer_moss_id.as_deref() != Some(id.as_str()) {
-                self.peer_moss_id = Some(id);
+            if self.peer_account.as_ref() != Some(&id) {
+                self.peer_account = Some(id);
                 self.record_dirty = true;
             }
         }
@@ -174,7 +174,7 @@ impl Saved<'_> {
             return session.send_device_frame(&channel, payload);
         }
         // Device-enabled sessions can bootstrap over the same directed carrier.
-        if let Some(peer) = session.peer_moss_id.as_deref().filter(|peer| {
+        if let Some(peer) = session.peer_account.as_ref().filter(|peer| {
             session.membership.is_some() && session.transport.reach(peer) != PeerTransport::None
         }) {
             if let Some(frame) = crate::stream_transport::frame_for_channel(&channel, payload) {
@@ -202,7 +202,7 @@ fn ensure_fits(payload: &[u8]) -> Result<(), PrivateDmRuntimeError> {
 }
 
 impl PrivateDmSession {
-    /// Hand the counterpart's moss id to the transport as an explicit connect
+    /// Hand the counterpart's account to the transport as an explicit connect
     /// target. The substrate is room-blind, so organic discovery only reaches
     /// the counterpart by chance; the explicit target is dialed immediately
     /// and retried by moss's maintenance loop until connected (direct first,
@@ -217,10 +217,10 @@ impl PrivateDmSession {
     }
 
     fn connect_counterpart(&mut self) {
-        let Some(id) = self.peer_moss_id.clone() else {
+        let Some(id) = self.peer_account.clone() else {
             return;
         };
-        if self.connect_requested_for.as_deref() == Some(id.as_str()) {
+        if self.connect_requested_for.as_ref() == Some(&id) {
             return;
         }
         match self.transport.connect_peer(&id) {
@@ -240,7 +240,7 @@ impl PrivateDmSession {
                 dlog::write(
                     LogLevel::Error,
                     kinds::CONNECT,
-                    &id,
+                    id.as_str(),
                     &format!("connect_peer failed: {error}"),
                 );
                 self.last_connect_outcome = Some(ConnectOutcome::Failed);
@@ -257,15 +257,15 @@ impl PrivateDmSession {
     /// The same answer read from one mesh report, so every peer in it is
     /// judged against the same moment.
     pub(super) fn reach_in(&self, info: &MeshInfo) -> PeerTransport {
-        self.reach_by(|id| transport::reach_of(id, info))
+        self.reach_by(|id| self.transport.reach_in(id, info))
     }
 
-    pub(super) fn reach_by(&self, reach: impl Fn(&str) -> PeerTransport) -> PeerTransport {
+    pub(super) fn reach_by(&self, reach: impl Fn(&AccountId) -> PeerTransport) -> PeerTransport {
         if let Some(best) = self.peer_device_reach(&reach) {
             return best;
         }
-        self.peer_moss_id
-            .as_deref()
+        self.peer_account
+            .as_ref()
             .map_or(PeerTransport::None, reach)
     }
 
@@ -322,13 +322,13 @@ impl PrivateDmSession {
         self.peer_joined && self.crypto.is_ready()
     }
 
-    /// One Hello: our moss id, MLS-encrypted so only the counterpart can read
+    /// One Hello: our account, MLS-encrypted so only the counterpart can read
     /// it and nobody else can forge it. Loss is fine, the pump repeats it.
     pub(super) fn send_hello(&mut self, now_ms: u64) {
-        let Some(moss_peer_id) = self.transport.local_peer_id() else {
+        let Some(account) = self.transport.local_account() else {
             return;
         };
-        let Ok(ciphertext) = self.crypto.encrypt(moss_peer_id.as_bytes()) else {
+        let Ok(ciphertext) = self.crypto.encrypt(account.as_str().as_bytes()) else {
             return;
         };
         let envelope = ControlEnvelope::Hello {
@@ -349,11 +349,11 @@ impl PrivateDmSession {
         let _ = self.route_send(ChannelKind::Control, &payload);
     }
 
-    /// Tell a joined counterpart our moss peer id while we do not know theirs.
+    /// Tell a joined counterpart our account while we do not know theirs.
     /// The counterpart answers with an encrypted Hello, which authenticates
     /// its address. Announcements stop once that address is known.
     pub(super) fn pump_peer_announce(&mut self, now_ms: u64) {
-        if !self.peer_joined || self.peer_moss_id.is_some() {
+        if !self.peer_joined || self.peer_account.is_some() {
             return;
         }
         if now_ms.saturating_sub(self.last_peer_announce_ms) < PEER_ANNOUNCE_RESEND_MS {
@@ -371,14 +371,14 @@ impl PrivateDmSession {
     }
 
     pub(super) fn publish_peer_announce(&self) -> Result<(), PrivateDmRuntimeError> {
-        let Some(moss_peer_id) = self.transport.local_peer_id() else {
+        let Some(account) = self.transport.local_account() else {
             return Ok(());
         };
         let envelope = ControlEnvelope::PeerAnnounce {
             session_id: self.session_id.clone(),
             participant_id: self.participant_id.clone(),
             from_device: self.device_id.clone(),
-            moss_peer_id,
+            account,
         };
         let payload = serde_json::to_vec(&envelope)
             .map_err(|error| PrivateDmRuntimeError::Codec(error.to_string()))?;

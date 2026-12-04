@@ -95,9 +95,9 @@ impl PrivateDmRuntime {
             return Err(invalid());
         }
         let store = self.sessions.persistence().cloned().ok_or_else(invalid)?;
-        let peer = self.transport.local_peer_id().ok_or_else(invalid)?;
-        let identity = DeviceIdentity::open(store, &peer).map_err(|_| invalid())?;
-        let packet = DevicePacket::open(bytes, &peer)?;
+        let own = self.transport.local_account().ok_or_else(invalid)?;
+        let identity = DeviceIdentity::open(store, own.as_str()).map_err(|_| invalid())?;
+        let packet = DevicePacket::open(bytes, own.as_str())?;
         let sender = packet.device()?;
         match packet.message {
             DeviceMessage::Removal(evidence) => {
@@ -162,14 +162,14 @@ impl PrivateDmRuntime {
 pub(super) fn send_packet(
     transport: &Arc<dyn DmTransport>,
     identity: &DeviceIdentity,
-    peer: &str,
+    peer: &AccountId,
     message: DeviceMessage,
 ) -> Result<()> {
     transport.connect_peer(peer).map_err(|_| invalid())?;
     if transport.reach(peer) == PeerTransport::None {
         return Err(invalid());
     }
-    let packet = DevicePacket::seal(identity, peer, message)?;
+    let packet = DevicePacket::seal(identity, peer.as_str(), message)?;
     let framed =
         crate::stream_transport::frame_for_channel(DEVICE_CHANNEL, &packet).ok_or_else(invalid)?;
     transport

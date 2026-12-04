@@ -78,7 +78,7 @@ fn restored_legacy_admission_rejects_an_outsider_without_changing_contact_or_rou
         participant_id: "outsider".into(),
         from_device: "Mallory".into(),
         key_package_b64: encode(&crypto.key_package_bytes().unwrap()),
-        moss_peer_id: Some("c".repeat(64)),
+        account: Some(AccountId::from("c".repeat(64))),
     })
     .unwrap();
     publish_package(&mut fixture, &invitation, &forged);

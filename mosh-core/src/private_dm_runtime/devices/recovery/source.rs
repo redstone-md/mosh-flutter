@@ -24,7 +24,7 @@ impl PrivateDmRuntime {
         send_packet(
             &self.transport,
             identity,
-            &sender.moss_peer_id,
+            &sender.account(),
             DeviceMessage::RecoveryOffer(offer),
         )
     }
@@ -41,7 +41,7 @@ impl PrivateDmRuntime {
         session.authorize_recovery_device(sender, roster)?;
         if pull.epoch < session.crypto.epoch().ok_or_else(invalid)? {
             let message = session.recovery_epoch_packet(&pull)?;
-            return send_packet(&self.transport, identity, &sender.moss_peer_id, message);
+            return send_packet(&self.transport, identity, &sender.account(), message);
         }
         if session.awaiting_device_epoch() {
             return Err(invalid());
@@ -62,7 +62,7 @@ impl PrivateDmRuntime {
         send_packet(
             &self.transport,
             identity,
-            &sender.moss_peer_id,
+            &sender.account(),
             DeviceMessage::RecoveryBatch(batch),
         )
     }

@@ -21,14 +21,14 @@ pub struct PersistedSession {
     pub group_id: Vec<u8>,
     pub listen_port: u16,
     pub static_peer: Option<String>,
-    /// The counterpart's moss peer id, learned from its KeyPackage/Welcome.
+    /// The counterpart's account, learned from its KeyPackage/Welcome.
     /// Persisted because it is the ONLY thing separating our peer from the
     /// unrelated world peers on the shared substrate: a restored session
     /// without it cannot tell whether the counterpart is online, cannot dial
     /// it, and cannot address a relayed send. Defaulted so records written
-    /// before this field existed still load.
-    #[serde(default)]
-    pub peer_moss_id: Option<String>,
+    /// before this field existed still load; stored under its old name.
+    #[serde(default, rename = "peer_moss_id")]
+    pub peer_account: Option<AccountId>,
     /// Message ids the counterpart has authenticated a read of, persisted so
     /// a restart does not re-ask (a re-asked receipt is a frame the peer has
     /// to answer again for something it already told us). Defaulted so

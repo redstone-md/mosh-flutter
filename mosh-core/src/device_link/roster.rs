@@ -71,6 +71,12 @@ impl DeviceDescriptor {
         }
     }
 
+    /// The account this device speaks as. Its node is the transport's
+    /// business (ADR 0057).
+    pub fn account(&self) -> crate::account_id::AccountId {
+        crate::account_id::AccountId::new(self.moss_peer_id.as_str())
+    }
+
     pub(crate) fn validate(&self) -> Result<()> {
         let key = public_key(&self.signing_public_key)?;
         if self.device_id != device_id(&key)

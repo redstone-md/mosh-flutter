@@ -135,8 +135,7 @@ impl PrivateDmSession {
         } else {
             Some(call.caller_signer.as_str())
         };
-        remote
-            .is_none_or(|signer| membership.call_peer(signer).as_deref() == Some(&call.remote_peer))
+        remote.is_none_or(|signer| membership.call_peer(signer) == call.remote_peer)
     }
 
     pub(super) fn native_context(&self) -> Option<Context> {

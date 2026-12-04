@@ -53,9 +53,9 @@ impl PrivateDmSession {
                 participant_id,
                 from_device,
                 key_package_b64,
-                moss_peer_id,
+                account,
             } if self.is_alice_session(&session_id, &participant_id) => {
-                self.accept_legacy_key_package(&from_device, moss_peer_id, &key_package_b64)
+                self.accept_legacy_key_package(&from_device, account, &key_package_b64)
             }
             ControlEnvelope::Welcome {
                 session_id,
@@ -63,9 +63,9 @@ impl PrivateDmSession {
                 from_device,
                 welcome_b64,
                 ratchet_tree_b64,
-                moss_peer_id,
+                account,
             } if self.is_bob_session(&session_id, &participant_id) => {
-                self.accept_welcome(&welcome_b64, &ratchet_tree_b64, &from_device, moss_peer_id)
+                self.accept_welcome(&welcome_b64, &ratchet_tree_b64, &from_device, account)
             }
             ControlEnvelope::Hello {
                 session_id,
@@ -82,7 +82,7 @@ impl PrivateDmSession {
     fn accept_legacy_key_package(
         &mut self,
         name: &str,
-        moss_peer_id: Option<String>,
+        account: Option<AccountId>,
         key_package: &str,
     ) -> Result<(), PrivateDmRuntimeError> {
         if self.expected_invitee()?.is_some() {
@@ -90,7 +90,7 @@ impl PrivateDmSession {
                 "targeted DM requires authenticated admission".into(),
             ));
         }
-        self.admit_invitation_package(name, moss_peer_id, key_package)
+        self.admit_invitation_package(name, account, key_package)
     }
 
     fn handle_feedback_control(
@@ -132,9 +132,9 @@ impl PrivateDmSession {
                 session_id,
                 participant_id,
                 from_device,
-                moss_peer_id,
+                account,
             } if self.is_from_counterpart(&session_id, &participant_id) => {
-                self.accept_peer_announce(&from_device, moss_peer_id)
+                self.accept_peer_announce(&from_device, account)
             }
             ControlEnvelope::WakeAddress {
                 session_id,
@@ -179,7 +179,7 @@ impl PrivateDmSession {
         welcome_b64: &str,
         ratchet_tree_b64: &str,
         _from_device: &str,
-        moss_peer_id: Option<String>,
+        account: Option<AccountId>,
     ) -> Result<(), PrivateDmRuntimeError> {
         // A linked client accepts only its authorized private admission.
         if self
@@ -210,7 +210,7 @@ impl PrivateDmSession {
             None,
         )?;
         self.note_peer_name(&name);
-        self.note_peer_moss_id(owner.map(|owner| owner.peer_id).or(moss_peer_id));
+        self.note_peer_account(owner.map(|owner| AccountId::new(owner.peer_id)).or(account));
         self.note_handshake_frame();
         // Joined: stop retransmitting the KeyPackage.
         self.pending_key_package = None;
@@ -240,8 +240,8 @@ impl PrivateDmSession {
                     return Ok(());
                 }
             };
-        if let Ok(moss_peer_id) = String::from_utf8(plaintext) {
-            self.note_peer_moss_id(Some(moss_peer_id));
+        if let Ok(account) = String::from_utf8(plaintext) {
+            self.note_peer_account(Some(AccountId::new(account)));
         }
         self.note_authenticated_frame(&from_device);
         // The sender needs our proof too; the tick answers

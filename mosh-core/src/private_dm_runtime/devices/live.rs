@@ -148,7 +148,7 @@ impl PrivateDmSession {
             if client.mls_signer == own_signer {
                 continue;
             }
-            let peer = client.device()?.moss_peer_id;
+            let peer = client.device()?.account();
             if self.transport.reach(&peer) != PeerTransport::None
                 && self.transport.send_to_peer_frame(&peer, &frame).is_ok()
             {
@@ -183,17 +183,17 @@ impl PrivateDmSession {
             if client.mls_signer == local {
                 continue;
             }
-            if let Ok(device) = client.device() {
-                if !self.device_connect_requested.contains(&device.moss_peer_id)
-                    && self.transport.connect_peer(&device.moss_peer_id).is_ok()
+            if let Ok(device) = client.device().map(|device| device.account()) {
+                if !self.device_connect_requested.contains(&device)
+                    && self.transport.connect_peer(&device).is_ok()
                 {
                     dlog::write(
                         LogLevel::Info,
                         kinds::CONNECT,
                         &self.session_id,
-                        &format!("connect_peer requested for {}", device.moss_peer_id),
+                        &format!("connect_peer requested for {device}"),
                     );
-                    self.device_connect_requested.insert(device.moss_peer_id);
+                    self.device_connect_requested.insert(device);
                 }
             }
         }
@@ -202,7 +202,7 @@ impl PrivateDmSession {
     /// The best path to any of the counterpart's devices, by `reach`.
     pub(in crate::private_dm_runtime) fn peer_device_reach(
         &self,
-        reach: &impl Fn(&str) -> PeerTransport,
+        reach: &impl Fn(&AccountId) -> PeerTransport,
     ) -> Option<PeerTransport> {
         let membership = self
             .membership
@@ -214,7 +214,7 @@ impl PrivateDmSession {
             .iter()
             .filter(|client| !membership.topology.own(&client.mls_signer))
             .filter_map(|client| client.device().ok())
-            .map(|device| reach(&device.moss_peer_id));
+            .map(|device| reach(&device.account()));
         Some(
             reaches.fold(PeerTransport::None, |best, reach| match (best, reach) {
                 (PeerTransport::Direct, _) | (_, PeerTransport::Direct) => PeerTransport::Direct,

@@ -8,6 +8,7 @@ mod source;
 mod types;
 
 use super::{invalid, types::Result};
+use crate::account_id::AccountId;
 use crate::device_link::{identity::DeviceIdentity, roster::DeviceRoster, types::DeviceDescriptor};
 use crate::private_dm_runtime::{contracts::DmHistorySyncState, PrivateDmSession};
 pub(super) use types::{HistoryBatch, HistoryExport, HistoryImport, HistoryRequest};
@@ -65,7 +66,7 @@ impl PrivateDmSession {
 
     pub(in crate::private_dm_runtime::devices) fn history_request(
         &self,
-    ) -> Option<(String, super::types::DeviceMessage)> {
+    ) -> Option<(AccountId, super::types::DeviceMessage)> {
         let membership = self.membership.as_ref()?;
         let import = membership.history_import.as_ref()?;
         if import.complete {
@@ -79,7 +80,7 @@ impl PrivateDmSession {
             .device()
             .ok()?;
         Some((
-            source.moss_peer_id,
+            source.account(),
             super::types::DeviceMessage::HistoryRequest(HistoryRequest {
                 session_id: self.session_id.clone(),
                 request_id: import.request_id.clone(),

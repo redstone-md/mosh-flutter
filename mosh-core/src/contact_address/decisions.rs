@@ -3,6 +3,7 @@
 //! row, so device metadata can carry them to linked devices.
 use super::book::{decode, encode};
 use super::records::IncomingRequest;
+use crate::account_id::AccountId;
 use crate::persistence::{Persistence, PersistenceError};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -150,9 +151,9 @@ impl Decisions {
             .is_some_and(|tombstone| tombstone.closed == Closed::Deleted && tombstone.holds_at(now))
     }
 
-    /// Whether requests from this Moss id are dropped.
-    pub fn blocks(&self, moss_id: &str) -> bool {
-        self.blocked.contains_key(moss_id)
+    /// Whether requests from this account are dropped.
+    pub fn blocks(&self, opener: &AccountId) -> bool {
+        self.blocked.contains_key(opener.as_str())
     }
 
     /// The MLS signers of counterparts blocked on an accepted chat. A
@@ -230,14 +231,14 @@ impl Decisions {
     /// Adds an opener to the blocklist, dropping the oldest entry past 1000.
     pub fn block(
         &mut self,
-        moss_id: &str,
+        opener: &AccountId,
         mls_signer: Option<String>,
         now: u64,
     ) -> Result<(), PersistenceError> {
-        self.merge_blocked(moss_id, Blocked::new(now, mls_signer))
+        self.merge_blocked(opener.as_str(), Blocked::new(now, mls_signer))
     }
 
-    /// The blocklist, by Moss id.
+    /// The blocklist, by account id.
     pub(super) fn blocked(&self) -> impl Iterator<Item = (&String, &Blocked)> {
         self.blocked.iter()
     }

@@ -36,12 +36,12 @@ pub(crate) enum OpenerFrame {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct RequestIntro {
     pub request_id: [u8; 16],
-    pub opener: String,
+    pub opener: crate::account_id::AccountId,
     pub name: String,
     pub reply_key: [u8; 32],
     pub request_key: [u8; 32],
     /// The opener's Moss identity signature over the fields above and the
-    /// address key, so the owner learns a Moss id the opener holds.
+    /// address key, so the owner learns an account the opener holds.
     pub proof: Vec<u8>,
 }
 
@@ -214,7 +214,7 @@ pub(crate) fn verify_intro(
             &intro.request_key,
             &intro.name,
         ),
-        peer_id: intro.opener.clone(),
+        peer_id: intro.opener.to_string(),
         sig: intro.proof.clone(),
     };
     let room = Route::of(address_key).room();

@@ -51,7 +51,7 @@ impl PrivateDmRuntime {
         send_packet(
             &self.transport,
             identity,
-            &sender.moss_peer_id,
+            &sender.account(),
             DeviceMessage::Join(request),
         )
     }
@@ -80,20 +80,20 @@ impl PrivateDmRuntime {
             Arc::clone(self.sessions.attachment_store()),
         );
         session.peer_display_name = Some(offer.peer_name);
-        session.peer_moss_id = offer
+        session.peer_account = offer
             .topology
             .clients
             .iter()
             .find(|client| !offer.topology.own(&client.mls_signer))
             .map(IdentityClaim::device)
             .transpose()?
-            .map(|device| device.moss_peer_id);
+            .map(|device| device.account());
         let history_import = super::history::HistoryImport::new(&request.request_id, sender);
         session.membership = Some(DeviceMembership {
             topology: offer.topology,
             joining: Some(PendingJoin {
                 request,
-                authorizer_peer: sender.moss_peer_id.clone(),
+                authorizer_peer: sender.account(),
                 group_id: offer.group_id,
             }),
             delivery: None,
@@ -205,7 +205,7 @@ impl PrivateDmRuntime {
         send_packet(
             &self.transport,
             identity,
-            &sender.moss_peer_id,
+            &sender.account(),
             DeviceMessage::Ack {
                 session_id: admission.request.claim.session_id.clone(),
                 request_id: admission.request.request_id.clone(),
@@ -245,7 +245,7 @@ impl PrivateDmRuntime {
         }
         let mut next = membership.clone();
         let journal = next.delivery.as_mut().ok_or_else(invalid)?;
-        journal.waiting.retain(|peer| peer != &sender.moss_peer_id);
+        journal.waiting.retain(|peer| peer != &sender.account());
         if journal.accepted()? {
             next.delivery = None;
         }

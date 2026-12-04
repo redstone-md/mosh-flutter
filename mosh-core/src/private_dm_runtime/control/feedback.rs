@@ -44,14 +44,14 @@ impl PrivateDmSession {
     pub(super) fn accept_peer_announce(
         &mut self,
         _from_device: &str,
-        _moss_peer_id: String,
+        _account: AccountId,
     ) -> Result<(), PrivateDmRuntimeError> {
         // Verified rosters own linked-client addresses; plaintext hints do not.
         if self.devices_live() {
             return Ok(());
         }
         // Plaintext only wakes the existing throttled, encrypted Hello exchange.
-        // Its authenticated reply supplies the peer address.
+        // Its authenticated reply supplies the peer account.
         self.hello_answer_due = true;
         Ok(())
     }

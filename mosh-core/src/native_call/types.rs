@@ -67,7 +67,8 @@ pub(crate) struct Context {
     pub caller: bool,
     pub caller_signer: String,
     pub callee_signer: Option<String>,
-    pub peer: String,
+    /// The other device's account, once an authenticated control named it.
+    pub peer: Option<crate::account_id::AccountId>,
 }
 
 impl Context {

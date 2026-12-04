@@ -5,6 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::account_id::AccountId;
 use crate::conversation::{decode, encode};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::moss_ffi::MossReceivedMessage;
@@ -105,7 +106,7 @@ pub enum Carrier {
 /// see an error. The answer names the wire that took the frame, so a caller
 /// that offered a stream can tell the stream just failed.
 pub fn send_chunk(
-    stream: Option<(&dyn DmTransport, &str)>,
+    stream: Option<(&dyn DmTransport, &AccountId)>,
     room: impl FnOnce(&[u8]) -> Result<(), String>,
     blob_channel: &str,
     payload: &[u8],

@@ -161,7 +161,9 @@ fn packets_older_than_the_queue_deadline_are_never_sent() {
 fn transport_refusal_is_reported_without_requeueing() {
     let net = MemoryNet::new();
     let sender = Sender::new(net.endpoint("local"));
-    sender.link("missing", &[9; 16]).send(&[2; 16], true);
+    sender
+        .link(&"missing".into(), &[9; 16])
+        .send(&[2; 16], true);
     let deadline = Instant::now() + Duration::from_secs(1);
     while sender.dropped() == 0 {
         assert!(
@@ -214,8 +216,8 @@ mod native {
         let mut decoded_pixels = vec![0; 640 * 360 * 4];
         let (mut caller, mut callee) = pair(
             true,
-            sending.link("b", &[9; 16]),
-            returning.link("a", &[9; 16]),
+            sending.link(&"b".into(), &[9; 16]),
+            returning.link(&"a".into(), &[9; 16]),
         );
         let started = Instant::now();
         let mut trace = trace::Trace::new(started);

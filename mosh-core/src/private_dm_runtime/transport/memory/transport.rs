@@ -5,14 +5,15 @@ impl DmTransport for MemoryTransport {
         Some(self)
     }
 
-    fn set_room_known_peers(&self, room: &str, peers: &[String]) -> Result<(), String> {
+    fn set_room_known_peers(&self, room: &str, peers: &[AccountId]) -> Result<(), String> {
+        let peers = peers.iter().map(|peer| peer.to_string()).collect();
         self.net
             .lock()
             .endpoints
-            .get_mut(&self.peer_id)
+            .get_mut(&self.account)
             .unwrap()
             .room_discovery
-            .insert(room.to_string(), peers.to_vec());
+            .insert(room.to_string(), peers);
         Ok(())
     }
 
@@ -56,37 +57,43 @@ impl DmTransport for MemoryTransport {
     fn publish(&self, room: &str, channel: &str, payload: &[u8]) -> Result<(), PublishError> {
         let mut state = self.net.lock();
         state
-            .publish_anonymous(&self.peer_id, room, channel, payload)
-            .unwrap_or_else(|| state.publish_over_links(&self.peer_id, channel, payload))
+            .publish_anonymous(&self.account, room, channel, payload)
+            .unwrap_or_else(|| state.publish_over_links(&self.account, channel, payload))
     }
 
-    fn connect_peer(&self, peer_moss_id: &str) -> Result<(), String> {
+    fn connect_peer(&self, peer: &AccountId) -> Result<(), String> {
         let mut state = self.net.lock();
-        if let Some(endpoint) = state.endpoints.get_mut(&self.peer_id) {
-            endpoint.connect_requests.push(peer_moss_id.to_string());
+        if let Some(endpoint) = state.endpoints.get_mut(&self.account) {
+            endpoint.connect_requests.push(peer.to_string());
         }
         Ok(())
     }
 
-    fn reach(&self, peer_moss_id: &str) -> PeerTransport {
+    fn reach(&self, peer: &AccountId) -> PeerTransport {
         let state = self.net.lock();
-        if state.reports_fail(&self.peer_id) {
+        if state.reports_fail(&self.account) {
             return PeerTransport::None;
         }
         state
-            .links
-            .get(&(self.peer_id.clone(), peer_moss_id.to_string()))
+            .link_to(&self.account, peer)
             .map_or(PeerTransport::None, Link::visible_reach)
     }
 
-    fn local_peer_id(&self) -> Option<String> {
-        Some(self.peer_id.clone())
+    fn reach_in(&self, peer: &AccountId, info: &MeshInfo) -> PeerTransport {
+        let state = self.net.lock();
+        state
+            .node_of(peer.as_str())
+            .map_or(PeerTransport::None, |node| reach_of(node, info))
+    }
+
+    fn local_account(&self) -> Option<AccountId> {
+        Some(AccountId::new(self.account.as_str()))
     }
 
     fn mesh_info(&self) -> Option<MeshInfo> {
         let mut state = self.net.lock();
-        state.endpoints.get_mut(&self.peer_id)?.mesh_reports += 1;
-        if state.reports_fail(&self.peer_id) {
+        state.endpoints.get_mut(&self.account)?.mesh_reports += 1;
+        if state.reports_fail(&self.account) {
             return None;
         }
         let peer_details = self.reachable_peers(&state);
@@ -100,22 +107,22 @@ impl DmTransport for MemoryTransport {
 
     /// A stream frame lands on the far end under the reserved stream
     /// channel, framed, exactly the way the moss stream callback files it.
-    fn send_to_peer_stream(&self, peer_id: &str, payload: &[u8]) -> Result<(), String> {
+    fn send_to_peer_stream(&self, peer: &AccountId, payload: &[u8]) -> Result<(), String> {
         let mut state = self.net.lock();
         let reachable = state
-            .links
-            .get(&(self.peer_id.clone(), peer_id.to_string()))
+            .link_to(&self.account, peer)
             .is_some_and(|link| link.visible_reach() != PeerTransport::None);
-        let Some(endpoint) = state.endpoints.get_mut(&self.peer_id) else {
+        let Some(endpoint) = state.endpoints.get_mut(&self.account) else {
             return Err("no such endpoint".to_string());
         };
         endpoint.stream_attempts += 1;
+        let sender = stream_inbox_channel(&endpoint.node);
         if endpoint.fail_streams || !reachable {
             return Err("stream refused".to_string());
         }
-        if let Some(target) = state.endpoints.get_mut(peer_id) {
+        if let Some(target) = state.endpoints.get_mut(peer.as_str()) {
             target.inbox.push(MossReceivedMessage {
-                channel: stream_inbox_channel(&self.peer_id),
+                channel: sender,
                 payload: payload.to_vec(),
             });
         }
@@ -126,7 +133,7 @@ impl DmTransport for MemoryTransport {
         let mut state = self.net.lock();
         state
             .endpoints
-            .get_mut(&self.peer_id)
+            .get_mut(&self.account)
             .map(|endpoint| std::mem::take(&mut endpoint.inbox))
             .unwrap_or_default()
             .into_iter()
@@ -138,18 +145,15 @@ impl DmTransport for MemoryTransport {
         Ok(())
     }
 
-    fn send_call_packet(&self, peer: &str, packet: &[u8]) -> Result<(), String> {
+    /// The packet lands tagged with the sender's node, the way Moss files
+    /// it. A drop rule sees the channel the receiver will read.
+    fn send_call_packet(&self, peer: &AccountId, packet: &[u8]) -> Result<(), String> {
         let mut state = self.net.lock();
         let link = state
-            .links
-            .get(&(self.peer_id.clone(), peer.to_owned()))
+            .link_to(&self.account, peer)
             .filter(|link| link.visible_reach() != PeerTransport::None)
             .ok_or("peer unreachable")?;
-        let channel = format!(
-            "{}{}",
-            crate::moss_ffi::PACKET_INBOX_CHANNEL_PREFIX,
-            self.peer_id
-        );
+        let channel = call_packet_channel(&AccountId::new(self.account.as_str()));
         if link
             .drop_if
             .as_ref()
@@ -157,20 +161,38 @@ impl DmTransport for MemoryTransport {
         {
             return Ok(());
         }
-        let target = state.endpoints.get_mut(peer).ok_or("peer missing")?;
+        let sender = state.node_of(&self.account).ok_or("sender missing")?;
+        let wire_channel = format!("{}{sender}", crate::moss_ffi::PACKET_INBOX_CHANNEL_PREFIX);
+        let target = state
+            .endpoints
+            .get_mut(peer.as_str())
+            .ok_or("peer missing")?;
         target.packet_inbox.push(MossReceivedMessage {
-            channel,
+            channel: wire_channel,
             payload: packet.to_vec(),
         });
         Ok(())
     }
 
     fn drain_call_packets(&self) -> Vec<MossReceivedMessage> {
-        self.net
-            .lock()
+        let mut state = self.net.lock();
+        let packets = state
             .endpoints
-            .get_mut(&self.peer_id)
+            .get_mut(&self.account)
             .map(|endpoint| std::mem::take(&mut endpoint.packet_inbox))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        packets
+            .into_iter()
+            .filter_map(|packet| {
+                let node = packet
+                    .channel
+                    .strip_prefix(crate::moss_ffi::PACKET_INBOX_CHANNEL_PREFIX)?;
+                let sender = AccountId::new(state.account_of(node)?);
+                Some(MossReceivedMessage {
+                    channel: call_packet_channel(&sender),
+                    payload: packet.payload,
+                })
+            })
+            .collect()
     }
 }

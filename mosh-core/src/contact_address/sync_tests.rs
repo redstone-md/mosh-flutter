@@ -59,7 +59,7 @@ fn request(id: u8, address: &str, texts: &[(&str, u64)]) -> IncomingRequest {
     IncomingRequest {
         intro: RequestIntro {
             request_id: [id; 16],
-            opener: format!("opener-{id}"),
+            opener: format!("opener-{id}").into(),
             name: "Боря".into(),
             reply_key: [1; 32],
             request_key: [2; 32],
@@ -212,7 +212,11 @@ fn texts_unite_and_a_decision_on_one_device_settles_the_request_on_both() {
 
     let stale = second.book.export_sync(None, NOW);
     first.book.decisions.tombstone(&[1; 16], NOW).unwrap();
-    first.book.decisions.block("opener-2", None, NOW).unwrap();
+    first
+        .book
+        .decisions
+        .block(&"opener-2".into(), None, NOW)
+        .unwrap();
     first
         .book
         .requests

@@ -1,7 +1,8 @@
 //! A call's packets over Moss. A slow relay cannot stall capture, decoding
 //! or call commands.
 use super::courier::Wire;
-use crate::private_dm_runtime::transport::DmTransport;
+use crate::account_id::AccountId;
+use crate::private_dm_runtime::transport::{call_packet_channel, DmTransport};
 use std::{
     collections::VecDeque,
     sync::{Arc, Condvar, Mutex},
@@ -9,7 +10,7 @@ use std::{
 };
 
 struct Packet {
-    peer: String,
+    peer: AccountId,
     bytes: Vec<u8>,
     queued: Instant,
 }
@@ -94,7 +95,7 @@ struct Shared {
     changed: Condvar,
 }
 impl Shared {
-    fn enqueue(&self, peer: &str, nonce: &[u8], packet: &[u8], priority: bool) {
+    fn enqueue(&self, peer: &AccountId, nonce: &[u8], packet: &[u8], priority: bool) {
         if nonce.len() != 16 || packet.len() > super::library::MAX_PACKET {
             return;
         }
@@ -115,7 +116,7 @@ impl Shared {
             lane.pop_front();
         }
         lane.push_back(Packet {
-            peer: peer.into(),
+            peer: peer.clone(),
             bytes,
             queued: Instant::now(),
         });
@@ -145,12 +146,12 @@ impl Sender {
     }
 
     /// The wire of one call with `peer`, whose packets carry `nonce`.
-    pub fn link(&self, peer: &str, nonce: &[u8]) -> Box<dyn Wire> {
+    pub fn link(&self, peer: &AccountId, nonce: &[u8]) -> Box<dyn Wire> {
         Box::new(Link {
             shared: self.shared.clone(),
             transport: self.transport.clone(),
-            channel: format!("{}{peer}", crate::moss_ffi::PACKET_INBOX_CHANNEL_PREFIX),
-            peer: peer.to_owned(),
+            channel: call_packet_channel(peer),
+            peer: peer.clone(),
             nonce: nonce.to_vec(),
         })
     }
@@ -199,7 +200,7 @@ struct Link {
     shared: Arc<Shared>,
     transport: Arc<dyn DmTransport>,
     channel: String,
-    peer: String,
+    peer: AccountId,
     nonce: Vec<u8>,
 }
 

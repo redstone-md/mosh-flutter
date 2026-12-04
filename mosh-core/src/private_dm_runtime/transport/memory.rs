@@ -1,6 +1,11 @@
-//! An in-process network for tests: endpoints by peer id, one inbox each, and
+//! An in-process network for tests: endpoints by account, one inbox each, and
 //! a link per direction that says how the far end is reachable and which
 //! frames get lost on the way.
+//!
+//! Like Moss after MOSH-178, the net puts every account on a node id of its
+//! own (`node-1`, `node-2`, ...). Links, mesh reports and sender-tagged
+//! channels speak node ids; sessions speak accounts. A session that dialed a
+//! node id, or read one as a counterpart, finds nobody here.
 
 mod anonymous;
 mod authentication;
@@ -9,7 +14,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use super::super::admission_authentication::sign_key_package;
-use super::{DmTransport, PeerTransport, PublishError};
+use super::{call_packet_channel, reach_of, DmTransport, PeerTransport, PublishError};
+use crate::account_id::AccountId;
 use crate::conversation::mesh::{MeshInfo, PeerDetail};
 use crate::moss_ffi::MossReceivedMessage;
 use crate::stream_transport::{passthrough_or_deframe, stream_inbox_channel};
@@ -18,6 +24,8 @@ type DropRule = Arc<dyn Fn(&str, &[u8]) -> bool + Send + Sync>;
 
 #[derive(Default)]
 struct Endpoint {
+    /// Where this account's installation listens.
+    node: String,
     inbox: Vec<MossReceivedMessage>,
     packet_inbox: Vec<MossReceivedMessage>,
     connect_requests: Vec<String>,
@@ -73,6 +81,7 @@ impl Link {
     }
 }
 
+/// Endpoints by account; links by the node ids at both ends.
 #[derive(Default)]
 struct NetState {
     endpoints: HashMap<String, Endpoint>,
@@ -81,10 +90,50 @@ struct NetState {
 }
 
 impl NetState {
-    fn reports_fail(&self, peer_id: &str) -> bool {
+    fn reports_fail(&self, account: &str) -> bool {
         self.endpoints
-            .get(peer_id)
+            .get(account)
             .is_some_and(|endpoint| endpoint.fail_mesh_reports)
+    }
+
+    /// Registers `account` on a node of its own the first time the net
+    /// sees it.
+    fn ensure(&mut self, account: &str) -> &mut Endpoint {
+        let node = format!("node-{}", self.endpoints.len() + 1);
+        self.endpoints
+            .entry(account.to_owned())
+            .or_insert_with(|| Endpoint {
+                node,
+                ..Endpoint::default()
+            })
+    }
+
+    /// The net's directory: the one place it turns an account into a node.
+    fn node_of(&self, account: &str) -> Option<&str> {
+        Some(self.endpoints.get(account)?.node.as_str())
+    }
+
+    /// The directory read backwards, for frames tagged with a sender node.
+    fn account_of(&self, node: &str) -> Option<&str> {
+        self.endpoints
+            .iter()
+            .find(|(_, endpoint)| endpoint.node == node)
+            .map(|(account, _)| account.as_str())
+    }
+
+    /// The link from `from`'s node to `to`'s node, both named by account.
+    fn link_between(&mut self, from: &str, to: &str) -> &mut Link {
+        let key = (self.ensure(from).node.clone(), self.ensure(to).node.clone());
+        self.links.entry(key).or_insert_with(Link::new)
+    }
+
+    /// The link from `from` to `to` as `from`'s transport resolves `to`.
+    fn link_to(&self, from: &str, to: &AccountId) -> Option<&Link> {
+        let key = (
+            self.node_of(from)?.to_owned(),
+            self.node_of(to.as_str())?.to_owned(),
+        );
+        self.links.get(&key)
     }
 
     /// Delivers `from`'s frame over every link it has, the way a room
@@ -100,11 +149,14 @@ impl NetState {
             *endpoint.publishes.entry(channel.to_string()).or_default() += 1;
             refused = endpoint.refuse_publishes;
         }
+        let from_node = self.node_of(from).unwrap_or_default();
         let targets: Vec<(String, Option<DropRule>)> = self
             .links
             .iter()
-            .filter(|((sender, _), link)| sender == from && link.reach != PeerTransport::None)
-            .map(|((_, to), link)| (to.clone(), link.drop_if.clone()))
+            .filter(|((sender, _), link)| sender == from_node && link.reach != PeerTransport::None)
+            .filter_map(|((_, to), link)| {
+                Some((self.account_of(to)?.to_owned(), link.drop_if.clone()))
+            })
             .collect();
         if refused || targets.is_empty() {
             return Err(PublishError::NoPeers("no peers reachable".to_string()));
@@ -150,27 +202,25 @@ impl MemoryNet {
         Arc::new(Self::default())
     }
 
-    /// An endpoint of this network, registered on first use.
-    pub fn endpoint(self: &Arc<Self>, peer_id: &str) -> Arc<MemoryTransport> {
-        self.lock()
-            .endpoints
-            .entry(peer_id.to_string())
-            .or_default();
+    /// The endpoint of `account`, registered on first use.
+    pub fn endpoint(self: &Arc<Self>, account: &str) -> Arc<MemoryTransport> {
+        self.lock().ensure(account);
         Arc::new(MemoryTransport {
             net: Arc::clone(self),
-            peer_id: peer_id.to_string(),
+            account: account.to_string(),
             identity: None,
         })
     }
 
+    /// The node id `account` listens on, which only the net's own reports
+    /// and sender-tagged channels show.
+    pub fn node_of(&self, account: &str) -> String {
+        self.lock().ensure(account).node.clone()
+    }
+
     /// Make `from` see `to` as reachable this way, in that direction only.
     pub fn link(&self, from: &str, to: &str, reach: PeerTransport) {
-        let mut state = self.lock();
-        let link = state
-            .links
-            .entry((from.to_string(), to.to_string()))
-            .or_insert_with(Link::new);
-        link.reach = reach;
+        self.lock().link_between(from, to).reach = reach;
     }
 
     /// Both directions at once.
@@ -187,25 +237,14 @@ impl MemoryNet {
         to: &str,
         rule: impl Fn(&str, &[u8]) -> bool + Send + Sync + 'static,
     ) {
-        let mut state = self.lock();
-        let link = state
-            .links
-            .entry((from.to_string(), to.to_string()))
-            .or_insert_with(Link::new);
-        link.drop_if = Some(Arc::new(rule));
+        self.lock().link_between(from, to).drop_if = Some(Arc::new(rule));
     }
 
     /// Frames from `from` still reach `to`, but `from`'s moss has no peer
     /// table row for `to` — the field case where gossip carries a chat that
     /// moss reports no path for.
     pub fn unlist(&self, from: &str, to: &str) {
-        if let Some(link) = self
-            .lock()
-            .links
-            .get_mut(&(from.to_string(), to.to_string()))
-        {
-            link.listed = false;
-        }
+        self.lock().link_between(from, to).listed = false;
     }
 
     /// Make every publish from `from` come back refused, or stop doing so.
@@ -278,18 +317,18 @@ impl MemoryNet {
 
 pub struct MemoryTransport {
     net: Arc<MemoryNet>,
-    peer_id: String,
+    account: String,
     identity: Option<ed25519_dalek::SigningKey>,
 }
 
 impl MemoryTransport {
+    /// The mesh report's peer rows, named by node id like Moss names them.
     fn reachable_peers(&self, state: &NetState) -> Vec<PeerDetail> {
+        let own = state.node_of(&self.account).unwrap_or_default();
         state
             .links
             .iter()
-            .filter(|((from, _), link)| {
-                *from == self.peer_id && link.visible_reach() != PeerTransport::None
-            })
+            .filter(|((from, _), link)| from == own && link.visible_reach() != PeerTransport::None)
             .map(|((_, to), link)| PeerDetail {
                 id: to.clone(),
                 addr: String::new(),
@@ -299,13 +338,13 @@ impl MemoryTransport {
     }
 }
 
-/// An endpoint is always up: its device link speaks for its own peer id.
+/// An endpoint is always up: its device link speaks for its own account.
 impl super::super::devices::DeviceNode for Arc<MemoryTransport> {
     fn peer_id(
         &mut self,
         _store: &crate::persistence::Persistence,
     ) -> Result<String, super::super::PrivateDmRuntimeError> {
-        Ok(self.peer_id.clone())
+        Ok(self.account.clone())
     }
 }
 

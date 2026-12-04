@@ -24,7 +24,7 @@ fn only_authenticated_hello_replaces_a_stale_moss_pin() {
             participant_id: "bob-participant".to_string(),
             from_device: "Bob".to_string(),
             key_package_b64: key_package_b64.clone(),
-            moss_peer_id: Some(moss_peer_id),
+            account: Some(AccountId::from(moss_peer_id)),
         })
         .expect("KeyPackage envelope should serialize")
     };
@@ -36,14 +36,14 @@ fn only_authenticated_hello_replaces_a_stale_moss_pin() {
     session
         .handle_control(make_payload("ab".repeat(32)))
         .expect("first KeyPackage should add Bob");
-    assert_eq!(session.peer_moss_id, Some("ab".repeat(32)));
+    assert_eq!(session.peer_account, Some(AccountId::from("ab".repeat(32))));
 
     session
         .handle_control(make_payload("cd".repeat(32)))
         .expect("resent KeyPackage should be handled");
     assert_eq!(
-        session.peer_moss_id,
-        Some("ab".repeat(32)),
+        session.peer_account,
+        Some(AccountId::from("ab".repeat(32))),
         "a package retry must preserve the established address"
     );
 
@@ -75,7 +75,7 @@ fn only_authenticated_hello_replaces_a_stale_moss_pin() {
             .unwrap(),
         )
         .unwrap();
-    assert_eq!(session.peer_moss_id, Some("cd".repeat(32)));
+    assert_eq!(session.peer_account, Some(AccountId::from("cd".repeat(32))));
     assert!(
         session.record_dirty,
         "the authenticated address must be saved"
@@ -176,7 +176,7 @@ fn a_peer_announce_cannot_pin_an_unverified_peer_id() {
 
     // The shape a pre-fix record rehydrates into: joined, but peerless.
     session.peer_joined = true;
-    session.peer_moss_id = None;
+    session.peer_account = None;
     session.record_dirty = false;
 
     let peer_id = "ab".repeat(32);
@@ -184,7 +184,7 @@ fn a_peer_announce_cannot_pin_an_unverified_peer_id() {
         session_id: session_id.clone(),
         participant_id: "the-other-participant".to_string(),
         from_device: "Bob".to_string(),
-        moss_peer_id: peer_id.clone(),
+        account: AccountId::from(peer_id.clone()),
     })
     .expect("announce should serialize");
 
@@ -192,7 +192,7 @@ fn a_peer_announce_cannot_pin_an_unverified_peer_id() {
         .handle_control(announce)
         .expect("announce should be accepted");
     assert_eq!(
-        session.peer_moss_id.as_deref(),
+        session.peer_account.as_ref().map(AccountId::as_str),
         None,
         "only an authenticated Hello can relearn the counterpart"
     );
@@ -232,7 +232,7 @@ fn peer_announce_fires_only_while_the_id_is_missing() {
         "a session that knows its peer never announces"
     );
 
-    session.peer_moss_id = None;
+    session.peer_account = None;
     session.pump_peer_announce(10_000);
     assert_eq!(announces(), 1);
 

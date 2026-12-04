@@ -179,7 +179,7 @@ mod tests {
                 caller: true,
                 caller_signer: "caller".into(),
                 callee_signer: None,
-                peer: String::new(),
+                peer: None,
             }),
             ..Default::default()
         };

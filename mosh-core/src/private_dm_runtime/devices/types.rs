@@ -1,4 +1,5 @@
 use super::{invalid, proof::IdentityClaim, DM_USERS, INITIAL_CLIENTS};
+use crate::account_id::AccountId;
 use crate::device_link::roster::DeviceRoster;
 use crate::private_dm_runtime::PrivateDmRuntimeError;
 use serde::{Deserialize, Serialize};
@@ -141,11 +142,12 @@ impl DeviceMembership {
         self.topology.own(signer)
     }
 
-    pub(in crate::private_dm_runtime) fn call_peer(&self, signer: &str) -> Option<String> {
+    /// The account of the authorized device behind an MLS signer.
+    pub(in crate::private_dm_runtime) fn call_peer(&self, signer: &str) -> Option<AccountId> {
         let client = self.topology.client(signer)?;
         let device = client.device().ok()?;
         self.authorized(&device, &client.roster.user_id())
-            .then_some(device.moss_peer_id)
+            .then(|| device.account())
     }
 
     /// An authorized sibling belongs to our user and cannot consume a DM
@@ -197,7 +199,7 @@ pub(super) struct JoinRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct PendingJoin {
     pub request: JoinRequest,
-    pub authorizer_peer: String,
+    pub authorizer_peer: AccountId,
     pub group_id: Vec<u8>,
 }
 
@@ -217,7 +219,7 @@ pub(super) struct Admission {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct AdmissionJournal {
     pub admission: Admission,
-    pub waiting: Vec<String>,
+    pub waiting: Vec<AccountId>,
 }
 
 impl AdmissionJournal {
@@ -225,13 +227,13 @@ impl AdmissionJournal {
     // client must also save its Welcome; other clients recover retained commits.
     pub fn accepted(&self) -> Result<bool> {
         let joining = self.admission.request.claim.device()?;
-        if self.waiting.contains(&joining.moss_peer_id) {
+        if self.waiting.contains(&joining.account()) {
             return Ok(false);
         }
         let user = self.admission.request.claim.roster.user_id();
         for client in &self.admission.topology.clients {
             if client.roster.user_id() != user
-                && !self.waiting.contains(&client.device()?.moss_peer_id)
+                && !self.waiting.contains(&client.device()?.account())
             {
                 return Ok(true);
             }
@@ -248,7 +250,7 @@ impl AdmissionJournal {
             .collect::<Result<Vec<_>>>()?
             .into_iter()
             .filter(|device| device.device_id != local_device)
-            .map(|device| device.moss_peer_id)
+            .map(|device| device.account())
             .collect();
         Ok(Self { admission, waiting })
     }

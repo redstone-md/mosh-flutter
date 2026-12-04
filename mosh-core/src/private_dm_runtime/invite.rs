@@ -1,23 +1,25 @@
 use super::contracts::PrivateDmRuntimeError;
+use crate::account_id::AccountId;
 
 const INVITE_PREFIX: &str = "mosh://invite";
 const TRACKER_BOOTSTRAP: &str = "default-public-trackers";
 /// `crypto.fingerprint()` is 16 bytes → 32 hex chars.
 const FINGERPRINT_HEX_LEN: usize = 32;
-/// Moss peer ids are 32-byte Ed25519 public keys → 64 hex chars.
-const MOSS_PEER_ID_HEX_LEN: usize = 64;
+/// Account ids are 32-byte Ed25519 public keys → 64 hex chars.
+const ACCOUNT_ID_HEX_LEN: usize = 64;
 
 pub struct ParsedInvite {
     pub mesh_id: String,
     pub session_id: String,
     pub peer_address: Option<String>,
     pub fingerprint: String,
-    /// Creator's moss peer id, when the invite carries one. Lets the joiner
-    /// relay-send the MLS handshake to a hard-NAT creator before any direct
-    /// window (or handshake reply) has taught it the peer's id. Malformed
-    /// values are dropped for legacy manual invitations. Ownership proofs
-    /// require this ID to match their signer; targeted admission also pins it.
-    pub peer_moss_id: Option<String>,
+    /// Creator's account, when the invite carries one (the `moss` query
+    /// key, named for the Moss id it equalled). Lets the joiner relay-send the
+    /// MLS handshake to a hard-NAT creator before any direct window (or
+    /// handshake reply) has taught it the peer's id. Malformed values are
+    /// dropped for legacy manual invitations. Ownership proofs require this ID
+    /// to match their signer; targeted admission also pins it.
+    pub peer_account: Option<AccountId>,
 }
 
 impl ParsedInvite {
@@ -39,12 +41,13 @@ impl ParsedInvite {
             session_id: query(&url, "session")?,
             peer_address: optional_query(&url, "peer"),
             fingerprint: parse_fingerprint(url.fragment())?,
-            peer_moss_id: optional_query(&url, "moss")
+            peer_account: optional_query(&url, "moss")
                 .map(|id| id.to_lowercase())
                 .filter(|id| {
-                    id.len() == MOSS_PEER_ID_HEX_LEN
+                    id.len() == ACCOUNT_ID_HEX_LEN
                         && id.bytes().all(|byte| byte.is_ascii_hexdigit())
-                }),
+                })
+                .map(AccountId::new),
         };
         super::invite_ownership::verify_invite_owner(raw, &invite)
             .map_err(PrivateDmRuntimeError::InvalidInvite)?;
@@ -114,15 +117,15 @@ mod tests {
         assert_eq!(parsed.mesh_id, "mesh-1");
         assert_eq!(parsed.session_id, "sess-1");
         assert_eq!(parsed.fingerprint, FP);
-        assert_eq!(parsed.peer_moss_id, None);
+        assert_eq!(parsed.peer_account, None);
     }
 
     #[test]
-    fn parse_roundtrips_the_creator_moss_peer_id() {
+    fn parse_roundtrips_the_creator_account() {
         let moss_id = "ab".repeat(32);
         let uri = build_invite_uri("mesh-1", "sess-1", FP, Some(&moss_id));
         let parsed = ParsedInvite::parse(&uri).expect("valid invite parses");
-        assert_eq!(parsed.peer_moss_id, Some(moss_id));
+        assert_eq!(parsed.peer_account, Some(moss_id.into()));
     }
 
     #[test]
@@ -130,7 +133,7 @@ mod tests {
         for bad in ["short", &"zz".repeat(32), &"ab".repeat(33)] {
             let uri = format!("mosh://invite?mesh=m&session=s&moss={bad}#fp={FP}");
             let parsed = ParsedInvite::parse(&uri).expect("invite still parses");
-            assert_eq!(parsed.peer_moss_id, None, "{bad} must be dropped");
+            assert_eq!(parsed.peer_account, None, "{bad} must be dropped");
         }
     }
 

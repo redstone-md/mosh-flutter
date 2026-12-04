@@ -11,7 +11,7 @@ fn media_retries_cannot_suppress_the_callers_selection() {
     let receiver = hex::encode(session.crypto.signer_public());
     let mut call = CallState::ringing("media-race".into(), "Contact".into());
     call.caller_signer = caller.clone();
-    call.remote_peer = peer.clone();
+    call.remote_peer = Some(peer.as_str().into());
     call.phase = CallPhase::Accepting;
     call.mark_offer_sent(crate::private_dm_runtime::now_ms());
     session.call = Some(call);
@@ -50,7 +50,7 @@ fn only_the_selected_leaf_can_submit_bound_native_media() {
         .call
         .as_mut()
         .unwrap()
-        .remote_peer = peer.clone();
+        .remote_peer = Some(peer.as_str().into());
     let device = f.outsider.device().device_id.clone();
     let outside_peer = f.outsider.device().moss_peer_id.clone();
     let signal = json!({"Media":{"Candidates":{"nonce":vec![7;16],"candidates":["candidate"]}}});

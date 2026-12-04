@@ -14,9 +14,9 @@ mod outbox;
 pub(crate) mod transport;
 mod wire;
 
-use std::collections::HashMap;
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
+use crate::account_id::AccountId;
 pub use crate::attachment_runtime::VoiceMeta;
 use crate::attachment_runtime::{OutgoingAttachment, StreamRange};
 use crate::attachment_store::AttachmentStore;
@@ -138,8 +138,8 @@ struct PrivateDmSession {
     membership: Option<devices::DeviceMembership>,
     device_signer: Option<ed25519_dalek::SigningKey>,
     store: Option<Arc<Persistence>>,
-    device_connect_requested: std::collections::HashSet<String>,
-    room_discovery_peers: Option<Vec<String>>,
+    device_connect_requested: std::collections::HashSet<AccountId>,
+    room_discovery_peers: Option<Vec<AccountId>>,
     // The last identity claim sent; it holds back an unchanged one, never
     // stands for trust.
     last_identity_advertisement: Option<devices::Advertisement>,
@@ -163,9 +163,9 @@ struct PrivateDmSession {
     // Persisted: nothing relearns this after the handshake completes
     // (pump_handshake only resends while !peer_joined), and losing it makes the
     // session unable to tell whether the counterpart is reachable at all.
-    peer_moss_id: Option<String>,
+    peer_account: Option<AccountId>,
     // Set when a persisted field changed after the record was last written, so
-    // persist_session_tail rewrites a record it already finalized. peer_moss_id
+    // persist_session_tail rewrites a record it already finalized. peer_account
     // is the only such field: it can arrive, or change on a peer re-handshake,
     // long after the MLS group exists.
     record_dirty: bool,
@@ -176,7 +176,7 @@ struct PrivateDmSession {
     // The peer id last handed to the transport as an explicit connect target.
     // moss retries a registered target on its own, so each id value needs
     // exactly one call; a re-handshake under a fresh id re-registers.
-    connect_requested_for: Option<String>,
+    connect_requested_for: Option<AccountId>,
     // What the last connect request answered, for the diagnostics card.
     last_connect_outcome: Option<ConnectOutcome>,
     // The path to the counterpart in the last mesh report. The field log

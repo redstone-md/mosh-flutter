@@ -1,5 +1,6 @@
 //! Fixed-width invitation proof. General sender proofs keep their existing wire format.
 use super::invite::ParsedInvite;
+use crate::account_id::AccountId;
 use crate::mls_crypto::MlsSessionCrypto;
 use crate::org_envelope::{self, OrgContext, OrgSigned};
 use crate::sender_auth::VerifiedSender;
@@ -46,9 +47,8 @@ pub(super) fn sign(
     let Some(session) = token_bytes(&invite.session_id, "session-") else {
         return Ok(None);
     };
-    let owner = hex::encode(identity.verifying_key().to_bytes());
-    if invite.peer_moss_id.as_deref() != Some(&owner) || invite.fingerprint != crypto.fingerprint()
-    {
+    let owner = AccountId::of_key(&identity.verifying_key());
+    if invite.peer_account.as_ref() != Some(&owner) || invite.fingerprint != crypto.fingerprint() {
         return Err("invitation is not owned by the signing installation".into());
     }
     let mut bytes = vec![
@@ -118,7 +118,7 @@ fn decode(raw: &str) -> Result<Decoded, String> {
         mesh_id: format!("mesh-{}", hex::encode(&bytes[2..10])),
         session_id: format!("session-{}", hex::encode(&bytes[10..18])),
         peer_address: None,
-        peer_moss_id: Some(hex::encode(&bytes[18..50])),
+        peer_account: Some(AccountId::new(hex::encode(&bytes[18..50]))),
         fingerprint: hex::encode_upper(&bytes[50..66]),
     };
     verify(&bytes, payload_len, &invite.mesh_id)?;
@@ -127,7 +127,11 @@ fn decode(raw: &str) -> Result<Decoded, String> {
     let target =
         (flags & TARGET != 0).then(|| hex::encode(&bytes[target_start..target_start + 32]));
     let owner = VerifiedSender {
-        peer_id: invite.peer_moss_id.clone().ok_or("missing owner")?,
+        peer_id: invite
+            .peer_account
+            .clone()
+            .ok_or("missing owner")?
+            .into_string(),
         mls_signer: bytes[50..82].to_vec(),
         payload: canonical(&invite, target.as_deref(), token.as_deref()).into_bytes(),
     };
@@ -166,7 +170,7 @@ fn canonical(invite: &ParsedInvite, target: Option<&str>, token: Option<&str>) -
         &invite.mesh_id,
         &invite.session_id,
         &invite.fingerprint,
-        invite.peer_moss_id.as_deref(),
+        invite.peer_account.as_ref().map(AccountId::as_str),
     );
     let mut url = url::Url::parse(&raw).expect("generated invitation URL");
     if let Some(token) = token {

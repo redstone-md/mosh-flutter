@@ -135,7 +135,7 @@ impl PrivateDmRuntime {
         );
         // Without this the restored session cannot tell whether its
         // counterpart is reachable, and cannot ask the transport to reach it.
-        session.peer_moss_id = rec.peer_moss_id.clone();
+        session.peer_account = rec.peer_account.clone();
         session.membership = rec.membership.clone();
         session.invitation = rec.invitation.clone();
         session.pending_welcome = rec
@@ -228,7 +228,10 @@ impl PrivateDmRuntime {
             &mesh_id,
             &session_id,
             &fingerprint,
-            self.transport.local_peer_id().as_deref(),
+            self.transport
+                .local_account()
+                .as_ref()
+                .map(AccountId::as_str),
         );
         Ok(PrivateDmSession::new(
             SessionRole::Alice,

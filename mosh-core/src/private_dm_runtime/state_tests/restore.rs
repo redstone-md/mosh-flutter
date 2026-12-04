@@ -151,7 +151,7 @@ fn a_final_record_without_snapshot_is_kept_and_reported() {
         group_id: vec![9u8; 16],
         listen_port: 0,
         static_peer: None,
-        peer_moss_id: None,
+        peer_account: None,
         read_message_ids: vec![],
         call_controls: Default::default(),
         peer_wakes: Default::default(),

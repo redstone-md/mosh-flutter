@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::account_id::AccountId;
+
 use crate::conversation::message_log::{ConversationMessage, LogError};
 use crate::mls_crypto::MlsCryptoError;
 use crate::outbound_delivery::MessageDeliveryMeta;

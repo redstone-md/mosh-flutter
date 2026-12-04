@@ -1,4 +1,5 @@
 use super::*;
+use crate::account_id::AccountId;
 use crate::conversation::mesh::PeerDetail;
 
 fn peer(id: &str, relayed: bool) -> PeerDetail {
@@ -49,11 +50,15 @@ fn memory_net_delivers_only_over_reachable_links_and_honors_drops() {
         a.publish("room", "chan", b"x"),
         Err(PublishError::NoPeers(_))
     ));
-    assert_eq!(a.reach("b"), PeerTransport::None);
+    assert_eq!(a.reach(&"b".into()), PeerTransport::None);
 
     net.link("a", "b", PeerTransport::Relayed);
-    assert_eq!(a.reach("b"), PeerTransport::Relayed);
-    assert_eq!(b.reach("a"), PeerTransport::None, "links are one-way");
+    assert_eq!(a.reach(&"b".into()), PeerTransport::Relayed);
+    assert_eq!(
+        b.reach(&"a".into()),
+        PeerTransport::None,
+        "links are one-way"
+    );
     a.publish("room", "chan", b"one")
         .expect("linked publish is accepted");
     assert_eq!(b.drain().len(), 1);
@@ -70,7 +75,7 @@ fn memory_net_delivers_only_over_reachable_links_and_honors_drops() {
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].payload, b"kept");
 
-    a.connect_peer("b").expect("connect is recorded");
+    a.connect_peer(&"b".into()).expect("connect is recorded");
     assert_eq!(net.connect_requests("a"), vec!["b".to_string()]);
 }
 
@@ -85,15 +90,41 @@ fn memory_call_packets_honor_drop_rules_without_reporting_send_failure() {
     net.drop_frames("a", "b", move |channel, payload| {
         channel == dropped_channel && payload == b"lost"
     });
-    a.send_call_packet("b", b"lost").unwrap();
-    a.send_call_packet("b", b"kept").unwrap();
+    a.send_call_packet(&"b".into(), b"lost").unwrap();
+    a.send_call_packet(&"b".into(), b"kept").unwrap();
     let packets = b.drain_call_packets();
     assert_eq!(packets.len(), 1);
     assert_eq!(packets[0].channel, channel);
     assert_eq!(packets[0].payload, b"kept");
     assert!(b.drain_call_packets().is_empty());
     assert!(b.drain().is_empty());
-    assert!(b.send_call_packet("a", b"unreachable").is_err());
+    assert!(b.send_call_packet(&"a".into(), b"unreachable").is_err());
+}
+
+// Sessions name accounts and the mesh names nodes. The memory net, like Moss
+// after MOSH-178, puts every account on a node id of its own, so a session
+// that read a node id as a counterpart would find nobody (ADR 0057).
+#[test]
+fn an_account_is_reached_at_the_node_it_resolves_to() {
+    let net = memory::MemoryNet::new();
+    let a = net.endpoint("a");
+    let bob = AccountId::from("b");
+    net.link("a", "b", PeerTransport::Relayed);
+
+    let report = a.mesh_info().expect("the memory net reports its mesh");
+    let rows: Vec<&str> = report
+        .peer_details
+        .iter()
+        .map(|peer| peer.id.as_str())
+        .collect();
+    assert_eq!(rows, [net.node_of("b").as_str()]);
+    assert_ne!(
+        net.node_of("b"),
+        "b",
+        "the mesh row names a node, not an account"
+    );
+    assert_eq!(a.reach_in(&bob, &report), PeerTransport::Relayed);
+    assert_eq!(reach_of(bob.as_str(), &report), PeerTransport::None);
 }
 
 // The memory model must keep Moss's anonymous-room sinks, or scenarios that

@@ -17,7 +17,7 @@ fn request(id: u8, address: &str) -> IncomingRequest {
     IncomingRequest {
         intro: RequestIntro {
             request_id: [id; 16],
-            opener: format!("opener-{id}"),
+            opener: format!("opener-{id}").into(),
             name: "Боря".into(),
             reply_key: [1; 32],
             request_key: [2; 32],

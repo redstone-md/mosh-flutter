@@ -16,7 +16,7 @@ impl PrivateDmSession {
                 .ok_or(PrivateDmRuntimeError::NotReady)?,
             peer: self
                 .transport
-                .local_peer_id()
+                .local_account()
                 .ok_or(PrivateDmRuntimeError::NotReady)?,
             name: self.device_id.clone(),
             action,
@@ -42,7 +42,7 @@ impl PrivateDmSession {
         let ciphertext = decode(ciphertext_b64)?;
         let membership = self.membership.as_ref();
         let own = hex::encode(self.crypto.signer_public());
-        let peer = self.peer_moss_id.as_deref();
+        let peer = self.peer_account.as_ref();
         let session_id = &self.session_id;
         let (body, signer) = self.crypto.decrypt_checked(&ciphertext, |body, signer| {
             let control: CallControl = serde_json::from_slice(body).map_err(|e| e.to_string())?;
@@ -57,12 +57,12 @@ impl PrivateDmSession {
             }
             match membership {
                 Some(membership)
-                    if membership.call_peer(&control.signer).as_deref() == Some(&control.peer)
+                    if membership.call_peer(&control.signer).as_ref() == Some(&control.peer)
                         && control.admitted_participants(membership) =>
                 {
                     Ok(())
                 }
-                None if control.signer != own && peer == Some(control.peer.as_str()) => Ok(()),
+                None if control.signer != own && peer == Some(&control.peer) => Ok(()),
                 _ => Err("call device is not an admitted participant".into()),
             }
         })?;

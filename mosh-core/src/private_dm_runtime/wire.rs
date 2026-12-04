@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::contracts::PrivateDmRuntimeError;
+use crate::account_id::AccountId;
 use crate::attachment_runtime::{ChunkFrame, ChunkRequest};
 
 pub const CONTROL_CHANNEL_PREFIX: &str = "mls-control/";
@@ -60,8 +61,14 @@ pub enum ControlEnvelope {
         participant_id: String,
         from_device: String,
         key_package_b64: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        moss_peer_id: Option<String>,
+        /// The sender's account. Named for the Moss id it equalled when the
+        /// wire was frozen.
+        #[serde(
+            default,
+            rename = "moss_peer_id",
+            skip_serializing_if = "Option::is_none"
+        )]
+        account: Option<AccountId>,
     },
     Welcome {
         session_id: String,
@@ -69,8 +76,12 @@ pub enum ControlEnvelope {
         from_device: String,
         welcome_b64: String,
         ratchet_tree_b64: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        moss_peer_id: Option<String>,
+        #[serde(
+            default,
+            rename = "moss_peer_id",
+            skip_serializing_if = "Option::is_none"
+        )]
+        account: Option<AccountId>,
     },
     /// Carries an AttachmentManifest encrypted as an MLS application message,
     /// so the per-attachment AES key never crosses the wire in the clear.
@@ -80,22 +91,23 @@ pub enum ControlEnvelope {
         from_device: String,
         manifest_ciphertext_b64: String,
     },
-    /// Re-announces the sender's moss peer id to a counterpart that has lost
-    /// it. The id otherwise rides only KeyPackage/Welcome, which stop once the
+    /// Re-announces the sender's account to a counterpart that has lost it.
+    /// The id otherwise rides only KeyPackage/Welcome, which stop once the
     /// handshake completes, so a session restored from a record written before
     /// the id was known could never relearn it and stayed unable to tell its
-    /// peer from a stranger. Carries no secret: the moss id is a public key,
+    /// peer from a stranger. Carries no secret: the account id is a public key,
     /// published in the clear in the invite URI. Old clients fail to decode the
     /// unknown variant and drop the frame -- they simply never re-announce.
     PeerAnnounce {
         session_id: String,
         participant_id: String,
         from_device: String,
-        moss_peer_id: String,
+        #[serde(rename = "moss_peer_id")]
+        account: AccountId,
     },
     /// "I am here and I hold the group." Sent by each side as soon as its MLS
     /// state is ready, repeated until the counterpart answers with any
-    /// authenticated frame. The body is the sender's moss peer id,
+    /// authenticated frame. The body is the sender's account id,
     /// MLS-encrypted, so receiving one is proof the counterpart is alive and
     /// nobody else can fake it. Old clients fail to decode the unknown
     /// variant and drop the frame — they simply never say hello.
@@ -218,21 +230,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn key_package_carries_optional_moss_peer_id() {
+    fn key_package_carries_the_optional_account_under_its_frozen_name() {
         let with = ControlEnvelope::KeyPackage {
             session_id: "s".into(),
             participant_id: "p".into(),
             from_device: "d".into(),
             key_package_b64: "a2V5".into(),
-            moss_peer_id: Some("ab".repeat(32)),
+            account: Some(AccountId::new("ab".repeat(32))),
         };
         let json = serde_json::to_string(&with).unwrap();
-        assert!(json.contains(&"ab".repeat(32)));
+        assert!(json.contains(&format!("\"moss_peer_id\":\"{}\"", "ab".repeat(32))));
         let back: ControlEnvelope = serde_json::from_str(&json).unwrap();
         assert!(matches!(
             back,
             ControlEnvelope::KeyPackage {
-                moss_peer_id: Some(_),
+                account: Some(_),
                 ..
             }
         ));
@@ -242,10 +254,7 @@ mod tests {
         let back: ControlEnvelope = serde_json::from_str(legacy).unwrap();
         assert!(matches!(
             back,
-            ControlEnvelope::KeyPackage {
-                moss_peer_id: None,
-                ..
-            }
+            ControlEnvelope::KeyPackage { account: None, .. }
         ));
     }
 }

@@ -162,7 +162,7 @@ fn selected_call(f: &mut Fixture) {
     let mut call = CallState::outgoing("selected-call".into(), "Contact".into());
     call.caller_signer = hex::encode(session.crypto.signer_public());
     call.selected_signer = Some(receiver);
-    call.remote_peer = f.contact.device().moss_peer_id.clone();
+    call.remote_peer = Some(f.contact.device().account());
     call.become_active(crate::private_dm_runtime::now_ms());
     session.call = Some(call);
 }

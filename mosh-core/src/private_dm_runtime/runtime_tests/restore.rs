@@ -224,14 +224,14 @@ fn history_and_session_survive_restart() {
     let _ = std::fs::remove_file(&db_path);
 }
 
-// Regression: peer_moss_id was not persisted, and nothing relearns it after
+// Regression: peer_account was not persisted, and nothing relearns it after
 // the handshake completes (pump_handshake only resends while !peer_joined).
 // A restarted client therefore fell into the unknown-id fallback forever:
 // Connected against strangers, no dial target, and no addressable relayed
 // send. The record is finalized before the id is learned, so this also
 // covers the dirty-record rewrite.
 #[test]
-fn peer_moss_id_survives_a_restart() {
+fn peer_account_survives_a_restart() {
     use std::path::PathBuf;
 
     let _guard = MOSS_TEST_LOCK
@@ -267,7 +267,7 @@ fn peer_moss_id_survives_a_restart() {
             .sessions
             .get_mut(&invite.session_id)
             .expect("Alice session should exist")
-            .note_peer_moss_id(Some(peer_id.clone()));
+            .note_peer_account(Some(peer_id.as_str().into()));
         alice
             .poll_session(&invite.session_id)
             .expect("poll should re-persist the dirtied record");
@@ -282,7 +282,7 @@ fn peer_moss_id_survives_a_restart() {
         .get(&session_id)
         .expect("session should rehydrate");
     assert_eq!(
-        session.peer_moss_id.as_deref(),
+        session.peer_account.as_ref().map(AccountId::as_str),
         Some(peer_id.as_str()),
         "the restored session must still know which peer is its counterpart"
     );

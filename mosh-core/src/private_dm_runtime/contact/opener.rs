@@ -102,7 +102,7 @@ impl PrivateDmRuntime {
             .ok_or(ContactAddressError::Unavailable)?;
         let opener = self
             .transport
-            .local_peer_id()
+            .local_account()
             .ok_or_else(|| failed("Moss identity unavailable"))?;
         let name = truncate_name(name.trim()).to_string();
         let request_id: [u8; 16] = rand::random();

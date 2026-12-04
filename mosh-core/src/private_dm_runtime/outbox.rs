@@ -233,7 +233,10 @@ impl PrivateDmSession {
                     message.body.as_bytes(),
                     &self.crypto,
                     self.deletions.store.as_ref(),
-                    self.transport.local_peer_id().as_deref(),
+                    self.transport
+                        .local_account()
+                        .as_ref()
+                        .map(AccountId::as_str),
                 )
                 .map_err(PrivateDmRuntimeError::Codec)?,
             ),

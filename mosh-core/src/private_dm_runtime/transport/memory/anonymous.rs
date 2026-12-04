@@ -85,7 +85,7 @@ impl MemoryTransport {
         let mut state = self.net.lock();
         if state
             .endpoints
-            .get(&self.peer_id)
+            .get(&self.account)
             .is_some_and(|endpoint| endpoint.no_anonymous_rooms)
         {
             return Err(ContactAddressError::Unavailable);
@@ -96,7 +96,7 @@ impl MemoryTransport {
         } else {
             &mut members.guests
         };
-        side.entry(self.peer_id.clone())
+        side.entry(self.account.clone())
             .or_default()
             .extend(channels.iter().cloned());
         Ok(())
@@ -164,8 +164,8 @@ impl AnonymousRooms for MemoryTransport {
 
     fn leave(&self, room: &str, _channels: &[String]) {
         if let Some(members) = self.net.lock().anonymous.get_mut(room) {
-            members.hosts.remove(&self.peer_id);
-            members.guests.remove(&self.peer_id);
+            members.hosts.remove(&self.account);
+            members.guests.remove(&self.account);
         }
     }
 

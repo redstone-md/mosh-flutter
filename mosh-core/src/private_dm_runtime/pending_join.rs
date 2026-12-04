@@ -103,7 +103,13 @@ impl PrivateDmRuntime {
         )?;
         if invite_ownership::target_peer(&request.invite_uri)
             .map_err(PrivateDmRuntimeError::InvalidInvite)?
-            .is_some_and(|target| self.transport.local_peer_id().as_deref() != Some(&target))
+            .is_some_and(|target| {
+                self.transport
+                    .local_account()
+                    .as_ref()
+                    .map(AccountId::as_str)
+                    != Some(&target)
+            })
         {
             self.transport
                 .close_room(&invite.mesh_id, &session_channels(&invite.session_id), KIND);
@@ -125,7 +131,7 @@ impl PrivateDmRuntime {
             crypto,
             Arc::clone(self.sessions.attachment_store()),
         );
-        session.peer_moss_id = invite.peer_moss_id;
+        session.peer_account = invite.peer_account;
         Ok(session)
     }
 }
@@ -143,7 +149,7 @@ fn stage_admission(
         participant_id: session.participant_id.clone(),
         from_device: session.device_id.clone(),
         key_package_b64: encode(&package),
-        moss_peer_id: session.transport.local_peer_id(),
+        account: session.transport.local_account(),
     };
     let bytes = serde_json::to_vec(&envelope)
         .map_err(|error| PrivateDmRuntimeError::Codec(error.to_string()))?;

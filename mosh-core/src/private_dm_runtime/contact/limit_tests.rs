@@ -118,7 +118,7 @@ impl Forged {
             .sig;
         let intro = RequestIntro {
             request_id,
-            opener: endpoint.local_peer_id().unwrap(),
+            opener: endpoint.local_account().unwrap(),
             name: name.into(),
             reply_key,
             request_key,

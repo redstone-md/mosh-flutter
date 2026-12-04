@@ -58,7 +58,7 @@ impl Fixture {
             session_id: self.session.clone(),
             participant_id: "peer-participant".into(),
             from_device: "Bob".into(),
-            moss_peer_id: None,
+            account: None,
             key_package_b64: encode(&key_package),
         });
         self.runtime.poll_session(&self.session).unwrap();

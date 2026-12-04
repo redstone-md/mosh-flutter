@@ -23,7 +23,7 @@ pub(super) fn installation(net: &Arc<MemoryNet>, dir: &TempDirectory, seed: u8) 
 
 pub(super) fn restart(net: &Arc<MemoryNet>, seed: u8, store: Arc<Persistence>) -> Installation {
     let endpoint = net.authenticated_endpoint(&SigningKey::from_bytes(&[seed; 32]));
-    let peer = endpoint.local_peer_id().unwrap();
+    let peer = endpoint.local_account().unwrap().into_string();
     let mut runtime = PrivateDmRuntime::with_transport(endpoint, temp_store(), Some(store.clone()));
     runtime.rehydrate();
     Installation {

@@ -29,7 +29,7 @@ impl PrivateDmSession {
 
     pub(in crate::private_dm_runtime::devices) fn removal_packets(
         &self,
-    ) -> Vec<(String, DeviceMessage)> {
+    ) -> Vec<(AccountId, DeviceMessage)> {
         let Some(membership) = &self.membership else {
             return Vec::new();
         };
@@ -61,7 +61,7 @@ impl PrivateDmRuntime {
         send_packet(
             &self.transport,
             identity,
-            &recipient.moss_peer_id,
+            &recipient.account(),
             DeviceMessage::RemovalAck {
                 session_id: evidence.session_id.clone(),
                 epoch: evidence.epoch,
@@ -89,7 +89,7 @@ impl PrivateDmRuntime {
         if journal.evidence.digest()? != digest {
             return Err(invalid());
         }
-        journal.waiting.retain(|peer| peer != &sender.moss_peer_id);
+        journal.waiting.retain(|peer| peer != &sender.account());
         let store = session.store.clone().ok_or_else(invalid)?;
         session.save_recovery_membership(&store, next)
     }

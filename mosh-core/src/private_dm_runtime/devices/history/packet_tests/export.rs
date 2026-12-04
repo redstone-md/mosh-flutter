@@ -12,7 +12,11 @@ fn source_text(f: &mut Fixture) {
                 b"abcdef",
                 &session.crypto,
                 session.deletions.store.as_ref(),
-                session.transport.local_peer_id().as_deref(),
+                session
+                    .transport
+                    .local_account()
+                    .as_ref()
+                    .map(AccountId::as_str),
             )
             .unwrap(),
         ),

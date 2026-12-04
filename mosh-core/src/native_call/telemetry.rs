@@ -4,6 +4,7 @@ use super::{
     packets::{capacity, Sender},
     state::State,
 };
+use crate::account_id::AccountId;
 use crate::private_dm_runtime::transport::{DmTransport, PeerTransport};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
@@ -80,13 +81,13 @@ impl Reporter {
     pub fn update(
         &mut self,
         engine: &mut Engine,
-        peer: &str,
+        peer: Option<&AccountId>,
         ready: bool,
         transport: &dyn DmTransport,
         sender: &Sender,
         state: &mut State,
     ) -> Result<(), String> {
-        let route = transport.reach(peer);
+        let route = peer.map_or(PeerTransport::None, |peer| transport.reach(peer));
         let relayed = route != PeerTransport::Direct;
         sender.relayed(relayed);
         let budget = capacity(relayed).encoder_bits_per_second;

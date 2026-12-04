@@ -190,7 +190,10 @@ fn real_moss_keys_join_a_targeted_dm_and_pending_recovery_keeps_the_authenticate
         .get_mut(&invitation.session_id)
         .unwrap();
     owner.handle_control(pending).unwrap();
-    assert_eq!(owner.peer_moss_id.as_deref(), Some(target_id.as_str()));
+    assert_eq!(
+        owner.peer_account.as_ref().map(AccountId::as_str),
+        Some(target_id.as_str())
+    );
     let welcome = owner.pending_welcome.clone().unwrap();
     let invitee = target
         .runtime

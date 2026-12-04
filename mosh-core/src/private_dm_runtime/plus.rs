@@ -5,14 +5,14 @@ impl PrivateDmSession {
         if !self.peer_joined || !self.crypto.is_ready() || !self.plus_schedule.due(now) {
             return Ok(());
         }
-        let Some(peer) = self.transport.local_peer_id() else {
+        let Some(own) = self.transport.local_account() else {
             return Ok(());
         };
         let context = &self.deletions.context;
         let author = hex::encode(self.crypto.signer_public());
         let Some(frame) = crate::plus::global::frame(
             context,
-            &peer,
+            own.as_str(),
             &author,
             |bytes| {
                 self.crypto
@@ -66,7 +66,11 @@ impl PrivateDmSession {
                 "PLUS peer account mismatch".into(),
             ));
         }
-        let aliases = [context.clone(), format!("{context}:{peer}"), peer];
+        let aliases = [
+            context.clone(),
+            format!("{context}:{peer}"),
+            peer.into_string(),
+        ];
         crate::plus::global::accept(&frame, context, &frame.author, &aliases, now_ms())
             .map_err(PrivateDmRuntimeError::Codec)
     }

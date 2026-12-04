@@ -104,7 +104,7 @@ pub(crate) mod tests {
                 caller: true,
                 caller_signer: "a".into(),
                 callee_signer: Some("b".into()),
-                peer: "b".into(),
+                peer: Some("b".into()),
             }),
             prepared: true,
             ..Default::default()

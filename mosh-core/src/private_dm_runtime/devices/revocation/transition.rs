@@ -194,7 +194,7 @@ impl DeviceMembership {
             .find(|c| c.device_id == target)
             .ok_or_else(invalid)?
             .device()?
-            .moss_peer_id;
+            .account();
         if self
             .delivery
             .as_ref()

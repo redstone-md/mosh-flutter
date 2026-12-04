@@ -10,6 +10,7 @@ pub(super) use types::*;
 use super::history::{HistoryExport, HistoryImport, HistoryRequest};
 use super::invalid;
 use super::types::{DeviceMembership, DeviceMessage, Result};
+use crate::account_id::AccountId;
 use crate::device_link::{roster::DeviceRoster, types::DeviceDescriptor};
 use crate::persistence::Persistence;
 use crate::private_dm_runtime::contracts::DmHistorySyncState;
@@ -120,7 +121,7 @@ impl PrivateDmSession {
         &mut self,
         store: &Persistence,
         now: u64,
-    ) -> Result<Vec<(String, DeviceMessage)>> {
+    ) -> Result<Vec<(AccountId, DeviceMessage)>> {
         let mut next = self.membership.clone().ok_or_else(invalid)?;
         if !next.live()
             || next.revoked
@@ -170,26 +171,29 @@ impl PrivateDmSession {
         Ok(packets)
     }
 
-    fn recovery_probe_packets(&self, probe: RecoveryProbe) -> Result<Vec<(String, DeviceMessage)>> {
+    fn recovery_probe_packets(
+        &self,
+        probe: RecoveryProbe,
+    ) -> Result<Vec<(AccountId, DeviceMessage)>> {
         self.recovery_candidates()?
             .into_iter()
             .map(|device| {
                 Ok((
-                    device.moss_peer_id,
+                    device.account(),
                     DeviceMessage::RecoveryProbe(probe.clone()),
                 ))
             })
             .collect()
     }
 
-    fn recovery_pull(&self, recovery: &Recovery) -> Result<(String, DeviceMessage)> {
+    fn recovery_pull(&self, recovery: &Recovery) -> Result<(AccountId, DeviceMessage)> {
         let source = recovery.source.as_ref().ok_or_else(invalid)?;
         let peer = self
             .recovery_candidates()?
             .into_iter()
             .find(|device| device.device_id == source.device_id)
             .ok_or_else(invalid)?
-            .moss_peer_id;
+            .account();
         Ok((
             peer,
             DeviceMessage::RecoveryPull(RecoveryPull {

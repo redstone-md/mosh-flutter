@@ -177,7 +177,7 @@ impl PrivateDmRuntime {
         send_packet(
             &self.transport,
             identity,
-            &sender.moss_peer_id,
+            &sender.account(),
             DeviceMessage::HistoryBatch(batch),
         )
     }

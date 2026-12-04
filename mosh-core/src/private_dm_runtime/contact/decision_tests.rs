@@ -153,7 +153,7 @@ fn blocking_an_accepted_chat_lists_its_counterpart_and_closes_the_chat() {
     owner.runtime.block_contact_chat(&chat).unwrap();
     assert!(owner.runtime.list_sessions().unwrap().sessions.is_empty());
     let book = AddressBook::open(owner.store.clone()).unwrap();
-    assert!(book.decisions.blocks(&opener.peer));
+    assert!(book.decisions.blocks(&opener.peer.as_str().into()));
     assert!(book
         .decisions
         .blocked_signers()

@@ -5,6 +5,7 @@ mod recovery;
 mod transition;
 
 use super::{invalid, proof::IdentityClaim, runtime::send_packet, types::*};
+use crate::account_id::AccountId;
 use crate::device_link::{identity::DeviceIdentity, roster::DeviceRoster, types::DeviceDescriptor};
 use crate::private_dm_runtime::{
     contracts::DmDeviceRevocationState, PrivateDmRuntime, PrivateDmSession,
@@ -164,8 +165,8 @@ impl PrivateDmSession {
 impl PrivateDmRuntime {
     fn adopt_own_removal(&self, evidence: &RemovalRecord) -> Result<()> {
         let store = self.sessions.persistence().cloned().ok_or_else(invalid)?;
-        let peer = self.transport.local_peer_id().ok_or_else(invalid)?;
-        let mut identity = DeviceIdentity::open(store, &peer).map_err(|_| invalid())?;
+        let own = self.transport.local_account().ok_or_else(invalid)?;
+        let mut identity = DeviceIdentity::open(store, own.as_str()).map_err(|_| invalid())?;
         if evidence.roster.user_id() != identity.roster().user_id()
             || identity
                 .roster()

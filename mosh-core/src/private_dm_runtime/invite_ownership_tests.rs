@@ -25,7 +25,10 @@ fn owned_invitation_preserves_routing_and_accepts_only_its_moss_owner() {
     assert_eq!(parsed.mesh_id, "mesh");
     assert_eq!(parsed.session_id, "session");
     assert_eq!(parsed.fingerprint, crypto.fingerprint());
-    assert_eq!(parsed.peer_moss_id.as_deref(), Some(owner.as_str()));
+    assert_eq!(
+        parsed.peer_account.as_ref().map(AccountId::as_str),
+        Some(owner.as_str())
+    );
     assert!(verify_offered_invite(&signed, &"a".repeat(64), &"b".repeat(64)).is_err());
     assert!(verify_offered_invite(&uri, &owner, &"b".repeat(64)).is_err());
     assert!(

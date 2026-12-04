@@ -37,7 +37,7 @@ impl PrivateDmRuntime {
         self.block_opener(&opener, None)
     }
 
-    /// Block on an accepted chat: the counterpart's Moss id and MLS signer
+    /// Block on an accepted chat: the counterpart's account and MLS signer
     /// go on the blocklist and the chat is closed.
     pub fn block_contact_chat(&mut self, session_id: &str) -> Result<(), ContactAddressError> {
         self.drain_inbound();
@@ -45,19 +45,19 @@ impl PrivateDmRuntime {
             .sessions
             .get(session_id)
             .ok_or(ContactAddressError::MissingRequest)?;
-        let moss_id = session
-            .peer_moss_id
+        let account = session
+            .peer_account
             .clone()
-            .ok_or_else(|| failed("the chat has no proven Moss id"))?;
+            .ok_or_else(|| failed("the chat has no proven account"))?;
         let signer = counterpart_signer(session);
-        self.block_opener(&moss_id, signer)?;
+        self.block_opener(&account, signer)?;
         self.close_session(session_id).map_err(failed)?;
         Ok(())
     }
 
     fn block_opener(
         &mut self,
-        moss_id: &str,
+        opener: &AccountId,
         signer: Option<String>,
     ) -> Result<(), ContactAddressError> {
         let now = now_ms();
@@ -65,13 +65,13 @@ impl PrivateDmRuntime {
             .contact_book()?
             .requests
             .incoming()
-            .filter(|request| request.intro.opener == moss_id)
+            .filter(|request| &request.intro.opener == opener)
             .map(|request| request.intro.request_id)
             .collect();
         for id in requests {
             self.close_request(&id, now)?;
         }
-        self.contact_book()?.decisions.block(moss_id, signer, now)?;
+        self.contact_book()?.decisions.block(opener, signer, now)?;
         Ok(())
     }
 

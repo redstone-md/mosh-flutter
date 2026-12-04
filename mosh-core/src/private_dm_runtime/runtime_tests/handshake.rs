@@ -65,7 +65,7 @@ fn private_dm_runtime_exchanges_e2ee_message_over_moss() {
 // it onto the session, or a hard-NAT joiner cannot relay the handshake
 // before the first direct window teaches it the id.
 #[test]
-fn accept_invite_preseeds_peer_moss_id_from_the_invite() {
+fn accept_invite_preseeds_peer_account_from_the_invite() {
     let _guard = MOSS_TEST_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -99,14 +99,20 @@ fn accept_invite_preseeds_peer_moss_id_from_the_invite() {
         .get(&invite.session_id)
         .expect("Alice session should exist")
         .transport
-        .local_peer_id()
+        .local_account()
         .expect("Alice node should expose its key");
-    assert_eq!(parsed.peer_moss_id.as_deref(), Some(alice_id.as_str()));
+    assert_eq!(
+        parsed.peer_account.as_ref().map(AccountId::as_str),
+        Some(alice_id.as_str())
+    );
     let bob_session = bob
         .sessions
         .get(&invite.session_id)
         .expect("Bob session should exist");
-    assert_eq!(bob_session.peer_moss_id.as_deref(), Some(alice_id.as_str()));
+    assert_eq!(
+        bob_session.peer_account.as_ref().map(AccountId::as_str),
+        Some(alice_id.as_str())
+    );
 }
 
 // On the room-blind shared substrate two DM endpoints only ever connect by
@@ -149,7 +155,7 @@ fn sessions_request_explicit_connect_to_counterpart() {
         .get(&invite.session_id)
         .expect("Bob session should exist");
     assert_eq!(
-        bob_session.connect_requested_for, bob_session.peer_moss_id,
+        bob_session.connect_requested_for, bob_session.peer_account,
         "Bob requests an explicit connect to the invite's moss id"
     );
     assert!(bob_session.connect_requested_for.is_some());
@@ -163,19 +169,25 @@ fn sessions_request_explicit_connect_to_counterpart() {
 
     // Alice learns the id -> the next pump registers it.
     let bob_id = "cd".repeat(32);
-    alice_session.peer_moss_id = Some(bob_id.clone());
+    alice_session.peer_account = Some(AccountId::from(bob_id.clone()));
     alice_session.pump_peer_connect();
     assert_eq!(
-        alice_session.connect_requested_for.as_deref(),
+        alice_session
+            .connect_requested_for
+            .as_ref()
+            .map(AccountId::as_str),
         Some(bob_id.as_str())
     );
 
     // Peer re-handshakes under a fresh moss identity -> re-register.
     let fresh_id = "ef".repeat(32);
-    alice_session.peer_moss_id = Some(fresh_id.clone());
+    alice_session.peer_account = Some(AccountId::from(fresh_id.clone()));
     alice_session.pump_peer_connect();
     assert_eq!(
-        alice_session.connect_requested_for.as_deref(),
+        alice_session
+            .connect_requested_for
+            .as_ref()
+            .map(AccountId::as_str),
         Some(fresh_id.as_str())
     );
 }
@@ -277,7 +289,7 @@ fn alice_caches_welcome_and_reanswers_repeat_key_package() {
         participant_id: "bob-participant".to_string(),
         from_device: "Bob".to_string(),
         key_package_b64,
-        moss_peer_id: None,
+        account: None,
     })
     .expect("KeyPackage envelope should serialize");
 

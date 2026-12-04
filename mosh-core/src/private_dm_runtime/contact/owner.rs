@@ -91,7 +91,7 @@ impl PrivateDmRuntime {
                 false,
             )
             .map_err(failed)?;
-        match self.authenticated_owned_invite(&invite.invite_uri, &request.intro.opener) {
+        match self.authenticated_owned_invite(&invite.invite_uri, request.intro.opener.as_str()) {
             Ok(invite_uri) => Ok(Accepted {
                 session_id: invite.session_id,
                 invite_uri,

@@ -1,4 +1,5 @@
 use super::*;
+use crate::account_id::AccountId;
 use crate::private_dm_runtime::transport::{memory::MemoryNet, PeerTransport, PublishError};
 
 #[test]
@@ -17,7 +18,7 @@ fn pending(id: &str) -> Context {
         caller: true,
         caller_signer: "caller".into(),
         callee_signer: None,
-        peer: String::new(),
+        peer: None,
     }
 }
 
@@ -217,13 +218,16 @@ impl DmTransport for Holding {
     fn publish(&self, _: &str, _: &str, _: &[u8]) -> Result<(), PublishError> {
         Ok(())
     }
-    fn connect_peer(&self, _: &str) -> Result<(), String> {
+    fn connect_peer(&self, _: &AccountId) -> Result<(), String> {
         Ok(())
     }
-    fn reach(&self, _: &str) -> PeerTransport {
+    fn reach(&self, _: &AccountId) -> PeerTransport {
         PeerTransport::None
     }
-    fn local_peer_id(&self) -> Option<String> {
+    fn reach_in(&self, _: &AccountId, _: &crate::conversation::mesh::MeshInfo) -> PeerTransport {
+        PeerTransport::None
+    }
+    fn local_account(&self) -> Option<AccountId> {
         None
     }
     fn mesh_info(&self) -> Option<crate::conversation::mesh::MeshInfo> {
