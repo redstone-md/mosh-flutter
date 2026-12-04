@@ -167,6 +167,9 @@ fn three_members() -> (Peer, Peer, Peer, String) {
     for peer in [&mut author, &mut holder, &mut returning] {
         peer.ask(json!({"action":"background_set","interactive":true,"waiting":true}));
     }
+    // Members who are not each other's trusted contacts would keep the
+    // group off Moss, and these scenarios run without Tor.
+    befriend_all(&mut [&mut author, &mut holder, &mut returning]);
     let created = author.ask(json!({"action":"chat_create", "kind":"group"}));
     let id = created["group_id"].as_str().unwrap().to_owned();
     for peer in [&mut holder, &mut returning] {
@@ -188,6 +191,26 @@ fn three_members() -> (Peer, Peer, Peer, String) {
         std::thread::sleep(Duration::from_millis(50));
     }
     (author, holder, returning, id)
+}
+
+/// Every pair of `peers` trusts each other.
+fn befriend_all(peers: &mut [&mut Peer]) {
+    for left in 0..peers.len() {
+        let (head, tail) = peers.split_at_mut(left + 1);
+        for right in tail {
+            head[left].befriend(right);
+        }
+    }
+}
+
+/// A new member that every one of `members` trusts, and that trusts them.
+fn newcomer(members: &mut [&mut Peer]) -> Peer {
+    let mut newcomer = Peer::new_api();
+    newcomer.ask(json!({"action":"background_set","interactive":true,"waiting":true}));
+    for member in members {
+        member.befriend(&mut newcomer);
+    }
+    newcomer
 }
 
 fn poll(peer: &mut Peer, id: &str) -> Value {

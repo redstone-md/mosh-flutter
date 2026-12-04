@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use super::super::Counterpart;
+use super::super::{Counterpart, RoomMembers};
 use crate::account_id::AccountId;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,6 +32,9 @@ pub(super) struct OpenRoom {
 #[derive(Debug, Default)]
 pub(super) struct RoomState {
     pub counterpart: Option<Counterpart>,
+    /// Set for a room with many members (a group, an org) instead of a
+    /// counterpart.
+    pub members: Option<RoomMembers>,
     pub open: Option<OpenRoom>,
     /// Whether the room is open on Moss right now.
     pub on_moss: bool,
@@ -66,12 +69,18 @@ impl Policy {
         self.rooms.get_mut(room)
     }
 
+    pub fn members(&self, room: &str) -> Option<&RoomMembers> {
+        self.rooms.get(room)?.members.as_ref()
+    }
+
     pub fn room_route(&self, room: &str, always_anonymous: bool) -> Route {
-        let trusted = self
-            .rooms
-            .get(room)
-            .and_then(|state| state.counterpart.as_ref())
-            .is_some_and(|counterpart| counterpart.trusted);
+        let state = self.rooms.get(room);
+        let trusted = match state.and_then(|state| state.members.as_ref()) {
+            Some(members) => self.trusts_all(members),
+            None => state
+                .and_then(|state| state.counterpart.as_ref())
+                .is_some_and(|counterpart| counterpart.trusted),
+        };
         if trusted && !always_anonymous {
             Route::Direct
         } else {
@@ -79,17 +88,33 @@ impl Policy {
         }
     }
 
+    /// A room with many members is trusted only when every member is known
+    /// and each is a trusted contact: someone no chat names is a stranger.
+    fn trusts_all(&self, members: &RoomMembers) -> bool {
+        members.complete
+            && members.members.iter().all(|member| {
+                let mut named = self.counterparts_naming(&member.account).peekable();
+                named.peek().is_some() && named.all(|counterpart| counterpart.trusted)
+            })
+    }
+
+    fn counterparts_naming<'a>(
+        &'a self,
+        account: &'a AccountId,
+    ) -> impl Iterator<Item = &'a Counterpart> + 'a {
+        self.rooms
+            .values()
+            .filter_map(|state| state.counterpart.as_ref())
+            .filter(move |counterpart| counterpart.accounts.contains(account))
+    }
+
     /// An account no conversation names as a counterpart is one of this
     /// installation's own devices, which always sync directly. One that any
     /// conversation names takes that conversation's route, and the
-    /// strictest one wins.
+    /// strictest one wins. Rooms with many members never count here, so a
+    /// contact sharing an anonymous group keeps its own route.
     pub fn account_route(&self, account: &AccountId, always_anonymous: bool) -> Route {
-        let mut named = self
-            .rooms
-            .values()
-            .filter_map(|state| state.counterpart.as_ref())
-            .filter(|counterpart| counterpart.accounts.contains(account))
-            .peekable();
+        let mut named = self.counterparts_naming(account).peekable();
         if named.peek().is_none() {
             return Route::Direct;
         }
@@ -108,7 +133,7 @@ impl Policy {
         let Some(state) = self
             .rooms
             .get_mut(room)
-            .filter(|state| state.counterpart.is_some())
+            .filter(|state| state.counterpart.is_some() || state.members.is_some())
         else {
             return false;
         };
@@ -179,5 +204,32 @@ mod tests {
         assert_eq!(policy.account_route(&a, true), Route::Tor);
         let own_device = AccountId::new("own");
         assert_eq!(policy.account_route(&own_device, true), Route::Direct);
+    }
+
+    #[test]
+    fn a_room_with_many_members_is_direct_only_while_every_one_is_trusted() {
+        let member = |account: &str| super::super::super::RoomMember {
+            account: AccountId::new(account),
+            onion: None,
+        };
+        let mut policy = Policy::default();
+        policy.room_mut("chat-a").counterpart = Some(counterpart("a", true));
+        policy.room_mut("chat-b").counterpart = Some(counterpart("b", true));
+        let mut members = RoomMembers {
+            members: vec![member("a"), member("b")],
+            complete: true,
+        };
+        policy.room_mut("group").members = Some(members.clone());
+        assert_eq!(policy.room_route("group", false), Route::Direct);
+        assert_eq!(policy.room_route("group", true), Route::Tor);
+
+        members.complete = false;
+        policy.room_mut("group").members = Some(members.clone());
+        assert_eq!(policy.room_route("group", false), Route::Tor);
+
+        members.complete = true;
+        members.members.push(member("stranger"));
+        policy.room_mut("group").members = Some(members);
+        assert_eq!(policy.room_route("group", false), Route::Tor);
     }
 }

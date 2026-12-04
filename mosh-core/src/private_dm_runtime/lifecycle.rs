@@ -101,6 +101,8 @@ impl PrivateDmRuntime {
                 continue;
             }
             let session = self.restore_session(&rec, crypto);
+            // Groups judge their members by this chat's trust (ADR 0059).
+            session.describe_counterpart();
             // The loaded record already has a valid group_id; don't rewrite it.
             self.sessions.mark_record_final(&rec.session_id);
             self.sessions.insert(rec.session_id.clone(), session);

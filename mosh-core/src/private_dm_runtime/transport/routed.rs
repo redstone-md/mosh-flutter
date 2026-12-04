@@ -10,14 +10,16 @@
 //! stream, the frame is refused as "no peers", so a text stays queued.
 //! A trusted counterpart uses Moss and falls back to Tor when Moss has no
 //! path, because trust is one-sided: the other side may still hide from us.
+//! A group describes its members instead (`members.rs`, MOSH-178).
 
+mod members;
 mod policy;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use super::{ContactRoutes, Counterpart, DmTransport, PeerTransport, PublishError};
+use super::{ContactRoutes, Counterpart, DmTransport, PeerTransport, PublishError, RoomMembers};
 use crate::account_id::AccountId;
 use crate::conversation::mesh::MeshInfo;
 use crate::moss_ffi::MossReceivedMessage;
@@ -139,6 +141,10 @@ impl RoutedDmTransport {
     /// Opens or closes `room` on Moss to match its route, and asks the
     /// path the route allows to reach the counterpart.
     fn reconcile(&self, room: &str) {
+        if self.has_members(room) {
+            self.reconcile_members(room);
+            return;
+        }
         let route = self.room_route(room);
         if self
             .policy()
@@ -224,6 +230,9 @@ impl DmTransport for RoutedDmTransport {
         if crate::contact_address::is_contact_channel(channel) {
             return self.tor.publish(room, channel, payload);
         }
+        if self.has_members(room) {
+            return self.publish_to_members(room, channel, payload);
+        }
         if self.room_route(room) == Route::Tor {
             return self.publish_over_tor(room, channel, payload);
         }
@@ -290,6 +299,10 @@ impl DmTransport for RoutedDmTransport {
             self.tor.note_counterpart(room, counterpart);
         }
         self.reconcile(room);
+    }
+
+    fn note_members(&self, room: &str, members: &RoomMembers) {
+        self.describe_members(room, members);
     }
 
     fn local_onion(&self) -> Option<OnionAddress> {

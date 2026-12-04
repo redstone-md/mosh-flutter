@@ -136,10 +136,17 @@ pub fn take_wake_requests() -> Vec<WakeRequest> {
     })
     .unwrap_or_default();
     wakes.extend(
-        super::private_group::with_started(|runtime| runtime.take_wake_requests())
-            .unwrap_or_default()
-            .into_iter()
-            .map(|wake| WakeRequest::new(wake, false)),
+        super::private_group::with_started(|runtime| {
+            let wakes = runtime.take_wake_requests();
+            wakes
+                .into_iter()
+                .map(|wake| {
+                    let anonymous = runtime.wake_through_tor(&wake);
+                    WakeRequest::new(wake, anonymous)
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default(),
     );
     let mut held = HELD.lock().unwrap_or_else(|error| error.into_inner());
     if wakes.is_empty() && held.is_empty() {

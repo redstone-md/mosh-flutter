@@ -31,7 +31,7 @@ impl PrivateGroupRuntime {
     /// Roll back a newly opened local group without a fallible departure publish.
     pub(crate) fn discard_local_group(&mut self, group_id: &str) {
         if let Some(session) = self.forget_local_group(group_id) {
-            self.close_group_room(group_id, &session.node, &session.mesh_id);
+            self.close_group_room(group_id, &session.mesh_id);
         }
     }
 

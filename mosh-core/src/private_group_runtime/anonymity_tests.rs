@@ -1,0 +1,266 @@
+//! Which path a group's frames take (MOSH-178, ADR 0059). Each member runs
+//! the routed transport over two in-memory nets: `direct` stands in for
+//! Moss with private addresses, `tor` for Tor, where a member is reached only
+//! at the onion its claim names. Trust comes from the chats the route policy
+//! was told about, as in the app. A group with a member the user does not
+//! trust must never put its room, or this installation's node, on Moss. A
+//! room is announced in only once joined on Moss, so a room kept off the
+//! direct net is never announced in either.
+
+use super::*;
+use crate::moss_ffi::MOSS_TEST_LOCK;
+use crate::private_dm_runtime::transport::memory::{onion_of, MemoryNet};
+use crate::private_dm_runtime::{
+    AnonymitySettings, Counterpart, DmTransport, PeerTransport, RoutedDmTransport,
+};
+use crate::test_temp_directory::TempDirectory;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+struct Member {
+    account: String,
+    routes: Arc<RoutedDmTransport>,
+    runtime: PrivateGroupRuntime,
+    clock: Arc<Mutex<Instant>>,
+    /// Holds the node, so its account stays the same for the whole test.
+    _node: Arc<MossNode>,
+    _files: TempDirectory,
+}
+
+impl Member {
+    /// Lets `time` pass on this member's route policy.
+    fn wait(&self, time: Duration) {
+        *self.clock.lock().unwrap() += time;
+    }
+
+    /// The user trusts `other` with the direct path, or takes that back,
+    /// the way its chat tells the route policy.
+    fn trust(&self, other: &Member, trusted: bool) {
+        let chat = format!("chat-{}", other.account);
+        self.routes.note_counterpart(
+            &chat,
+            &Counterpart {
+                accounts: vec![AccountId::new(other.account.as_str())],
+                onion: Some(onion_of(&other.account)),
+                trusted,
+            },
+        );
+    }
+}
+
+struct Nets {
+    direct: Arc<MemoryNet>,
+    tor: Arc<MemoryNet>,
+    moss: Arc<MossFfiRuntime>,
+    /// No stored account key: every member's node gets an account of its own.
+    _keys: crate::account_key::RestoreKeystore,
+}
+
+impl Nets {
+    fn new() -> Self {
+        Self {
+            direct: MemoryNet::private_addresses(),
+            tor: MemoryNet::onion_net(),
+            moss: Arc::new(MossFfiRuntime::load_default().unwrap()),
+            _keys: crate::account_key::replace_test_keystore(None),
+        }
+    }
+
+    fn member(&self) -> Member {
+        let shared = SharedMossNode::new(Arc::clone(&self.moss));
+        let node = shared.acquire(0, None).unwrap();
+        let account = node.account().into_string();
+        let clock = Arc::new(Mutex::new(Instant::now()));
+        let now = Arc::clone(&clock);
+        let routes = RoutedDmTransport::with_clock(
+            self.direct.endpoint(&account),
+            self.tor.endpoint(&account),
+            AnonymitySettings::new(false),
+            Arc::new(move || *now.lock().unwrap()),
+        );
+        let files = TempDirectory::new("mosh-anonymous-group");
+        let attachments = Arc::new(AttachmentStore::new(files.path()).unwrap());
+        let runtime = PrivateGroupRuntime::on_net(shared, routes.clone(), attachments);
+        Member {
+            account,
+            routes,
+            runtime,
+            clock,
+            _node: node,
+            _files: files,
+        }
+    }
+
+    fn link(&self, a: &Member, b: &Member) {
+        self.direct
+            .link_both(&a.account, &b.account, PeerTransport::Direct);
+        self.tor
+            .link_both(&a.account, &b.account, PeerTransport::Direct);
+    }
+}
+
+fn create(member: &mut Member) -> GroupCreated {
+    member
+        .runtime
+        .create_group(CreateGroupRequest {
+            label: None,
+            display_name: "Alice".into(),
+            listen_port: 0,
+            static_peer: None,
+            org_pubkey: None,
+        })
+        .unwrap()
+}
+
+fn join(member: &mut Member, invite: &str) {
+    member
+        .runtime
+        .join_group(JoinGroupRequest {
+            invite_uri: invite.to_string(),
+            display_name: "Bob".into(),
+            org_pubkey: None,
+            listen_port: 0,
+            static_peer: None,
+        })
+        .unwrap();
+}
+
+/// Polls every member in turn until `done` holds. Each poll moves frames one
+/// hop, so a bounded number of turns is enough.
+fn settle(members: &mut [&mut Member], group: &str, done: impl Fn(&[GroupSnapshot]) -> bool) {
+    for _ in 0..20 {
+        let snapshots: Vec<_> = members
+            .iter_mut()
+            .map(|member| member.runtime.poll(group).unwrap())
+            .collect();
+        if done(&snapshots) {
+            return;
+        }
+    }
+    panic!("the group did not settle");
+}
+
+fn both_joined(snapshots: &[GroupSnapshot]) -> bool {
+    snapshots.iter().all(|snapshot| snapshot.member_count == 2)
+}
+
+fn heard(text: &str) -> impl Fn(&[GroupSnapshot]) -> bool + '_ {
+    move |snapshots| {
+        snapshots
+            .iter()
+            .all(|snapshot| snapshot.messages.iter().any(|message| message.body == text))
+    }
+}
+
+fn opened(nets: &Nets, member: &Member, mesh: &str) -> bool {
+    nets.direct
+        .rooms_opened(&member.account)
+        .iter()
+        .any(|room| room == mesh)
+}
+
+#[test]
+fn an_untrusted_joiner_never_reaches_moss_and_takes_the_group_off_it() {
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let nets = Nets::new();
+    let (mut alice, mut bob) = (nets.member(), nets.member());
+    nets.link(&alice, &bob);
+    let group = create(&mut alice);
+    // Alone in the group, Alice has no stranger to hide from; after the
+    // grace she listens on Tor for a joiner that hides from her.
+    alice.wait(Duration::from_secs(31));
+    alice.runtime.poll(&group.group_id).unwrap();
+    let alice_node = nets.direct.node_of(&alice.account);
+    let alice_published = nets.direct.all_publish_attempts(&alice.account);
+
+    join(&mut bob, &group.invite_uri);
+    settle(&mut [&mut alice, &mut bob], &group.group_id, both_joined);
+    alice.runtime.send(&group.group_id, "hello".into()).unwrap();
+    bob.runtime.send(&group.group_id, "hi".into()).unwrap();
+    settle(&mut [&mut alice, &mut bob], &group.group_id, heard("hello"));
+    settle(&mut [&mut alice, &mut bob], &group.group_id, heard("hi"));
+
+    assert!(!opened(&nets, &bob, &group.mesh_id));
+    assert_eq!(nets.direct.all_publish_attempts(&bob.account), 0);
+    assert_eq!(nets.direct.open_rooms(&alice.account), 0);
+    assert_ne!(nets.direct.node_of(&alice.account), alice_node);
+    assert_eq!(
+        nets.direct.all_publish_attempts(&alice.account),
+        alice_published
+    );
+}
+
+#[test]
+fn a_group_of_trusted_contacts_stays_on_moss() {
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let nets = Nets::new();
+    let (mut alice, mut bob) = (nets.member(), nets.member());
+    nets.link(&alice, &bob);
+    alice.trust(&bob, true);
+    bob.trust(&alice, true);
+    let group = create(&mut alice);
+    let alice_node = nets.direct.node_of(&alice.account);
+
+    join(&mut bob, &group.invite_uri);
+    settle(&mut [&mut alice, &mut bob], &group.group_id, both_joined);
+    alice.runtime.send(&group.group_id, "hello".into()).unwrap();
+    settle(&mut [&mut alice, &mut bob], &group.group_id, heard("hello"));
+
+    assert!(opened(&nets, &alice, &group.mesh_id));
+    assert!(opened(&nets, &bob, &group.mesh_id));
+    assert_eq!(nets.tor.stream_attempts(&alice.account), 0);
+    assert_eq!(nets.tor.stream_attempts(&bob.account), 0);
+    assert_eq!(nets.direct.node_of(&alice.account), alice_node);
+}
+
+#[test]
+fn taking_trust_back_takes_the_group_off_moss_and_moves_the_node() {
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let nets = Nets::new();
+    let (mut alice, mut bob) = (nets.member(), nets.member());
+    nets.link(&alice, &bob);
+    alice.trust(&bob, true);
+    bob.trust(&alice, true);
+    let group = create(&mut alice);
+    join(&mut bob, &group.invite_uri);
+    settle(&mut [&mut alice, &mut bob], &group.group_id, both_joined);
+    let alice_node = nets.direct.node_of(&alice.account);
+
+    alice.trust(&bob, false);
+    alice.runtime.poll(&group.group_id).unwrap();
+    // Bob still trusts Alice: his text finds nobody on Moss, so he brings
+    // Tor up, where she reaches him from then on.
+    bob.runtime
+        .send(&group.group_id, "still there?".into())
+        .unwrap();
+    for _ in 0..2 {
+        bob.runtime.poll(&group.group_id).unwrap();
+        alice.runtime.poll(&group.group_id).unwrap();
+    }
+    alice
+        .runtime
+        .send(&group.group_id, "over tor".into())
+        .unwrap();
+    settle(
+        &mut [&mut alice, &mut bob],
+        &group.group_id,
+        heard("over tor"),
+    );
+    let alice_published = nets.direct.all_publish_attempts(&alice.account);
+    alice
+        .runtime
+        .send(&group.group_id, "and again".into())
+        .unwrap();
+    settle(
+        &mut [&mut alice, &mut bob],
+        &group.group_id,
+        heard("and again"),
+    );
+
+    assert_eq!(nets.direct.open_rooms(&alice.account), 0);
+    assert_ne!(nets.direct.node_of(&alice.account), alice_node);
+    assert_eq!(
+        nets.direct.all_publish_attempts(&alice.account),
+        alice_published
+    );
+}

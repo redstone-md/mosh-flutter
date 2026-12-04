@@ -45,8 +45,8 @@ pub use contracts::{
 use invite::{build_invite_uri, listen_address, ParsedInvite};
 pub use transport::PublishError;
 pub use transport::{
-    AnonymitySettings, Counterpart, DmTransport, MossDmTransport, PeerTransport, RoutedDmTransport,
-    TorDirs, TorDmTransport, TorPhase, TorStatus,
+    AnonymitySettings, Counterpart, DmTransport, MossDmTransport, PeerTransport, RoomMember,
+    RoomMembers, RoutedDmTransport, TorDirs, TorDmTransport, TorPhase, TorStatus,
 };
 use wire::{
     blob_channel, channel_session_id, control_channel, data_channel, decode_json, BlobEnvelope,

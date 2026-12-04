@@ -1,6 +1,7 @@
 //! Group invite parsing, labels and URI construction.
 
 use super::*;
+use crate::private_dm_runtime::RoomMember;
 
 #[cfg_attr(test, derive(Debug, PartialEq))]
 pub(super) struct ParsedGroupInvite {
@@ -8,6 +9,9 @@ pub(super) struct ParsedGroupInvite {
     pub(super) group_id: String,
     pub(super) creator_fingerprint: String,
     pub(super) label: Option<String>,
+    /// Who handed the invitation out and where its onion answers, for a
+    /// joiner that reaches it over Tor (ADR 0059).
+    pub(super) inviter: Option<RoomMember>,
 }
 
 impl ParsedGroupInvite {
@@ -34,11 +38,16 @@ impl ParsedGroupInvite {
         }
         let fingerprint = fingerprint.to_ascii_uppercase();
         let label = optional_query(&url, "name");
+        let inviter = optional_query(&url, "account").map(|account| RoomMember {
+            account: AccountId::new(account.to_lowercase()),
+            onion: optional_query(&url, "onion").and_then(|onion| onion.parse().ok()),
+        });
         Ok(Self {
             mesh_id: mesh,
             group_id: group,
             creator_fingerprint: fingerprint,
             label: label.and_then(sanitize_label_str),
+            inviter,
         })
     }
 }
@@ -62,6 +71,21 @@ pub(super) fn build_invite_uri(
         ),
         None => format!("{INVITE_PREFIX}?mesh={mesh_id}&group={group_id}#fp={fingerprint}"),
     }
+}
+
+/// `uri` with the inviter's account and onion added.
+pub(super) fn naming_inviter(uri: &str, inviter: &RoomMember) -> String {
+    let Ok(mut url) = url::Url::parse(uri) else {
+        return uri.to_string();
+    };
+    {
+        let mut query = url.query_pairs_mut();
+        query.append_pair("account", inviter.account.as_str());
+        if let Some(onion) = inviter.onion {
+            query.append_pair("onion", &onion.to_string());
+        }
+    }
+    url.to_string()
 }
 
 pub(super) fn sanitize_label(raw: Option<String>) -> Result<Option<String>, PrivateGroupError> {

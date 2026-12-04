@@ -40,6 +40,8 @@ impl PrivateGroupRuntime {
                 },
             );
             self.groups.mark_record_final(&record.group_id);
+            // The room stays off Moss until its members are known.
+            session.describe_members();
             self.groups.insert(record.group_id, session);
         }
         self.resume_departures(&store);
@@ -60,7 +62,7 @@ impl PrivateGroupRuntime {
                 .map(|_| load_org_signer(Some(store)))
                 .transpose(),
         )?;
-        let node = restore_result(
+        let room = restore_result(
             &record.group_id,
             "node start failed",
             self.open_group_room(
@@ -71,10 +73,10 @@ impl PrivateGroupRuntime {
             ),
         )?;
         let mut restored_record = record.clone();
-        restored_record.device_fingerprint = node.account().into_string();
+        restored_record.device_fingerprint = room.node.account().into_string();
         let mut session = GroupSession::new(
             restored_record,
-            node,
+            room,
             crypto,
             Some(Arc::clone(store)),
             Arc::clone(self.groups.attachment_store()),
