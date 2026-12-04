@@ -65,7 +65,7 @@ tor-rtcompat = { version = "0.49", features = ["tokio", "rustls"] }
 safelog = "0.10"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
 futures = "0.3"
-tokio = { version = "1", features = ["io-util", "sync", "time", "rt-multi-thread", "macros"] }
+tokio = { version = "1", features = ["io-util", "net", "sync", "time", "rt-multi-thread", "macros"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 # Reuse CPAL's pinned JNI/context dependencies for the Flutter Activity bootstrap.

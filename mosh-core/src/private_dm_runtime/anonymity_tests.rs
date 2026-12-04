@@ -270,3 +270,31 @@ fn always_anonymous_takes_the_direct_path_from_trusted_contacts_too() {
     assert_eq!(pair.path(ALICE_ID, &session), PeerTransport::Tor);
     assert_eq!(pair.direct_traffic(ALICE_ID, &session), before);
 }
+
+// A wake shows the wake service the sender's address, so it takes the
+// chat's route; a message request's opener is always a stranger.
+#[test]
+fn a_wake_goes_through_tor_exactly_when_its_chat_does() {
+    use crate::conversation::wake::{Wake, WakePurpose};
+    let wake = |purpose| Wake {
+        service: String::new(),
+        handle: "handle".to_string(),
+        purpose,
+    };
+    let text = |chat: &str| {
+        wake(WakePurpose::Message {
+            chat: chat.to_string(),
+            preview: None,
+        })
+    };
+    let mut pair = Pair::new();
+    let session = pair.chat(false);
+    assert!(pair.alice.wake_through_tor(&text(&session)));
+
+    pair.alice.set_contact_trusted(&session, true).unwrap();
+    assert!(!pair.alice.wake_through_tor(&text(&session)));
+    assert!(pair.alice.wake_through_tor(&wake(WakePurpose::Request)));
+
+    pair.alice_settings.set_always_anonymous(true);
+    assert!(pair.alice.wake_through_tor(&text(&session)));
+}

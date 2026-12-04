@@ -50,7 +50,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1442605569;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -2014331989;
 
 // Section: executor
 
@@ -5297,6 +5297,38 @@ fn wire__crate__api__wake__wake_refused_impl(
         },
     )
 }
+fn wire__crate__api__wake__wake_tunnel_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "wake_tunnel",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::wake::wake_tunnel()?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__background__watch_background_changes_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -8778,6 +8810,7 @@ impl SseDecode for crate::api::wake::WakeRequest {
         let mut var_chat = <Option<String>>::sse_decode(deserializer);
         let mut var_callId = <Option<String>>::sse_decode(deserializer);
         let mut var_preview = <Option<String>>::sse_decode(deserializer);
+        let mut var_anonymous = <bool>::sse_decode(deserializer);
         return crate::api::wake::WakeRequest {
             service: var_service,
             handle: var_handle,
@@ -8785,6 +8818,7 @@ impl SseDecode for crate::api::wake::WakeRequest {
             chat: var_chat,
             call_id: var_callId,
             preview: var_preview,
+            anonymous: var_anonymous,
         };
     }
 }
@@ -9218,7 +9252,8 @@ fn pde_ffi_dispatcher_primary_impl(
             wire__crate__api__conversation__typing_signal_impl(port, ptr, rust_vec_len, data_len)
         }
         149 => wire__crate__api__wake__wake_refused_impl(port, ptr, rust_vec_len, data_len),
-        150 => wire__crate__api__background__watch_background_changes_impl(
+        150 => wire__crate__api__wake__wake_tunnel_impl(port, ptr, rust_vec_len, data_len),
+        151 => wire__crate__api__background__watch_background_changes_impl(
             port,
             ptr,
             rust_vec_len,
@@ -12262,6 +12297,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::wake::WakeRequest {
             self.chat.into_into_dart().into_dart(),
             self.call_id.into_into_dart().into_dart(),
             self.preview.into_into_dart().into_dart(),
+            self.anonymous.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -14993,6 +15029,7 @@ impl SseEncode for crate::api::wake::WakeRequest {
         <Option<String>>::sse_encode(self.chat, serializer);
         <Option<String>>::sse_encode(self.call_id, serializer);
         <Option<String>>::sse_encode(self.preview, serializer);
+        <bool>::sse_encode(self.anonymous, serializer);
     }
 }
 

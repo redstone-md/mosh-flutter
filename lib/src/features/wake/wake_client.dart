@@ -98,9 +98,16 @@ enum RequestOutcome { accepted, retired, failed }
 
 const _timeout = Duration(seconds: 10);
 
+/// Opens a loopback tunnel through Tor to the build's wake service and
+/// gives its port (`wake_tunnel` in mosh-core/src/api/wake.rs).
+typedef WakeTunnel = Future<int> Function();
+
 /// The wake service's HTTP API (mosh-wake/README.md).
 class WakeClient {
+  WakeClient({WakeTunnel tunnel = wakeTunnel}) : _tunnel = tunnel;
+
   final HttpClient _client = HttpClient()..connectionTimeout = _timeout;
+  final WakeTunnel _tunnel;
 
   Future<WakeRegistration> register(Uri service, WakeTokens tokens) async {
     final (status, body) =
@@ -151,18 +158,39 @@ class WakeClient {
       };
 
   /// An unreachable service is like a busy one: the sender tries again with
-  /// the next call or the next queued text.
-  Future<WakeOutcome> wake(WakeRequest request) async => switch (
-          await _status('POST', _at(Uri.parse(request.service), 'v1/wake'), {
-        'handle': request.handle,
-        'kind': request.kind.name,
-        if (request.callId case final call?) 'call': call,
-        if (request.preview case final preview?) 'preview': preview,
-      })) {
-        HttpStatus.accepted => WakeOutcome.sent,
-        HttpStatus.notFound => WakeOutcome.forgotten,
-        _ => WakeOutcome.refused,
-      };
+  /// the next call or the next queued text. An anonymous wake goes only
+  /// through Tor, so the service never sees this device's address.
+  Future<WakeOutcome> wake(WakeRequest request) async {
+    final uri = _at(Uri.parse(request.service), 'v1/wake');
+    final body = {
+      'handle': request.handle,
+      'kind': request.kind.name,
+      if (request.callId case final call?) 'call': call,
+      if (request.preview case final preview?) 'preview': preview,
+    };
+    return switch (request.anonymous
+        ? await _throughTor(uri, body)
+        : await _status('POST', uri, body)) {
+      HttpStatus.accepted => WakeOutcome.sent,
+      HttpStatus.notFound => WakeOutcome.forgotten,
+      _ => WakeOutcome.refused,
+    };
+  }
+
+  /// A client of its own whose only way out is the tunnel: without one the
+  /// wake is refused, never sent directly.
+  Future<int?> _throughTor(Uri uri, Object body) async {
+    final client = HttpClient()..connectionTimeout = _timeout;
+    try {
+      final port = await _tunnel();
+      client.findProxy = (_) => 'PROXY 127.0.0.1:$port';
+      return (await _request('POST', uri, body, client: client)).$1;
+    } on Object {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   void close() => _client.close(force: true);
 
@@ -189,8 +217,9 @@ class WakeClient {
   }
 
   Future<(int, String)> _request(String method, Uri uri, Object body,
-      {String? secret}) async {
-    final request = await _client.openUrl(method, uri).timeout(_timeout);
+      {String? secret, HttpClient? client}) async {
+    final request =
+        await (client ?? _client).openUrl(method, uri).timeout(_timeout);
     request.followRedirects = false;
     if (secret != null) {
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $secret');

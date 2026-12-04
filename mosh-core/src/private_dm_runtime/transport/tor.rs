@@ -24,6 +24,7 @@ mod links;
 mod routes;
 mod service;
 pub mod status;
+mod tunnel;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -160,6 +161,31 @@ impl TorDmTransport {
     /// is on screen or handling a push; a desktop always does.
     pub fn set_allowed(&self, allowed: bool) {
         self.engine.allow(allowed, &self.shared, &self.dirs);
+    }
+
+    /// A loopback port that carries one connection through Tor to
+    /// `host:port`, whatever the client asks for (`tunnel`).
+    pub fn tunnel(&self, host: String, port: u16) -> Result<u16, String> {
+        let runtime = self.engine.handle().ok_or("tor is not running")?;
+        let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+            .and_then(|listener| listener.set_nonblocking(true).map(|()| listener))
+            .map_err(|error| error.to_string())?;
+        let local = listener
+            .local_addr()
+            .map_err(|error| error.to_string())?
+            .port();
+        let shared = Arc::downgrade(&self.shared);
+        runtime.spawn(tunnel::serve(listener, async move {
+            let client = shared
+                .upgrade()
+                .and_then(|shared| shared.client())
+                .ok_or("tor is not running")?;
+            client
+                .connect((host, port))
+                .await
+                .map_err(|error| error.to_string())
+        }));
+        Ok(local)
     }
 
     fn spawn<F>(&self, task: impl FnOnce(std::sync::Weak<Shared>) -> F)

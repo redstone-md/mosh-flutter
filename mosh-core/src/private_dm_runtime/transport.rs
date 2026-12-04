@@ -114,6 +114,13 @@ pub trait DmTransport: Send + Sync {
     /// facts it is chosen from.
     fn note_counterpart(&self, _room: &str, _counterpart: &Counterpart) {}
 
+    /// Whether `room` goes through Tor only, so nothing else sent for its
+    /// conversation, its wakes included, may show this installation's
+    /// address. A transport without Tor says no.
+    fn tor_only(&self, _room: &str) -> bool {
+        false
+    }
+
     /// Something needs this transport's network now: an anonymous chat, a
     /// contact route, the "always anonymous" switch. A transport that runs
     /// only on demand (Tor) starts; one that is always on ignores it.

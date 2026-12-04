@@ -273,6 +273,10 @@ impl DmTransport for RoutedDmTransport {
         }
     }
 
+    fn tor_only(&self, room: &str) -> bool {
+        self.room_route(room) == Route::Tor
+    }
+
     fn note_counterpart(&self, room: &str, counterpart: &Counterpart) {
         let changed = {
             let mut policy = self.policy();

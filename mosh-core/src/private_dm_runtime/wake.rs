@@ -211,6 +211,19 @@ impl PrivateDmRuntime {
         due
     }
 
+    /// Whether `wake` must reach the wake service through Tor: a message
+    /// request's always, as an opener is a stranger, and a chat's when the
+    /// chat goes through Tor. A chat no longer here is not risked.
+    pub(crate) fn wake_through_tor(&self, wake: &Wake) -> bool {
+        match &wake.purpose {
+            WakePurpose::Request => true,
+            WakePurpose::Message { chat, .. } | WakePurpose::Call { chat, .. } => self
+                .sessions
+                .get(chat)
+                .is_none_or(|session| self.transport.tor_only(&session.mesh_id)),
+        }
+    }
+
     /// The service no longer knows `handle`: stop waking it.
     pub fn forget_wake_handle(&mut self, handle: &str) {
         for session in self.sessions.values_mut() {

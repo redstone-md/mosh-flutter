@@ -48,6 +48,7 @@ void main() {
       'handle reads as forgotten', () async {
     service.statuses.addAll([202, 202, 404, 429]);
     WakeRequest wake(String? call, {String? preview}) => WakeRequest(
+        anonymous: false,
         service: service.uri.toString(),
         handle: 'h',
         chat: 'c',
@@ -72,6 +73,7 @@ void main() {
     final prefixed = service.uri.replace(path: '/wake');
 
     await client.wake(WakeRequest(
+        anonymous: false,
         service: prefixed.toString(),
         handle: 'h',
         chat: 'c',
@@ -85,11 +87,68 @@ void main() {
     await service.close();
 
     final outcome = await client.wake(WakeRequest(
+        anonymous: false,
         service: address.toString(),
         handle: 'h',
         chat: 'c',
         kind: WakeKind.message));
 
     expect(outcome, WakeOutcome.refused);
+  });
+
+  // MOSH-177: the wake service must not learn who asks for an anonymous
+  // wake. The tunnel stands in for Tor; the service itself is reachable
+  // directly, so any leak would land on it.
+  group('an anonymous wake', () {
+    late WakeServiceStub tor;
+    late int tunnels;
+    late bool tunnelUp;
+
+    WakeRequest wake({required bool anonymous}) => WakeRequest(
+        service: service.uri.toString(),
+        handle: 'h',
+        kind: WakeKind.request,
+        anonymous: anonymous);
+
+    setUp(() async {
+      tor = await WakeServiceStub.start();
+      addTearDown(tor.close);
+      tunnels = 0;
+      tunnelUp = true;
+      client.close();
+      client = WakeClient(tunnel: () async {
+        tunnels++;
+        if (!tunnelUp) throw StateError('tor is not running');
+        return tor.server.port;
+      });
+    });
+
+    test('goes through Tor and never to the service directly', () async {
+      tor.statuses.add(202);
+
+      expect(await client.wake(wake(anonymous: true)), WakeOutcome.sent);
+
+      expect(tor.requests.single.$2, '/v1/wake');
+      expect(tor.requests.single.$4, {'handle': 'h', 'kind': 'request'});
+      expect(service.requests, isEmpty);
+    });
+
+    test('is refused without Tor rather than sent directly', () async {
+      tunnelUp = false;
+      service.statuses.add(202);
+
+      expect(await client.wake(wake(anonymous: true)), WakeOutcome.refused);
+
+      expect(service.requests, isEmpty);
+    });
+
+    test('is the only kind that asks for a tunnel', () async {
+      service.statuses.add(202);
+
+      expect(await client.wake(wake(anonymous: false)), WakeOutcome.sent);
+
+      expect(tunnels, 0);
+      expect(service.requests, hasLength(1));
+    });
   });
 }

@@ -2,6 +2,11 @@
 //! alike (conversation::wake). Each runtime keeps its own chats' wake
 //! state; this is where Dart reaches both. Asking never starts a runtime:
 //! until something else does, nothing can be waiting in it.
+//!
+//! A wake for an anonymous chat or a message request, and every wake while
+//! "always anonymous" is on, goes through Tor (MOSH-177): Dart sends it
+//! through [`wake_tunnel`] and never directly. Such a wake waits here until
+//! Tor runs, as the sender does not wait for a cold start.
 
 use std::sync::Mutex;
 
@@ -11,6 +16,7 @@ pub use crate::conversation::wake::WakeAddress;
 use crate::conversation::wake::WakeSetup;
 use crate::conversation::wake::{Wake, WakePurpose};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
+use crate::private_dm_runtime::{DmTransport, TorPhase};
 
 /// What a wake is for, as the wake service names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -23,7 +29,8 @@ pub enum WakeKind {
 /// One wake for Dart to send: `kind` says what for. A message or call wake
 /// names its `chat`; a call wake its `call_id`, and a message wake may
 /// carry its texts sealed for the phone in `preview`. A request wake names
-/// only the contact address's request handle.
+/// only the contact address's request handle. An `anonymous` wake goes
+/// through [`wake_tunnel`], never directly.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WakeRequest {
     pub service: String,
@@ -32,15 +39,17 @@ pub struct WakeRequest {
     pub chat: Option<String>,
     pub call_id: Option<String>,
     pub preview: Option<String>,
+    pub anonymous: bool,
 }
 
-impl From<Wake> for WakeRequest {
-    fn from(
+impl WakeRequest {
+    fn new(
         Wake {
             service,
             handle,
             purpose,
         }: Wake,
+        anonymous: bool,
     ) -> Self {
         let (kind, chat, call_id, preview) = match purpose {
             WakePurpose::Message { chat, preview } => {
@@ -58,6 +67,7 @@ impl From<Wake> for WakeRequest {
             chat,
             call_id,
             preview,
+            anonymous,
         }
     }
 }
@@ -114,13 +124,83 @@ pub fn note_wake_registration(problem: String) {
 
 /// The wakes asked for since the last call; Dart sends each to its service.
 pub fn take_wake_requests() -> Vec<WakeRequest> {
-    let mut wakes =
-        super::private_dm::with_started(|runtime| runtime.take_wake_requests()).unwrap_or_default();
+    let mut wakes = super::private_dm::with_started(|runtime| {
+        let wakes = runtime.take_wake_requests();
+        wakes
+            .into_iter()
+            .map(|wake| {
+                let anonymous = runtime.wake_through_tor(&wake);
+                WakeRequest::new(wake, anonymous)
+            })
+            .collect::<Vec<_>>()
+    })
+    .unwrap_or_default();
     wakes.extend(
         super::private_group::with_started(|runtime| runtime.take_wake_requests())
-            .unwrap_or_default(),
+            .unwrap_or_default()
+            .into_iter()
+            .map(|wake| WakeRequest::new(wake, false)),
     );
-    wakes.into_iter().map(WakeRequest::from).collect()
+    let mut held = HELD.lock().unwrap_or_else(|error| error.into_inner());
+    if wakes.is_empty() && held.is_empty() {
+        return wakes;
+    }
+    let anonymity = super::anonymity::anonymity();
+    let always = anonymity.settings.always_anonymous();
+    for wake in &mut wakes {
+        wake.anonymous |= always;
+    }
+    if wakes.iter().any(|wake| wake.anonymous) {
+        anonymity.tor.demand();
+    }
+    held.release(wakes, anonymity.tor.status().phase == TorPhase::Running)
+}
+
+/// A loopback port that carries one connection through Tor to the build's
+/// wake service. Dart's client takes it as its proxy for an anonymous
+/// wake and keeps TLS with the service, so the service never learns this
+/// installation's address. An error means Tor is not running here now.
+pub fn wake_tunnel() -> Result<u16, String> {
+    let service = setup()
+        .service
+        .ok_or_else(|| "this build has no wake service".to_string())?;
+    let url = url::Url::parse(&service).map_err(|error| error.to_string())?;
+    let host = url.host_str().ok_or("the wake service has no host")?;
+    let port = url
+        .port_or_known_default()
+        .ok_or("the wake service has no port")?;
+    super::anonymity::anonymity()
+        .tor
+        .tunnel(host.to_string(), port)
+}
+
+static HELD: Mutex<HeldWakes> = Mutex::new(HeldWakes(Vec::new()));
+
+/// Anonymous wakes taken while Tor was not running yet.
+struct HeldWakes(Vec<WakeRequest>);
+
+/// Wakes held past this drop the oldest: a call wake that old rings no one.
+const HELD_CAP: usize = 64;
+
+impl HeldWakes {
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// What may go out now: everything while Tor runs, else only the
+    /// wakes that need no Tor, the others held for later.
+    fn release(&mut self, wakes: Vec<WakeRequest>, tor_runs: bool) -> Vec<WakeRequest> {
+        let (anonymous, direct): (Vec<_>, Vec<_>) =
+            wakes.into_iter().partition(|wake| wake.anonymous);
+        self.0.extend(anonymous);
+        let excess = self.0.len().saturating_sub(HELD_CAP);
+        self.0.drain(..excess);
+        if tor_runs {
+            [direct, std::mem::take(&mut self.0)].concat()
+        } else {
+            direct
+        }
+    }
 }
 
 /// What this iPhone's notification extension needs to show previews: each
@@ -187,4 +267,40 @@ fn on_dm_runtime<R, E: ToString>(
 pub fn forget_wake_handle(handle: String) {
     super::private_dm::with_started(|runtime| runtime.forget_wake_handle(&handle));
     super::private_group::with_started(|runtime| runtime.forget_wake_handle(&handle));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wake(handle: &str, anonymous: bool) -> WakeRequest {
+        WakeRequest {
+            service: String::new(),
+            handle: handle.to_string(),
+            kind: WakeKind::Request,
+            chat: None,
+            call_id: None,
+            preview: None,
+            anonymous,
+        }
+    }
+
+    fn handles(wakes: Vec<WakeRequest>) -> Vec<String> {
+        wakes.into_iter().map(|wake| wake.handle).collect()
+    }
+
+    // The sender never asks a request wake again, so one taken while Tor
+    // still starts must wait for it rather than be refused.
+    #[test]
+    fn an_anonymous_wake_waits_for_tor_and_a_direct_one_does_not() {
+        let mut held = HeldWakes(Vec::new());
+        let now = held.release(vec![wake("stranger", true), wake("friend", false)], false);
+        assert_eq!(handles(now), ["friend"]);
+        assert_eq!(
+            handles(held.release(Vec::new(), false)),
+            Vec::<String>::new()
+        );
+        assert_eq!(handles(held.release(Vec::new(), true)), ["stranger"]);
+        assert!(held.is_empty());
+    }
 }

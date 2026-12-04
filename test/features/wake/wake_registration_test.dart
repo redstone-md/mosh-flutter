@@ -121,6 +121,7 @@ void main() {
     service.statuses.addAll([404, 404, 202]);
     final forgotten = <String>[];
     WakeRequest wake(String handle, {String? call}) => WakeRequest(
+        anonymous: false,
         service: service.uri.toString(),
         handle: handle,
         chat: 'c',
@@ -145,6 +146,7 @@ void main() {
   test('a sender tries a refused wake again on its next round', () async {
     service.statuses.addAll([502, 202]);
     final wake = WakeRequest(
+        anonymous: false,
         service: service.uri.toString(),
         handle: 'h',
         chat: 'c',
@@ -172,6 +174,7 @@ void main() {
     final refused = <(String, String)>[];
     var waiting = [
       WakeRequest(
+          anonymous: false,
           service: service.uri.toString(),
           handle: 'h',
           chat: 'g',
