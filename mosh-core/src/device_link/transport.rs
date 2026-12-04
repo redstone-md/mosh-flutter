@@ -89,7 +89,13 @@ impl LinkTransport {
             .filter(
                 |room| match (held.contains(*room), wanted.contains(*room)) {
                     (true, true) => true,
-                    (false, true) => node.join_room(room).is_ok(),
+                    (false, true) => {
+                        let joined = node.join_room(room).is_ok();
+                        if joined {
+                            node.announce_in(room);
+                        }
+                        joined
+                    }
                     (true, false) => node.leave_room(room).is_err(),
                     (false, false) => false,
                 },

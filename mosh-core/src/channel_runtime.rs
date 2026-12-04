@@ -121,14 +121,16 @@ impl ChannelRuntime {
         listen_port: u16,
         static_peer: Option<String>,
     ) -> Result<Arc<MossNode>, ChannelRuntimeError> {
-        runtime::open_room(
+        let node = runtime::open_room(
             &self.shared_node,
             mesh_id,
             &[topic.to_string(), blob_topic.to_string()],
             listen_port,
             static_peer,
         )
-        .map_err(ChannelRuntimeError::Moss)
+        .map_err(ChannelRuntimeError::Moss)?;
+        node.announce_in(mesh_id);
+        Ok(node)
     }
 
     /// Encrypts a file, stores the sender's copy, and broadcasts the manifest

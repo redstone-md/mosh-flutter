@@ -259,7 +259,8 @@ through `TorDmTransport` (embedded arti, one onion service per installation;
 an account key Moss never sees, and every Moss node gets a fresh node id.
 Dialling an account goes through the process's address book, which learns a
 node only from a trusted contact's MLS `NodeAddress` frame or from the signed
-announcement each node publishes in the rooms it joined; own devices meet in a
+announcement each node publishes in its channel, group, org and own-devices
+rooms (never in a DM room); own devices meet in a
 room named after a secret they share
 ([ADR 0059](ADR/0059-the-node-id-rotates-and-only-room-members-learn-it.md)). Focused protocol tests use
 `MemoryNet`. Transport owns room membership, publication,

@@ -93,6 +93,15 @@ impl MemoryNet {
         self.lock().move_to_new_node(account);
     }
 
+    /// Tells `at` the node `of` runs now, the way a shared channel or
+    /// group would.
+    pub fn introduce(&self, at: &str, of: &str) {
+        let mut state = self.lock();
+        if let Some(address) = state.local_address(of) {
+            state.learn(at, &AccountId::new(of), address);
+        }
+    }
+
     /// The node `from`'s sessions were told `of` runs.
     pub fn learned_node(&self, from: &str, of: &str) -> Option<String> {
         let state = self.lock();

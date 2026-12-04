@@ -140,6 +140,7 @@ fn room_members_learn_each_others_node_and_follow_a_rotation() {
             node.set_message_callback().unwrap();
             node.start().unwrap();
             node.join_room(&room).unwrap();
+            node.announce_in(&room);
             let node = Arc::new(node);
             announce_while_alive(&node);
             node

@@ -1,9 +1,11 @@
-//! Every room a node joined hears where it runs (ADR 0059).
+//! The rooms a node announces itself in hear where it runs (ADR 0059).
 //!
 //! The node's network id is new with every node, so the members of its rooms
-//! (channel and group peers, an org, a trusted chat, own devices) cannot know
-//! it. While a node lives, a thread signs its current address with the
-//! account key and publishes it on [`ADDRESS_CHANNEL`] in each joined room:
+//! (channel and group peers, an org, own devices) cannot know it. A room's
+//! owner opts in with [`MossNode::announce_in`]; a DM room never does, since
+//! its contact hears the node only while trusted, over MLS. While a node
+//! lives, a thread signs its current address with the account key and
+//! publishes it on [`ADDRESS_CHANNEL`] in each such room:
 //! at once in a new room or after the node moved, again when a member moved
 //! or appeared, and every [`REFRESH_MS`] for members who joined since. A room
 //! nobody hears yet is retried with a doubling pause, so a quiet room costs a
@@ -74,6 +76,39 @@ impl Attempt {
 type Told = HashMap<String, Attempt>;
 
 impl MossNode {
+    /// Lets the members of joined `room` hear where this node runs, now
+    /// and after every move, until the room is left.
+    pub fn announce_in(&self, room: &str) {
+        self.native
+            .write()
+            .unwrap_or_else(|error| error.into_inner())
+            .registrations
+            .announced
+            .insert(room.to_string());
+    }
+
+    /// Leaving a room ends its announcements; the subscription goes first,
+    /// while the room key can still resolve it.
+    pub(super) fn stop_announcing(&self, room: &str) -> Result<(), MossFfiError> {
+        let listening = self
+            .native
+            .read()
+            .unwrap_or_else(|error| error.into_inner())
+            .registrations
+            .subscriptions
+            .contains(&(room.to_string(), ADDRESS_CHANNEL.to_string()));
+        if listening {
+            self.unsubscribe_room(room, ADDRESS_CHANNEL)?;
+        }
+        self.native
+            .write()
+            .unwrap_or_else(|error| error.into_inner())
+            .registrations
+            .announced
+            .remove(room);
+        Ok(())
+    }
+
     fn announce(&self, told: &mut Told, answer: bool, now: u64) {
         let Some(address) = self.network_address() else {
             return;
@@ -98,7 +133,7 @@ impl MossNode {
         }
     }
 
-    /// The joined rooms, and those already listening for addresses.
+    /// The announced rooms, and those already listening for addresses.
     fn address_rooms(&self) -> (Vec<String>, Vec<String>) {
         let state = self
             .native
@@ -111,6 +146,11 @@ impl MossNode {
             .filter(|(_, channel)| channel == ADDRESS_CHANNEL)
             .map(|(room, _)| room.clone())
             .collect();
-        (registrations.rooms.iter().cloned().collect(), listening)
+        let rooms = registrations
+            .announced
+            .intersection(&registrations.rooms)
+            .cloned()
+            .collect();
+        (rooms, listening)
     }
 }

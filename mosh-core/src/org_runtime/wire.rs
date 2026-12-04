@@ -9,7 +9,9 @@ pub(super) fn join_org_room(node: &MossNode, mesh_id: &str) -> Result<(), OrgErr
     node.join_room(mesh_id)
         .map_err(|e| OrgError::Moss(e.to_string()))?;
     node.subscribe_room(mesh_id, &format!("{ORG_CONTROL_PREFIX}{mesh_id}"))
-        .map_err(|e| OrgError::Moss(e.to_string()))
+        .map_err(|e| OrgError::Moss(e.to_string()))?;
+    node.announce_in(mesh_id);
+    Ok(())
 }
 
 /// The inverse of `join_org_room`. Unsubscribe first, then forget the key:

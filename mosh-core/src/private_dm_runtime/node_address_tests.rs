@@ -117,3 +117,19 @@ fn a_member_cannot_place_another_account_on_a_node() {
     assert!(alice.accept_node_address(&forged).is_err());
     assert_eq!(pair.direct.learned_node(ALICE_ID, "carol"), None);
 }
+
+/// Knowing where an untrusted contact runs, from a channel or group both
+/// are in, still gives the chat no direct path.
+#[test]
+fn a_known_node_does_not_open_the_direct_path_to_an_untrusted_contact() {
+    let mut pair = Pair::new();
+    let session = pair.chat(false);
+    pair.direct.introduce(ALICE_ID, BOB_ID);
+    pair.direct.introduce(BOB_ID, ALICE_ID);
+    exchange(&mut pair, &session, "still strangers");
+    pair.bob.poll_session(&session).unwrap();
+
+    assert_eq!(pair.path(ALICE_ID, &session), PeerTransport::Tor);
+    assert_eq!(pair.direct_traffic(ALICE_ID, &session), 0);
+    assert_eq!(pair.direct_traffic(BOB_ID, &session), 0);
+}

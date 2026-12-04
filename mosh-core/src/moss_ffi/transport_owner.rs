@@ -11,6 +11,8 @@ use std::sync::RwLockReadGuard;
 #[derive(Default)]
 pub(super) struct Registrations {
     pub rooms: BTreeSet<String>,
+    /// Joined rooms whose members hear where this node runs (ADR 0059).
+    pub announced: BTreeSet<String>,
     pub subscriptions: BTreeSet<(String, String)>,
     pub global_subscriptions: BTreeSet<String>,
     pub discovery: BTreeMap<String, Vec<String>>,

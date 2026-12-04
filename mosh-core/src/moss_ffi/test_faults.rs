@@ -52,6 +52,11 @@ pub(super) fn tolerate_unmeshed_test_node(
 /// The armed outcome for one publish, already turned into what the publish
 /// should return. `None` means nothing was armed and the call goes to Moss.
 pub(super) fn take_test_publish_outcome(channel: &str) -> Option<Result<(), MossFfiError>> {
+    // The announcer thread publishes on its own schedule; a fault armed for
+    // the next publish means the test's own.
+    if channel == crate::node_addresses::ADDRESS_CHANNEL {
+        return None;
+    }
     let mut fault = TEST_PUBLISH_FAILURE
         .lock()
         .expect("test publish failure lock poisoned");

@@ -16,14 +16,16 @@ impl PrivateGroupRuntime {
         if let Some(node) = self.group_room(group_id, mesh_id) {
             return Ok(node);
         }
-        runtime::open_room(
+        let node = runtime::open_room(
             &self.shared_node,
             mesh_id,
             &group_channels(group_id),
             listen_port,
             static_peer,
         )
-        .map_err(PrivateGroupError::Moss)
+        .map_err(PrivateGroupError::Moss)?;
+        node.announce_in(mesh_id);
+        Ok(node)
     }
 
     /// Close the room for a caller that has let go of it, unless a session or
