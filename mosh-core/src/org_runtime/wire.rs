@@ -147,3 +147,34 @@ pub(crate) struct PersistedOrgRecord {
     #[serde(default)]
     pub(crate) pending_acceptances: std::collections::BTreeMap<String, PendingAcceptance>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Org frames and stored links keep the names older builds sign and read.
+    #[test]
+    fn accounts_travel_under_their_frozen_names() {
+        let hello = serde_json::to_value(OrgMessage::Hello {
+            account: "aa".into(),
+            display_name: "Ann".into(),
+        })
+        .unwrap();
+        let offer = serde_json::to_value(OrgMessage::DmOffer {
+            offer_id: "o".into(),
+            target: "bb".into(),
+            from_name: "Ann".into(),
+            invite_uri: "mosh://dm".into(),
+        })
+        .unwrap();
+        let link = serde_json::to_value(OrgDmLink {
+            account_id: "cc".into(),
+            session_id: None,
+        })
+        .unwrap();
+
+        assert_eq!(hello["moss_peer_id"], "aa");
+        assert_eq!(offer["target_peer_id"], "bb");
+        assert_eq!(link["peer_id"], "cc");
+    }
+}

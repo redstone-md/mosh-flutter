@@ -27,7 +27,7 @@ fn assert_contact_stays_offline(peer: &mut Peer, session: &str, contact_peer: &V
             "a sibling is not contact typing"
         );
         assert_eq!(snapshot["peer_display_name"], "Counterpart");
-        assert_eq!(&snapshot["peer_moss_id"], contact_peer);
+        assert_eq!(&snapshot["peer_account_id"], contact_peer);
         std::thread::sleep(Duration::from_millis(100));
     }
 }
@@ -76,7 +76,7 @@ fn sibling_controls_cannot_make_an_offline_contact_connected_or_typing() {
     wait_read(&mut original, session, "Contact reads shared text");
     wait_read(&mut linked, session, "Contact reads shared text");
     let contact_peer =
-        wait_typing(&mut original, &mut counterpart, session)["peer_moss_id"].clone();
+        wait_typing(&mut original, &mut counterpart, session)["peer_account_id"].clone();
     wait_typing(&mut linked, &mut counterpart, session);
     counterpart.stop();
     // The receiver's silence window follows its last authenticated frame;
