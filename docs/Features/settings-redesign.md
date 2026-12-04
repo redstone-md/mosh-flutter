@@ -224,8 +224,12 @@ Devices verification on 2026-10-02:
 
 ## Connection
 
-Connection contains only the collapsible VPN adapter controls. Automatic
-discovery continues without a card or editable host/port fields. The existing
+Connection contains the collapsible VPN adapter controls and, on desktop only,
+the switch that lets the node relay other people's onion traffic (MOSH-176).
+The relay switch is off by default and is absent on Android and iOS, where the
+core also refuses it. Its consent is saved as `onion-relay.json` beside the
+VPN choice, given to the node at start and applied to a running node at once.
+Automatic discovery continues without a card or editable host/port fields. The existing
 read-receipt switch now lives beside crash reporting in Privacy, with its
 persistence, default-off state and mutual rule unchanged.
 

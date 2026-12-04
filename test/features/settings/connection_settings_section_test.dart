@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/app/mosh_switch.dart';
 import 'package:mosh/src/app/mosh_theme.dart';
 import 'package:mosh/src/features/settings/connection_settings_section.dart';
+import 'package:mosh/src/features/settings/onion_relay_toggle.dart';
 import 'package:mosh/src/rust/network_inventory.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
 
@@ -55,7 +56,38 @@ ScriptableBridge _bridge() => ScriptableBridge()
         isDefaultRoute: true)
   ]);
 
+const _relayTitle = 'Relay traffic for others';
+
 void main() {
+  testWidgets('a desktop offers relaying, off until the owner turns it on',
+      (tester) async {
+    final bridge = _bridge();
+    await _pump(tester, bridge);
+    final relaySwitch = find.descendant(
+        of: find.byType(OnionRelayToggle), matching: find.byType(MoshSwitch));
+    expect(find.text(_relayTitle), findsOneWidget);
+    expect(tester.widget<MoshSwitch>(relaySwitch).value, isFalse);
+
+    await tester.ensureVisible(relaySwitch);
+    await tester.tap(relaySwitch);
+    await tester.pumpAndSettle();
+    expect(
+        bridge
+            .lastCall(BridgeMethod.setOnionRelayEnabled)
+            ?.arg<bool>('enabled'),
+        isTrue);
+    expect(tester.widget<MoshSwitch>(relaySwitch).value, isTrue);
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('a phone has no relaying setting', (tester) async {
+    final bridge = _bridge();
+    await _pump(tester, bridge);
+    expect(find.text(_relayTitle), findsNothing);
+    expect(bridge.countOf(BridgeMethod.onionRelayEnabled), 0);
+  },
+      variant:
+          TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+
   testWidgets('VPN interfaces load only when their controls are opened',
       (tester) async {
     final bridge = _bridge();

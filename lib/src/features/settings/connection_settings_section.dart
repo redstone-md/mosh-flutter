@@ -6,10 +6,12 @@ import 'package:mosh/src/features/vpn/bind_interface_field.dart';
 import 'package:mosh/src/platform/desktop_app_relauncher.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
 
+import 'onion_relay_toggle.dart';
 import 'settings_disclosure.dart';
 import 'package:mosh/src/features/background/android_waiting_settings.dart';
 
-/// Optional adapter override for networks where VPN interferes with discovery.
+/// Optional adapter override for networks where VPN interferes with
+/// discovery, and the desktop's consent to relay onion traffic.
 class ConnectionSettingsSection extends ConsumerWidget {
   const ConnectionSettingsSection({super.key});
 
@@ -32,6 +34,7 @@ class ConnectionSettingsSection extends ConsumerWidget {
           canRelaunch: relauncher.supported,
         ),
       ),
+      const OnionRelayToggle(),
     ]);
   }
 }
