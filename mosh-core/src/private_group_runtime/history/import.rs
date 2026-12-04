@@ -167,7 +167,7 @@ impl GroupSession {
         )?);
         let mut row = self.received_text_row(&message, &accepted)?;
         if let Some(evidence) = &mut row.history_evidence {
-            evidence.holder_key = holder.peer_id.clone();
+            evidence.holder_key = holder.account.to_string();
         }
         Ok((row, evidence))
     }

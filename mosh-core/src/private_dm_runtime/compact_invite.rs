@@ -127,11 +127,8 @@ fn decode(raw: &str) -> Result<Decoded, String> {
     let target =
         (flags & TARGET != 0).then(|| hex::encode(&bytes[target_start..target_start + 32]));
     let owner = VerifiedSender {
-        peer_id: invite
-            .peer_account
-            .clone()
-            .ok_or("missing owner")?
-            .into_string(),
+        account: invite.peer_account.clone().ok_or("missing owner")?,
+
         mls_signer: bytes[50..82].to_vec(),
         payload: canonical(&invite, target.as_deref(), token.as_deref()).into_bytes(),
     };

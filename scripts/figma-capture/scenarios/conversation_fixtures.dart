@@ -253,7 +253,7 @@ SessionSnapshot dmSession({
       peerDisplayName: maya,
       state: state,
       transport: transport,
-      peerMossId: '12D3KooWMaya9f2c',
+      peerAccountId: '12D3KooWMaya9f2c',
       lastConnectOutcome: ConnectOutcome.requested,
       fingerprint: mayaFp,
       messages: messages ?? dmThread(),

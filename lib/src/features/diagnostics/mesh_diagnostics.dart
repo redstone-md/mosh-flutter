@@ -14,7 +14,7 @@ class MeshDiagnostics extends StatelessWidget {
     super.key,
     required this.mesh,
     this.libraryInfo,
-    this.peerMossId,
+    this.peerAccountId,
   });
 
   /// The session's mesh info, or `null` while the mesh is still booting.
@@ -28,7 +28,7 @@ class MeshDiagnostics extends StatelessWidget {
   /// The active DM counterpart's moss peer id. Non-null (DM panels only) is
   /// what turns the Peer RTT row on: a channel and a group have no single
   /// counterpart, so asking about one would be a lie.
-  final String? peerMossId;
+  final String? peerAccountId;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +47,8 @@ class MeshDiagnostics extends StatelessWidget {
     final m = mesh!;
     return DiagnosticsGroup(
       label: l.diagGroupMossNetwork,
-      rows: meshRows(l, m, libraryInfo: libraryInfo, peerMossId: peerMossId),
+      rows: meshRows(l, m,
+          libraryInfo: libraryInfo, peerAccountId: peerAccountId),
       children: [_MetricGrid(mesh: m)],
     );
   }

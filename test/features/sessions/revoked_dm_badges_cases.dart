@@ -24,7 +24,7 @@ OrgSnapshot _org({
       orgPubkey: 'pk-$name',
       orgName: name,
       meshId: 'm',
-      ownPeerId: 'me',
+      ownAccountId: 'me',
       confirmationCode: 'CODE-$name',
       inRoster: true,
       rosterVersion: rosterVersion,
@@ -40,14 +40,14 @@ OrgSnapshot _org({
 final BigInt _verified = BigInt.from(1);
 
 OrgMemberView _member(String peerId, {String name = 'x'}) => OrgMemberView(
-      mossPeerId: peerId,
+      accountId: peerId,
       name: name,
       role: 'member',
       isSelf: false,
     );
 
 OrgDmLink _link(String peerId, {String? sessionId}) =>
-    OrgDmLink(peerId: peerId, sessionId: sessionId);
+    OrgDmLink(accountId: peerId, sessionId: sessionId);
 
 void main() {
   group('computeRevokedDmBadges', () {

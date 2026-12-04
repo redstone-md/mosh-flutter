@@ -29,14 +29,14 @@ const String _kOrgPubkey = 'org-1';
 const String _kOfferId = 'offer-1';
 
 const OrgMemberView _kSelf = OrgMemberView(
-  mossPeerId: 'peer-self',
+  accountId: 'peer-self',
   name: 'Me',
   role: 'admin',
   isSelf: true,
 );
 
 const OrgMemberView _kPeer = OrgMemberView(
-  mossPeerId: 'peer-1',
+  accountId: 'peer-1',
   name: 'Ann',
   role: 'member',
   isSelf: false,
@@ -50,7 +50,7 @@ OrgSnapshot _org({
       orgPubkey: _kOrgPubkey,
       orgName: 'Night shift',
       meshId: '',
-      ownPeerId: _kSelf.mossPeerId,
+      ownAccountId: _kSelf.accountId,
       confirmationCode: '',
       inRoster: true,
       members: members,
@@ -241,7 +241,7 @@ void main() {
     final bridge = ScriptableBridge();
     final harness = await mountActionHarness(tester, bridge: bridge);
     final org = _org(dmLinks: const [
-      OrgDmLink(peerId: 'peer-1', sessionId: 'dm-9'),
+      OrgDmLink(accountId: 'peer-1', sessionId: 'dm-9'),
     ]);
 
     await openMemberDmAction(harness.context, harness.ref, org, _kPeer);
@@ -267,7 +267,7 @@ void main() {
     expect(bridge.countOf(BridgeMethod.sendOrgDmOffer), 1);
     expect(
       bridge.lastCall(BridgeMethod.sendOrgDmOffer)!.arg<String>(
-            'targetPeerId',
+            'targetAccountId',
           ),
       'peer-1',
     );
@@ -294,7 +294,7 @@ void main() {
       _kSelf,
       _kPeer,
       OrgMemberView(
-        mossPeerId: 'peer-2',
+        accountId: 'peer-2',
         name: 'Bob',
         role: 'member',
         isSelf: false,
@@ -307,7 +307,7 @@ void main() {
 
     final BridgeCall call = bridge.lastCall(BridgeMethod.createOrgGroup)!;
     expect(call.arg<String>('label'), 'Night shift');
-    expect(call.arg<List<String>>('memberPeerIds'), ['peer-1', 'peer-2']);
+    expect(call.arg<List<String>>('memberAccountIds'), ['peer-1', 'peer-2']);
     expect(find.text('/group/fake-org-group-1'), findsOneWidget);
   });
 }

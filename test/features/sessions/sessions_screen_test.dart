@@ -342,7 +342,7 @@ void main() {
         events: const [],
         needsRejoin: false,
         orgPubkey: null,
-        memberPeerIds: const [],
+        memberAccountIds: const [],
         typingMembers: const [],
       ),
     ]);

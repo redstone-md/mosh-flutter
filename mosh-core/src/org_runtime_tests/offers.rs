@@ -8,9 +8,10 @@ fn dm_offers_are_roster_gated_targeted_and_accept_once() {
     drain_received_messages();
 
     let seed = [47u8; 32];
-    let own_peer = org_signing::peer_id_hex(&SigningKey::from_bytes(&seed));
+    let own_peer =
+        crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&seed)).into_string();
     let member_key = SigningKey::from_bytes(&[48u8; 32]);
-    let member_peer = org_signing::peer_id_hex(&member_key);
+    let member_peer = crate::account_id::AccountId::of_signer(&member_key).into_string();
     let stranger_key = SigningKey::from_bytes(&[49u8; 32]);
     let (persistence, path) = temp_persistence("dmoffer", seed);
     let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
@@ -50,7 +51,7 @@ fn dm_offers_are_roster_gated_targeted_and_accept_once() {
                 mesh,
                 &OrgMessage::DmOffer {
                     offer_id: format!("invalid-{index}"),
-                    target_peer_id: own_peer.clone(),
+                    target: own_peer.as_str().into(),
                     from_name: "Bob".into(),
                     invite_uri,
                 },
@@ -63,7 +64,7 @@ fn dm_offers_are_roster_gated_targeted_and_accept_once() {
     );
     let offer = |id: &str, target: &str| OrgMessage::DmOffer {
         offer_id: id.into(),
-        target_peer_id: target.into(),
+        target: target.into(),
         from_name: "Bob".into(),
         invite_uri: invite.clone(),
     };
@@ -91,13 +92,15 @@ fn dm_offers_are_roster_gated_targeted_and_accept_once() {
     let snap = runtime.poll(&org).unwrap();
     assert_eq!(snap.dm_offers.len(), 1);
     assert_eq!(snap.dm_offers[0].offer_id, "o1");
-    assert_eq!(snap.dm_offers[0].from_peer_id, member_peer);
+    assert_eq!(snap.dm_offers[0].from_account_id, member_peer);
 
     // Accept: returns the offer view, records a link, persists it.
     let accepted = runtime.accept_dm_offer(&org, "o1").unwrap();
     assert_eq!(accepted.invite_uri, invite);
-    assert_eq!(accepted.from_peer_id, member_peer);
-    runtime.link_dm(&org, &member_peer, "session-1").unwrap();
+    assert_eq!(accepted.from_account_id, member_peer);
+    runtime
+        .link_dm(&org, &member_peer.as_str().into(), "session-1")
+        .unwrap();
     let snap = runtime.poll(&org).unwrap();
     assert!(snap.dm_offers.is_empty());
     assert_eq!(snap.dm_links.len(), 1);

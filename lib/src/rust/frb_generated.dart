@@ -237,7 +237,7 @@ abstract class RustLibApi extends BaseApi {
   Future<GroupCreated> crateApiOrgCreateGroup(
       {required String orgPubkey,
       String? label,
-      required List<String> memberPeerIds,
+      required List<String> memberAccountIds,
       required String displayName,
       required int listenPort,
       String? staticPeer});
@@ -305,7 +305,7 @@ abstract class RustLibApi extends BaseApi {
   Future<void> crateApiOrgGroupInviteMembers(
       {required String orgPubkey,
       required String groupId,
-      required List<String> memberPeerIds});
+      required List<String> memberAccountIds});
 
   Future<ChannelSnapshot> crateApiChannelJoin(
       {required JoinChannelRequest request});
@@ -355,7 +355,7 @@ abstract class RustLibApi extends BaseApi {
   bool crateApiNativeCallMirrorVideo();
 
   Future<MossLibraryInfo> crateApiDiagnosticsMossLibraryInfo(
-      {String? peerMossId});
+      {String? peerAccountId});
 
   Future<NativeRuntimeStatus> crateApiDiagnosticsNativeRuntimeStatus();
 
@@ -459,7 +459,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<InviteCreated> crateApiOrgSendDmOffer(
       {required String orgPubkey,
-      required String targetPeerId,
+      required String targetAccountId,
       required String displayName,
       required int listenPort,
       String? staticPeer});
@@ -1429,7 +1429,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<GroupCreated> crateApiOrgCreateGroup(
       {required String orgPubkey,
       String? label,
-      required List<String> memberPeerIds,
+      required List<String> memberAccountIds,
       required String displayName,
       required int listenPort,
       String? staticPeer}) {
@@ -1438,7 +1438,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         final serializer = SseSerializer(generalizedFrbRustBinding);
         sse_encode_String(orgPubkey, serializer);
         sse_encode_opt_String(label, serializer);
-        sse_encode_list_String(memberPeerIds, serializer);
+        sse_encode_list_String(memberAccountIds, serializer);
         sse_encode_String(displayName, serializer);
         sse_encode_u_16(listenPort, serializer);
         sse_encode_opt_String(staticPeer, serializer);
@@ -1453,7 +1453,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       argValues: [
         orgPubkey,
         label,
-        memberPeerIds,
+        memberAccountIds,
         displayName,
         listenPort,
         staticPeer
@@ -1467,7 +1467,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         argNames: [
           "orgPubkey",
           "label",
-          "memberPeerIds",
+          "memberAccountIds",
           "displayName",
           "listenPort",
           "staticPeer"
@@ -2045,13 +2045,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<void> crateApiOrgGroupInviteMembers(
       {required String orgPubkey,
       required String groupId,
-      required List<String> memberPeerIds}) {
+      required List<String> memberAccountIds}) {
     return handler.executeNormal(NormalTask(
       callFfi: (port_) {
         final serializer = SseSerializer(generalizedFrbRustBinding);
         sse_encode_String(orgPubkey, serializer);
         sse_encode_String(groupId, serializer);
-        sse_encode_list_String(memberPeerIds, serializer);
+        sse_encode_list_String(memberAccountIds, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
             funcId: 56, port: port_);
       },
@@ -2060,7 +2060,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         decodeErrorData: sse_decode_conversation_bridge_error,
       ),
       constMeta: kCrateApiOrgGroupInviteMembersConstMeta,
-      argValues: [orgPubkey, groupId, memberPeerIds],
+      argValues: [orgPubkey, groupId, memberAccountIds],
       apiImpl: this,
     ));
   }
@@ -2068,7 +2068,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiOrgGroupInviteMembersConstMeta =>
       const TaskConstMeta(
         debugName: "group_invite_members",
-        argNames: ["orgPubkey", "groupId", "memberPeerIds"],
+        argNames: ["orgPubkey", "groupId", "memberAccountIds"],
       );
 
   @override
@@ -2559,11 +2559,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @override
   Future<MossLibraryInfo> crateApiDiagnosticsMossLibraryInfo(
-      {String? peerMossId}) {
+      {String? peerAccountId}) {
     return handler.executeNormal(NormalTask(
       callFfi: (port_) {
         final serializer = SseSerializer(generalizedFrbRustBinding);
-        sse_encode_opt_String(peerMossId, serializer);
+        sse_encode_opt_String(peerAccountId, serializer);
         pdeCallFfi(generalizedFrbRustBinding, serializer,
             funcId: 77, port: port_);
       },
@@ -2572,7 +2572,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         decodeErrorData: null,
       ),
       constMeta: kCrateApiDiagnosticsMossLibraryInfoConstMeta,
-      argValues: [peerMossId],
+      argValues: [peerAccountId],
       apiImpl: this,
     ));
   }
@@ -2580,7 +2580,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiDiagnosticsMossLibraryInfoConstMeta =>
       const TaskConstMeta(
         debugName: "moss_library_info",
-        argNames: ["peerMossId"],
+        argNames: ["peerAccountId"],
       );
 
   @override
@@ -3491,7 +3491,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @override
   Future<InviteCreated> crateApiOrgSendDmOffer(
       {required String orgPubkey,
-      required String targetPeerId,
+      required String targetAccountId,
       required String displayName,
       required int listenPort,
       String? staticPeer}) {
@@ -3499,7 +3499,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       callFfi: (port_) {
         final serializer = SseSerializer(generalizedFrbRustBinding);
         sse_encode_String(orgPubkey, serializer);
-        sse_encode_String(targetPeerId, serializer);
+        sse_encode_String(targetAccountId, serializer);
         sse_encode_String(displayName, serializer);
         sse_encode_u_16(listenPort, serializer);
         sse_encode_opt_String(staticPeer, serializer);
@@ -3511,7 +3511,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         decodeErrorData: sse_decode_conversation_bridge_error,
       ),
       constMeta: kCrateApiOrgSendDmOfferConstMeta,
-      argValues: [orgPubkey, targetPeerId, displayName, listenPort, staticPeer],
+      argValues: [
+        orgPubkey,
+        targetAccountId,
+        displayName,
+        listenPort,
+        staticPeer
+      ],
       apiImpl: this,
     ));
   }
@@ -3520,7 +3526,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         debugName: "send_dm_offer",
         argNames: [
           "orgPubkey",
-          "targetPeerId",
+          "targetAccountId",
           "displayName",
           "listenPort",
           "staticPeer"
@@ -5509,7 +5515,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       events: dco_decode_list_snapshot_event(arr[18]),
       needsRejoin: dco_decode_bool(arr[19]),
       orgPubkey: dco_decode_opt_String(arr[20]),
-      memberPeerIds: dco_decode_list_String(arr[21]),
+      memberAccountIds: dco_decode_list_String(arr[21]),
       typingMembers: dco_decode_list_typing_member(arr[22]),
     );
   }
@@ -6317,7 +6323,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     if (arr.length != 2)
       throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
     return OrgDmLink(
-      peerId: dco_decode_String(arr[0]),
+      accountId: dco_decode_String(arr[0]),
       sessionId: dco_decode_opt_String(arr[1]),
     );
   }
@@ -6330,7 +6336,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return OrgDmOfferView(
       offerId: dco_decode_String(arr[0]),
-      fromPeerId: dco_decode_String(arr[1]),
+      fromAccountId: dco_decode_String(arr[1]),
       fromName: dco_decode_String(arr[2]),
       inviteUri: dco_decode_String(arr[3]),
     );
@@ -6344,7 +6350,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return OrgGroupOfferView(
       offerId: dco_decode_String(arr[0]),
-      fromPeerId: dco_decode_String(arr[1]),
+      fromAccountId: dco_decode_String(arr[1]),
       fromName: dco_decode_String(arr[2]),
       groupLabel: dco_decode_opt_String(arr[3]),
       groupInviteUri: dco_decode_String(arr[4]),
@@ -6358,7 +6364,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     if (arr.length != 4)
       throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return OrgMemberView(
-      mossPeerId: dco_decode_String(arr[0]),
+      accountId: dco_decode_String(arr[0]),
       name: dco_decode_String(arr[1]),
       role: dco_decode_String(arr[2]),
       isSelf: dco_decode_bool(arr[3]),
@@ -6375,7 +6381,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       orgPubkey: dco_decode_String(arr[0]),
       orgName: dco_decode_String(arr[1]),
       meshId: dco_decode_String(arr[2]),
-      ownPeerId: dco_decode_String(arr[3]),
+      ownAccountId: dco_decode_String(arr[3]),
       confirmationCode: dco_decode_String(arr[4]),
       inRoster: dco_decode_bool(arr[5]),
       rosterVersion: dco_decode_opt_box_autoadd_u_64(arr[6]),
@@ -6644,7 +6650,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       peerDisplayName: dco_decode_String(arr[9]),
       state: dco_decode_dm_session_state(arr[10]),
       transport: dco_decode_peer_transport(arr[11]),
-      peerMossId: dco_decode_opt_String(arr[12]),
+      peerAccountId: dco_decode_opt_String(arr[12]),
       lastConnectOutcome: dco_decode_opt_box_autoadd_connect_outcome(arr[13]),
       inviteUri: dco_decode_opt_String(arr[14]),
       inviteAvailable: dco_decode_bool(arr[15]),
@@ -8156,7 +8162,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_events = sse_decode_list_snapshot_event(deserializer);
     var var_needsRejoin = sse_decode_bool(deserializer);
     var var_orgPubkey = sse_decode_opt_String(deserializer);
-    var var_memberPeerIds = sse_decode_list_String(deserializer);
+    var var_memberAccountIds = sse_decode_list_String(deserializer);
     var var_typingMembers = sse_decode_list_typing_member(deserializer);
     return GroupSnapshot(
         historySync: var_historySync,
@@ -8180,7 +8186,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         events: var_events,
         needsRejoin: var_needsRejoin,
         orgPubkey: var_orgPubkey,
-        memberPeerIds: var_memberPeerIds,
+        memberAccountIds: var_memberAccountIds,
         typingMembers: var_typingMembers);
   }
 
@@ -9430,21 +9436,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   OrgDmLink sse_decode_org_dm_link(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_peerId = sse_decode_String(deserializer);
+    var var_accountId = sse_decode_String(deserializer);
     var var_sessionId = sse_decode_opt_String(deserializer);
-    return OrgDmLink(peerId: var_peerId, sessionId: var_sessionId);
+    return OrgDmLink(accountId: var_accountId, sessionId: var_sessionId);
   }
 
   @protected
   OrgDmOfferView sse_decode_org_dm_offer_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_offerId = sse_decode_String(deserializer);
-    var var_fromPeerId = sse_decode_String(deserializer);
+    var var_fromAccountId = sse_decode_String(deserializer);
     var var_fromName = sse_decode_String(deserializer);
     var var_inviteUri = sse_decode_String(deserializer);
     return OrgDmOfferView(
         offerId: var_offerId,
-        fromPeerId: var_fromPeerId,
+        fromAccountId: var_fromAccountId,
         fromName: var_fromName,
         inviteUri: var_inviteUri);
   }
@@ -9454,13 +9460,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_offerId = sse_decode_String(deserializer);
-    var var_fromPeerId = sse_decode_String(deserializer);
+    var var_fromAccountId = sse_decode_String(deserializer);
     var var_fromName = sse_decode_String(deserializer);
     var var_groupLabel = sse_decode_opt_String(deserializer);
     var var_groupInviteUri = sse_decode_String(deserializer);
     return OrgGroupOfferView(
         offerId: var_offerId,
-        fromPeerId: var_fromPeerId,
+        fromAccountId: var_fromAccountId,
         fromName: var_fromName,
         groupLabel: var_groupLabel,
         groupInviteUri: var_groupInviteUri);
@@ -9469,12 +9475,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   OrgMemberView sse_decode_org_member_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_mossPeerId = sse_decode_String(deserializer);
+    var var_accountId = sse_decode_String(deserializer);
     var var_name = sse_decode_String(deserializer);
     var var_role = sse_decode_String(deserializer);
     var var_isSelf = sse_decode_bool(deserializer);
     return OrgMemberView(
-        mossPeerId: var_mossPeerId,
+        accountId: var_accountId,
         name: var_name,
         role: var_role,
         isSelf: var_isSelf);
@@ -9486,7 +9492,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_orgPubkey = sse_decode_String(deserializer);
     var var_orgName = sse_decode_String(deserializer);
     var var_meshId = sse_decode_String(deserializer);
-    var var_ownPeerId = sse_decode_String(deserializer);
+    var var_ownAccountId = sse_decode_String(deserializer);
     var var_confirmationCode = sse_decode_String(deserializer);
     var var_inRoster = sse_decode_bool(deserializer);
     var var_rosterVersion = sse_decode_opt_box_autoadd_u_64(deserializer);
@@ -9498,7 +9504,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         orgPubkey: var_orgPubkey,
         orgName: var_orgName,
         meshId: var_meshId,
-        ownPeerId: var_ownPeerId,
+        ownAccountId: var_ownAccountId,
         confirmationCode: var_confirmationCode,
         inRoster: var_inRoster,
         rosterVersion: var_rosterVersion,
@@ -9777,7 +9783,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_peerDisplayName = sse_decode_String(deserializer);
     var var_state = sse_decode_dm_session_state(deserializer);
     var var_transport = sse_decode_peer_transport(deserializer);
-    var var_peerMossId = sse_decode_opt_String(deserializer);
+    var var_peerAccountId = sse_decode_opt_String(deserializer);
     var var_lastConnectOutcome =
         sse_decode_opt_box_autoadd_connect_outcome(deserializer);
     var var_inviteUri = sse_decode_opt_String(deserializer);
@@ -9805,7 +9811,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         peerDisplayName: var_peerDisplayName,
         state: var_state,
         transport: var_transport,
-        peerMossId: var_peerMossId,
+        peerAccountId: var_peerAccountId,
         lastConnectOutcome: var_lastConnectOutcome,
         inviteUri: var_inviteUri,
         inviteAvailable: var_inviteAvailable,
@@ -11135,7 +11141,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_snapshot_event(self.events, serializer);
     sse_encode_bool(self.needsRejoin, serializer);
     sse_encode_opt_String(self.orgPubkey, serializer);
-    sse_encode_list_String(self.memberPeerIds, serializer);
+    sse_encode_list_String(self.memberAccountIds, serializer);
     sse_encode_list_typing_member(self.typingMembers, serializer);
   }
 
@@ -12160,7 +12166,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_encode_org_dm_link(OrgDmLink self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_String(self.peerId, serializer);
+    sse_encode_String(self.accountId, serializer);
     sse_encode_opt_String(self.sessionId, serializer);
   }
 
@@ -12169,7 +12175,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       OrgDmOfferView self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.offerId, serializer);
-    sse_encode_String(self.fromPeerId, serializer);
+    sse_encode_String(self.fromAccountId, serializer);
     sse_encode_String(self.fromName, serializer);
     sse_encode_String(self.inviteUri, serializer);
   }
@@ -12179,7 +12185,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       OrgGroupOfferView self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.offerId, serializer);
-    sse_encode_String(self.fromPeerId, serializer);
+    sse_encode_String(self.fromAccountId, serializer);
     sse_encode_String(self.fromName, serializer);
     sse_encode_opt_String(self.groupLabel, serializer);
     sse_encode_String(self.groupInviteUri, serializer);
@@ -12189,7 +12195,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_org_member_view(
       OrgMemberView self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_String(self.mossPeerId, serializer);
+    sse_encode_String(self.accountId, serializer);
     sse_encode_String(self.name, serializer);
     sse_encode_String(self.role, serializer);
     sse_encode_bool(self.isSelf, serializer);
@@ -12201,7 +12207,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.orgPubkey, serializer);
     sse_encode_String(self.orgName, serializer);
     sse_encode_String(self.meshId, serializer);
-    sse_encode_String(self.ownPeerId, serializer);
+    sse_encode_String(self.ownAccountId, serializer);
     sse_encode_String(self.confirmationCode, serializer);
     sse_encode_bool(self.inRoster, serializer);
     sse_encode_opt_box_autoadd_u_64(self.rosterVersion, serializer);
@@ -12403,7 +12409,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.peerDisplayName, serializer);
     sse_encode_dm_session_state(self.state, serializer);
     sse_encode_peer_transport(self.transport, serializer);
-    sse_encode_opt_String(self.peerMossId, serializer);
+    sse_encode_opt_String(self.peerAccountId, serializer);
     sse_encode_opt_box_autoadd_connect_outcome(
         self.lastConnectOutcome, serializer);
     sse_encode_opt_String(self.inviteUri, serializer);

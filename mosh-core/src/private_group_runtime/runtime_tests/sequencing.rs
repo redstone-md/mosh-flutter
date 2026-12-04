@@ -213,7 +213,7 @@ fn org_admission_enforces_identity_and_roster_with_replace_dedup() {
     let admin_peer = native.public_key_hex().unwrap();
     drop(native);
     let member_key = SigningKey::from_bytes(&[72u8; 32]);
-    let member_peer = org_signing::peer_id_hex(&member_key);
+    let member_peer = crate::account_id::AccountId::of_signer(&member_key).into_string();
     let stranger_key = SigningKey::from_bytes(&[73u8; 32]);
     put_signed_roster(
         &persistence,
@@ -283,7 +283,7 @@ fn org_admission_enforces_identity_and_roster_with_replace_dedup() {
     }
 
     // Stranger (valid envelope, not in roster): dropped.
-    let stranger_peer = org_signing::peer_id_hex(&stranger_key);
+    let stranger_peer = crate::account_id::AccountId::of_signer(&stranger_key).into_string();
     let env = key_package_env(&stranger_peer, "p-eve");
     deliver(
         &mut runtime,
@@ -322,7 +322,7 @@ fn org_admission_enforces_identity_and_roster_with_replace_dedup() {
         );
         let snapshot = session.snapshot();
         assert_eq!(snapshot.org_pubkey.as_deref(), Some(org_key_hex().as_str()));
-        assert_eq!(snapshot.member_peer_ids.len(), 2);
+        assert_eq!(snapshot.member_account_ids.len(), 2);
     }
 
     let _ = std::fs::remove_file(&db_path);

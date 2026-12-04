@@ -10,6 +10,7 @@ use std::sync::Arc;
 use ed25519_dalek::SigningKey;
 use serde::{Deserialize, Serialize};
 
+use crate::account_id::AccountId;
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::inbox;
 use crate::moss_ffi::{MossFfiRuntime, MossNode};
@@ -39,7 +40,7 @@ pub struct JoinOrgRequest {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct OrgMemberView {
-    pub moss_peer_id: String,
+    pub account_id: String,
     pub name: String,
     pub role: String,
     pub is_self: bool,
@@ -48,21 +49,24 @@ pub struct OrgMemberView {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OrgDmOfferView {
     pub offer_id: String,
-    pub from_peer_id: String,
+    #[serde(rename = "from_peer_id")]
+    pub from_account_id: String,
     pub from_name: String,
     pub invite_uri: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OrgDmLink {
-    pub peer_id: String,
+    #[serde(rename = "peer_id")]
+    pub account_id: String,
     pub session_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OrgGroupOfferView {
     pub offer_id: String,
-    pub from_peer_id: String,
+    #[serde(rename = "from_peer_id")]
+    pub from_account_id: String,
     pub from_name: String,
     pub group_label: Option<String>,
     pub group_invite_uri: String,
@@ -73,7 +77,7 @@ pub struct OrgSnapshot {
     pub org_pubkey: String,
     pub org_name: String,
     pub mesh_id: String,
-    pub own_peer_id: String,
+    pub own_account_id: String,
     pub confirmation_code: String,
     pub in_roster: bool,
     pub roster_version: Option<u64>,
@@ -170,7 +174,7 @@ struct OrgSession {
     node: Arc<MossNode>,
     control_channel: String,
     signer: SigningKey,
-    own_peer_id: String,
+    own_account: AccountId,
     roster: Option<Roster>,
     /// The exact verified bytes behind `roster` — republished verbatim so
     /// the org signature stays valid (re-serializing could reorder fields).

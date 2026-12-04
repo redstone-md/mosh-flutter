@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+use crate::account_id::AccountId;
 use crate::attachment_runtime::{OutgoingAttachment, StreamRange, VoiceMeta};
 use crate::attachment_store::AttachmentStore;
 use crate::commit_sequencer::{CommitSequencer, Disposition};
@@ -214,9 +215,9 @@ pub struct GroupSnapshot {
     pub needs_rejoin: bool,
     /// Some = org-bound group (ADR 0008).
     pub org_pubkey: Option<String>,
-    /// Leaf credential identities; on org groups these are moss peer-ids,
+    /// Leaf credential identities; on org groups these are account ids,
     /// letting the UI diff the roster against group membership.
-    pub member_peer_ids: Vec<String>,
+    pub member_account_ids: Vec<String>,
     /// Members currently typing, one entry each with the deadline the
     /// receiver stamped. Empty when nobody is.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -255,7 +256,7 @@ use session::GroupSession;
 
 struct RosterLaggedCommit {
     roster_version: u64,
-    sender_peer_id: String,
+    sender_account: AccountId,
     commit_b64: String,
 }
 

@@ -127,7 +127,7 @@ impl GroupSession {
 
     fn name_admin(&mut self, sender: &VerifiedSender) -> bool {
         if self.org_pubkey.is_some() {
-            return self.roster_role_is_admin(&sender.peer_id);
+            return self.roster_role_is_admin(&sender.account);
         }
         hex::encode_upper(&sender.mls_signer).starts_with(&self.current_admin_fingerprint)
     }

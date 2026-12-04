@@ -60,7 +60,7 @@ fn assert_original_contact(fixture: &mut Fixture, invitation: &InviteCreated) {
         .poll_session(&invitation.session_id)
         .unwrap();
     assert_eq!(snapshot.peer_display_name, "Bob");
-    assert_eq!(snapshot.peer_moss_id.as_deref(), Some(BOB_ID));
+    assert_eq!(snapshot.peer_account_id.as_deref(), Some(BOB_ID));
     assert_eq!(snapshot.transport, PeerTransport::Direct);
     assert!(!snapshot.invite_available);
     assert_eq!(snapshot.messages.len(), 1);

@@ -42,7 +42,7 @@ class ConversationDiagnosticsContent extends ConsumerWidget {
     // like every other facade mirror (ADR 0025). Unloaded -> null rows: the
     // drawer renders without the library rows instead of waiting.
     final MossLibraryInfo? libraryInfo =
-        switch (ref.watch(mossLibraryInfoProvider(session?.peerMossId))) {
+        switch (ref.watch(mossLibraryInfoProvider(session?.peerAccountId))) {
       AsyncData(:final value) => value,
       _ => null,
     };

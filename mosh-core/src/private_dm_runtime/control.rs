@@ -210,7 +210,7 @@ impl PrivateDmSession {
             None,
         )?;
         self.note_peer_name(&name);
-        self.note_peer_account(owner.map(|owner| AccountId::new(owner.peer_id)).or(account));
+        self.note_peer_account(owner.map(|owner| owner.account).or(account));
         self.note_handshake_frame();
         // Joined: stop retransmitting the KeyPackage.
         self.pending_key_package = None;

@@ -61,7 +61,7 @@ GroupSnapshot _group({required List<TypingMember> typing}) => GroupSnapshot(
       events: const [],
       needsRejoin: false,
       orgPubkey: null,
-      memberPeerIds: const [],
+      memberAccountIds: const [],
       typingMembers: typing,
     );
 

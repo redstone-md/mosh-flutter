@@ -187,11 +187,11 @@ impl OrgRuntime {
         recovery: PendingJoinRecovery,
     ) -> Result<(), OrgError> {
         let offer = self.peek_dm_offer(org_pubkey, offer_id)?;
-        let peer_id = offer.from_peer_id.clone();
+        let from = AccountId::new(offer.from_account_id.as_str());
         self.commit_offer(
             org_pubkey,
             offer_id,
-            Some((&peer_id, Some(session_id.to_string()))),
+            Some((&from, Some(session_id.to_string()))),
             Some(PendingAcceptance::Dm {
                 conversation_id: session_id.to_string(),
                 signer_public,
@@ -227,7 +227,7 @@ impl OrgRuntime {
         &mut self,
         org_pubkey: &str,
         offer_id: &str,
-        link: Option<(&str, Option<String>)>,
+        link: Option<(&AccountId, Option<String>)>,
     ) -> Result<(), OrgError> {
         self.commit_offer(org_pubkey, offer_id, link, None)
     }
@@ -236,14 +236,14 @@ impl OrgRuntime {
         &mut self,
         org_pubkey: &str,
         offer_id: &str,
-        link: Option<(&str, Option<String>)>,
+        link: Option<(&AccountId, Option<String>)>,
         acceptance: Option<PendingAcceptance>,
     ) -> Result<(), OrgError> {
         let store = self.persistence.clone();
         let session = self.session_mut(org_pubkey)?;
         let mut record = session.to_record();
-        if let Some((peer_id, session_id)) = link {
-            upsert_link(&mut record.dm_links, peer_id, session_id);
+        if let Some((account, session_id)) = link {
+            upsert_link(&mut record.dm_links, account, session_id);
         }
         if let Some(acceptance) = acceptance {
             record

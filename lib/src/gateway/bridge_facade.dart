@@ -102,10 +102,10 @@ class BridgeFacade with NativeCallBridge, ContactAddressBridge {
       api.nativeRuntimeStatus();
 
   // Diagnostics: the loaded moss library's own version + the last measured
-  // RTT to the active DM counterpart (spec #5). peerMossId is the snapshot's
-  // peer id; null asks about the library alone.
-  Future<MossLibraryInfo> mossLibraryInfo({String? peerMossId}) =>
-      api.mossLibraryInfo(peerMossId: peerMossId);
+  // RTT to the active DM counterpart (spec #5). peerAccountId is the snapshot's
+  // counterpart account; null asks about the library alone.
+  Future<MossLibraryInfo> mossLibraryInfo({String? peerAccountId}) =>
+      api.mossLibraryInfo(peerAccountId: peerAccountId);
 
   // Invite/session setup: mint an invite, accept one, read the DM list.
   // The DM list feeds the rail; the conversation's own state is a Gateway
@@ -234,14 +234,14 @@ class BridgeFacade with NativeCallBridge, ContactAddressBridge {
 
   Future<InviteCreated> sendOrgDmOffer({
     required String orgPubkey,
-    required String targetPeerId,
+    required String targetAccountId,
     required String displayName,
     required int listenPort,
     String? staticPeer,
   }) =>
       org_api.sendDmOffer(
         orgPubkey: orgPubkey,
-        targetPeerId: targetPeerId,
+        targetAccountId: targetAccountId,
         displayName: displayName,
         listenPort: listenPort,
         staticPeer: staticPeer,
@@ -269,7 +269,7 @@ class BridgeFacade with NativeCallBridge, ContactAddressBridge {
   Future<GroupCreated> createOrgGroup({
     required String orgPubkey,
     String? label,
-    required List<String> memberPeerIds,
+    required List<String> memberAccountIds,
     required String displayName,
     required int listenPort,
     String? staticPeer,
@@ -277,7 +277,7 @@ class BridgeFacade with NativeCallBridge, ContactAddressBridge {
       org_api.createGroup(
         orgPubkey: orgPubkey,
         label: label,
-        memberPeerIds: memberPeerIds,
+        memberAccountIds: memberAccountIds,
         displayName: displayName,
         listenPort: listenPort,
         staticPeer: staticPeer,
@@ -305,12 +305,12 @@ class BridgeFacade with NativeCallBridge, ContactAddressBridge {
   Future<void> orgGroupInviteMembers({
     required String orgPubkey,
     required String groupId,
-    required List<String> memberPeerIds,
+    required List<String> memberAccountIds,
   }) =>
       org_api.groupInviteMembers(
         orgPubkey: orgPubkey,
         groupId: groupId,
-        memberPeerIds: memberPeerIds,
+        memberAccountIds: memberAccountIds,
       );
 
   // Network + VPN surface (list_network_interfaces / detect_vpn /

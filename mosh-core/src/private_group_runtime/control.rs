@@ -10,7 +10,7 @@ impl GroupSession {
     pub(super) fn handle_control(
         &mut self,
         payload: Vec<u8>,
-        sender_peer_id: Option<String>,
+        sender_account: Option<AccountId>,
     ) -> Result<(), PrivateGroupError> {
         if let Ok(proof) = serde_json::from_slice::<crate::sender_auth::SenderProof>(&payload) {
             return self.handle_authenticated_control(proof);
@@ -26,13 +26,13 @@ impl GroupSession {
         }
         self.retain_transition_authority(&envelope)?;
         let own_fp = self.crypto.fingerprint();
-        self.handle_admission_control(envelope, sender_peer_id.as_deref(), own_fp)
+        self.handle_admission_control(envelope, sender_account.as_ref(), own_fp)
     }
 
     fn handle_admission_control(
         &mut self,
         envelope: ControlEnvelope,
-        sender: Option<&str>,
+        sender: Option<&AccountId>,
         own_fp: String,
     ) -> Result<(), PrivateGroupError> {
         match envelope {
@@ -84,7 +84,7 @@ impl GroupSession {
     fn handle_membership_control(
         &mut self,
         envelope: ControlEnvelope,
-        sender: Option<&str>,
+        sender: Option<&AccountId>,
         own_fp: String,
     ) -> Result<(), PrivateGroupError> {
         match envelope {
@@ -133,7 +133,7 @@ impl GroupSession {
         participant_id: String,
         key_package_b64: &str,
         joiner_binding: Option<&crate::sender_auth::SenderProof>,
-        sender: Option<&str>,
+        sender: Option<&AccountId>,
         own_fp: String,
     ) -> Result<(), PrivateGroupError> {
         if !self.acting_admin() {
@@ -142,7 +142,7 @@ impl GroupSession {
         let key_package = decode(key_package_b64)?;
         if let Some(proof) = joiner_binding {
             let verified = self.verify_joiner_binding(proof, &key_package)?;
-            if self.org_pubkey.is_some() && Some(verified.peer_id.as_str()) != sender {
+            if self.org_pubkey.is_some() && Some(&verified.account) != sender {
                 return Err(PrivateGroupError::Codec("org joiner sender differs".into()));
             }
         }
@@ -166,7 +166,7 @@ impl GroupSession {
         tree_b64: &str,
         commit_b64: String,
         admission_binding: Option<&crate::sender_auth::SenderProof>,
-        sender: Option<&str>,
+        sender: Option<&AccountId>,
     ) -> Result<(), PrivateGroupError> {
         if !self.commit_author_authorized(from_fingerprint, sender) {
             return Ok(());
@@ -176,7 +176,7 @@ impl GroupSession {
             &decode(tree_b64)?,
             from_fingerprint,
             None,
-            self.org_pubkey.as_ref().and(sender),
+            self.org_pubkey.as_ref().and(sender.map(AccountId::as_str)),
         )?;
         if let Some(binding) = admission_binding {
             self.verify_admission_association(
@@ -205,7 +205,7 @@ impl GroupSession {
         &mut self,
         from_fingerprint: &str,
         commit_b64: String,
-        sender: Option<&str>,
+        sender: Option<&AccountId>,
     ) -> Result<(), PrivateGroupError> {
         if !self.commit_author_authorized(from_fingerprint, sender) {
             return Ok(());
@@ -216,7 +216,7 @@ impl GroupSession {
         &mut self,
         commit_b64: String,
         roster_version: Option<u64>,
-        sender: Option<&str>,
+        sender: Option<&AccountId>,
     ) -> Result<(), PrivateGroupError> {
         if self.org_pubkey.is_some() {
             // Roster-derived authority incl. the lag buffer; own
@@ -237,7 +237,7 @@ impl GroupSession {
         &mut self,
         from_fingerprint: String,
         have_epoch: u64,
-        sender: Option<&str>,
+        sender: Option<&AccountId>,
     ) -> Result<(), PrivateGroupError> {
         if !self.acting_admin() {
             return Ok(());
@@ -255,7 +255,7 @@ impl GroupSession {
     fn accept_resync_response(
         &mut self,
         commits: Vec<ResyncCommit>,
-        sender: Option<&str>,
+        sender: Option<&AccountId>,
     ) -> Result<(), PrivateGroupError> {
         // Org groups: only a roster admin may feed us commits.
         if self.org_pubkey.is_some() && !self.commit_author_authorized("", sender) {

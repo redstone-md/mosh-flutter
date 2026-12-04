@@ -44,7 +44,7 @@ impl PrivateDmSession {
             peer_display_name: self.peer_display_name.clone().unwrap_or_default(),
             state: self.state,
             transport: mesh.map_or(PeerTransport::None, |info| self.reach_in(info)),
-            peer_moss_id: self.peer_account.clone().map(AccountId::into_string),
+            peer_account_id: self.peer_account.clone().map(AccountId::into_string),
             last_connect_outcome: self.last_connect_outcome,
             invite_uri: self.invite_uri.clone(),
             invite_available: self.invite_available(),

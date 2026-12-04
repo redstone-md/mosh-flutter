@@ -64,7 +64,7 @@ void main() {
               groupId: 'team',
               deviceFingerprint: 'me',
               displayName: 'Alex',
-              memberPeerIds: roster,
+              memberAccountIds: roster,
               messages: const [
                 GroupMessage(
                     metadata: MessageMetadata(

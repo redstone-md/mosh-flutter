@@ -114,7 +114,7 @@ class _DmScreenHeaderState extends ConsumerState<DmScreenHeader> {
         ..._invitationActions(s, l),
         _renameAction(l, target, name, original, personal),
         // Block needs a counterpart: a chat nobody joined has none.
-        if (s?.peerMossId != null)
+        if (s?.peerAccountId != null)
           ChatHeaderMenuAction(
               label: l.contactRequestBlock,
               icon: MoshIcons.shieldWarning,

@@ -70,7 +70,7 @@ fn identity_blob(seed: [u8; 32]) -> Vec<u8> {
 fn owned_dm_invite(owner: &SigningKey, target: &str) -> String {
     let mut crypto = crate::mls_crypto::MlsSessionCrypto::new("DM owner").unwrap();
     crypto.create_group().unwrap();
-    let peer = org_signing::peer_id_hex(owner);
+    let peer = crate::account_id::AccountId::of_signer(owner);
     let raw = format!(
         "mosh://invite?mesh=peer&session=peer&moss={peer}&target={target}#fp={}",
         crypto.fingerprint()

@@ -142,9 +142,9 @@ pub struct SessionSnapshot {
     pub state: DmSessionState,
     /// How the counterpart is reachable through moss right now.
     pub transport: PeerTransport,
-    /// The counterpart's moss peer id, once a handshake frame carried it.
+    /// The counterpart's account id, once a handshake frame carried it.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub peer_moss_id: Option<String>,
+    pub peer_account_id: Option<String>,
     /// What the last request to reach the counterpart answered.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_connect_outcome: Option<ConnectOutcome>,

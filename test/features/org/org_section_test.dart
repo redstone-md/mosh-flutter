@@ -25,7 +25,7 @@ OrgSnapshot _org({
       orgPubkey: 'pk',
       orgName: name,
       meshId: 'm',
-      ownPeerId: 'me',
+      ownAccountId: 'me',
       confirmationCode: code,
       inRoster: inRoster,
       members: members,
@@ -41,7 +41,7 @@ OrgMemberView _member({
   String peerId = 'peer1234567890',
 }) =>
     OrgMemberView(
-      mossPeerId: peerId,
+      accountId: peerId,
       name: name,
       role: role,
       isSelf: isSelf,
@@ -125,7 +125,7 @@ void main() {
       final org = _org(dmOffers: [
         OrgDmOfferView(
           offerId: 'o1',
-          fromPeerId: 'p1',
+          fromAccountId: 'p1',
           fromName: 'Bob',
           inviteUri: 'mosh://dm/x',
         ),
@@ -169,7 +169,7 @@ void main() {
         org: _org(dmOffers: [
           const OrgDmOfferView(
             offerId: 'o1',
-            fromPeerId: 'p1',
+            fromAccountId: 'p1',
             fromName: 'Bob',
             inviteUri: 'mosh://dm/x',
           ),
@@ -201,7 +201,7 @@ void main() {
       final org = _org(groupOffers: [
         OrgGroupOfferView(
           offerId: 'g1',
-          fromPeerId: 'p1',
+          fromAccountId: 'p1',
           fromName: 'Carol',
           groupLabel: 'Eng',
           groupInviteUri: 'mosh://group/x',

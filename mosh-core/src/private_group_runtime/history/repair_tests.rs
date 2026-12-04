@@ -114,7 +114,7 @@ fn a_conflicting_occurrence_or_another_holder_cannot_repair() {
         .imported_history_row(conflicting, &original.sender)
         .is_err());
     let stranger = crate::sender_auth::VerifiedSender {
-        peer_id: "33".repeat(32),
+        account: "33".repeat(32).into(),
         mls_signer: vec![4; 32],
         payload: Vec::new(),
     };

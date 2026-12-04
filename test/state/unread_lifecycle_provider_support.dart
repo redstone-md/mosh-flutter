@@ -57,7 +57,7 @@ GroupSnapshot _group({required String groupId, int unread = 0}) =>
       mesh: null,
       events: const [],
       needsRejoin: false,
-      memberPeerIds: const [],
+      memberAccountIds: const [],
       typingMembers: const [],
     );
 

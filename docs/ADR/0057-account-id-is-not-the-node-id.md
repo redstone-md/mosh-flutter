@@ -46,9 +46,16 @@ body of the lookup, MOSH-175 adds a transport behind the same seam.
 
 **Frozen wire names.** Signed and persisted fields keep their names and only
 their Rust names change: `moss_peer_id` (DM control frames, org rosters, org
-`Hello`, device descriptors), `peer_moss_id` (stored DM sessions), the `moss`
-invite query key, `peer_id` in signed envelopes and the history `*_moss_key`
-fields. Renaming them would break signatures and stored data for no gain.
+`Hello`, device descriptors), `peer_moss_id` (stored DM sessions),
+`target_peer_id` (org offers), `from_peer_id` and `peer_id` (stored org offers
+and DM links), the `moss` invite query key, `peer_id` in signed envelopes and
+the history `*_moss_key` fields. Renaming them would break signatures and
+stored data for no gain. Bridge fields are not stored, so Dart reads them
+under account names (`accountId`, `peerAccountId`, `memberAccountIds`).
+
+**Inbound claims.** Moss reports who sent a packet by node id. Where a
+feature compares that with a verified account (directed group history), it
+first resolves the node through the same lookup.
 
 ## Consequences
 

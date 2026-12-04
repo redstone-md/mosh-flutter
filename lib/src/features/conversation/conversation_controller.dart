@@ -315,7 +315,7 @@ class ConversationController extends Notifier<ConversationControllerState> {
         .orgGroupInviteMembers(
           orgPubkey: prompt.orgPubkey,
           groupId: group.id,
-          memberPeerIds: peerIds,
+          memberAccountIds: peerIds,
         )
         .then((_) => ref
             .read(offeredGroupInvitesProvider.notifier)

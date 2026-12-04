@@ -273,7 +273,7 @@ List<ConversationCase> conversationCases({
             dmOffers: const [],
             events: const [],
             needsRejoin: false,
-            memberPeerIds: const [],
+            memberAccountIds: const [],
             typingMembers: const [],
           ),
         ),

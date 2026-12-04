@@ -103,7 +103,7 @@ fn native_acceptance_retains_the_exact_original_sender_proof_across_restart() {
     );
     assert_eq!(
         accepted.original_author_moss_key,
-        org_signing::peer_id_hex(&identity)
+        crate::account_id::AccountId::of_signer(&identity).into_string()
     );
     assert_eq!(accepted.context, sender.history_context().unwrap());
     verify_native_checkpoint(&fixture, &accepted, &original_proof);
@@ -194,7 +194,7 @@ pub(in crate::private_group_runtime) fn text(
     id: &str,
     body: &str,
 ) -> MossReceivedMessage {
-    let peer = org_signing::peer_id_hex(identity);
+    let peer = crate::account_id::AccountId::of_signer(identity).into_string();
     let origin = crate::message_deletion::MessageOrigin::sign_mls(
         &format!("group:{}", fixture.id),
         id,
@@ -227,7 +227,7 @@ fn data_text(
     origin: Option<crate::message_deletion::MessageOrigin>,
 ) -> MossReceivedMessage {
     let session = fixture.runtime.groups.get(&fixture.id).unwrap();
-    let peer = org_signing::peer_id_hex(identity);
+    let peer = crate::account_id::AccountId::of_signer(identity).into_string();
     let envelope = DataEnvelope {
         origin,
         group_id: fixture.id.clone(),

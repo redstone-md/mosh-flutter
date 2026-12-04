@@ -34,7 +34,7 @@ fn prepare_welcome(
     id: &str,
     inviter: &mut MlsSessionCrypto,
 ) -> serde_json::Value {
-    let peer_id = crate::org_signing::peer_id_hex(&fixture.member);
+    let peer_id = crate::account_id::AccountId::of_signer(&fixture.member).into_string();
     let endpoint = fixture.net.endpoint(&peer_id);
     let package = endpoint
         .drain()
@@ -67,12 +67,12 @@ fn welcome_for_package(
         "type": "Welcome", "session_id": id, "participant_id": "inviter",
         "from_device": "Bob", "welcome_b64": encode(&welcome),
         "ratchet_tree_b64": encode(&tree),
-        "moss_peer_id": crate::org_signing::peer_id_hex(&fixture.member),
+        "moss_peer_id": crate::account_id::AccountId::of_signer(&fixture.member).into_string(),
     })
 }
 
 fn deliver_welcome(fixture: &mut Fixture, id: &str, envelope: &serde_json::Value) {
-    let peer_id = crate::org_signing::peer_id_hex(&fixture.member);
+    let peer_id = crate::account_id::AccountId::of_signer(&fixture.member).into_string();
     let endpoint = fixture.net.endpoint(&peer_id);
     fixture
         .net

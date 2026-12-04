@@ -46,7 +46,10 @@ impl GroupSession {
         let frame = crate::plus::open_mls(&self.crypto, context, sealed)
             .map_err(PrivateGroupError::Codec)?;
         let author = hex::encode(sender.mls_signer);
-        let aliases = [format!("{context}:{}", sender.peer_id), sender.peer_id];
+        let aliases = [
+            format!("{context}:{}", sender.account),
+            sender.account.into_string(),
+        ];
         crate::plus::global::accept(&frame, context, &author, &aliases, now_ms())
             .map_err(PrivateGroupError::Codec)
     }

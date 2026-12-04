@@ -228,7 +228,7 @@ fn verified_org_role_overrides_creator_flag_and_demoted_pending_name_rolls_back(
     let org = hex::encode(key.verifying_key().as_bytes());
     create_org_group(&mut fixture, &org, "Alice");
     let session = fixture.runtime.groups.get_mut(&fixture.id).unwrap();
-    let peer = session.own_peer_id().unwrap();
+    let peer = session.own_account().unwrap();
     let bob_peer = hex::encode(SigningKey::from_bytes(&[72; 32]).verifying_key().as_bytes());
     let mut bob = MlsSessionCrypto::new(&bob_peer).unwrap();
     let admission = session

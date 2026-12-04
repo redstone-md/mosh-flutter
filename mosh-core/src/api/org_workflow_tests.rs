@@ -140,7 +140,7 @@ fn failed_group_offer_returns_created_group_and_existing_reoffer_still_works() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     let request = fixture.group_request();
-    let target = crate::org_signing::peer_id_hex(&fixture.member);
+    let target = crate::account_id::AccountId::of_signer(&fixture.member);
     let fault = fail_next_test_publish("one org group offer failed");
     let created = workflows::create_and_offer_group(
         &mut fixture.org,
@@ -173,7 +173,7 @@ fn a_created_group_is_published_as_an_offer() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
     let request = fixture.group_request();
-    let target = crate::org_signing::peer_id_hex(&fixture.member);
+    let target = crate::account_id::AccountId::of_signer(&fixture.member);
     let published = Arc::new(AtomicBool::new(false));
     let seen = published.clone();
     let _watch = after_next_test_publish(move || seen.store(true, Ordering::SeqCst));

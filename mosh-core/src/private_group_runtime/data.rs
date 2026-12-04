@@ -231,7 +231,7 @@ impl GroupSession {
                 || (self.org_pubkey.is_some()
                     && !member
                         .as_deref()
-                        .is_some_and(|peer| self.roster_contains(peer)))
+                        .is_some_and(|peer| self.roster_contains(&AccountId::new(peer))))
             {
                 return Err(PrivateGroupError::Codec(
                     "blob requester is not a current member".into(),

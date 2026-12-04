@@ -35,7 +35,7 @@ void main() {
     addTearDown(tester.view.reset);
     gateway.seedSessions([
       TestSnapshots.dm(
-          sessionId: _chat, peerDisplayName: 'Боря', peerMossId: 'moss-bob')
+          sessionId: _chat, peerDisplayName: 'Боря', peerAccountId: 'moss-bob')
     ]);
     await pumpRoute(tester, AppRoutes.dmFor(_chat), overrides: [
       bridgeFacadeProvider.overrideWithValue(bridge),

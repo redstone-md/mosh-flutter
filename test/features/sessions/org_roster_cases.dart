@@ -5,11 +5,11 @@ import 'package:mosh/src/rust/org_runtime.dart'
     show OrgDmLink, OrgMemberView, OrgSnapshot;
 
 const _self = OrgMemberView(
-    mossPeerId: 'peer-self', name: 'Me', role: 'admin', isSelf: true);
+    accountId: 'peer-self', name: 'Me', role: 'admin', isSelf: true);
 const _ann = OrgMemberView(
-    mossPeerId: 'peer-1', name: 'Ann', role: 'member', isSelf: false);
+    accountId: 'peer-1', name: 'Ann', role: 'member', isSelf: false);
 const _bob = OrgMemberView(
-    mossPeerId: 'peer-2', name: 'Bob', role: 'member', isSelf: false);
+    accountId: 'peer-2', name: 'Bob', role: 'member', isSelf: false);
 
 OrgSnapshot _org({
   List<OrgMemberView> members = const [_self, _ann],
@@ -19,7 +19,7 @@ OrgSnapshot _org({
       orgPubkey: 'org-1',
       orgName: 'Night shift',
       meshId: '',
-      ownPeerId: 'peer-self',
+      ownAccountId: 'peer-self',
       confirmationCode: '',
       inRoster: true,
       members: members,
@@ -36,35 +36,35 @@ void main() {
 
     test('a link with a session', () {
       final org = _org(dmLinks: const [
-        OrgDmLink(peerId: 'peer-1', sessionId: 'dm-9'),
+        OrgDmLink(accountId: 'peer-1', sessionId: 'dm-9'),
       ]);
       expect(linkedSessionId(org, _ann), 'dm-9');
     });
 
     test('a link without a session id', () {
-      final org = _org(dmLinks: const [OrgDmLink(peerId: 'peer-1')]);
+      final org = _org(dmLinks: const [OrgDmLink(accountId: 'peer-1')]);
       expect(linkedSessionId(org, _ann), isNull);
     });
 
     test('a link with an empty session id', () {
       final org = _org(dmLinks: const [
-        OrgDmLink(peerId: 'peer-1', sessionId: ''),
+        OrgDmLink(accountId: 'peer-1', sessionId: ''),
       ]);
       expect(linkedSessionId(org, _ann), isNull);
     });
 
     test('a link to another member', () {
       final org = _org(dmLinks: const [
-        OrgDmLink(peerId: 'peer-2', sessionId: 'dm-7'),
+        OrgDmLink(accountId: 'peer-2', sessionId: 'dm-7'),
       ]);
       expect(linkedSessionId(org, _ann), isNull);
     });
 
     test('offers in flight before the session', () {
       final org = _org(dmLinks: const [
-        OrgDmLink(peerId: 'peer-1'),
-        OrgDmLink(peerId: 'peer-1', sessionId: ''),
-        OrgDmLink(peerId: 'peer-1', sessionId: 'dm-9'),
+        OrgDmLink(accountId: 'peer-1'),
+        OrgDmLink(accountId: 'peer-1', sessionId: ''),
+        OrgDmLink(accountId: 'peer-1', sessionId: 'dm-9'),
       ]);
       expect(linkedSessionId(org, _ann), 'dm-9');
     });

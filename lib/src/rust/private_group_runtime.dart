@@ -239,9 +239,9 @@ class GroupSnapshot {
   /// Some = org-bound group (ADR 0008).
   final String? orgPubkey;
 
-  /// Leaf credential identities; on org groups these are moss peer-ids,
+  /// Leaf credential identities; on org groups these are account ids,
   /// letting the UI diff the roster against group membership.
-  final List<String> memberPeerIds;
+  final List<String> memberAccountIds;
 
   /// Members currently typing, one entry each with the deadline the
   /// receiver stamped. Empty when nobody is.
@@ -269,7 +269,7 @@ class GroupSnapshot {
     required this.events,
     required this.needsRejoin,
     this.orgPubkey,
-    required this.memberPeerIds,
+    required this.memberAccountIds,
     required this.typingMembers,
   });
 
@@ -296,7 +296,7 @@ class GroupSnapshot {
       events.hashCode ^
       needsRejoin.hashCode ^
       orgPubkey.hashCode ^
-      memberPeerIds.hashCode ^
+      memberAccountIds.hashCode ^
       typingMembers.hashCode;
 
   @override
@@ -325,7 +325,7 @@ class GroupSnapshot {
           events == other.events &&
           needsRejoin == other.needsRejoin &&
           orgPubkey == other.orgPubkey &&
-          memberPeerIds == other.memberPeerIds &&
+          memberAccountIds == other.memberAccountIds &&
           typingMembers == other.typingMembers;
 }
 

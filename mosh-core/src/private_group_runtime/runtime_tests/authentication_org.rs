@@ -25,7 +25,7 @@ fn frame(session: &GroupSession, member: &mut MlsSessionCrypto, identity: &Signi
         group_id: session.group_id.clone(),
         participant_id: "org member".into(),
         from_device: "Bob".into(),
-        from_fingerprint: org_signing::peer_id_hex(identity),
+        from_fingerprint: crate::account_id::AccountId::of_signer(identity).into_string(),
         message_id: Some("org-authenticated-text".into()),
         sent_at_ms: Some(42),
         ciphertext_b64: encode(&member.encrypt(b"org text").unwrap()),
@@ -52,8 +52,9 @@ fn org_authentication_requires_both_the_roster_and_the_moss_bound_leaf_credentia
     store.put_moss_identity(&identity_blob([4; 32])).unwrap();
     let _identity = crate::moss_ffi::replace_test_keystore(Some(store.clone()));
     let peer = SigningKey::from_bytes(&[6; 32]);
-    let owner = org_signing::peer_id_hex(&SigningKey::from_bytes(&[4; 32]));
-    let peer_id = org_signing::peer_id_hex(&peer);
+    let owner =
+        crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&[4; 32])).into_string();
+    let peer_id = crate::account_id::AccountId::of_signer(&peer).into_string();
     put_signed_roster(&store, &[(&owner, "admin"), (&peer_id, "member")]);
     let moss = Arc::new(MossFfiRuntime::load_default().unwrap());
     let mut runtime = PrivateGroupRuntime::from_shared(

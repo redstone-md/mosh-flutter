@@ -20,9 +20,9 @@ List<(String, String)> sessionDetailRows(
       (l.diagRowTransport, transportLabel(l, session.transport)),
       (
         l.diagRowPeerId,
-        session.peerMossId == null
+        session.peerAccountId == null
             ? l.diagPeerIdUnknown
-            : shorten(session.peerMossId!, 8)
+            : shorten(session.peerAccountId!, 8)
       ),
       (
         l.diagRowLastConnect,
@@ -38,13 +38,13 @@ List<(String, String)> sessionDetailRows(
     ];
 
 /// The Moss network rows of a booted mesh, then the library rows when
-/// [libraryInfo] was read. [peerMossId] is the DM counterpart: only a DM
+/// [libraryInfo] was read. [peerAccountId] is the DM counterpart: only a DM
 /// panel has one, and only then does the Peer RTT row mean anything.
 List<(String, String)> meshRows(
   AppLocalizations l,
   MeshInfo m, {
   MossLibraryInfo? libraryInfo,
-  String? peerMossId,
+  String? peerAccountId,
 }) =>
     [
       (
@@ -60,17 +60,17 @@ List<(String, String)> meshRows(
       ),
       (l.diagRowMeshId, shorten(m.meshId, 14)),
       (l.diagRowPublicKey, shorten(m.publicKey, 12)),
-      ..._libraryRows(l, libraryInfo, peerMossId),
+      ..._libraryRows(l, libraryInfo, peerAccountId),
     ];
 
 /// Peer RTT is meaningful only for the active DM counterpart.
 List<(String, String)> _libraryRows(
-    AppLocalizations l, MossLibraryInfo? libraryInfo, String? peerMossId) {
+    AppLocalizations l, MossLibraryInfo? libraryInfo, String? peerAccountId) {
   final info = libraryInfo;
   if (info == null) return const [];
   return [
     (l.diagRowLibraryVersion, info.version),
-    if (peerMossId != null)
+    if (peerAccountId != null)
       (
         l.diagRowPeerRtt,
         info.peerRttMs == null ? l.diagRttUnknown : '${info.peerRttMs} ms'

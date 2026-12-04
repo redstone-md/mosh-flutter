@@ -132,7 +132,7 @@ impl OriginalAuthority {
             || !roster
                 .members
                 .iter()
-                .any(|member| member.moss_peer_id == signed.peer_id && member.role == "admin")
+                .any(|member| member.account_id == signed.peer_id && member.role == "admin")
         {
             return Err(PrivateGroupError::Codec(
                 "original org commit authority differs".into(),
@@ -193,14 +193,15 @@ pub(super) fn retained(
         .map_err(|e| PrivateGroupError::Codec(e.to_string()))?;
     let author = previous.member_identity_for_signer(&staged.author);
     let own = previous.member_identity_for_signer(&previous.signer_public());
-    if !roster
+    if !roster.members.iter().any(|member| {
+        author
+            .as_ref()
+            .is_some_and(|author| member.account_id == *author)
+            && member.role == "admin"
+    }) || !roster
         .members
         .iter()
-        .any(|member| Some(&member.moss_peer_id) == author.as_ref() && member.role == "admin")
-        || !roster
-            .members
-            .iter()
-            .any(|member| Some(&member.moss_peer_id) == own.as_ref())
+        .any(|member| own.as_ref().is_some_and(|own| member.account_id == *own))
     {
         return Err(PrivateGroupError::NotReady);
     }

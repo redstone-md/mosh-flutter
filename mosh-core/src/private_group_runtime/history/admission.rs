@@ -40,7 +40,7 @@ impl GroupSession {
             &self.to_persisted_record(),
             package,
             &self.crypto.key_package_signer(package)?,
-            &sender.peer_id,
+            sender.account.as_str(),
         )?;
         if sender.payload != expected
             || hex::encode(&sender.mls_signer) != self.crypto.key_package_signer(package)?
@@ -252,7 +252,7 @@ impl GroupSession {
             || tree_hash != digest(tree)?
             || admitted_key != hex::encode(staged.next.signer_public())
             || sender.mls_signer != staged.author
-            || (self.org_pubkey.is_some() && sender.peer_id != staged.author_identity)
+            || (self.org_pubkey.is_some() && sender.account != staged.author_identity)
         {
             return Err(PrivateGroupError::Codec(
                 "admission association differs from pinned Welcome".into(),

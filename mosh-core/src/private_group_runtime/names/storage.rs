@@ -44,7 +44,9 @@ impl GroupSession {
         names.current = Some(certificate.clone());
         names.pending = pending;
         names.error = None;
-        let event = certificate.change.event(sender.peer_id, pending);
+        let event = certificate
+            .change
+            .event(sender.account.into_string(), pending);
         let mut events = self.queued_name_events(None, Some("superseded"));
         events.push(event);
         self.save_names(names, Some(certificate.change.name.clone()), &events)?;
