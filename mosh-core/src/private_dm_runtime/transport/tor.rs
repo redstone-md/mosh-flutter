@@ -21,6 +21,7 @@ mod engine;
 mod framing;
 mod keys;
 mod links;
+mod network;
 mod routes;
 mod service;
 pub mod status;
@@ -64,7 +65,7 @@ const INBOX_CAP: usize = 512;
 /// State the transport shares with its tasks. It outlives the engine.
 pub(super) struct Shared {
     status: Mutex<TorStatus>,
-    client: Mutex<Option<Arc<service::Client>>>,
+    network: Mutex<Option<Arc<dyn network::Network>>>,
     inbox: Mutex<Vec<MossReceivedMessage>>,
     links: links::Links,
     routes: routes::Routes,
@@ -74,7 +75,7 @@ impl Shared {
     fn new() -> Self {
         Self {
             status: Mutex::new(TorStatus::of(TorPhase::Idle)),
-            client: Mutex::new(None),
+            network: Mutex::new(None),
             inbox: Mutex::new(Vec::new()),
             links: links::Links::default(),
             routes: routes::Routes::default(),
@@ -89,8 +90,9 @@ impl Shared {
         lock(&self.status).clone()
     }
 
-    pub(super) fn client(&self) -> Option<Arc<service::Client>> {
-        lock(&self.client).clone()
+    /// The network Tor runs on, while the engine runs.
+    fn network(&self) -> Option<Arc<dyn network::Network>> {
+        lock(&self.network).clone()
     }
 
     /// Files one inbound frame. Only a DM session's own channels are taken:
@@ -120,7 +122,7 @@ impl Shared {
 
     /// The engine stopped and took arti, its services and streams along.
     fn stopped(&self) {
-        *lock(&self.client) = None;
+        *lock(&self.network) = None;
         self.links.stopped();
         self.routes.stopped();
         self.set_status(TorStatus::of(TorPhase::Idle));
@@ -176,14 +178,11 @@ impl TorDmTransport {
             .port();
         let shared = Arc::downgrade(&self.shared);
         runtime.spawn(tunnel::serve(listener, async move {
-            let client = shared
+            let network = shared
                 .upgrade()
-                .and_then(|shared| shared.client())
+                .and_then(|shared| shared.network())
                 .ok_or("tor is not running")?;
-            client
-                .connect((host, port))
-                .await
-                .map_err(|error| error.to_string())
+            network.connect(host, port).await
         }));
         Ok(local)
     }

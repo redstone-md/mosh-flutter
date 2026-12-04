@@ -13,15 +13,14 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
-use futures::{Stream, StreamExt as _};
+use futures::stream::BoxStream;
+use futures::StreamExt as _;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::mpsc;
-use tor_cell::relaycell::msg::{Connected, End, EndReason};
-use tor_hsservice::{handle_rend_requests, RendRequest, RunningOnionService};
-use tor_proto::stream::IncomingStreamRequest;
 
 use super::framing::{read_frame, write_frame};
-use super::{lock, service, Shared};
+use super::network::{Connection, Hosting, PORT};
+use super::{lock, Shared};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::moss_ffi::MossReceivedMessage;
 use crate::onion_address::OnionAddress;
@@ -42,7 +41,7 @@ type Writer = mpsc::Sender<Vec<u8>>;
 
 struct Host {
     channels: Vec<String>,
-    service: Option<Arc<RunningOnionService>>,
+    service: Option<Hosting>,
     /// Open opener streams, by stream number, with the channels each listens on.
     openers: HashMap<u64, (Vec<String>, Writer)>,
 }
@@ -167,7 +166,7 @@ pub(super) fn launch_host(shared: &Arc<Shared>, room: &str) {
 }
 
 fn try_launch_host(shared: &Arc<Shared>, room: &str) -> Result<(), String> {
-    let client = shared.client().ok_or("tor is not running")?;
+    let network = shared.network().ok_or("tor is not running")?;
     if lock(&shared.routes.0)
         .hosts
         .get(room)
@@ -175,28 +174,21 @@ fn try_launch_host(shared: &Arc<Shared>, room: &str) -> Result<(), String> {
     {
         return Ok(());
     }
-    let (service, requests) = service::launch_service(&client, &super::keys::nickname(room)?)?;
+    let hosted = network.host(&super::keys::nickname(room)?)?;
     if let Some(host) = lock(&shared.routes.0).hosts.get_mut(room) {
-        host.service = Some(service);
+        host.service = Some(hosted.service);
     }
-    tokio::spawn(accept(Arc::downgrade(shared), room.to_string(), requests));
+    tokio::spawn(accept(
+        Arc::downgrade(shared),
+        room.to_string(),
+        hosted.incoming,
+    ));
     Ok(())
 }
 
-async fn accept(shared: Weak<Shared>, room: String, requests: impl Stream<Item = RendRequest>) {
-    let mut streams = Box::pin(handle_rend_requests(requests));
-    while let Some(request) = streams.next().await {
-        let ours = matches!(
-            request.request(),
-            IncomingStreamRequest::Begin(begin) if begin.port().get() == service::PORT
-        );
-        if !ours {
-            let _ = request.reject(End::new_with_reason(EndReason::DONE)).await;
-            continue;
-        }
-        if let Ok(stream) = request.accept(Connected::new_empty()).await {
-            tokio::spawn(serve_opener(shared.clone(), room.clone(), stream));
-        }
+async fn accept(shared: Weak<Shared>, room: String, mut incoming: BoxStream<'static, Connection>) {
+    while let Some(connection) = incoming.next().await {
+        tokio::spawn(serve_opener(shared.clone(), room.clone(), connection));
     }
 }
 
@@ -266,8 +258,8 @@ pub(super) async fn dial(shared: Weak<Shared>, room: String) {
         else {
             return;
         };
-        if let Some(client) = owner.client() {
-            match client.connect((onion.to_string(), service::PORT)).await {
+        if let Some(network) = owner.network() {
+            match network.connect(onion.to_string(), PORT).await {
                 Ok(stream) => {
                     retry = FIRST_RETRY;
                     carry(&owner, &room, channels, stream).await;
