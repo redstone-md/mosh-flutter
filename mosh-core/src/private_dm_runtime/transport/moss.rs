@@ -13,6 +13,7 @@ use crate::inbox;
 use crate::moss_ffi::MossReceivedMessage;
 use crate::node_addresses::NodeAddress;
 use crate::shared_node::SharedMossNode;
+use ed25519_dalek::SigningKey;
 
 mod route;
 use route::node_of;
@@ -65,6 +66,17 @@ impl MossDmTransport {
             .current()
             .ok_or_else(|| NODE_DOWN.to_string())
     }
+
+    /// The account key this installation signs as. It does not need the
+    /// node: an untrusted chat's room is on Tor, and nothing may start a node
+    /// for it (ADR 0058). With no node up it comes from the store, the same
+    /// key a node loads; a process without a store has only its node's.
+    fn account_signer(&self) -> Result<SigningKey, String> {
+        match self.node() {
+            Ok(node) => Ok(node.account_signer().clone()),
+            Err(down) => crate::account_key::stored_signer()?.ok_or(down),
+        }
+    }
 }
 
 impl DmTransport for MossDmTransport {
@@ -73,9 +85,8 @@ impl DmTransport for MossDmTransport {
         context: &crate::org_envelope::OrgContext,
         payload: &[u8],
     ) -> Result<crate::org_envelope::OrgSigned, String> {
-        let node = self.node()?;
         Ok(crate::org_envelope::sign(
-            node.account_signer(),
+            &self.account_signer()?,
             context,
             payload,
         ))
@@ -123,9 +134,8 @@ impl DmTransport for MossDmTransport {
         mesh: &str,
         crypto: &crate::mls_crypto::MlsSessionCrypto,
     ) -> Result<Option<String>, String> {
-        let node = self.node()?;
         super::super::admission_authentication::sign_key_package(
-            node.account_signer(),
+            &self.account_signer()?,
             crypto,
             mesh,
             payload,
@@ -206,7 +216,8 @@ impl DmTransport for MossDmTransport {
     }
 
     fn local_account(&self) -> Option<AccountId> {
-        Some(self.node().ok()?.account())
+        let signer = self.account_signer().ok()?;
+        Some(AccountId::of_signer(&signer))
     }
 
     fn authenticate_invite(
@@ -214,8 +225,7 @@ impl DmTransport for MossDmTransport {
         invite: &str,
         crypto: &crate::mls_crypto::MlsSessionCrypto,
     ) -> Result<String, String> {
-        let node = self.node()?;
-        super::super::invite_ownership::sign_invite(invite, node.account_signer(), crypto)
+        super::super::invite_ownership::sign_invite(invite, &self.account_signer()?, crypto)
     }
 
     fn mesh_info(&self) -> Option<MeshInfo> {
