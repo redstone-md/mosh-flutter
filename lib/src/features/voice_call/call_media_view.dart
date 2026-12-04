@@ -16,7 +16,10 @@ class CallMediaView {
       required this.outputs,
       required this.cameras,
       this.route = const CallRoute(
-          kind: CallRouteKind.connecting, relays: [], askDirect: false),
+          kind: CallRouteKind.connecting,
+          relays: [],
+          askDirect: false,
+          anonymous: false),
       this.input,
       this.output,
       this.cameraId,

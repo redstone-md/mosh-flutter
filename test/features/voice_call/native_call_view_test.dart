@@ -111,17 +111,26 @@ void main() {
     for (final (route, path) in [
       (
         const CallRoute(
-            kind: CallRouteKind.onion, relays: relays, askDirect: false),
+            kind: CallRouteKind.onion,
+            relays: relays,
+            askDirect: false,
+            anonymous: true),
         'through Moss relays: op-a · bbbb2222'
       ),
       (
         const CallRoute(
-            kind: CallRouteKind.direct, relays: [], askDirect: false),
+            kind: CallRouteKind.direct,
+            relays: [],
+            askDirect: false,
+            anonymous: false),
         'direct, they see your IP'
       ),
       (
         const CallRoute(
-            kind: CallRouteKind.relayed, relays: [], askDirect: false),
+            kind: CallRouteKind.relayed,
+            relays: [],
+            askDirect: false,
+            anonymous: false),
         'through a Moss relay'
       ),
     ]) {
@@ -138,7 +147,8 @@ void main() {
                     route: const CallRoute(
                         kind: CallRouteKind.connecting,
                         relays: [],
-                        askDirect: false)),
+                        askDirect: false,
+                        anonymous: false)),
                 onAction: (_) {})),
         settle: false);
     expect(find.textContaining('Moss'), findsNothing);

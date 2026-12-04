@@ -6,7 +6,7 @@ use crate::account_id::AccountId;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::private_dm_runtime::transport::{
     call_packet_channel, AnonymitySettings, CallPathControl, CallRoute, CallRouteKind, Counterpart,
-    DmTransport, PeerTransport, RoutedDmTransport,
+    DmTransport, PathSignal, PeerTransport, RoutedDmTransport,
 };
 
 const ALICE: &str = "alice";
@@ -33,7 +33,16 @@ impl Call {
         Self::with_relays(alice_trusts, bob_trusts, &["op-a", "op-b", "op-c"])
     }
 
+    /// Two untrusting installations that never learned each other's node.
+    fn strangers() -> Self {
+        Self::build(false, false, &["op-a", "op-b", "op-c"], false)
+    }
+
     fn with_relays(alice_trusts: bool, bob_trusts: bool, operators: &[&str]) -> Self {
+        Self::build(alice_trusts, bob_trusts, operators, true)
+    }
+
+    fn build(alice_trusts: bool, bob_trusts: bool, operators: &[&str], known: bool) -> Self {
         let net = MemoryNet::private_addresses();
         net.link_both(ALICE, BOB, PeerTransport::Direct);
         for operator in operators {
@@ -54,8 +63,10 @@ impl Call {
                     trusted: trusts,
                 },
             );
-            let node = net.endpoint(peer.as_str()).local_address().unwrap();
-            direct.learn_address(&peer, node);
+            if known {
+                let node = net.endpoint(peer.as_str()).local_address().unwrap();
+                direct.learn_address(&peer, node);
+            }
             Side {
                 transport,
                 settings,
@@ -75,14 +86,18 @@ impl Call {
 
     /// Lets both sides tell each other what their paths need until
     /// nothing changes; the transport's jobs run in place in tests.
-    fn settle(&self) {
+    /// Answers everything the two sides told each other.
+    fn settle(&self) -> Vec<PathSignal> {
+        let mut told = Vec::new();
         for _ in 0..6 {
             for (from, to) in [(&self.alice, &self.bob), (&self.bob, &self.alice)] {
                 for signal in Self::paths(from).step_call(&from.peer) {
+                    told.push(signal.clone());
                     Self::paths(to).receive_call(&to.peer, signal);
                 }
             }
         }
+        told
     }
 
     fn route(side: &Side) -> CallRoute {
@@ -130,18 +145,21 @@ fn a_call_one_side_keeps_anonymous_never_goes_direct() {
 #[test]
 fn nothing_one_side_is_told_names_the_other_node() {
     let call = Call::new(false, false);
-    call.settle();
+    let told = call.settle();
 
-    let bob_node = call.net.node_of(BOB);
-    let alice_node = call.net.node_of(ALICE);
-    assert!(!call.net.onion_seen(ALICE, BOB).is_empty());
-    assert!(!call.net.onion_seen(ALICE, BOB).contains(&bob_node));
-    assert!(!call.net.onion_seen(BOB, ALICE).contains(&alice_node));
+    assert!(!told.is_empty());
+    assert!(told
+        .iter()
+        .all(|signal| matches!(signal, PathSignal::Onion(_))));
+    let wire = serde_json::to_string(&told).unwrap();
+    for node in [call.net.node_of(ALICE), call.net.node_of(BOB)] {
+        assert!(!wire.contains(&node), "{node} was told in {wire}");
+    }
 }
 
 #[test]
 fn a_failed_onion_asks_and_goes_direct_only_once_both_agree() {
-    let call = Call::new(false, false);
+    let call = Call::strangers();
     call.net.break_onion(true);
     call.settle();
 
@@ -154,8 +172,16 @@ fn a_failed_onion_asks_and_goes_direct_only_once_both_agree() {
     assert_eq!(call.direct_packets(), 0);
 
     Call::paths(&call.alice).call_directly(&call.alice.peer);
-    call.settle();
+    let told = call.settle();
+    assert!(told
+        .iter()
+        .any(|signal| matches!(signal, PathSignal::Direct(_))));
     assert!(Call::send(&call.alice).is_err(), "bob has not agreed yet");
+    assert_eq!(
+        call.net.learned_node(BOB, ALICE),
+        None,
+        "bob learns alice's node only once he agrees"
+    );
     assert!(Call::send(&call.bob).is_err());
     assert!(Call::route(&call.bob).ask_direct);
     assert_eq!(call.direct_packets(), 0);

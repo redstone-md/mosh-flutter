@@ -114,7 +114,10 @@ native.Snapshot callMedia(
         localVideo: camera ? _hd : _none,
         remoteVideo: remoteFrames ? _hd : _none,
         route: const CallRoute(
-            kind: CallRouteKind.connecting, relays: [], askDirect: false));
+            kind: CallRouteKind.connecting,
+            relays: [],
+            askDirect: false,
+            anonymous: false));
 
 ChatMessage _text(int minute, bool mine, String body) => TestMessages.dm(
     fromDevice: mine ? _me : _peer,

@@ -40,14 +40,19 @@ class CallRoute {
   /// side this IP: the anonymous path failed, or the other side asked.
   final bool askDirect;
 
+  /// The call must not show either side's IP until both users agreed.
+  final bool anonymous;
+
   const CallRoute({
     required this.kind,
     required this.relays,
     required this.askDirect,
+    required this.anonymous,
   });
 
   @override
-  int get hashCode => kind.hashCode ^ relays.hashCode ^ askDirect.hashCode;
+  int get hashCode =>
+      kind.hashCode ^ relays.hashCode ^ askDirect.hashCode ^ anonymous.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -56,7 +61,8 @@ class CallRoute {
           runtimeType == other.runtimeType &&
           kind == other.kind &&
           relays == other.relays &&
-          askDirect == other.askDirect;
+          askDirect == other.askDirect &&
+          anonymous == other.anonymous;
 }
 
 /// What carries a call's media right now, as the header names it.

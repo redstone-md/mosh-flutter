@@ -18,6 +18,8 @@ pub(super) struct Reporter {
     /// list; only iOS reports one.
     audio_route: Value,
     disconnected: Option<Instant>,
+    /// Since when an anonymous call has been waiting for its path.
+    path_wait: Option<Instant>,
     /// ICE was failed at the last statistics.
     ice_failed_last: bool,
     /// ICE has failed since the owner last asked.
@@ -36,6 +38,7 @@ impl Reporter {
             devices_at: None,
             audio_route: Value::Null,
             disconnected: None,
+            path_wait: None,
             ice_failed_last: false,
             ice_failure_pending: false,
             budget: 0,
@@ -113,8 +116,11 @@ impl Reporter {
         state.snapshot.ready = ready && connected;
         self.connected_once |= connected;
         state.snapshot.reconnecting = self.connected_once && !state.snapshot.ready;
+        let now = Instant::now();
+        let waiting = state.snapshot.route.waits();
+        let held = super::recovery::held(&mut self.path_wait, waiting, now);
         state.snapshot.failed =
-            super::recovery::expired(&mut self.disconnected, connected, Instant::now());
+            super::recovery::expired(&mut self.disconnected, connected || held, now);
         let encoder = &snapshot["encoder"];
         state.snapshot.encoder = encoder["implementation"]
             .as_str()

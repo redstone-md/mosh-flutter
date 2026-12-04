@@ -161,6 +161,16 @@ pub struct CallRoute {
     /// The user has to say whether to call directly, which shows the other
     /// side this IP: the anonymous path failed, or the other side asked.
     pub ask_direct: bool,
+    /// The call must not show either side's IP until both users agreed.
+    pub anonymous: bool,
+}
+
+impl CallRoute {
+    /// An anonymous call still building its path, or waiting for its user
+    /// to answer: no connection yet, and none expected until then.
+    pub fn waits(&self) -> bool {
+        self.anonymous && (self.kind == CallRouteKind::Connecting || self.ask_direct)
+    }
 }
 
 /// A transport that decides call paths: what the native call drives.

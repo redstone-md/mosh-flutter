@@ -20,7 +20,10 @@ native.Snapshot nativeCallSnapshot(
         native.Surface localVideo = const native.Surface(width: 0, height: 0),
         native.Surface remoteVideo = const native.Surface(width: 0, height: 0),
         CallRoute route = const CallRoute(
-            kind: CallRouteKind.connecting, relays: [], askDirect: false)}) =>
+            kind: CallRouteKind.connecting,
+            relays: [],
+            askDirect: false,
+            anonymous: false)}) =>
     native.Snapshot(
         sessionId: sessionId,
         callId: callId,

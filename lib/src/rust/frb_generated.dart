@@ -5326,12 +5326,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   CallRoute dco_decode_call_route(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return CallRoute(
       kind: dco_decode_call_route_kind(arr[0]),
       relays: dco_decode_list_call_relay(arr[1]),
       askDirect: dco_decode_bool(arr[2]),
+      anonymous: dco_decode_bool(arr[3]),
     );
   }
 
@@ -8000,8 +8001,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_kind = sse_decode_call_route_kind(deserializer);
     var var_relays = sse_decode_list_call_relay(deserializer);
     var var_askDirect = sse_decode_bool(deserializer);
+    var var_anonymous = sse_decode_bool(deserializer);
     return CallRoute(
-        kind: var_kind, relays: var_relays, askDirect: var_askDirect);
+        kind: var_kind,
+        relays: var_relays,
+        askDirect: var_askDirect,
+        anonymous: var_anonymous);
   }
 
   @protected
@@ -11168,6 +11173,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_call_route_kind(self.kind, serializer);
     sse_encode_list_call_relay(self.relays, serializer);
     sse_encode_bool(self.askDirect, serializer);
+    sse_encode_bool(self.anonymous, serializer);
   }
 
   @protected

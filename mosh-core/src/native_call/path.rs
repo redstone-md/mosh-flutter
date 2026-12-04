@@ -64,3 +64,7 @@ fn reached(reach: PeerTransport) -> CallRoute {
         ..CallRoute::default()
     }
 }
+
+#[cfg(test)]
+#[path = "path_tests.rs"]
+mod tests;

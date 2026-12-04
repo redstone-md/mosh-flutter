@@ -164,19 +164,6 @@ impl MemoryNet {
     pub fn onion_packets(&self, from: &str) -> usize {
         self.lock().onion.sent.get(from).copied().unwrap_or(0)
     }
-
-    /// The mailboxes and relays `at` was told about `peer`'s side of a call.
-    pub fn onion_seen(&self, at: &str, peer: &str) -> Vec<String> {
-        let state = self.lock();
-        let Some(call) = state.onion.calls.get(&(at.to_owned(), peer.to_owned())) else {
-            return Vec::new();
-        };
-        let remote = call.remote.iter().flat_map(|r| [r.mailbox(), r.relay()]);
-        remote
-            .chain(call.route.iter().map(|hop| hop.id.as_str()))
-            .map(str::to_owned)
-            .collect()
-    }
 }
 
 /// One endpoint's side of the onion.

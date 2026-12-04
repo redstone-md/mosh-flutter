@@ -50,7 +50,9 @@ impl CallPathControl for RoutedDmTransport {
 
     fn call_directly(&self, peer: &AccountId) {
         if self.call_facts(peer).may_ask {
-            self.calls.agree_direct(peer);
+            self.calls.agree_direct(peer, |node| {
+                self.direct.learn_address(peer, node);
+            });
         }
     }
 

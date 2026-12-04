@@ -71,8 +71,9 @@ pub(super) struct Path {
     route_attempts: u8,
     /// This side's user agreed to a direct call.
     agreed: bool,
-    /// The other side agreed and told its node.
-    peer_direct: bool,
+    /// The other side agreed and told its node, which this side learns
+    /// only once its own user agreed too.
+    peer_node: Option<NodeAddress>,
     carrier: Option<Carrier>,
     announced: Option<Instant>,
 }
@@ -86,11 +87,19 @@ impl Path {
     /// The user has to answer: the anonymous path failed, or the other
     /// side agreed to go direct and this one has not.
     fn asks(&self) -> bool {
-        self.anonymous && self.may_ask && !self.agreed && (self.failed() || self.peer_direct)
+        self.anonymous
+            && self.may_ask
+            && !self.agreed
+            && (self.failed() || self.peer_node.is_some())
     }
 
     fn direct(&self) -> bool {
-        self.agreed && self.peer_direct
+        self.agreed && self.peer_node.is_some()
+    }
+
+    /// The peer's node, once both users agreed to show theirs.
+    fn agreed_node(&self) -> Option<NodeAddress> {
+        self.peer_node.clone().filter(|_| self.agreed)
     }
 
     pub(super) fn generation(&self, side: Side) -> u64 {
@@ -107,10 +116,16 @@ impl Path {
     }
 
     pub(super) fn route_opened(&mut self, opened: Option<Vec<OnionHop>>) {
-        if opened.is_none() {
-            self.route_attempts += 1;
+        match opened {
+            Some(hops) => {
+                self.route_attempts = 0;
+                self.route = Leg::Ready(hops);
+            }
+            None => {
+                self.route_attempts += 1;
+                self.route = Leg::Failed;
+            }
         }
-        self.route = opened.map_or(Leg::Failed, Leg::Ready);
     }
 
     /// Both sides chose one relay, which would then see both: the side
@@ -212,7 +227,8 @@ impl CallPaths {
     }
 
     /// Takes what `peer` said about its path. A rendezvous makes the call
-    /// anonymous for this side too; a node is learned through `learn`.
+    /// anonymous for this side too; a node is learned through `learn` once
+    /// this side's user agreed as well.
     pub fn receive(&self, peer: &AccountId, signal: PathSignal, learn: impl FnOnce(NodeAddress)) {
         let mut paths = self.lock();
         let path = paths.entry(peer.clone()).or_default();
@@ -224,22 +240,32 @@ impl CallPaths {
                 path.route_attempts = 0;
                 path.route_generation += 1;
                 path.announced = None;
+                path.carrier = None;
             }
             PathSignal::Direct(node) => {
-                if !path.peer_direct {
+                if path.peer_node.is_none() {
                     path.announced = None;
                 }
-                path.peer_direct = true;
-                learn(node);
+                path.peer_node = Some(node);
+                if let Some(node) = path.agreed_node() {
+                    learn(node);
+                }
             }
             PathSignal::Onion(_) => {}
         }
     }
 
-    pub fn agree_direct(&self, peer: &AccountId) {
-        if let Some(path) = self.lock().get_mut(peer) {
-            path.agreed = true;
-            path.announced = None;
+    /// This side's user agreed to go direct; the peer's node, if it told
+    /// one, is learned through `learn`.
+    pub fn agree_direct(&self, peer: &AccountId, learn: impl FnOnce(NodeAddress)) {
+        let mut paths = self.lock();
+        let Some(path) = paths.get_mut(peer) else {
+            return;
+        };
+        path.agreed = true;
+        path.announced = None;
+        if let Some(node) = path.agreed_node() {
+            learn(node);
         }
     }
 
@@ -280,10 +306,10 @@ impl CallPaths {
             (false, ..) if direct_allowed => {
                 (Carrier::Direct, direct.send_call_packet(peer, packet))
             }
-            (false, ..) => return Err(NO_ANONYMOUS_PATH.into()),
+            (false, ..) => (Carrier::Direct, Err(NO_ANONYMOUS_PATH.into())),
             (true, true, _) => (Carrier::Direct, direct.send_call_packet(peer, packet)),
             (true, false, true) => (Carrier::Onion, self.send_onion(peer, packet)),
-            (true, false, false) => return Err(NO_PATH_YET.into()),
+            (true, false, false) => (Carrier::Onion, Err(NO_PATH_YET.into())),
         };
         if let Some(path) = self.lock().get_mut(peer) {
             path.carrier = sent.is_ok().then_some(carrier);
@@ -306,17 +332,18 @@ impl CallPaths {
 
     /// The path as the header shows it, from what carried the last packet.
     pub fn route(&self, peer: &AccountId, direct: &dyn DmTransport) -> CallRoute {
-        let (carrier, failed, ask_direct, hops) = {
+        let (carrier, failed, ask_direct, hops, anonymous) = {
             let paths = self.lock();
             let Some(path) = paths.get(peer) else {
                 return CallRoute::default();
             };
             let failed = path.anonymous && path.failed() && !path.direct();
+            let anonymous = path.anonymous && !path.direct();
             let hops = match &path.route {
                 Leg::Ready(hops) => hops.clone(),
                 _ => Vec::new(),
             };
-            (path.carrier, failed, path.asks(), hops)
+            (path.carrier, failed, path.asks(), hops, anonymous)
         };
         let (kind, relays) = match carrier {
             Some(Carrier::Onion) => (
@@ -334,6 +361,7 @@ impl CallPaths {
             kind,
             relays,
             ask_direct,
+            anonymous,
         }
     }
 }
