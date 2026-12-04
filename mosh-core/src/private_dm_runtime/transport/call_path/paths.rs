@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use super::jobs::{lock, open_rendezvous, open_route, run, Job, JobContext, Side};
-use super::{CallOnion, CallRoute, CallRouteKind, PathSignal, RendezvousAddress};
+use super::{CallOnion, CallRoute, CallRouteKind, OnionHop, PathSignal, RendezvousAddress};
 use crate::account_id::AccountId;
 use crate::node_addresses::NodeAddress;
 use crate::private_dm_runtime::transport::{DmTransport, PeerTransport};
@@ -66,7 +66,8 @@ pub(super) struct Path {
     may_ask: bool,
     local: Leg<RendezvousAddress>,
     remote: Option<RendezvousAddress>,
-    route: Leg<()>,
+    /// The open route's relays, read once it opened.
+    route: Leg<Vec<OnionHop>>,
     route_attempts: u8,
     /// This side's user agreed to a direct call.
     agreed: bool,
@@ -105,13 +106,11 @@ impl Path {
         self.announced = None;
     }
 
-    pub(super) fn route_opened(&mut self, opened: bool) {
-        if opened {
-            self.route = Leg::Ready(());
-        } else {
-            self.route = Leg::Failed;
+    pub(super) fn route_opened(&mut self, opened: Option<Vec<OnionHop>>) {
+        if opened.is_none() {
             self.route_attempts += 1;
         }
+        self.route = opened.map_or(Leg::Failed, Leg::Ready);
     }
 
     /// Both sides chose one relay, which would then see both: the side
@@ -144,12 +143,12 @@ impl CallPaths {
     }
 
     /// Opens what the call with `peer` is missing and returns what to tell
-    /// it. `local_node` is this side's node, told once its user agreed.
+    /// it. `local_node` reads this side's node, told once its user agreed.
     pub fn step(
         &self,
         peer: &AccountId,
         facts: Facts,
-        local_node: Option<NodeAddress>,
+        local_node: impl FnOnce() -> Option<NodeAddress>,
     ) -> Vec<PathSignal> {
         let mut jobs = Vec::new();
         let signals = {
@@ -270,7 +269,7 @@ impl CallPaths {
             (
                 path.is_some_and(|path| path.anonymous),
                 path.is_some_and(Path::direct),
-                path.is_some_and(|path| path.route == Leg::Ready(())),
+                path.is_some_and(|path| matches!(path.route, Leg::Ready(_))),
                 path.is_some_and(|path| path.max),
             )
         };
@@ -307,24 +306,23 @@ impl CallPaths {
 
     /// The path as the header shows it, from what carried the last packet.
     pub fn route(&self, peer: &AccountId, direct: &dyn DmTransport) -> CallRoute {
-        let (carrier, failed, ask_direct) = {
+        let (carrier, failed, ask_direct, hops) = {
             let paths = self.lock();
             let Some(path) = paths.get(peer) else {
                 return CallRoute::default();
             };
             let failed = path.anonymous && path.failed() && !path.direct();
-            (path.carrier, failed, path.asks())
+            let hops = match &path.route {
+                Leg::Ready(hops) => hops.clone(),
+                _ => Vec::new(),
+            };
+            (path.carrier, failed, path.asks(), hops)
         };
         let (kind, relays) = match carrier {
-            Some(Carrier::Onion) => {
-                let hops = self.onion.as_ref().map(|onion| onion.route(peer));
-                let relays = hops
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(Into::into)
-                    .collect();
-                (CallRouteKind::Onion, relays)
-            }
+            Some(Carrier::Onion) => (
+                CallRouteKind::Onion,
+                hops.into_iter().map(Into::into).collect(),
+            ),
             Some(Carrier::Direct) if direct.reach(peer) == PeerTransport::Relayed => {
                 (CallRouteKind::Relayed, Vec::new())
             }
@@ -342,7 +340,7 @@ impl CallPaths {
 
 /// What to tell the other side now: this side's rendezvous while the call
 /// is anonymous, its node once its user agreed. Repeated now and then.
-fn announce(path: &mut Path, local_node: Option<NodeAddress>) -> Vec<PathSignal> {
+fn announce(path: &mut Path, local_node: impl FnOnce() -> Option<NodeAddress>) -> Vec<PathSignal> {
     if path
         .announced
         .is_some_and(|at| at.elapsed() < ANNOUNCE_EVERY)
@@ -353,7 +351,7 @@ fn announce(path: &mut Path, local_node: Option<NodeAddress>) -> Vec<PathSignal>
     if let (true, Leg::Ready(local)) = (path.anonymous, &path.local) {
         signals.push(PathSignal::Onion(local.clone()));
     }
-    if let (true, Some(node)) = (path.agreed, local_node) {
+    if let Some(node) = path.agreed.then(local_node).flatten() {
         signals.push(PathSignal::Direct(node));
     }
     if !signals.is_empty() {

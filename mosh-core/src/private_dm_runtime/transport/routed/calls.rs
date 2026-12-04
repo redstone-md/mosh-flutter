@@ -38,7 +38,7 @@ impl CallPathControl for RoutedDmTransport {
         let facts = self.call_facts(peer);
         // A node is told only to whom the user agreed to show it, and never
         // under "always anonymous".
-        let local_node = facts.may_ask.then(|| self.direct.local_address()).flatten();
+        let local_node = || facts.may_ask.then(|| self.direct.local_address()).flatten();
         self.calls.step(peer, facts, local_node)
     }
 

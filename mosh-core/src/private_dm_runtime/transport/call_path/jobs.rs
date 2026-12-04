@@ -61,7 +61,8 @@ pub(super) fn open_rendezvous(job: JobContext, avoid: Option<RendezvousAddress>)
 pub(super) fn open_route(job: JobContext, remote: RendezvousAddress) -> Job {
     Box::new(move || {
         let opened = job.onion.open_route(&job.peer, &remote, job.max);
-        job.update(|path| path.route_opened(opened.is_ok()));
+        let hops = opened.map(|()| job.onion.route(&job.peer));
+        job.update(|path| path.route_opened(hops.ok()));
     })
 }
 
