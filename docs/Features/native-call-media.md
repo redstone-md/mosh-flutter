@@ -433,6 +433,14 @@ restart. A peer on an older build cannot answer a restart; its call ends as
 before. The memory-network regression cuts a call until both sides fail,
 restores the path, and requires the same call to be media-ready again.
 
+An anonymous call (MOSH-179) sends over the Moss onion. Every packet costs
+2,114 bytes there whatever it carries, so onion sending allows 120,000 bytes/s
+total and 30,000 video counted that way, with a 96 kbit/s encoder ceiling;
+audio alone takes about 106,000 at 50 packets a second. A packet larger than a
+rendezvous route carries (1,785 bytes over two relays, 1,720 over three) is
+dropped without closing the route. The snapshot's route names what carried
+the last packet; while nothing did, limits follow how the peer is reached.
+
 These are client flow limits. The unchanged Moss relay still lacks an aggregate
 node budget and audio/message reservations. Its injectable-network sender
 acknowledges enqueueing, not final socket completion. Those adoption gates remain

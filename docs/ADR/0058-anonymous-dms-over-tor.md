@@ -28,8 +28,9 @@ onion, and whether it is trusted. A room is direct only if the contact is
 trusted and "always anonymous" is off. Anything else is Tor, all or nothing:
 the room is never opened on Moss, and text, files and handshakes go through
 Tor or wait in the outbox. A trusted room falls back to Tor, since trust is
-one-sided. Accounts no conversation names (own devices) stay direct. Calls to
-an anonymous contact are refused until MOSH-179.
+one-sided. Accounts no conversation names (own devices) stay direct. Call media
+to an anonymous contact goes over Moss onion rendezvous instead (MOSH-179,
+[ADR 0044](0044-native-call-media-over-moss.md)).
 
 **Onion exchange.** The inviter's onion rides in the invite (an `onion=` query,
 or a flag and 32 bytes in a compact invite); each side's rides in the
