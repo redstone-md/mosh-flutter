@@ -9,6 +9,12 @@ fn room_of(link: &str) -> String {
         .room()
 }
 
+/// The .onion a link points at: its host key is the onion service key.
+fn onion_of(link: &str) -> crate::onion_address::OnionAddress {
+    let link = crate::contact_address::ContactLink::parse(link).unwrap();
+    crate::onion_address::OnionAddress::from_bytes(link.host_key)
+}
+
 /// The names on the owner's incoming requests, sorted.
 fn incoming_names(owner: &mut Installation) -> Vec<String> {
     let mut names: Vec<String> = requests(owner)
@@ -78,10 +84,11 @@ fn after_a_reset_the_old_link_admits_no_one_new() {
         ..
     } = reset_with_a_chat_and_a_waiting_request("mosh-contact-reset");
     assert_ne!(new, old);
+    assert_ne!(onion_of(&new), onion_of(&old), "a new .onion");
     assert_eq!(owner.runtime.ensure_contact_address("Аня").unwrap(), new);
-    assert!(net.in_anonymous_room(&owner.peer, &room_of(&new)));
+    assert!(net.on_contact_route(&owner.peer, &room_of(&new)));
     assert!(
-        net.in_anonymous_room(&owner.peer, &room_of(&old)),
+        net.on_contact_route(&owner.peer, &room_of(&old)),
         "the old room stays while Вера waits"
     );
     let mut late = installation(&net, &dir, 4);
@@ -132,7 +139,7 @@ fn the_old_room_closes_once_its_last_waiting_request_is_accepted() {
     service(&mut [&mut owner, &mut waiting]);
     assert_eq!(waiting.runtime.list_sessions().unwrap().sessions.len(), 1);
     assert!(
-        !net.in_anonymous_room(&owner.peer, &room_of(&old)),
+        !net.on_contact_route(&owner.peer, &room_of(&old)),
         "the old room closes with its last undecided request"
     );
     assert!(incoming_names(&mut owner).is_empty());
@@ -154,7 +161,7 @@ fn a_request_received_before_a_reset_can_be_accepted_after_a_restart() {
     drop(owner);
     let mut owner = restart(&net, 1, store);
     service(&mut [&mut owner, &mut opener]);
-    assert!(net.in_anonymous_room(&owner.peer, &room_of(&old)));
+    assert!(net.on_contact_route(&owner.peer, &room_of(&old)));
     assert_eq!(owner.runtime.ensure_contact_address("Аня").unwrap(), new);
     let pending = requests(&mut owner);
     assert_eq!(pending.len(), 1);
@@ -164,7 +171,7 @@ fn a_request_received_before_a_reset_can_be_accepted_after_a_restart() {
         .unwrap();
     service(&mut [&mut owner, &mut opener]);
     assert_eq!(opener.runtime.list_sessions().unwrap().sessions.len(), 1);
-    assert!(!net.in_anonymous_room(&owner.peer, &room_of(&old)));
+    assert!(!net.on_contact_route(&owner.peer, &room_of(&old)));
 }
 
 #[test]
@@ -174,8 +181,8 @@ fn a_reset_without_undecided_requests_leaves_the_old_room_at_once() {
     let mut owner = installation(&net, &dir, 1);
     let old = owner.runtime.ensure_contact_address("Аня").unwrap();
     let new = owner.runtime.reset_contact_address().unwrap();
-    assert!(!net.in_anonymous_room(&owner.peer, &room_of(&old)));
-    assert!(net.in_anonymous_room(&owner.peer, &room_of(&new)));
+    assert!(!net.on_contact_route(&owner.peer, &room_of(&old)));
+    assert!(net.on_contact_route(&owner.peer, &room_of(&new)));
 }
 
 #[test]
@@ -194,7 +201,7 @@ fn the_own_old_link_is_refused_while_its_room_still_serves_requests() {
         owner.runtime.open_contact_address(&old, "Аня", false),
         Err(ContactAddressError::OwnAddress)
     );
-    assert!(net.in_anonymous_room(&owner.peer, &room_of(&old)));
+    assert!(net.on_contact_route(&owner.peer, &room_of(&old)));
     let pending = requests(&mut owner);
     assert_eq!(pending.len(), 1);
     owner
@@ -216,7 +223,7 @@ fn every_older_own_link_is_refused_after_its_room_is_gone_and_after_a_restart() 
     let mut owner = restarted(&net, owner);
 
     for old in [&first, &second] {
-        assert!(!net.in_anonymous_room(&owner.peer, &room_of(old)));
+        assert!(!net.on_contact_route(&owner.peer, &room_of(old)));
         assert_eq!(
             owner.runtime.open_contact_address(old, "Аня", false),
             Err(ContactAddressError::OwnAddress)

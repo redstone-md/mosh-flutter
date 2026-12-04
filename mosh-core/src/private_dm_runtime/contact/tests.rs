@@ -21,17 +21,28 @@ pub(super) fn installation(net: &Arc<MemoryNet>, dir: &TempDirectory, seed: u8) 
     restart(net, seed, store)
 }
 
+impl Installation {
+    pub(super) fn new(
+        runtime: PrivateDmRuntime,
+        peer: String,
+        store: Arc<Persistence>,
+        seed: u8,
+    ) -> Self {
+        Self {
+            runtime,
+            peer,
+            store,
+            seed,
+        }
+    }
+}
+
 pub(super) fn restart(net: &Arc<MemoryNet>, seed: u8, store: Arc<Persistence>) -> Installation {
     let endpoint = net.authenticated_endpoint(&SigningKey::from_bytes(&[seed; 32]));
     let peer = endpoint.local_account().unwrap().into_string();
     let mut runtime = PrivateDmRuntime::with_transport(endpoint, temp_store(), Some(store.clone()));
     runtime.rehydrate();
-    Installation {
-        runtime,
-        peer,
-        store,
-        seed,
-    }
+    Installation::new(runtime, peer, store, seed)
 }
 
 /// Stops `installation`'s process and starts it again from its store, with
@@ -216,9 +227,9 @@ fn accept_turns_each_request_into_its_own_chat_with_the_request_texts() {
         .unwrap()
         .route()
         .room();
-    assert!(net.in_anonymous_room(&owner.peer, &room));
-    assert!(!net.in_anonymous_room(&first.peer, &room));
-    assert!(!net.in_anonymous_room(&second.peer, &room));
+    assert!(net.on_contact_route(&owner.peer, &room));
+    assert!(!net.on_contact_route(&first.peer, &room));
+    assert!(!net.on_contact_route(&second.peer, &room));
     let chats = owner.runtime.list_sessions().unwrap().sessions;
     assert_eq!(chats.len(), 2);
     assert_ne!(chats[0].fingerprint, chats[1].fingerprint);
@@ -304,18 +315,18 @@ fn reopening_returns_the_request_or_the_chat_and_the_own_address_is_refused() {
 }
 
 #[test]
-fn without_anonymous_rooms_the_address_is_unavailable() {
+fn without_contact_routes_the_address_is_unavailable() {
     let net = MemoryNet::new();
     let dir = TempDirectory::new("mosh-contact-unavailable");
     let mut owner = installation(&net, &dir, 1);
     let mut opener = installation(&net, &dir, 2);
     let link = owner.runtime.ensure_contact_address("Аня").unwrap();
-    net.refuse_anonymous_rooms(&opener.peer);
+    net.refuse_contact_routes(&opener.peer);
     assert_eq!(
         opener.runtime.open_contact_address(&link, "Боря", false),
         Err(ContactAddressError::Unavailable)
     );
-    net.refuse_anonymous_rooms(&owner.peer);
+    net.refuse_contact_routes(&owner.peer);
     let mut restarted = restart(&net, 1, owner.store.clone());
     drop(owner);
     assert_eq!(

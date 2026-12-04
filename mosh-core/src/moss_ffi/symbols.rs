@@ -14,10 +14,6 @@ pub(super) type MossRoomChannel =
     unsafe extern "C" fn(MossHandle, *const c_char, *const c_char) -> i32;
 pub(super) type MossRoomPeerDiscovery =
     unsafe extern "C" fn(MossHandle, *const c_char, i32, *const c_char) -> i32;
-/// `Moss_HostAnonymousRoom` / `Moss_JoinAnonymousRoom`: room, PSK, PSK
-/// length and the 32-byte host seed or host public key.
-pub(super) type MossAnonymousRoom =
-    unsafe extern "C" fn(MossHandle, *const c_char, *const u8, u32, *const u8) -> i32;
 pub(super) type MossPublishRoom =
     unsafe extern "C" fn(MossHandle, *const c_char, *const c_char, *const u8, u32) -> i32;
 pub(super) type MossConnect = unsafe extern "C" fn(MossHandle, *const c_char) -> i32;

@@ -1,0 +1,54 @@
+//! What a test reads back from the net: what each endpoint tried.
+use super::*;
+
+impl MemoryNet {
+    /// How many stream sends `from` tried.
+    pub fn stream_attempts(&self, from: &str) -> usize {
+        self.lock()
+            .endpoints
+            .get(from)
+            .map_or(0, |endpoint| endpoint.stream_attempts)
+    }
+
+    /// How many publishes `from` tried on `channel`.
+    pub fn publish_attempts(&self, from: &str, channel: &str) -> usize {
+        self.lock()
+            .endpoints
+            .get(from)
+            .and_then(|endpoint| endpoint.publishes.get(channel).copied())
+            .unwrap_or(0)
+    }
+
+    /// Whether something demanded `peer`'s transport.
+    pub fn started(&self, peer: &str) -> bool {
+        self.lock()
+            .endpoints
+            .get(peer)
+            .is_some_and(|endpoint| endpoint.started)
+    }
+
+    /// How many publishes `from` tried on any channel.
+    pub fn all_publish_attempts(&self, from: &str) -> usize {
+        self.lock()
+            .endpoints
+            .get(from)
+            .map_or(0, |endpoint| endpoint.publishes.values().sum())
+    }
+
+    /// Full diagnostic reads made by an endpoint, including failed reads.
+    pub fn mesh_reports(&self, from: &str) -> usize {
+        self.lock()
+            .endpoints
+            .get(from)
+            .map_or(0, |endpoint| endpoint.mesh_reports)
+    }
+
+    /// The peers `from` asked the transport to reach, in order.
+    pub fn connect_requests(&self, from: &str) -> Vec<String> {
+        self.lock()
+            .endpoints
+            .get(from)
+            .map(|endpoint| endpoint.connect_requests.clone())
+            .unwrap_or_default()
+    }
+}

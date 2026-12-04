@@ -50,7 +50,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 886678495;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1442605569;
 
 // Section: executor
 
@@ -4621,6 +4621,41 @@ fn wire__crate__api__private_dm__set_read_receipts_enabled_impl(
         },
     )
 }
+fn wire__crate__api__anonymity__set_tor_allowed_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "set_tor_allowed",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_allowed = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Result::<_, ()>::Ok({
+                        crate::api::anonymity::set_tor_allowed(api_allowed);
+                    })?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__plus__set_visible_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -8522,9 +8557,10 @@ impl SseDecode for crate::private_dm_runtime::transport::tor::status::TorPhase {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <i32>::sse_decode(deserializer);
         return match inner {
-            0 => crate::private_dm_runtime::transport::tor::status::TorPhase::Starting,
-            1 => crate::private_dm_runtime::transport::tor::status::TorPhase::Running,
-            2 => crate::private_dm_runtime::transport::tor::status::TorPhase::Failed,
+            0 => crate::private_dm_runtime::transport::tor::status::TorPhase::Idle,
+            1 => crate::private_dm_runtime::transport::tor::status::TorPhase::Starting,
+            2 => crate::private_dm_runtime::transport::tor::status::TorPhase::Running,
+            3 => crate::private_dm_runtime::transport::tor::status::TorPhase::Failed,
             _ => unreachable!("Invalid variant for TorPhase: {}", inner),
         };
     }
@@ -9146,42 +9182,43 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        131 => wire__crate__api__plus__set_visible_impl(port, ptr, rust_vec_len, data_len),
-        132 => {
+        131 => wire__crate__api__anonymity__set_tor_allowed_impl(port, ptr, rust_vec_len, data_len),
+        132 => wire__crate__api__plus__set_visible_impl(port, ptr, rust_vec_len, data_len),
+        133 => {
             wire__crate__api__vpn__set_vpn_bypass_consent_impl(port, ptr, rust_vec_len, data_len)
         }
-        133 => wire__crate__api__wake__set_wake_address_impl(port, ptr, rust_vec_len, data_len),
-        134 => wire__crate__api__wake__set_wake_service_impl(port, ptr, rust_vec_len, data_len),
-        135 => wire__crate__api__native_call__show_video_at_impl(port, ptr, rust_vec_len, data_len),
-        136 => wire__crate__api__native_call__show_video_in_impl(port, ptr, rust_vec_len, data_len),
-        137 => wire__crate__api__device_link__snapshot_impl(port, ptr, rust_vec_len, data_len),
-        138 => wire__crate__api__native_call__snapshot_impl(port, ptr, rust_vec_len, data_len),
-        139 => wire__crate__api__plus__snapshot_impl(port, ptr, rust_vec_len, data_len),
-        140 => wire__crate__api__diagnostics__start_event_capture_impl(
+        134 => wire__crate__api__wake__set_wake_address_impl(port, ptr, rust_vec_len, data_len),
+        135 => wire__crate__api__wake__set_wake_service_impl(port, ptr, rust_vec_len, data_len),
+        136 => wire__crate__api__native_call__show_video_at_impl(port, ptr, rust_vec_len, data_len),
+        137 => wire__crate__api__native_call__show_video_in_impl(port, ptr, rust_vec_len, data_len),
+        138 => wire__crate__api__device_link__snapshot_impl(port, ptr, rust_vec_len, data_len),
+        139 => wire__crate__api__native_call__snapshot_impl(port, ptr, rust_vec_len, data_len),
+        140 => wire__crate__api__plus__snapshot_impl(port, ptr, rust_vec_len, data_len),
+        141 => wire__crate__api__diagnostics__start_event_capture_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        141 => wire__crate__api__diagnostics__stop_event_capture_impl(
+        142 => wire__crate__api__diagnostics__stop_event_capture_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        142 => wire__crate__api__attachment_stream__stream_attachment_range_impl(
+        143 => wire__crate__api__attachment_stream__stream_attachment_range_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        143 => wire__crate__api__wake__take_wake_requests_impl(port, ptr, rust_vec_len, data_len),
-        144 => wire__crate__api__anonymity__tor_status_impl(port, ptr, rust_vec_len, data_len),
-        145 => {
+        144 => wire__crate__api__wake__take_wake_requests_impl(port, ptr, rust_vec_len, data_len),
+        145 => wire__crate__api__anonymity__tor_status_impl(port, ptr, rust_vec_len, data_len),
+        146 => {
             wire__crate__api__conversation__typing_signal_impl(port, ptr, rust_vec_len, data_len)
         }
-        148 => wire__crate__api__wake__wake_refused_impl(port, ptr, rust_vec_len, data_len),
-        149 => wire__crate__api__background__watch_background_changes_impl(
+        149 => wire__crate__api__wake__wake_refused_impl(port, ptr, rust_vec_len, data_len),
+        150 => wire__crate__api__background__watch_background_changes_impl(
             port,
             ptr,
             rust_vec_len,
@@ -9216,12 +9253,12 @@ fn pde_ffi_dispatcher_sync_impl(
         121 => wire__crate__api__audio_devices__set_audio_devices_impl(ptr, rust_vec_len, data_len),
         125 => wire__crate__api__native_call__set_default_camera_impl(ptr, rust_vec_len, data_len),
         128 => wire__crate__api__native_call__set_mirror_video_impl(ptr, rust_vec_len, data_len),
-        146 => wire__crate__api__voice_call_ringtone__voice_call_ringtone_start_impl(
+        147 => wire__crate__api__voice_call_ringtone__voice_call_ringtone_start_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        147 => wire__crate__api__voice_call_ringtone__voice_call_ringtone_stop_impl(
+        148 => wire__crate__api__voice_call_ringtone__voice_call_ringtone_stop_impl(
             ptr,
             rust_vec_len,
             data_len,
@@ -11950,9 +11987,10 @@ impl flutter_rust_bridge::IntoIntoDart<crate::native_call::types::Surface>
 impl flutter_rust_bridge::IntoDart for crate::private_dm_runtime::transport::tor::status::TorPhase {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
-            Self::Starting => 0.into_dart(),
-            Self::Running => 1.into_dart(),
-            Self::Failed => 2.into_dart(),
+            Self::Idle => 0.into_dart(),
+            Self::Starting => 1.into_dart(),
+            Self::Running => 2.into_dart(),
+            Self::Failed => 3.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -14748,9 +14786,10 @@ impl SseEncode for crate::private_dm_runtime::transport::tor::status::TorPhase {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(
             match self {
-                crate::private_dm_runtime::transport::tor::status::TorPhase::Starting => 0,
-                crate::private_dm_runtime::transport::tor::status::TorPhase::Running => 1,
-                crate::private_dm_runtime::transport::tor::status::TorPhase::Failed => 2,
+                crate::private_dm_runtime::transport::tor::status::TorPhase::Idle => 0,
+                crate::private_dm_runtime::transport::tor::status::TorPhase::Starting => 1,
+                crate::private_dm_runtime::transport::tor::status::TorPhase::Running => 2,
+                crate::private_dm_runtime::transport::tor::status::TorPhase::Failed => 3,
                 _ => {
                     unimplemented!("");
                 }

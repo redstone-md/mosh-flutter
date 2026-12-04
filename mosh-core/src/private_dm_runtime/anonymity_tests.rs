@@ -9,6 +9,8 @@ use super::state_tests::{bodies_from, connect, invite, status_of, ALICE_ID, BOB_
 use super::tests::temp_store;
 use super::*;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 struct Pair {
     direct: Arc<MemoryNet>,
@@ -16,6 +18,7 @@ struct Pair {
     alice: PrivateDmRuntime,
     bob: PrivateDmRuntime,
     alice_settings: Arc<AnonymitySettings>,
+    now: Arc<Mutex<Instant>>,
 }
 
 impl Pair {
@@ -24,21 +27,60 @@ impl Pair {
         direct.link_both(ALICE_ID, BOB_ID, PeerTransport::Direct);
         let tor = MemoryNet::onion_net();
         tor.link_both(ALICE_ID, BOB_ID, PeerTransport::Direct);
+        let now = Arc::new(Mutex::new(Instant::now()));
         let alice_settings = AnonymitySettings::new(false);
-        let alice = routed(&direct, &tor, ALICE_ID, Arc::clone(&alice_settings));
-        let bob = routed(&direct, &tor, BOB_ID, AnonymitySettings::new(false));
+        let routed = |peer, settings| {
+            let clock = Arc::clone(&now);
+            let transport = RoutedDmTransport::with_clock(
+                direct.endpoint(peer),
+                tor.endpoint(peer),
+                settings,
+                Arc::new(move || *clock.lock().unwrap()),
+            );
+            PrivateDmRuntime::with_transport(transport, temp_store(), None)
+        };
+        let alice = routed(ALICE_ID, Arc::clone(&alice_settings));
+        let bob = routed(BOB_ID, AnonymitySettings::new(false));
         Self {
             direct,
             tor,
             alice,
             bob,
             alice_settings,
+            now,
         }
     }
 
-    /// Alice invites by link; Bob accepts it, read in person or not.
+    fn wait(&self, time: Duration) {
+        *self.now.lock().unwrap() += time;
+    }
+
+    /// Alice invites by link and trusts Bob before anything leaves; Bob
+    /// reads the link in person.
+    fn trusted_chat(&mut self) -> String {
+        let invite = invite(&mut self.alice);
+        self.alice
+            .set_contact_trusted(&invite.session_id, true)
+            .unwrap();
+        self.bob
+            .accept_invite(AcceptInviteRequest {
+                invite_uri: invite.invite_uri.clone(),
+                display_name: "Bob".to_string(),
+                listen_port: 0,
+                static_peer: None,
+                in_person: true,
+            })
+            .expect("Bob should accept the invite");
+        connect(&mut self.alice, &mut self.bob, &invite.session_id);
+        invite.session_id
+    }
+
+    /// Alice invites by link; Bob accepts it, read in person or not. Her
+    /// service step runs before the link reaches Bob, which brings Tor up
+    /// for a chat she does not trust.
     fn chat(&mut self, bob_in_person: bool) -> String {
         let invite = invite(&mut self.alice);
+        self.alice.poll_session(&invite.session_id).unwrap();
         self.bob
             .accept_invite(AcceptInviteRequest {
                 invite_uri: invite.invite_uri.clone(),
@@ -75,16 +117,6 @@ impl Pair {
     }
 }
 
-fn routed(
-    direct: &Arc<MemoryNet>,
-    tor: &Arc<MemoryNet>,
-    peer: &str,
-    settings: Arc<AnonymitySettings>,
-) -> PrivateDmRuntime {
-    let transport = RoutedDmTransport::new(direct.endpoint(peer), tor.endpoint(peer), settings);
-    PrivateDmRuntime::with_transport(transport, temp_store(), None)
-}
-
 fn exchange(pair: &mut Pair, session_id: &str, body: &str) {
     pair.alice
         .send_message(session_id, body.to_string())
@@ -118,6 +150,21 @@ fn an_untrusted_contact_never_gets_the_direct_path() {
     assert_eq!(pair.direct_traffic(BOB_ID, &session), 0);
 }
 
+// Tor starts only when something needs it, so a pair who trust each other
+// and meet over Moss never bring it up (MOSH-177).
+#[test]
+fn contacts_who_trust_each_other_never_start_tor() {
+    let mut pair = Pair::new();
+    let session = pair.trusted_chat();
+    exchange(&mut pair, &session, "straight over moss");
+    pair.wait(Duration::from_secs(600));
+    exchange(&mut pair, &session, "still over moss");
+
+    assert_eq!(pair.path(ALICE_ID, &session), PeerTransport::Direct);
+    assert!(!pair.tor.started(ALICE_ID));
+    assert!(!pair.tor.started(BOB_ID));
+}
+
 #[test]
 fn a_text_waits_in_the_queue_while_tor_has_no_path() {
     let mut pair = Pair::new();
@@ -148,10 +195,30 @@ fn a_text_waits_in_the_queue_while_tor_has_no_path() {
     );
 }
 
+// Trust is one-sided: Bob, who read the link in person, cannot tell that
+// Alice still hides from him, so when he hears nothing from her over Moss
+// he brings Tor up for her.
 #[test]
 fn a_contact_added_in_person_is_trusted_with_the_direct_path() {
     let mut pair = Pair::new();
-    let session = pair.chat(true);
+    let invite = invite(&mut pair.alice);
+    pair.alice.poll_session(&invite.session_id).unwrap();
+    pair.bob
+        .accept_invite(AcceptInviteRequest {
+            invite_uri: invite.invite_uri.clone(),
+            display_name: "Bob".to_string(),
+            listen_port: 0,
+            static_peer: None,
+            in_person: true,
+        })
+        .unwrap();
+    pair.bob.poll_session(&invite.session_id).unwrap();
+    assert!(!pair.tor.started(BOB_ID), "Bob gives Moss its chance first");
+    pair.wait(Duration::from_secs(60));
+    pair.bob.poll_session(&invite.session_id).unwrap();
+    assert!(pair.tor.started(BOB_ID), "Alice is silent on Moss");
+    connect(&mut pair.alice, &mut pair.bob, &invite.session_id);
+    let session = invite.session_id;
 
     assert!(pair.bob.poll_session(&session).unwrap().trusted);
     assert!(!pair.alice.poll_session(&session).unwrap().trusted);

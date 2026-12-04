@@ -28,8 +28,6 @@ impl MossFfiRuntime {
             unsubscribe_room: load_symbol(&library, b"Moss_UnsubscribeRoom\0")?,
             publish_room: load_symbol(&library, b"Moss_PublishRoom\0")?,
             set_room_peer_discovery: try_load_symbol(&library, b"Moss_SetRoomPeerDiscovery\0"),
-            host_anonymous_room: try_load_symbol(&library, b"Moss_HostAnonymousRoom\0"),
-            join_anonymous_room: try_load_symbol(&library, b"Moss_JoinAnonymousRoom\0"),
             connect: load_symbol(&library, b"Moss_Connect\0")?,
             connect_to_peer: load_symbol(&library, b"Moss_ConnectToPeer\0")?,
             publish: load_symbol(&library, b"Moss_Publish\0")?,

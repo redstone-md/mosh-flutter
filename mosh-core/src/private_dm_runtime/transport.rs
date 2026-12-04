@@ -22,11 +22,11 @@ use crate::moss_ffi::MossReceivedMessage;
 use crate::onion_address::OnionAddress;
 use flutter_rust_bridge::frb;
 
-mod anonymous;
+mod contact_routes;
 mod moss;
 mod routed;
 pub mod tor;
-pub use anonymous::AnonymousRooms;
+pub use contact_routes::ContactRoutes;
 /// The Moss route lookup, for the other Moss carriers of an account: the
 /// device-link stream and the diagnostics RTT probe.
 pub(crate) use moss::route as moss_route;
@@ -114,6 +114,11 @@ pub trait DmTransport: Send + Sync {
     /// facts it is chosen from.
     fn note_counterpart(&self, _room: &str, _counterpart: &Counterpart) {}
 
+    /// Something needs this transport's network now: an anonymous chat, a
+    /// contact route, the "always anonymous" switch. A transport that runs
+    /// only on demand (Tor) starts; one that is always on ignores it.
+    fn demand(&self) {}
+
     /// This installation's onion address, once its onion service exists.
     fn local_onion(&self) -> Option<OnionAddress> {
         None
@@ -123,9 +128,20 @@ pub trait DmTransport: Send + Sync {
     /// judged against it is judged against the same moment.
     fn reach_in(&self, peer: &AccountId, info: &MeshInfo) -> PeerTransport;
 
-    /// Anonymous rooms, when this transport can carry them (ADR 0056).
-    fn anonymous_rooms(&self) -> Option<&dyn AnonymousRooms> {
+    /// Contact address routes, when this transport can carry them
+    /// (ADR 0056).
+    fn contact_routes(&self) -> Option<&dyn ContactRoutes> {
         None
+    }
+
+    /// Signs `payload` with this installation's identity, which is what an
+    /// opener proves to the owner of a contact address.
+    fn sign_as_installation(
+        &self,
+        _context: &crate::org_envelope::OrgContext,
+        _payload: &[u8],
+    ) -> Result<crate::org_envelope::OrgSigned, String> {
+        Err("transport has no identity".into())
     }
 
     /// This installation's own account, once its identity is loaded.

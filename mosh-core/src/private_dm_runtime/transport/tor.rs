@@ -6,7 +6,10 @@
 //! same framing the Moss stream carrier uses), so the runtime sees ordinary
 //! DM channels. Rooms do not exist here: `publish` refuses, and the route
 //! policy in front of this transport carries a room frame to its counterpart
-//! instead.
+//! instead. Contact addresses are onion services of their own (`routes`).
+//!
+//! Tor runs only on demand (`engine`), and its onion addresses are known
+//! without it, so an invitation can carry one while Tor is down.
 //!
 //! The trait is synchronous and runs under the runtime's lock, while a Tor
 //! connect takes seconds. So nothing here blocks: `connect_peer` starts a
@@ -14,22 +17,26 @@
 //! runtime, `reach` reports whether that stream is up right now, and a send
 //! only queues the frame on it.
 
+mod engine;
 mod framing;
+mod keys;
 mod links;
+mod routes;
 mod service;
 pub mod status;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use super::{Counterpart, DmTransport, PeerTransport, PublishError};
+use super::{ContactRoutes, Counterpart, DmTransport, PeerTransport, PublishError};
 use crate::account_id::AccountId;
+use crate::contact_address::ContactAddressError;
 use crate::conversation::mesh::MeshInfo;
 use crate::moss_ffi::MossReceivedMessage;
 use crate::onion_address::OnionAddress;
 pub use status::{TorPhase, TorStatus};
 
-/// Where arti keeps its state (guards, the onion service key) and its
+/// Where arti keeps its state (guards, the onion service keys) and its
 /// directory cache. Both persist, so a restart keeps the same .onion and
 /// bootstraps warm.
 #[derive(Debug, Clone)]
@@ -53,23 +60,23 @@ impl TorDirs {
 /// this the newest frames are dropped and MLS retries recover the rest.
 const INBOX_CAP: usize = 512;
 
-/// State the transport shares with its tasks.
+/// State the transport shares with its tasks. It outlives the engine.
 pub(super) struct Shared {
     status: Mutex<TorStatus>,
-    client: OnceLock<Arc<service::Client>>,
-    onion: OnceLock<OnionAddress>,
+    client: Mutex<Option<Arc<service::Client>>>,
     inbox: Mutex<Vec<MossReceivedMessage>>,
     links: links::Links,
+    routes: routes::Routes,
 }
 
 impl Shared {
     fn new() -> Self {
         Self {
-            status: Mutex::new(TorStatus::of(TorPhase::Starting)),
-            client: OnceLock::new(),
-            onion: OnceLock::new(),
+            status: Mutex::new(TorStatus::of(TorPhase::Idle)),
+            client: Mutex::new(None),
             inbox: Mutex::new(Vec::new()),
             links: links::Links::default(),
+            routes: routes::Routes::default(),
         }
     }
 
@@ -81,8 +88,12 @@ impl Shared {
         lock(&self.status).clone()
     }
 
+    pub(super) fn client(&self) -> Option<Arc<service::Client>> {
+        lock(&self.client).clone()
+    }
+
     /// Files one inbound frame. Only a DM session's own channels are taken:
-    /// device and contact frames never arrive over Tor.
+    /// device and contact frames never arrive on the DM service.
     pub(super) fn file(&self, frame: &[u8]) {
         let Some(message) = crate::stream_transport::directed_message(frame) else {
             return;
@@ -95,6 +106,24 @@ impl Shared {
             inbox.push(message);
         }
     }
+
+    /// A fresh engine dials every peer and route asked for before.
+    fn redial(self: &Arc<Self>, runtime: &tokio::runtime::Handle) {
+        for peer in self.links.wanted() {
+            runtime.spawn(links::dial(Arc::downgrade(self), peer));
+        }
+        for room in self.routes.joined() {
+            runtime.spawn(routes::dial(Arc::downgrade(self), room));
+        }
+    }
+
+    /// The engine stopped and took arti, its services and streams along.
+    fn stopped(&self) {
+        *lock(&self.client) = None;
+        self.links.stopped();
+        self.routes.stopped();
+        self.set_status(TorStatus::of(TorPhase::Idle));
+    }
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -102,53 +131,43 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 pub struct TorDmTransport {
-    /// Owned here, never by a task, so dropping the transport stops every
-    /// task from outside the runtime.
-    runtime: Option<tokio::runtime::Runtime>,
+    dirs: TorDirs,
     shared: Arc<Shared>,
+    engine: engine::Engine,
+    onion: OnceLock<OnionAddress>,
 }
 
 impl TorDmTransport {
-    /// Starts Tor in the background: the onion address is known within
-    /// moments, the network takes longer, and a start that never finishes
-    /// shows up as [`TorPhase::Failed`].
-    pub fn start(dirs: TorDirs) -> Arc<Self> {
-        let shared = Arc::new(Shared::new());
-        let runtime = match tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
-            .thread_name("mosh-tor")
-            .enable_all()
-            .build()
-        {
-            Ok(runtime) => runtime,
-            Err(error) => {
-                shared.set_status(TorStatus::failed(error.to_string()));
-                return Arc::new(Self {
-                    runtime: None,
-                    shared,
-                });
-            }
-        };
-        runtime.spawn(service::run(
-            Arc::clone(&shared),
-            dirs,
-            runtime.handle().clone(),
-        ));
+    /// A transport that starts Tor the first time something needs it.
+    pub fn new(dirs: TorDirs) -> Arc<Self> {
+        Self::with_launch(dirs, Arc::new(service::start))
+    }
+
+    fn with_launch(dirs: TorDirs, launch: engine::Launch) -> Arc<Self> {
         Arc::new(Self {
-            runtime: Some(runtime),
-            shared,
+            dirs,
+            shared: Arc::new(Shared::new()),
+            engine: engine::Engine::new(launch),
+            onion: OnceLock::new(),
         })
     }
 
     pub fn status(&self) -> TorStatus {
         self.shared.status()
     }
-}
 
-impl Drop for TorDmTransport {
-    fn drop(&mut self) {
-        if let Some(runtime) = self.runtime.take() {
-            runtime.shutdown_background();
+    /// Whether the app may run Tor now. A phone allows it only while Mosh
+    /// is on screen or handling a push; a desktop always does.
+    pub fn set_allowed(&self, allowed: bool) {
+        self.engine.allow(allowed, &self.shared, &self.dirs);
+    }
+
+    fn spawn<F>(&self, task: impl FnOnce(std::sync::Weak<Shared>) -> F)
+    where
+        F: std::future::Future<Output = ()> + Send + 'static,
+    {
+        if let Some(runtime) = self.engine.handle() {
+            runtime.spawn(task(Arc::downgrade(&self.shared)));
         }
     }
 }
@@ -168,16 +187,24 @@ impl DmTransport for TorDmTransport {
 
     fn close_room(&self, _room: &str, _channels: &[String], _label: &str) {}
 
-    fn publish(&self, _room: &str, _channel: &str, _payload: &[u8]) -> Result<(), PublishError> {
-        Err(PublishError::NoPeers(NO_ROOMS.to_string()))
+    fn publish(&self, room: &str, channel: &str, payload: &[u8]) -> Result<(), PublishError> {
+        if !self.shared.routes.holds(room) {
+            return Err(PublishError::NoPeers(NO_ROOMS.to_string()));
+        }
+        if self.shared.routes.publish(room, channel, payload) {
+            Ok(())
+        } else {
+            Err(PublishError::NoPeers(
+                "no tor stream on the contact route".to_string(),
+            ))
+        }
     }
 
+    /// Asks for a stream to `peer`. Opened at once while Tor runs, and by
+    /// the next start otherwise; asking never starts Tor by itself.
     fn connect_peer(&self, peer: &AccountId) -> Result<(), String> {
-        let Some(runtime) = &self.runtime else {
-            return Err(self.status().to_string());
-        };
         if self.shared.links.begin_dial(peer)? {
-            runtime.spawn(links::dial(Arc::downgrade(&self.shared), peer.clone()));
+            self.spawn(|shared| links::dial(shared, peer.clone()));
         }
         Ok(())
     }
@@ -200,8 +227,23 @@ impl DmTransport for TorDmTransport {
         }
     }
 
+    fn demand(&self) {
+        self.engine.demand(&self.shared, &self.dirs);
+    }
+
+    /// Read from the keystore, so it is known before Tor ever starts.
     fn local_onion(&self) -> Option<OnionAddress> {
-        self.shared.onion.get().copied()
+        if let Some(onion) = self.onion.get() {
+            return Some(*onion);
+        }
+        let onion = keys::Keys::open(&self.dirs)
+            .and_then(|keys| keys.dm_onion())
+            .ok()?;
+        Some(*self.onion.get_or_init(|| onion))
+    }
+
+    fn contact_routes(&self) -> Option<&dyn ContactRoutes> {
+        Some(self)
     }
 
     fn local_account(&self) -> Option<AccountId> {
@@ -217,9 +259,71 @@ impl DmTransport for TorDmTransport {
     }
 
     fn drain(&self) -> Vec<MossReceivedMessage> {
-        std::mem::take(&mut *lock(&self.shared.inbox))
+        let mut frames = std::mem::take(&mut *lock(&self.shared.inbox));
+        frames.extend(self.shared.routes.drain());
+        frames
     }
 }
 
+fn route_error(error: String) -> ContactAddressError {
+    ContactAddressError::Failed(error)
+}
+
+impl ContactRoutes for TorDmTransport {
+    /// Puts the route's key in the keystore and starts its onion service.
+    fn host(
+        &self,
+        room: &str,
+        seed: &[u8; 32],
+        channels: &[String],
+    ) -> Result<(), ContactAddressError> {
+        keys::Keys::open(&self.dirs)
+            .and_then(|keys| keys.install(&keys::nickname(room)?, seed))
+            .map_err(route_error)?;
+        self.shared.routes.host(room, channels);
+        self.demand();
+        let room = room.to_string();
+        self.spawn(move |shared| async move {
+            if let Some(shared) = shared.upgrade() {
+                routes::launch_host(&shared, &room);
+            }
+        });
+        Ok(())
+    }
+
+    fn join(
+        &self,
+        room: &str,
+        host_public: &[u8; 32],
+        channels: &[String],
+    ) -> Result<(), ContactAddressError> {
+        let onion = OnionAddress::from_bytes(*host_public);
+        self.shared.routes.join(room, onion, channels);
+        self.demand();
+        self.spawn(|shared| routes::dial(shared, room.to_string()));
+        Ok(())
+    }
+
+    /// A host that leaves a route retires its address generation: the
+    /// service stops and its keys are deleted, so the old .onion is gone.
+    fn leave(&self, room: &str, _channels: &[String]) {
+        if !self.shared.routes.leave(room) {
+            return;
+        }
+        let removed =
+            keys::Keys::open(&self.dirs).and_then(|keys| keys.remove(&keys::nickname(room)?));
+        if let Err(error) = removed {
+            crate::diagnostics_log::write(
+                crate::diagnostics_log::LogLevel::Warn,
+                crate::diagnostics_log::kinds::ROOM,
+                "contact address",
+                &format!("could not delete the old onion keys: {error}"),
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod route_tests;
 #[cfg(test)]
 mod tests;

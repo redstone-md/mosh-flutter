@@ -42,8 +42,8 @@ pub(crate) mod tests;
 /// Why a contact address action failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ContactAddressError {
-    /// This build's Moss has no anonymous rooms; one-time invitations still
-    /// work.
+    /// This transport carries no contact routes (no Tor); one-time
+    /// invitations still work.
     Unavailable,
     /// The link is damaged, forged or not a contact link.
     InvalidLink,

@@ -1,6 +1,7 @@
 //! Everything an address derives from its 32-byte secret (ADR 0056): the
-//! link-signing key, the sealing key pair, the Moss host key, the request
-//! wake secret and the route.
+//! link-signing key, the sealing key pair, the host key (the identity key
+//! of the address's onion service, so the link names its .onion), the
+//! request wake secret and the route.
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use ed25519_dalek::SigningKey;
 use openmls_rust_crypto::RustCrypto;
@@ -21,6 +22,7 @@ const HPKE: HpkeConfig = HpkeConfig(
 /// derive byte-identical keys, so they render byte-identical links.
 pub(crate) struct AddressKeys {
     pub sign: SigningKey,
+    /// The onion service key: its public half is the address's .onion.
     pub host: SigningKey,
     seal_private: Vec<u8>,
     pub seal_public: [u8; 32],
@@ -98,7 +100,7 @@ impl AddressKeys {
     }
 }
 
-/// The anonymous room and channels of one address key.
+/// The route (its onion service's name) and channels of one address key.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Route {
     hex: String,

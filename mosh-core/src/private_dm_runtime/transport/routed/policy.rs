@@ -7,6 +7,7 @@
 //! policy who the counterpart is cannot leak.
 
 use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 use super::super::Counterpart;
 use crate::account_id::AccountId;
@@ -36,6 +37,11 @@ pub(super) struct RoomState {
     pub on_moss: bool,
     /// The route and counterpart the transports were last asked to reach.
     pub asked: Option<(Route, AccountId)>,
+    /// When the room was first described.
+    pub described_at: Option<Instant>,
+    /// A frame of the room arrived over Moss: the counterpart does not
+    /// hide from us.
+    pub heard_directly: bool,
 }
 
 #[derive(Debug, Default)]
@@ -87,6 +93,36 @@ impl Policy {
             Route::Direct
         } else {
             Route::Tor
+        }
+    }
+
+    /// Whether `room` needs Tor running now. An anonymous room always does.
+    /// A trusted one does once its counterpart has been silent on Moss for
+    /// `grace`: trust is one-sided, and a counterpart that hides from us can
+    /// reach us only at our onion.
+    pub fn needs_tor(&mut self, room: &str, route: Route, now: Instant, grace: Duration) -> bool {
+        let Some(state) = self
+            .rooms
+            .get_mut(room)
+            .filter(|state| state.counterpart.is_some())
+        else {
+            return false;
+        };
+        let described_at = *state.described_at.get_or_insert(now);
+        route == Route::Tor
+            || (!state.heard_directly && now.saturating_duration_since(described_at) >= grace)
+    }
+
+    /// Notes that a frame on `channel` arrived over Moss.
+    pub fn heard_directly(&mut self, channel: &str) {
+        let room = self.rooms.values_mut().find(|state| {
+            state
+                .open
+                .as_ref()
+                .is_some_and(|open| open.channels.iter().any(|open| open == channel))
+        });
+        if let Some(state) = room {
+            state.heard_directly = true;
         }
     }
 

@@ -238,11 +238,11 @@ fn deciding_the_last_request_of_a_reset_address_closes_its_old_room() {
         .delete_contact_request(&pending[0].request_id)
         .unwrap();
     service(&mut [&mut owner]);
-    assert!(net.in_anonymous_room(&owner.peer, &room), "one still waits");
+    assert!(net.on_contact_route(&owner.peer, &room), "one still waits");
     owner
         .runtime
         .block_contact_request(&pending[1].request_id)
         .unwrap();
     service(&mut [&mut owner]);
-    assert!(!net.in_anonymous_room(&owner.peer, &room));
+    assert!(!net.on_contact_route(&owner.peer, &room));
 }

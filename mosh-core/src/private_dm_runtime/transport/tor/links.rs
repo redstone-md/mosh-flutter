@@ -2,7 +2,8 @@
 //!
 //! A peer is reachable exactly while its stream is up. The far end never
 //! writes on a stream we opened, so a read that returns means it is gone,
-//! and the dialer opens a new one after a backoff.
+//! and the dialer opens a new one after a backoff. A peer once asked for is
+//! dialled again by every later start of the engine.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, Weak};
@@ -26,7 +27,8 @@ const LAST_RETRY: Duration = Duration::from_secs(60);
 struct Link {
     onion: Option<OnionAddress>,
     writer: Option<mpsc::Sender<Vec<u8>>>,
-    dialing: bool,
+    /// Someone asked to reach this peer; a running engine has a dialer for it.
+    asked: bool,
 }
 
 #[derive(Default)]
@@ -48,12 +50,28 @@ impl Links {
             .get_mut(peer)
             .filter(|link| link.onion.is_some())
             .ok_or_else(|| format!("no onion address known for {peer}"))?;
-        Ok(!std::mem::replace(&mut link.dialing, true))
+        Ok(!std::mem::replace(&mut link.asked, true))
     }
 
     fn end_dial(&self, peer: &AccountId) {
         if let Some(link) = lock(&self.0).get_mut(peer) {
-            link.dialing = false;
+            link.asked = false;
+        }
+    }
+
+    /// The peers a fresh engine dials.
+    pub(super) fn wanted(&self) -> Vec<AccountId> {
+        lock(&self.0)
+            .iter()
+            .filter(|(_, link)| link.asked)
+            .map(|(peer, _)| peer.clone())
+            .collect()
+    }
+
+    /// The engine stopped: no stream is up any more.
+    pub(super) fn stopped(&self) {
+        for link in lock(&self.0).values_mut() {
+            link.writer = None;
         }
     }
 
@@ -97,7 +115,7 @@ pub(super) async fn dial(shared: Weak<Shared>, peer: AccountId) {
             owner.links.end_dial(&peer);
             return;
         };
-        if let Some(client) = owner.client.get().cloned() {
+        if let Some(client) = owner.client() {
             match client.connect((onion.to_string(), service::PORT)).await {
                 Ok(stream) => {
                     retry = FIRST_RETRY;

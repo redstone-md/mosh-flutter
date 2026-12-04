@@ -10,7 +10,7 @@ impl PrivateDmRuntime {
     /// Showing it also starts hosting its route. A linked device first
     /// waits a few seconds for its siblings' copy (`Syncing`).
     pub fn ensure_contact_address(&mut self, name: &str) -> Result<String, ContactAddressError> {
-        if self.transport.anonymous_rooms().is_none() {
+        if self.transport.contact_routes().is_none() {
             return Err(ContactAddressError::Unavailable);
         }
         let link = {
@@ -30,7 +30,7 @@ impl PrivateDmRuntime {
     /// decision. A hosting failure after the switch is retried by the
     /// service step, so the new link is returned either way.
     pub fn reset_contact_address(&mut self) -> Result<String, ContactAddressError> {
-        if self.transport.anonymous_rooms().is_none() {
+        if self.transport.contact_routes().is_none() {
             return Err(ContactAddressError::Unavailable);
         }
         let link = self.contact_book()?.reset()?;
@@ -158,7 +158,7 @@ impl PrivateDmRuntime {
         }
         let rooms = self
             .transport
-            .anonymous_rooms()
+            .contact_routes()
             .ok_or(ContactAddressError::Unavailable)?;
         for (room, channel) in stale {
             rooms.leave(&room, &[channel]);

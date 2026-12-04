@@ -36,11 +36,6 @@ const OUTPUT_PREFIX: &str = "MOSH_TEST_JSON ";
 pub(super) const OBSERVATION_BUDGET: Duration = Duration::from_secs(90);
 
 pub use scenario::isolated_network_scenario;
-#[allow(
-    unused_imports,
-    reason = "Only the contact address scenarios run a core."
-)]
-pub use scenario::use_anonymous_core;
 
 pub struct Peer {
     child: Child,
@@ -104,14 +99,14 @@ impl Peer {
             .env("MOSH_LINK_TEST_API", if api { "1" } else { "0" })
             .env("MOSH_DM_MANUAL_SERVICE", if manual_dm { "1" } else { "0" })
             .env("MOSH_TEST_NETWORK_SCOPE", network_scope.to_string())
+            // Scenarios run on loopback Moss; none of them may reach the
+            // live Tor network (MOSH-177).
+            .env("MOSH_TEST_TOR", "off")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());
         if recording {
             command.env("MOSH_DEBUG_RECORD_DIR", &dir);
-        }
-        if let Some(core) = scenario::anonymous_core() {
-            command.env("MOSH_TEST_ANONYMOUS_ROOM_CORE", core);
         }
         let mut child = command.spawn().unwrap();
         let stdin = child.stdin.take().unwrap();
