@@ -55,6 +55,10 @@ pub(super) fn shipping_config_json(config: &MossNodeConfig) -> String {
     {
         value["bind_interface"] = bind.into();
     }
+    // Moss keeps relaying off when the key is absent and picks the budget.
+    if config.onion_relay.enabled() {
+        value["onion_relay"] = serde_json::json!({ "enabled": true });
+    }
     // Host-requested debug recordings stay off in shipping defaults.
     if let Some(dir) = std::env::var("MOSH_DEBUG_RECORD_DIR")
         .ok()

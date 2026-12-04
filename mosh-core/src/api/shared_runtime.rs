@@ -107,6 +107,13 @@ pub fn ensure_shared_resources() -> Result<SharedResources, String> {
         .clone()
 }
 
+/// The shared node when the resources are already built. Never builds them,
+/// so a settings change does not start the network.
+pub(crate) fn built_shared_node() -> Option<Arc<SharedMossNode>> {
+    let resources = SHARED_RESOURCES.get()?.as_ref().ok()?;
+    Some(Arc::clone(&resources.shared_node))
+}
+
 /// Whether the shared resources were built and failed. A runtime that
 /// fails after them names the same cause, which was already reported.
 pub(crate) fn shared_resources_failed() -> bool {
@@ -155,6 +162,10 @@ fn construct_resources() -> Result<SharedResources, String> {
     moss.install_keystore().map_err(|error| error.to_string())?;
     restore_vpn_bypass(&data_dir);
     let shared_node = SharedMossNode::new(Arc::new(moss));
+    let relay = crate::onion_relay::load(&data_dir, crate::onion_relay::ON_PHONE);
+    shared_node
+        .set_onion_relay(relay)
+        .map_err(|error| error.to_string())?;
     let attachment_store =
         Arc::new(AttachmentStore::new(data_dir).map_err(|error| error.to_string())?);
     Ok(SharedResources {

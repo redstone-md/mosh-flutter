@@ -174,8 +174,7 @@ fn assert_binding(expected: Option<String>) {
     let config: serde_json::Value =
         serde_json::from_str(&moss_ffi::node_config_json(&MossNodeConfig {
             listen_port: 0,
-            static_peer: None,
-            bind_interface: None,
+            ..MossNodeConfig::default()
         }))
         .unwrap();
     assert_eq!(config["bind_interface"].as_str(), expected.as_deref());

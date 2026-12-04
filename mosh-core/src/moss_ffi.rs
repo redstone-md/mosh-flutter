@@ -17,6 +17,7 @@ mod discovery;
 mod identity;
 mod info;
 mod node;
+mod onion;
 mod packets;
 mod runtime;
 mod streams;
@@ -169,6 +170,7 @@ pub struct MossFfiRuntime {
     send_to_peer: Option<MossSendToPeerFn>,
     set_packet_callback: Option<MossSetPacketCallbackFn>,
     set_activity_mode: Option<MossSetActivityModeFn>,
+    set_onion_relay: Option<MossSetOnionRelayFn>,
     #[cfg(target_os = "android")]
     notify_network_changed: Option<MossNotifyNetworkChangedFn>,
 }
@@ -186,4 +188,5 @@ pub struct MossNodeConfig {
     pub listen_port: u16,
     pub static_peer: Option<String>,
     pub bind_interface: Option<String>,
+    pub onion_relay: crate::onion_relay::OnionRelay,
 }

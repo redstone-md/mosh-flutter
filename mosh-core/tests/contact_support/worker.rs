@@ -50,8 +50,7 @@ pub fn core() {
     let port = dual_protocol_port();
     let mut config: Value = serde_json::from_str(&node_config_json(&MossNodeConfig {
         listen_port: port,
-        static_peer: None,
-        bind_interface: None,
+        ..MossNodeConfig::default()
     }))
     .unwrap();
     config["nat"]["assume_public_reachable"] = json!(true);
