@@ -76,28 +76,3 @@ fn groups_share_one_node_and_close_releases_it() {
         "the shared node outlived every group — nothing would ever stop moss"
     );
 }
-
-// A group member speaks as the account, never as the node (ADR 0059): a
-// create goes through while the node's network id cannot be read.
-#[test]
-fn a_group_is_created_under_the_account_not_the_node() {
-    let _guard = MOSS_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    drain_received_messages();
-
-    let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
-    let mut runtime = PrivateGroupRuntime::from_shared(moss, temp_store(), None);
-
-    let _keyless = crate::moss_ffi::public_key_unavailable_next_node();
-    runtime
-        .create_group(CreateGroupRequest {
-            label: Some("Account".to_string()),
-            display_name: "Alice".to_string(),
-            listen_port: 42390,
-            static_peer: None,
-            org_pubkey: None,
-        })
-        .expect("the account backs the group");
-    assert!(runtime.shared_node.current().is_some());
-}

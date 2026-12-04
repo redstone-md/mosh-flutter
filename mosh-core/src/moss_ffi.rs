@@ -10,6 +10,7 @@ use std::{
 };
 
 mod activity;
+mod announcer;
 mod anonymous;
 mod callbacks;
 mod config;
@@ -32,6 +33,7 @@ mod transport_owner;
 
 pub use crate::stream_transport::STREAM_INBOX_CHANNEL_PREFIX;
 pub(crate) use activity::ActivityMode;
+pub use announcer::announce_while_alive;
 pub(crate) use callbacks::connected_peer_revision;
 pub use callbacks::{
     clear_event_log, drain_received_messages, push_app_event, snapshot_event_log, wait_for_payload,
@@ -171,7 +173,6 @@ pub struct MossNode {
     mesh_id: String,
     config_json: String,
     account_signer: ed25519_dalek::SigningKey,
-    addresses: Arc<crate::node_addresses::NodeAddresses>,
 }
 
 #[derive(Debug, Clone, Default)]

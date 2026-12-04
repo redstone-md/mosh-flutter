@@ -13,8 +13,8 @@ fn an_offline_pairing_target_does_not_block_link_commands() {
     let mut trusted = Peer::new();
     let mut carrier = Peer::new();
     let mut joining = Peer::new();
-    let carrier_id =
-        carrier.ask(json!({"action":"snapshot"}))["devices"][0]["moss_peer_id"].clone();
+    let carrier_id = carrier.ask(json!({"action":"network"}))["public_key"].clone();
+    assert!(carrier_id.is_string(), "the carrier runs a node");
     joining.connect(&carrier);
     let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
     loop {

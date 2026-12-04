@@ -3,11 +3,11 @@
 //! Moss gets no key from the host: every node is born with a fresh network
 //! key of its own, while the account key comes from [`crate::account_key`]
 //! and never reaches Moss. Turning an account into a node goes through the
-//! node's address book, which only learns what trusted contacts and own
-//! devices announce.
+//! process's address book, which only learns what trusted contacts, own
+//! devices and fellow room members announce.
 use super::*;
 use crate::account_id::AccountId;
-use crate::node_addresses::{NodeAddress, NodeAddresses};
+use crate::node_addresses::{book, NodeAddress};
 use ed25519_dalek::SigningKey;
 
 impl MossNode {
@@ -36,23 +36,12 @@ impl MossNode {
         })
     }
 
-    /// The installation's address book. A node the shared node births
-    /// takes over the book of the one before it.
-    pub fn addresses(&self) -> &Arc<NodeAddresses> {
-        &self.addresses
-    }
-
-    pub(crate) fn with_addresses(mut self, addresses: Arc<NodeAddresses>) -> Self {
-        self.addresses = addresses;
-        self
-    }
-
     /// The node `account` runs, if it told this installation.
     pub fn node_of(&self, account: &AccountId) -> Option<String> {
         if *account == self.account() {
             return self.network_id();
         }
-        self.addresses.node_of(account)
+        book().node_of(account)
     }
 
     /// The account behind a node Moss named as a sender, if it told this
@@ -61,6 +50,6 @@ impl MossNode {
         if self.network_id().as_deref() == Some(node) {
             return Some(self.account());
         }
-        self.addresses.account_of(node)
+        book().account_of(node)
     }
 }

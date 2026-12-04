@@ -6,7 +6,7 @@ static EVENT_LOG: Mutex<Vec<MossEvent>> = Mutex::new(Vec::new());
 
 pub(super) unsafe extern "C" fn on_moss_message(
     channel: *const c_char,
-    _sender_id: *const u8,
+    sender_id: *const u8,
     data: *const u8,
     len: u32,
 ) {
@@ -18,6 +18,15 @@ pub(super) unsafe extern "C" fn on_moss_message(
         .to_string_lossy()
         .into_owned();
     let payload = unsafe { std::slice::from_raw_parts(data, len as usize) }.to_vec();
+    if channel == crate::node_addresses::ADDRESS_CHANNEL {
+        // Moss hands the publisher's node key with every room frame.
+        if !sender_id.is_null() {
+            let publisher =
+                hex::encode(unsafe { std::slice::from_raw_parts(sender_id, MOSS_PUBKEY_LEN) });
+            crate::node_addresses::receive_announcement(&publisher, &payload);
+        }
+        return;
+    }
 
     crate::inbox::deliver(MossReceivedMessage { channel, payload });
 }

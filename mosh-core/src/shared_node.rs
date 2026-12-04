@@ -67,9 +67,6 @@ struct SharedNodeState {
 pub struct SharedMossNode {
     moss: Arc<MossFfiRuntime>,
     state: Mutex<SharedNodeState>,
-    /// Outlives each node, so a restarted node still reaches what the last
-    /// one learned (ADR 0059).
-    addresses: Arc<crate::node_addresses::NodeAddresses>,
 }
 
 impl SharedMossNode {
@@ -82,16 +79,11 @@ impl SharedMossNode {
                 start_suspended: false,
                 onion_relay: OnionRelay::OFF,
             }),
-            addresses: Arc::default(),
         })
     }
 
     pub fn moss(&self) -> &Arc<MossFfiRuntime> {
         &self.moss
-    }
-
-    pub fn addresses(&self) -> &crate::node_addresses::NodeAddresses {
-        &self.addresses
     }
 
     /// Bring the node up on first demand and take a reference to it; later
@@ -116,9 +108,9 @@ impl SharedMossNode {
                     bind_interface: None,
                     onion_relay: state.onion_relay,
                 };
-                let node = start_node(&self.moss, config, state.start_suspended)?
-                    .with_addresses(Arc::clone(&self.addresses));
-                state.node = Some(Arc::new(node));
+                let node = Arc::new(start_node(&self.moss, config, state.start_suspended)?);
+                crate::moss_ffi::announce_while_alive(&node);
+                state.node = Some(node);
             }
             Some(node) => {
                 if let Some(peer) = static_peer.as_deref() {

@@ -134,16 +134,25 @@ impl MossNode {
     /// can no longer find it (ADR 0059). Everything registered on the old
     /// native node moves to the new one under the same exclusive lease, so
     /// no call sees the swap. A suspended node gets its new id on resume.
-    pub(crate) fn rotate_network_id(&self) -> Result<(), MossFfiError> {
+    /// Nobody can act on a failure, so it is logged: a node that fails to
+    /// stop still lost its handle and is replaced.
+    pub(crate) fn rotate_network_id(&self) {
         let mut state = self
             .native
             .write()
             .unwrap_or_else(|error| error.into_inner());
         let Some(handle) = state.handle.take() else {
-            return Ok(());
+            return;
         };
-        self.stop_native(handle)?;
-        self.replace_native(&mut state)
+        let stopped = self.stop_native(handle);
+        if let Err(error) = stopped.and(self.replace_native(&mut state)) {
+            crate::diagnostics_log::write(
+                crate::diagnostics_log::LogLevel::Warn,
+                crate::diagnostics_log::kinds::CONNECT,
+                "rotate",
+                &format!("the node did not move cleanly to a new network id: {error}"),
+            );
+        }
     }
 
     fn stop_native(&self, handle: MossHandle) -> Result<(), MossFfiError> {

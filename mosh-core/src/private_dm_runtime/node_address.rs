@@ -35,8 +35,11 @@ impl AddressAdvertisement {
 
 impl PrivateDmSession {
     pub(super) fn pump_node_address(&mut self) {
-        if !self.route.trusted || !self.can_encrypt_for_peer() {
+        if !self.route.trusted {
             self.address = AddressAdvertisement::default();
+            return;
+        }
+        if !self.can_encrypt_for_peer() {
             return;
         }
         let (Some(account), Some(address)) = (
@@ -96,18 +99,17 @@ impl PrivateDmSession {
         Ok(())
     }
 
-    /// Whether the MLS member `signer` speaks for `account`: a linked
-    /// device by its signed claim, otherwise the counterpart it admitted.
+    /// Whether the MLS member `signer` speaks for `account`: once devices
+    /// are live, only an authorized device for its own account; before,
+    /// only the counterpart the session admitted.
     fn speaks_for(&self, signer: &[u8], account: &AccountId) -> bool {
         if signer == self.crypto.signer_public().as_slice() {
             return false;
         }
-        let device = self
-            .membership
-            .as_ref()
-            .and_then(|membership| membership.call_peer(&hex::encode(signer)));
-        match device {
-            Some(device) => device == *account,
+        match self.membership.as_ref().filter(|_| self.devices_live()) {
+            Some(membership) => {
+                membership.call_peer(&hex::encode(signer)).as_ref() == Some(account)
+            }
             None => self.peer_account.as_ref() == Some(account),
         }
     }

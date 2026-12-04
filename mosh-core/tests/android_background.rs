@@ -208,7 +208,8 @@ fn stop_releases_network_while_retaining_the_conversation_and_saved_off_intent()
     sender.ask(json!({"action":"dm_send","argument":id,"body":"after retained resume"}));
     recipient.wait_dm_text(id, "after retained resume");
     let after = recipient.ask(json!({"action":"dm_poll","argument":id}));
-    assert_eq!(before["mesh"]["public_key"], after["mesh"]["public_key"]);
+    // A resumed node is a new node (ADR 0059); the sender followed it.
+    assert_ne!(before["mesh"]["public_key"], after["mesh"]["public_key"]);
     recipient.ask(json!({"action":"background_set","interactive":false,"waiting":false}));
     recipient.restart();
     let off = recipient.ask(json!({"action":"background_status"}));

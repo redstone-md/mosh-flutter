@@ -95,7 +95,6 @@ impl MossFfiRuntime {
             mesh_id: room,
             config_json: config_json.to_string(),
             account_signer,
-            addresses: Arc::default(),
         };
         if node.network_id().is_none() {
             return Err(MossFfiError::IdentityUnavailable);

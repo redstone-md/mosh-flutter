@@ -57,7 +57,7 @@ pub fn set_always_anonymous(enabled: bool) -> Result<(), String> {
             .ok()
             .and_then(|resources| resources.shared_node.current())
         {
-            let _ = node.rotate_network_id();
+            node.rotate_network_id();
         }
     }
     Ok(())

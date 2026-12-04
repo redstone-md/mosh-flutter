@@ -1,4 +1,4 @@
-//! Real-process checks: Moss's keystore is global within each installation.
+//! Real-process checks: each installation is a process of its own.
 use mosh_core::moss_ffi::{
     drain_received_messages, dual_protocol_port, MossFfiRuntime, PACKET_INBOX_CHANNEL_PREFIX,
     STREAM_INBOX_CHANNEL_PREFIX,

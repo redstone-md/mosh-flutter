@@ -172,20 +172,12 @@ impl DmTransport for MossDmTransport {
     }
 
     fn learn_address(&self, account: &AccountId, address: NodeAddress) -> bool {
-        self.shared_node.addresses().learn(account, address)
+        crate::node_addresses::book().learn(account, address)
     }
 
     fn rotate_address(&self) {
-        let rotated = self
-            .node()
-            .and_then(|node| node.rotate_network_id().map_err(|error| error.to_string()));
-        if let Err(error) = rotated {
-            dlog::write(
-                LogLevel::Warn,
-                kinds::CONNECT,
-                "rotate",
-                &format!("the node kept its network id: {error}"),
-            );
+        if let Ok(node) = self.node() {
+            node.rotate_network_id();
         }
     }
 

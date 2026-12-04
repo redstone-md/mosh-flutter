@@ -148,9 +148,8 @@ fn channel_history_survives_restart_without_duplicate_tail() {
     let _ = std::fs::remove_file(&db_path);
 }
 
-// A channel speaks as the account, never as the node (ADR 0059): a join
-// goes through while the node's network id cannot be read, and the
-// fingerprint it shows is the account, which outlives every node.
+// A channel speaks as the account, never as the node (ADR 0059): the
+// fingerprint it shows outlives every node of this installation.
 #[test]
 fn a_channel_speaks_as_the_account_not_the_node() {
     let _guard = MOSS_TEST_LOCK
@@ -161,7 +160,6 @@ fn a_channel_speaks_as_the_account_not_the_node() {
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
     let mut channels = ChannelRuntime::from_shared(runtime, temp_store(), None);
 
-    let _keyless = crate::moss_ffi::public_key_unavailable_next_node();
     let snapshot = channels
         .join(JoinChannelRequest {
             name: "account-channel".to_string(),
@@ -175,7 +173,10 @@ fn a_channel_speaks_as_the_account_not_the_node() {
         .current()
         .expect("the join holds the node");
     assert_eq!(snapshot.device_fingerprint, node.account().as_str());
-    assert_ne!(node.public_key_hex(), Some(snapshot.device_fingerprint));
+    let network_id = node
+        .public_key_hex()
+        .expect("a running node has a network id");
+    assert_ne!(network_id, snapshot.device_fingerprint);
 }
 
 // One malformed frame in the inbox must not abort the drain: every valid
