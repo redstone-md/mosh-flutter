@@ -20,6 +20,7 @@ import 'api/device_link.dart';
 import 'api/diagnostics.dart';
 import 'api/native_call.dart';
 import 'api/network.dart';
+import 'api/onion_relay.dart';
 import 'api/org.dart';
 import 'api/plus.dart';
 import 'api/private_dm.dart';

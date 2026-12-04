@@ -23,6 +23,8 @@ pub(super) struct Registrations {
     pub messages: bool,
     pub events: bool,
     pub packets: bool,
+    /// The relay consent last given at runtime; the birth config may predate it.
+    pub onion_relay: Option<crate::onion_relay::OnionRelay>,
 }
 
 pub(super) struct NativeNode {
@@ -158,6 +160,9 @@ impl MossNode {
             self.register_stream_handler(*id)?;
         }
         self.start()?;
+        if let Some(relay) = registrations.onion_relay {
+            self.set_onion_relay(relay)?;
+        }
         for room in &registrations.rooms {
             self.join_room(room)?;
         }

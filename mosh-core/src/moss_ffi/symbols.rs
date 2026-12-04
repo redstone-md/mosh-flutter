@@ -52,6 +52,8 @@ pub(super) type PacketCallback = unsafe extern "C" fn(*const u8, *const u8, u32)
 pub(super) type MossSetPacketCallbackFn =
     unsafe extern "C" fn(MossHandle, Option<PacketCallback>) -> i32;
 pub(super) type MossSetActivityModeFn = unsafe extern "C" fn(MossHandle, i32) -> i32;
+/// `Moss_SetOnionRelay`: handle, consent (0 or 1) and budget in KiB/s (0 = Moss default).
+pub(super) type MossSetOnionRelayFn = unsafe extern "C" fn(MossHandle, i32, i32) -> i32;
 #[cfg(target_os = "android")]
 pub(super) type MossNotifyNetworkChangedFn = unsafe extern "C" fn(MossHandle) -> i32;
 

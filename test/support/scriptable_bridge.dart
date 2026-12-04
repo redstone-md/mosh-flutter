@@ -103,6 +103,8 @@ enum BridgeMethod {
   getBindInterface,
   getVpnBypassConsent,
   setVpnBypassConsent,
+  onionRelayEnabled,
+  setOnionRelayEnabled,
   callStart,
   nativeCallPrepare,
   nativeCallChoices,
@@ -157,6 +159,7 @@ abstract class _ScriptableBridgeState
   VpnDetection? _vpnDetection;
   String? _bindInterface;
   VpnBypassConsent? _vpnConsent;
+  bool _onionRelayEnabled = false;
   native_media.Snapshot? _nativeCallSnapshot;
   bool _readReceiptsEnabled = false;
   String? _crashReportingSalt;

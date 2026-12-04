@@ -5,6 +5,8 @@ use super::*;
 
 #[path = "identity_tests.rs"]
 mod identity;
+#[path = "onion_tests.rs"]
+mod onion;
 #[path = "packet_tests.rs"]
 mod packets;
 
@@ -145,7 +147,7 @@ fn node_config_debug_plane_is_env_gated() {
     let config = MossNodeConfig {
         listen_port: 42424,
         static_peer: None,
-        bind_interface: None,
+        ..MossNodeConfig::default()
     };
     std::env::remove_var("MOSH_DEBUG_RECORD_DIR");
     let plain = node_config_json(&config);

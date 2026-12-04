@@ -22,6 +22,7 @@ use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::moss_ffi::{
     clear_event_log, dual_protocol_port, MossFfiError, MossFfiRuntime, MossNode, MossNodeConfig,
 };
+use crate::onion_relay::OnionRelay;
 
 /// The room the shared node is born in. Carries no conversation traffic — each
 /// conversation publishes in its own room — but a node must be born in some
@@ -59,6 +60,8 @@ struct SharedNodeState {
     node: Option<Arc<MossNode>>,
     refs: usize,
     start_suspended: bool,
+    /// The owner's relay consent, given to every node born from now on.
+    onion_relay: OnionRelay,
 }
 
 pub struct SharedMossNode {
@@ -74,6 +77,7 @@ impl SharedMossNode {
                 node: None,
                 refs: 0,
                 start_suspended: false,
+                onion_relay: OnionRelay::OFF,
             }),
         })
     }
@@ -98,7 +102,13 @@ impl SharedMossNode {
         let mut state = self.lock();
         match state.node.as_ref() {
             None => {
-                let node = start_node(&self.moss, listen_port, static_peer, state.start_suspended)?;
+                let config = MossNodeConfig {
+                    listen_port,
+                    static_peer,
+                    bind_interface: None,
+                    onion_relay: state.onion_relay,
+                };
+                let node = start_node(&self.moss, config, state.start_suspended)?;
                 state.node = Some(Arc::new(node));
             }
             Some(node) => {
@@ -172,12 +182,15 @@ const MAX_START_ATTEMPTS: usize = 3;
 /// number itself does not matter to them.
 fn start_node(
     moss: &Arc<MossFfiRuntime>,
-    listen_port: u16,
-    static_peer: Option<String>,
+    config: MossNodeConfig,
     suspended: bool,
 ) -> Result<MossNode, MossFfiError> {
-    start_with_port_fallback(listen_port, |port| {
-        start_node_on(moss, port, static_peer.clone(), suspended)
+    start_with_port_fallback(config.listen_port, |listen_port| {
+        let config = MossNodeConfig {
+            listen_port,
+            ..config.clone()
+        };
+        start_node_on(moss, &config, suspended)
     })
 }
 
@@ -211,18 +224,10 @@ fn start_with_port_fallback<T>(
 
 fn start_node_on(
     moss: &Arc<MossFfiRuntime>,
-    listen_port: u16,
-    static_peer: Option<String>,
+    config: &MossNodeConfig,
     suspended: bool,
 ) -> Result<MossNode, MossFfiError> {
-    let node = moss.init_default_node(
-        SUBSTRATE_ROOM,
-        &MossNodeConfig {
-            listen_port,
-            static_peer,
-            bind_interface: None,
-        },
-    )?;
+    let node = moss.init_default_node(SUBSTRATE_ROOM, config)?;
     node.set_message_callback()?;
     node.set_event_callback()?;
     // The installation has one packet callback: DM relay frames and call media
@@ -260,7 +265,7 @@ fn start_node_on(
             dlog::write(
                 LogLevel::Warn,
                 kinds::CONNECT,
-                &listen_port.to_string(),
+                &config.listen_port.to_string(),
                 &format!("moss start failed ({error}): {reason}"),
             );
         }
@@ -268,6 +273,8 @@ fn start_node_on(
     }
     Ok(node)
 }
+
+mod onion_relay;
 
 #[cfg(test)]
 #[path = "shared_node/suspended_tests.rs"]
@@ -349,6 +356,7 @@ mod tests {
             node: None,
             refs: 2,
             start_suspended: false,
+            onion_relay: OnionRelay::OFF,
         };
 
         drop_ref(&mut state);

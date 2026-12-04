@@ -47,8 +47,7 @@ impl Drop for TestDekKey {
 fn lone_node_config() -> MossNodeConfig {
     MossNodeConfig {
         listen_port: 0,
-        static_peer: None,
-        bind_interface: None,
+        ..MossNodeConfig::default()
     }
 }
 

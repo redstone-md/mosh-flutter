@@ -75,6 +75,8 @@ import 'package:mosh/src/rust/api/org.dart' as org_api
         sendDmOffer;
 import 'package:mosh/src/rust/api/network.dart' as network_api
     show listInterfaces;
+import 'package:mosh/src/rust/api/onion_relay.dart' as onion_api
+    show onionRelayEnabled, setOnionRelayEnabled;
 import 'package:mosh/src/rust/api/vpn.dart' as vpn_api
     show detectVpn, getBindInterface, getVpnBypassConsent, setVpnBypassConsent;
 import 'package:mosh/src/rust/api/vpn.dart' show VpnDetection;
@@ -332,6 +334,14 @@ class BridgeFacade
 
   Future<void> setVpnBypassConsent({String? interfaceName}) =>
       vpn_api.setVpnBypassConsent(interface_: interfaceName);
+
+  // The desktop's consent to relay others' onion traffic. A file read, so
+  // settings show it before the node is up; a phone always reads off and
+  // the core refuses to turn it on there.
+  Future<bool> onionRelayEnabled() => onion_api.onionRelayEnabled();
+
+  Future<void> setOnionRelayEnabled({required bool enabled}) =>
+      onion_api.setOnionRelayEnabled(enabled: enabled);
 
   // Voice-call surface. DM-only -- channels/groups have no call path.
   // callStart mints the call id + key + nonce prefix and moves the

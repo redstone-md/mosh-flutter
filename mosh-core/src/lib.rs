@@ -23,6 +23,7 @@ pub mod moss_runtime;
 mod native_call;
 pub mod network_inventory;
 pub mod onion_address;
+pub mod onion_relay;
 pub mod openmls_crypto;
 pub mod org_envelope;
 pub mod org_roster;

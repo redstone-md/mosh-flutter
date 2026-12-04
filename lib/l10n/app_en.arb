@@ -1935,6 +1935,13 @@
     "description": "Line in the VPN card of Connection settings that opens the bypass switch and the choice of a network adapter"
   },
   "settingsVpnSummary": "Choose an adapter to route Mosh around a VPN.",
+  "settingsOnionRelayTitle": "Relay traffic for others",
+  "@settingsOnionRelayTitle": {
+    "description": "Desktop-only settings switch: consent to relay other users' onion-routed packets"
+  },
+  "settingsOnionRelaySubtitle": "This computer passes on encrypted packets for other Mosh users.",
+  "settingsOnionRelayDetailsTitle": "How it works",
+  "settingsOnionRelayDetails": "Packets are encrypted in layers. You cannot read them, and you never learn both who sent a packet and who receives it. Relaying uses up to 256 KiB/s, and the nodes next to you on a route see your IP address.",
   "bindAdapterAutoRestart": "Mosh restarts after applying or clearing this choice.",
   "bindAdapterManualRestart": "After saving, close Mosh completely and open it again to apply the change.",
   "bindAdapterRestartNeeded": "Saved. Close Mosh completely and open it again to apply the change.",

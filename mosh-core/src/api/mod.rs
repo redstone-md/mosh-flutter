@@ -52,6 +52,9 @@ pub mod org;
 /// Facade for `list_network_interfaces`.
 pub mod network;
 
+/// Facade for the desktop's consent to relay others' onion traffic.
+pub mod onion_relay;
+
 /// Facade for the `detect_vpn` / `get_bind_interface` / VPN-bypass-consent
 /// commands.
 pub mod vpn;
