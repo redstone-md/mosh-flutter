@@ -76,8 +76,10 @@ leaf key and says that this account, at this leaf, answers at this onion
 KeyPackage. The admin hands every claim it holds to the joiner in the
 Welcome. Each member repeats the claims it holds in a `MemberRoutes` control
 frame once per epoch and every minute. A group invite names its inviter's
-account and onion, so the joiner judges the group by the inviter until the
-Welcome. When a group has to leave Moss, the node moves, as for a DM, and
+account and onion, signed with that account's key for this group. Until the
+Welcome, the joiner judges the group by the inviter. An invite whose
+signature does not verify keeps the joiner on Tor, so a forged invite cannot
+borrow a trusted contact's name. When a group has to leave Moss, the node moves, as for a DM, and
 the group's wakes go through Tor. Directed history replies travel node to
 node, so an anonymous group sends none.
 
