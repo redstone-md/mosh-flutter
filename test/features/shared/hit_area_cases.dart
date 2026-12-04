@@ -130,14 +130,14 @@ void main() {
                 orgPubkey: 'k',
                 orgName: 'Org',
                 meshId: 'mesh',
-                ownPeerId: 'self',
+                ownAccountId: 'self',
                 confirmationCode: 'CODE',
                 inRoster: true,
                 members: const [],
                 dmOffers: [
                   const OrgDmOfferView(
                     offerId: 'o1',
-                    fromPeerId: 'p1',
+                    fromAccountId: 'p1',
                     fromName: 'Alice',
                     inviteUri: 'mosh://invite',
                   ),

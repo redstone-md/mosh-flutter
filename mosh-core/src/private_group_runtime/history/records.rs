@@ -226,7 +226,7 @@ impl GroupRecord {
         let member = self
             .author_checkpoint
             .verify_at(session, &self.acceptance.context)?;
-        if member.peer_id != author.peer_id
+        if member.account != author.account
             || member.mls_signer != author.mls_signer
             || Some(&self.author_checkpoint.reference()?)
                 != self.acceptance.author_admission_instance.as_ref()

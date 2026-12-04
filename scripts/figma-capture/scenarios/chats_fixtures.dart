@@ -181,7 +181,7 @@ ScriptableGateway invitationsGateway() {
           events: const [],
           needsRejoin: false,
           orgPubkey: null,
-          memberPeerIds: const [],
+          memberAccountIds: const [],
           typingMembers: const []),
     ]);
 }
@@ -190,19 +190,19 @@ const orgKey = 'org-northwind';
 
 const _members = [
   OrgMemberView(
-      mossPeerId: 'peer-alex-7f3a92', name: me, role: 'admin', isSelf: true),
+      accountId: 'peer-alex-7f3a92', name: me, role: 'admin', isSelf: true),
   OrgMemberView(
-      mossPeerId: 'peer-maya-1c08de',
+      accountId: 'peer-maya-1c08de',
       name: 'Maya Chen',
       role: 'admin',
       isSelf: false),
   OrgMemberView(
-      mossPeerId: 'peer-leo-5b71aa',
+      accountId: 'peer-leo-5b71aa',
       name: 'Leo Park',
       role: 'member',
       isSelf: false),
   OrgMemberView(
-      mossPeerId: 'peer-sofia-e42c19',
+      accountId: 'peer-sofia-e42c19',
       name: 'Sofia Reyes',
       role: 'member',
       isSelf: false),
@@ -214,7 +214,7 @@ OrgSnapshot northwind({bool offers = true}) => OrgSnapshot(
       orgPubkey: orgKey,
       orgName: 'Northwind Studio',
       meshId: 'northwind-mesh',
-      ownPeerId: _members.first.mossPeerId,
+      ownAccountId: _members.first.accountId,
       confirmationCode: '',
       inRoster: true,
       rosterVersion: BigInt.from(7),
@@ -223,7 +223,7 @@ OrgSnapshot northwind({bool offers = true}) => OrgSnapshot(
           ? const [
               OrgDmOfferView(
                   offerId: 'org-dm-1',
-                  fromPeerId: 'peer-daniel-90bb21',
+                  fromAccountId: 'peer-daniel-90bb21',
                   fromName: 'Daniel Kim',
                   inviteUri: 'mosh://invite?session=org-dm-1#fp=00'),
             ]
@@ -232,15 +232,15 @@ OrgSnapshot northwind({bool offers = true}) => OrgSnapshot(
           ? const [
               OrgGroupOfferView(
                   offerId: 'org-group-1',
-                  fromPeerId: 'peer-maya-1c08de',
+                  fromAccountId: 'peer-maya-1c08de',
                   fromName: 'Maya Chen',
                   groupLabel: 'Spring launch',
                   groupInviteUri: 'mosh://group?group=spring#fp=00'),
             ]
           : const [],
       dmLinks: const [
-        OrgDmLink(peerId: 'peer-maya-1c08de', sessionId: 'maya'),
-        OrgDmLink(peerId: 'peer-jonas-33d0f4', sessionId: 'jonas'),
+        OrgDmLink(accountId: 'peer-maya-1c08de', sessionId: 'maya'),
+        OrgDmLink(accountId: 'peer-jonas-33d0f4', sessionId: 'jonas'),
       ],
     );
 
@@ -249,7 +249,7 @@ OrgSnapshot riverside() => const OrgSnapshot(
       orgPubkey: 'org-riverside',
       orgName: 'Riverside Makers',
       meshId: 'riverside-mesh',
-      ownPeerId: 'peer-alex-7f3a92',
+      ownAccountId: 'peer-alex-7f3a92',
       confirmationCode: 'K7Q-42M-9TX',
       inRoster: false,
       members: [],

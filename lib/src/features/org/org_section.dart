@@ -57,7 +57,7 @@ class OrgSection extends StatelessWidget {
               leading: Avatar(
                   name: offer.fromName,
                   radius: 20,
-                  plusIdentity: offer.fromPeerId),
+                  plusIdentity: offer.fromAccountId),
               title: offer.fromName,
               detail: l.orgDmOffer,
               acceptLabel: l.orgAcceptDmAria(offer.fromName),
@@ -301,7 +301,7 @@ class _MemberRow extends StatelessWidget {
             children: [
               Avatar(
                   name: member.name,
-                  plusIdentity: member.mossPeerId,
+                  plusIdentity: member.accountId,
                   ownPlus: member.isSelf),
               Expanded(
                 child: Column(
@@ -309,7 +309,7 @@ class _MemberRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _line(name, theme.textTheme.labelLarge),
-                    _line(shorten(member.mossPeerId, 6),
+                    _line(shorten(member.accountId, 6),
                         theme.textTheme.labelSmall),
                   ],
                 ),

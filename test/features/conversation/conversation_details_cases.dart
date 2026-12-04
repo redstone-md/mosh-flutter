@@ -150,7 +150,7 @@ void main() {
           label: 'Crew',
           deviceFingerprint: 'self',
           needsRejoin: true,
-          memberPeerIds: ['alice', 'unidentified-member'],
+          memberAccountIds: ['alice', 'unidentified-member'],
           messages: [
             TestMessages.group(
                 fromDevice: 'Alice', fromFingerprint: 'alice', body: 'hi'),

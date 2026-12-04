@@ -115,7 +115,7 @@ void main() {
       expect(sent.single.deliveryStatus, MessageDeliveryStatus.queued);
       expect(snap.state, DmSessionState.pending);
       expect(snap.transport, PeerTransport.none);
-      expect(snap.peerMossId, isNull);
+      expect(snap.peerAccountId, isNull);
       await expectLater(
         gateway.downloadAttachment(dm, attachmentId: 'no-such-attachment'),
         throwsA(_kind(ConversationBridgeErrorKind.missingAttachment)),

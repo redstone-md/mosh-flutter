@@ -38,14 +38,20 @@ fn pin_identity(store: &Persistence) -> String {
         &hex::decode("7b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f13").unwrap(),
     );
     store.put_moss_identity(&blob).unwrap();
-    org_signing::peer_id_hex(&transport)
+    crate::account_id::AccountId::of_signer(&transport).into_string()
 }
 
 /// A signing key whose peer-id sorts below (or above) `other`.
 fn admin_key(other: &str, below: bool) -> SigningKey {
     (1..=u8::MAX)
         .map(|seed| SigningKey::from_bytes(&[seed; 32]))
-        .find(|key| (org_signing::peer_id_hex(key).as_str() < other) == below)
+        .find(|key| {
+            (crate::account_id::AccountId::of_signer(key)
+                .into_string()
+                .as_str()
+                < other)
+                == below
+        })
         .expect("some seed sorts on each side")
 }
 
@@ -63,7 +69,7 @@ fn put_roster(
         .map(|peer| serde_json::json!({"moss_peer_id": peer, "name": "a", "role": "admin"}))
         .collect();
     let plain = [leaver, &joiner_key()]
-        .map(org_signing::peer_id_hex)
+        .map(|key| crate::account_id::AccountId::of_signer(key).into_string())
         .into_iter()
         .chain(member.map(str::to_string));
     members.extend(
@@ -104,7 +110,7 @@ fn seat_members(
     b_store: &Arc<Persistence>,
     plain: [&mut MlsSessionCrypto; 2],
 ) -> GroupSession {
-    let b_peer = org_signing::peer_id_hex(b_key);
+    let b_peer = crate::account_id::AccountId::of_signer(b_key).into_string();
     let mut b_crypto = MlsSessionCrypto::new(&b_peer).unwrap();
     let [leaver, member] = plain;
     let packages = [
@@ -142,12 +148,21 @@ impl TwoAdmins {
         let peer_a = pin_identity(&stores[0]);
         let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
         let b_key = admin_key(&peer_a, b_designated);
-        let peers = [peer_a, org_signing::peer_id_hex(&b_key)];
+        let peers = [
+            peer_a,
+            crate::account_id::AccountId::of_signer(&b_key).into_string(),
+        ];
         let leaver_key = SigningKey::from_bytes(&[201; 32]);
         let member_key = SigningKey::from_bytes(&[202; 32]);
-        let mut leaver = MlsSessionCrypto::new(&org_signing::peer_id_hex(&leaver_key)).unwrap();
-        let mut member = MlsSessionCrypto::new(&org_signing::peer_id_hex(&member_key)).unwrap();
-        let member_peer = org_signing::peer_id_hex(&member_key);
+        let mut leaver = MlsSessionCrypto::new(
+            &crate::account_id::AccountId::of_signer(&leaver_key).into_string(),
+        )
+        .unwrap();
+        let mut member = MlsSessionCrypto::new(
+            &crate::account_id::AccountId::of_signer(&member_key).into_string(),
+        )
+        .unwrap();
+        let member_peer = crate::account_id::AccountId::of_signer(&member_key).into_string();
         put_roster(&stores, 1, &peers, &leaver_key, Some(&member_peer));
         let mut runtime =
             PrivateGroupRuntime::from_shared(moss, temp_store(), Some(stores[0].clone()));
@@ -221,7 +236,7 @@ impl TwoAdmins {
     /// A KeyPackage for a fresh MLS identity of `key`'s peer-id, sent by
     /// `key`: a new joiner, or a member rejoining over its stale leaf.
     pub(super) fn key_package(&mut self, key: &SigningKey) -> (MossReceivedMessage, Vec<u8>) {
-        let peer = org_signing::peer_id_hex(key);
+        let peer = crate::account_id::AccountId::of_signer(key).into_string();
         let package = MlsSessionCrypto::new(&peer)
             .unwrap()
             .key_package_bytes()
@@ -270,7 +285,8 @@ impl TwoAdmins {
             let envelope = ControlEnvelope::Commit {
                 admission_binding: None,
                 group_id: self.group_id.clone(),
-                from_fingerprint: org_signing::peer_id_hex(&self.keys[from]),
+                from_fingerprint: crate::account_id::AccountId::of_signer(&self.keys[from])
+                    .into_string(),
                 commit_b64: encode(&bytes),
                 roster_version: self.admin(from).own_roster_version(),
             };

@@ -145,7 +145,7 @@ GroupSnapshot cannedGroupSnapshot({
       events: const [],
       needsRejoin: false,
       orgPubkey: orgPubkey,
-      memberPeerIds: const [],
+      memberAccountIds: const [],
       typingMembers: const [],
     );
 
@@ -157,7 +157,7 @@ OrgSnapshot cannedOrgSnapshot(
       orgPubkey: orgPubkey,
       orgName: orgName,
       meshId: '',
-      ownPeerId: '',
+      ownAccountId: '',
       confirmationCode: '',
       inRoster: false,
       rosterVersion: null,
@@ -248,7 +248,7 @@ SessionSnapshot copySessionSnapshot(
       peerDisplayName: base.peerDisplayName,
       state: base.state,
       transport: base.transport,
-      peerMossId: base.peerMossId,
+      peerAccountId: base.peerAccountId,
       lastConnectOutcome: base.lastConnectOutcome,
       inviteUri: inviteUri ?? base.inviteUri,
       inviteAvailable: inviteAvailable ?? base.inviteAvailable,

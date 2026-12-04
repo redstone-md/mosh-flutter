@@ -34,9 +34,9 @@ final nativeRuntimeStatusProvider = FutureProvider<NativeRuntimeStatus>(
 /// session): a null asks about the library alone, and the RTT comes back
 /// honestly unknown. One read per watch, like every facade mirror.
 final mossLibraryInfoProvider =
-    FutureProvider.family<MossLibraryInfo, String?>((ref, peerMossId) {
+    FutureProvider.family<MossLibraryInfo, String?>((ref, peerAccountId) {
   return ref.watch(bridgeFacadeProvider).mossLibraryInfo(
-        peerMossId: peerMossId,
+        peerAccountId: peerAccountId,
       );
 });
 

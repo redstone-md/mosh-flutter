@@ -1,7 +1,7 @@
 use super::*;
 
 fn send(fixture: &mut Fixture) -> Result<InviteCreated, ConversationBridgeError> {
-    let target = crate::org_signing::peer_id_hex(&fixture.member);
+    let target = crate::account_id::AccountId::of_signer(&fixture.member);
     workflows::create_and_offer_dm(
         &mut fixture.org,
         &mut fixture.dm,
@@ -65,7 +65,7 @@ fn post_publication_link_failure_keeps_the_offered_dm_durable() {
             .unwrap(),
         signer
     );
-    let target = crate::org_signing::peer_id_hex(&fixture.member);
+    let target = crate::account_id::AccountId::of_signer(&fixture.member);
     fixture
         .org
         .link_dm(&fixture.org_key, &target, &snapshot.session_id)

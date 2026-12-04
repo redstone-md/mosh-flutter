@@ -6,6 +6,7 @@ use crate::conversation::recovery::{
     wire::{HistoryFrame, HistoryMessage},
     HistorySyncReason,
 };
+use crate::private_dm_runtime::transport::moss_route;
 impl GroupSession {
     pub(super) fn drain_history_frames(&mut self) {
         for frame in self.recovery.drain() {
@@ -31,7 +32,7 @@ impl GroupSession {
         carrier: &crate::sender_auth::VerifiedSender,
     ) -> Result<(), PrivateGroupError> {
         let checked = self.check_history(frame)?;
-        if checked.sender.peer_id != carrier.peer_id
+        if checked.sender.account != carrier.account
             || checked.sender.mls_signer != carrier.mls_signer
         {
             return Err(PrivateGroupError::Codec(
@@ -72,7 +73,7 @@ impl GroupSession {
             ));
         }
         let sender = self.history_carrier_member(&body)?;
-        if sender.peer_id != frame.sender_key {
+        if sender.account != frame.sender_key {
             return Err(PrivateGroupError::Codec(
                 "group history member differs".into(),
             ));
@@ -183,8 +184,8 @@ impl PrivateGroupRuntime {
                     ));
                 };
                 if group_id != session.group_id
-                    || frame.sender_key != sender.peer_id
-                    || packet.claimed_peer != sender.peer_id
+                    || frame.sender_key != sender.account
+                    || moss_route::account_of(&packet.claimed_peer) != sender.account
                 {
                     return Err(PrivateGroupError::Codec(
                         "directed group carrier differs".into(),

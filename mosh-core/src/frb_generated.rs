@@ -1205,7 +1205,7 @@ fn wire__crate__api__org__create_group_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_org_pubkey = <String>::sse_decode(&mut deserializer);
             let api_label = <Option<String>>::sse_decode(&mut deserializer);
-            let api_member_peer_ids = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_member_account_ids = <Vec<String>>::sse_decode(&mut deserializer);
             let api_display_name = <String>::sse_decode(&mut deserializer);
             let api_listen_port = <u16>::sse_decode(&mut deserializer);
             let api_static_peer = <Option<String>>::sse_decode(&mut deserializer);
@@ -1216,7 +1216,7 @@ fn wire__crate__api__org__create_group_impl(
                         let output_ok = crate::api::org::create_group(
                             api_org_pubkey,
                             api_label,
-                            api_member_peer_ids,
+                            api_member_account_ids,
                             api_display_name,
                             api_listen_port,
                             api_static_peer,
@@ -2033,7 +2033,7 @@ fn wire__crate__api__org__group_invite_members_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_org_pubkey = <String>::sse_decode(&mut deserializer);
             let api_group_id = <String>::sse_decode(&mut deserializer);
-            let api_member_peer_ids = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_member_account_ids = <Vec<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, crate::api::conversation_bridge::ConversationBridgeError>(
@@ -2041,7 +2041,7 @@ fn wire__crate__api__org__group_invite_members_impl(
                         let output_ok = crate::api::org::group_invite_members(
                             api_org_pubkey,
                             api_group_id,
-                            api_member_peer_ids,
+                            api_member_account_ids,
                         )?;
                         Ok(output_ok)
                     })(),
@@ -2736,12 +2736,12 @@ fn wire__crate__api__diagnostics__moss_library_info_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_peer_moss_id = <Option<String>>::sse_decode(&mut deserializer);
+            let api_peer_account_id = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, ()>((move || {
                     let output_ok = Result::<_, ()>::Ok(
-                        crate::api::diagnostics::moss_library_info(api_peer_moss_id),
+                        crate::api::diagnostics::moss_library_info(api_peer_account_id),
                     )?;
                     Ok(output_ok)
                 })())
@@ -4001,7 +4001,7 @@ fn wire__crate__api__org__send_dm_offer_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_org_pubkey = <String>::sse_decode(&mut deserializer);
-            let api_target_peer_id = <String>::sse_decode(&mut deserializer);
+            let api_target_account_id = <String>::sse_decode(&mut deserializer);
             let api_display_name = <String>::sse_decode(&mut deserializer);
             let api_listen_port = <u16>::sse_decode(&mut deserializer);
             let api_static_peer = <Option<String>>::sse_decode(&mut deserializer);
@@ -4011,7 +4011,7 @@ fn wire__crate__api__org__send_dm_offer_impl(
                     (move || {
                         let output_ok = crate::api::org::send_dm_offer(
                             api_org_pubkey,
-                            api_target_peer_id,
+                            api_target_account_id,
                             api_display_name,
                             api_listen_port,
                             api_static_peer,
@@ -6330,7 +6330,7 @@ impl SseDecode for crate::private_group_runtime::GroupSnapshot {
             <Vec<crate::conversation::mesh::SnapshotEvent>>::sse_decode(deserializer);
         let mut var_needsRejoin = <bool>::sse_decode(deserializer);
         let mut var_orgPubkey = <Option<String>>::sse_decode(deserializer);
-        let mut var_memberPeerIds = <Vec<String>>::sse_decode(deserializer);
+        let mut var_memberAccountIds = <Vec<String>>::sse_decode(deserializer);
         let mut var_typingMembers =
             <Vec<crate::private_group_runtime::wire_types::TypingMember>>::sse_decode(deserializer);
         return crate::private_group_runtime::GroupSnapshot {
@@ -6355,7 +6355,7 @@ impl SseDecode for crate::private_group_runtime::GroupSnapshot {
             events: var_events,
             needs_rejoin: var_needsRejoin,
             org_pubkey: var_orgPubkey,
-            member_peer_ids: var_memberPeerIds,
+            member_account_ids: var_memberAccountIds,
             typing_members: var_typingMembers,
         };
     }
@@ -7733,10 +7733,10 @@ impl SseDecode for Option<Vec<crate::conversation::wake::preview::PreviewMember>
 impl SseDecode for crate::org_runtime::OrgDmLink {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_peerId = <String>::sse_decode(deserializer);
+        let mut var_accountId = <String>::sse_decode(deserializer);
         let mut var_sessionId = <Option<String>>::sse_decode(deserializer);
         return crate::org_runtime::OrgDmLink {
-            peer_id: var_peerId,
+            account_id: var_accountId,
             session_id: var_sessionId,
         };
     }
@@ -7746,12 +7746,12 @@ impl SseDecode for crate::org_runtime::OrgDmOfferView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_offerId = <String>::sse_decode(deserializer);
-        let mut var_fromPeerId = <String>::sse_decode(deserializer);
+        let mut var_fromAccountId = <String>::sse_decode(deserializer);
         let mut var_fromName = <String>::sse_decode(deserializer);
         let mut var_inviteUri = <String>::sse_decode(deserializer);
         return crate::org_runtime::OrgDmOfferView {
             offer_id: var_offerId,
-            from_peer_id: var_fromPeerId,
+            from_account_id: var_fromAccountId,
             from_name: var_fromName,
             invite_uri: var_inviteUri,
         };
@@ -7762,13 +7762,13 @@ impl SseDecode for crate::org_runtime::OrgGroupOfferView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_offerId = <String>::sse_decode(deserializer);
-        let mut var_fromPeerId = <String>::sse_decode(deserializer);
+        let mut var_fromAccountId = <String>::sse_decode(deserializer);
         let mut var_fromName = <String>::sse_decode(deserializer);
         let mut var_groupLabel = <Option<String>>::sse_decode(deserializer);
         let mut var_groupInviteUri = <String>::sse_decode(deserializer);
         return crate::org_runtime::OrgGroupOfferView {
             offer_id: var_offerId,
-            from_peer_id: var_fromPeerId,
+            from_account_id: var_fromAccountId,
             from_name: var_fromName,
             group_label: var_groupLabel,
             group_invite_uri: var_groupInviteUri,
@@ -7779,12 +7779,12 @@ impl SseDecode for crate::org_runtime::OrgGroupOfferView {
 impl SseDecode for crate::org_runtime::OrgMemberView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_mossPeerId = <String>::sse_decode(deserializer);
+        let mut var_accountId = <String>::sse_decode(deserializer);
         let mut var_name = <String>::sse_decode(deserializer);
         let mut var_role = <String>::sse_decode(deserializer);
         let mut var_isSelf = <bool>::sse_decode(deserializer);
         return crate::org_runtime::OrgMemberView {
-            moss_peer_id: var_mossPeerId,
+            account_id: var_accountId,
             name: var_name,
             role: var_role,
             is_self: var_isSelf,
@@ -7798,7 +7798,7 @@ impl SseDecode for crate::org_runtime::OrgSnapshot {
         let mut var_orgPubkey = <String>::sse_decode(deserializer);
         let mut var_orgName = <String>::sse_decode(deserializer);
         let mut var_meshId = <String>::sse_decode(deserializer);
-        let mut var_ownPeerId = <String>::sse_decode(deserializer);
+        let mut var_ownAccountId = <String>::sse_decode(deserializer);
         let mut var_confirmationCode = <String>::sse_decode(deserializer);
         let mut var_inRoster = <bool>::sse_decode(deserializer);
         let mut var_rosterVersion = <Option<u64>>::sse_decode(deserializer);
@@ -7811,7 +7811,7 @@ impl SseDecode for crate::org_runtime::OrgSnapshot {
             org_pubkey: var_orgPubkey,
             org_name: var_orgName,
             mesh_id: var_meshId,
-            own_peer_id: var_ownPeerId,
+            own_account_id: var_ownAccountId,
             confirmation_code: var_confirmationCode,
             in_roster: var_inRoster,
             roster_version: var_rosterVersion,
@@ -8153,7 +8153,7 @@ impl SseDecode for crate::private_dm_runtime::contracts::SessionSnapshot {
             <crate::private_dm_runtime::contracts::DmSessionState>::sse_decode(deserializer);
         let mut var_transport =
             <crate::private_dm_runtime::transport::PeerTransport>::sse_decode(deserializer);
-        let mut var_peerMossId = <Option<String>>::sse_decode(deserializer);
+        let mut var_peerAccountId = <Option<String>>::sse_decode(deserializer);
         let mut var_lastConnectOutcome = <Option<
             crate::private_dm_runtime::contracts::ConnectOutcome,
         >>::sse_decode(deserializer);
@@ -8187,7 +8187,7 @@ impl SseDecode for crate::private_dm_runtime::contracts::SessionSnapshot {
             peer_display_name: var_peerDisplayName,
             state: var_state,
             transport: var_transport,
-            peer_moss_id: var_peerMossId,
+            peer_account_id: var_peerAccountId,
             last_connect_outcome: var_lastConnectOutcome,
             invite_uri: var_inviteUri,
             invite_available: var_inviteAvailable,
@@ -10539,7 +10539,7 @@ impl flutter_rust_bridge::IntoDart for crate::private_group_runtime::GroupSnapsh
             self.events.into_into_dart().into_dart(),
             self.needs_rejoin.into_into_dart().into_dart(),
             self.org_pubkey.into_into_dart().into_dart(),
-            self.member_peer_ids.into_into_dart().into_dart(),
+            self.member_account_ids.into_into_dart().into_dart(),
             self.typing_members.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -11014,7 +11014,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::openmls_crypto::OpenMlsSmokeStatus
 impl flutter_rust_bridge::IntoDart for crate::org_runtime::OrgDmLink {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
-            self.peer_id.into_into_dart().into_dart(),
+            self.account_id.into_into_dart().into_dart(),
             self.session_id.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -11033,7 +11033,7 @@ impl flutter_rust_bridge::IntoDart for crate::org_runtime::OrgDmOfferView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.offer_id.into_into_dart().into_dart(),
-            self.from_peer_id.into_into_dart().into_dart(),
+            self.from_account_id.into_into_dart().into_dart(),
             self.from_name.into_into_dart().into_dart(),
             self.invite_uri.into_into_dart().into_dart(),
         ]
@@ -11056,7 +11056,7 @@ impl flutter_rust_bridge::IntoDart for crate::org_runtime::OrgGroupOfferView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.offer_id.into_into_dart().into_dart(),
-            self.from_peer_id.into_into_dart().into_dart(),
+            self.from_account_id.into_into_dart().into_dart(),
             self.from_name.into_into_dart().into_dart(),
             self.group_label.into_into_dart().into_dart(),
             self.group_invite_uri.into_into_dart().into_dart(),
@@ -11079,7 +11079,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::org_runtime::OrgGroupOfferView>
 impl flutter_rust_bridge::IntoDart for crate::org_runtime::OrgMemberView {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
-            self.moss_peer_id.into_into_dart().into_dart(),
+            self.account_id.into_into_dart().into_dart(),
             self.name.into_into_dart().into_dart(),
             self.role.into_into_dart().into_dart(),
             self.is_self.into_into_dart().into_dart(),
@@ -11105,7 +11105,7 @@ impl flutter_rust_bridge::IntoDart for crate::org_runtime::OrgSnapshot {
             self.org_pubkey.into_into_dart().into_dart(),
             self.org_name.into_into_dart().into_dart(),
             self.mesh_id.into_into_dart().into_dart(),
-            self.own_peer_id.into_into_dart().into_dart(),
+            self.own_account_id.into_into_dart().into_dart(),
             self.confirmation_code.into_into_dart().into_dart(),
             self.in_roster.into_into_dart().into_dart(),
             self.roster_version.into_into_dart().into_dart(),
@@ -11543,7 +11543,7 @@ impl flutter_rust_bridge::IntoDart for crate::private_dm_runtime::contracts::Ses
             self.peer_display_name.into_into_dart().into_dart(),
             self.state.into_into_dart().into_dart(),
             self.transport.into_into_dart().into_dart(),
-            self.peer_moss_id.into_into_dart().into_dart(),
+            self.peer_account_id.into_into_dart().into_dart(),
             self.last_connect_outcome.into_into_dart().into_dart(),
             self.invite_uri.into_into_dart().into_dart(),
             self.invite_available.into_into_dart().into_dart(),
@@ -12988,7 +12988,7 @@ impl SseEncode for crate::private_group_runtime::GroupSnapshot {
         <Vec<crate::conversation::mesh::SnapshotEvent>>::sse_encode(self.events, serializer);
         <bool>::sse_encode(self.needs_rejoin, serializer);
         <Option<String>>::sse_encode(self.org_pubkey, serializer);
-        <Vec<String>>::sse_encode(self.member_peer_ids, serializer);
+        <Vec<String>>::sse_encode(self.member_account_ids, serializer);
         <Vec<crate::private_group_runtime::wire_types::TypingMember>>::sse_encode(
             self.typing_members,
             serializer,
@@ -14043,7 +14043,7 @@ impl SseEncode for Option<Vec<crate::conversation::wake::preview::PreviewMember>
 impl SseEncode for crate::org_runtime::OrgDmLink {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <String>::sse_encode(self.peer_id, serializer);
+        <String>::sse_encode(self.account_id, serializer);
         <Option<String>>::sse_encode(self.session_id, serializer);
     }
 }
@@ -14052,7 +14052,7 @@ impl SseEncode for crate::org_runtime::OrgDmOfferView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.offer_id, serializer);
-        <String>::sse_encode(self.from_peer_id, serializer);
+        <String>::sse_encode(self.from_account_id, serializer);
         <String>::sse_encode(self.from_name, serializer);
         <String>::sse_encode(self.invite_uri, serializer);
     }
@@ -14062,7 +14062,7 @@ impl SseEncode for crate::org_runtime::OrgGroupOfferView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.offer_id, serializer);
-        <String>::sse_encode(self.from_peer_id, serializer);
+        <String>::sse_encode(self.from_account_id, serializer);
         <String>::sse_encode(self.from_name, serializer);
         <Option<String>>::sse_encode(self.group_label, serializer);
         <String>::sse_encode(self.group_invite_uri, serializer);
@@ -14072,7 +14072,7 @@ impl SseEncode for crate::org_runtime::OrgGroupOfferView {
 impl SseEncode for crate::org_runtime::OrgMemberView {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <String>::sse_encode(self.moss_peer_id, serializer);
+        <String>::sse_encode(self.account_id, serializer);
         <String>::sse_encode(self.name, serializer);
         <String>::sse_encode(self.role, serializer);
         <bool>::sse_encode(self.is_self, serializer);
@@ -14085,7 +14085,7 @@ impl SseEncode for crate::org_runtime::OrgSnapshot {
         <String>::sse_encode(self.org_pubkey, serializer);
         <String>::sse_encode(self.org_name, serializer);
         <String>::sse_encode(self.mesh_id, serializer);
-        <String>::sse_encode(self.own_peer_id, serializer);
+        <String>::sse_encode(self.own_account_id, serializer);
         <String>::sse_encode(self.confirmation_code, serializer);
         <bool>::sse_encode(self.in_roster, serializer);
         <Option<u64>>::sse_encode(self.roster_version, serializer);
@@ -14338,7 +14338,7 @@ impl SseEncode for crate::private_dm_runtime::contracts::SessionSnapshot {
             self.transport,
             serializer,
         );
-        <Option<String>>::sse_encode(self.peer_moss_id, serializer);
+        <Option<String>>::sse_encode(self.peer_account_id, serializer);
         <Option<crate::private_dm_runtime::contracts::ConnectOutcome>>::sse_encode(
             self.last_connect_outcome,
             serializer,

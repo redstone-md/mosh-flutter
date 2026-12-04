@@ -22,7 +22,7 @@ impl PrivateGroupRuntime {
         // (ADR 0004); plain groups keep the display-name credential.
         let credential_identity = org_signer
             .as_ref()
-            .map(org_signing::peer_id_hex)
+            .map(|signer| AccountId::of_signer(signer).into_string())
             .unwrap_or_else(|| request.display_name.clone());
         let mut crypto = MlsSessionCrypto::new(&credential_identity)?;
         crypto.create_group()?;

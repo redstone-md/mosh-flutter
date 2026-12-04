@@ -55,7 +55,7 @@ impl HolderVouchV1 {
                 .clone()
                 .ok_or(PrivateGroupError::NotReady)?,
             recipient_mls_key: hex::encode(member.mls_signer),
-            recipient_moss_key: member.peer_id,
+            recipient_moss_key: member.account.into_string(),
             recipient_current_admission: instance.clone(),
             recipient_entitled_admission: entitled.reference()?,
             holder_current_head: session.current_history_head()?,
@@ -92,7 +92,7 @@ impl HolderVouchV1 {
             || self.historical_context != accepted.context
             || self.holder_current_head != session.current_history_head()?
             || self.holder_mls_key != hex::encode(&holder.mls_signer)
-            || self.holder_moss_key != holder.peer_id
+            || self.holder_moss_key != holder.account
             || self.recipient_mls_key != hex::encode(session.crypto.signer_public())
             || self.recipient_moss_key != session.device_fingerprint
             || self.recipient_current_admission != own.membership.reference()?

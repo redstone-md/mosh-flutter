@@ -34,7 +34,7 @@ impl GroupSession {
             mesh: mesh::mesh_info(&self.node),
             needs_rejoin: self.needs_rejoin || self.forked_off,
             org_pubkey: self.org_pubkey.clone(),
-            member_peer_ids: match self.org_pubkey {
+            member_account_ids: match self.org_pubkey {
                 Some(_) => self.crypto.member_identities(),
                 None => Vec::new(),
             },

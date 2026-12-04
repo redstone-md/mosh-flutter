@@ -1,10 +1,12 @@
+use crate::account_id::AccountId;
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RosterMember {
-    pub moss_peer_id: String,
+    #[serde(rename = "moss_peer_id")]
+    pub account_id: AccountId,
     pub name: String,
     pub role: String,
 }
@@ -128,9 +130,9 @@ pub fn verify(
             .ok_or(RosterError::Field("members"))?,
     )
     .map_err(|e| RosterError::Json(e.to_string()))?;
-    // Duplicate peer-ids would fan out duplicate member_added events.
+    // Duplicate account ids would fan out duplicate member_added events.
     let mut seen = std::collections::HashSet::new();
-    if !members.iter().all(|m| seen.insert(m.moss_peer_id.as_str())) {
+    if !members.iter().all(|m| seen.insert(m.account_id.as_str())) {
         return Err(RosterError::Field("members: duplicate moss_peer_id"));
     }
 
@@ -148,30 +150,27 @@ pub struct RosterDiff {
     pub removed: Vec<RosterMember>,
 }
 
-/// Membership delta keyed by moss_peer_id. Renames and role changes emit
+/// Membership delta keyed by account id. Renames and role changes emit
 /// nothing: authority checks read the live roster and the UI re-reads the
 /// whole roster on any update (spec §1).
 pub fn diff(old: Option<&Roster>, new: &Roster) -> RosterDiff {
     let old_ids: std::collections::HashSet<&str> = old
-        .map(|r| r.members.iter().map(|m| m.moss_peer_id.as_str()).collect())
+        .map(|r| r.members.iter().map(|m| m.account_id.as_str()).collect())
         .unwrap_or_default();
-    let new_ids: std::collections::HashSet<&str> = new
-        .members
-        .iter()
-        .map(|m| m.moss_peer_id.as_str())
-        .collect();
+    let new_ids: std::collections::HashSet<&str> =
+        new.members.iter().map(|m| m.account_id.as_str()).collect();
     RosterDiff {
         added: new
             .members
             .iter()
-            .filter(|m| !old_ids.contains(m.moss_peer_id.as_str()))
+            .filter(|m| !old_ids.contains(m.account_id.as_str()))
             .cloned()
             .collect(),
         removed: old
             .map(|r| {
                 r.members
                     .iter()
-                    .filter(|m| !new_ids.contains(m.moss_peer_id.as_str()))
+                    .filter(|m| !new_ids.contains(m.account_id.as_str()))
                     .cloned()
                     .collect()
             })
@@ -321,7 +320,7 @@ mod tests {
             members: members
                 .iter()
                 .map(|(id, name, role)| RosterMember {
-                    moss_peer_id: id.repeat(32),
+                    account_id: id.repeat(32).into(),
                     name: (*name).into(),
                     role: (*role).into(),
                 })
@@ -339,8 +338,8 @@ mod tests {
             ("dd", "carol", "member"),
         ]);
         let d = diff(Some(&old), &new);
-        let added: Vec<_> = d.added.iter().map(|m| m.moss_peer_id.clone()).collect();
-        let removed: Vec<_> = d.removed.iter().map(|m| m.moss_peer_id.clone()).collect();
+        let added: Vec<_> = d.added.iter().map(|m| m.account_id.clone()).collect();
+        let removed: Vec<_> = d.removed.iter().map(|m| m.account_id.clone()).collect();
         assert_eq!(added, vec!["cc".repeat(32), "dd".repeat(32)]);
         assert_eq!(removed, vec!["bb".repeat(32)]);
     }

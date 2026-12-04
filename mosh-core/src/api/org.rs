@@ -7,6 +7,7 @@ use std::sync::MutexGuard;
 
 use super::runtime_owner::RuntimeOwner;
 
+use crate::account_id::AccountId;
 use crate::api::conversation_bridge::{ConversationBridgeError, ConversationBridgeErrorKind};
 use crate::org_runtime::{JoinOrgRequest, OrgError, OrgRuntime, OrgSnapshot};
 use crate::private_dm_runtime::{
@@ -87,7 +88,7 @@ pub fn poll(org_pubkey: String) -> Result<OrgSnapshot, String> {
 /// records the offer in the org runtime.
 pub fn send_dm_offer(
     org_pubkey: String,
-    target_peer_id: String,
+    target_account_id: String,
     display_name: String,
     listen_port: u16,
     static_peer: Option<String>,
@@ -98,7 +99,7 @@ pub fn send_dm_offer(
         &mut org,
         &mut dm,
         &org_pubkey,
-        &target_peer_id,
+        &target_account_id.into(),
         StartSessionRequest {
             display_name,
             listen_port,
@@ -152,7 +153,7 @@ pub fn dismiss_dm_offer(
 pub fn create_group(
     org_pubkey: String,
     label: Option<String>,
-    member_peer_ids: Vec<String>,
+    member_account_ids: Vec<String>,
     display_name: String,
     listen_port: u16,
     static_peer: Option<String>,
@@ -163,7 +164,10 @@ pub fn create_group(
         &mut org,
         &mut groups,
         &org_pubkey,
-        &member_peer_ids,
+        &member_account_ids
+            .into_iter()
+            .map(AccountId::from)
+            .collect::<Vec<_>>(),
         CreateGroupRequest {
             label,
             display_name,
@@ -219,7 +223,7 @@ pub fn dismiss_group_offer(
 pub fn group_invite_members(
     org_pubkey: String,
     group_id: String,
-    member_peer_ids: Vec<String>,
+    member_account_ids: Vec<String>,
 ) -> Result<(), ConversationBridgeError> {
     // The "+N roster members not in group" one-click add (spec §5): poll the
     // group for its invite URI + label, then re-offer the invite to each
@@ -237,8 +241,8 @@ pub fn group_invite_members(
     };
     {
         let mut runtime = ensure_runtime()?;
-        for target in &member_peer_ids {
-            runtime.send_group_offer(&org_pubkey, target, &invite_uri, label.clone())?;
+        for target in member_account_ids.into_iter().map(AccountId::from) {
+            runtime.send_group_offer(&org_pubkey, &target, &invite_uri, label.clone())?;
         }
     }
     Ok(())

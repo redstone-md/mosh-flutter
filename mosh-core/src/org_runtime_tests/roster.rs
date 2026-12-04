@@ -21,11 +21,12 @@ fn join_persists_record_and_reports_confirmation_code() {
         })
         .expect("join should succeed");
 
-    let expected_peer = org_signing::peer_id_hex(&SigningKey::from_bytes(&seed));
-    assert_eq!(snapshot.own_peer_id, expected_peer);
+    let expected_peer =
+        crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&seed)).into_string();
+    assert_eq!(snapshot.own_account_id, expected_peer);
     assert_eq!(
         snapshot.confirmation_code,
-        org_signing::confirmation_code(&expected_peer)
+        org_signing::confirmation_code(&expected_peer.as_str().into())
     );
     assert!(!snapshot.in_roster);
     assert!(snapshot.members.is_empty());
@@ -91,7 +92,8 @@ fn roster_gossip_verifies_persists_and_tracks_removals() {
     drain_received_messages();
 
     let seed = [44u8; 32];
-    let own_peer = org_signing::peer_id_hex(&SigningKey::from_bytes(&seed));
+    let own_peer =
+        crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&seed)).into_string();
     let other_peer = hex::encode([0x55u8; 32]);
     let (persistence, path) = temp_persistence("roster", seed);
     let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
@@ -138,7 +140,7 @@ fn roster_gossip_verifies_persists_and_tracks_removals() {
     runtime.ingest_for_test(&org, &roster_wire(&v3));
     let snap = runtime.poll(&org).unwrap();
     assert_eq!(snap.members.len(), 1);
-    assert!(!snap.members.iter().any(|m| m.moss_peer_id == other_peer));
+    assert!(!snap.members.iter().any(|m| m.account_id == other_peer));
     assert_eq!(
         persistence.get_org_roster(&org).unwrap().unwrap(),
         v3,
@@ -156,7 +158,8 @@ fn hello_and_stale_roster_trigger_republish() {
     drain_received_messages();
 
     let seed = [45u8; 32];
-    let own_peer = org_signing::peer_id_hex(&SigningKey::from_bytes(&seed));
+    let own_peer =
+        crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&seed)).into_string();
     let (persistence, path) = temp_persistence("serve", seed);
     let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
     let mut runtime = OrgRuntime::from_shared(moss, Some(persistence));
@@ -175,7 +178,7 @@ fn hello_and_stale_roster_trigger_republish() {
     // A newcomer's (envelope-valid) hello makes the member serve the roster.
     let newcomer = SigningKey::from_bytes(&[46u8; 32]);
     let hello = OrgMessage::Hello {
-        moss_peer_id: org_signing::peer_id_hex(&newcomer),
+        account: crate::account_id::AccountId::of_signer(&newcomer),
         display_name: "Bob".into(),
     };
     let mesh = "orgmesh-serve".to_string();

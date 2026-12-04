@@ -93,7 +93,7 @@ impl GroupSession {
                 proof,
             })
             .map_err(|e| PrivateGroupError::Codec(e.to_string()))?;
-            transport::enqueue(self.node.clone(), recipient, bytes, permit)
+            transport::enqueue(self.node.clone(), recipient.into(), bytes, permit)
                 .map_err(PrivateGroupError::Codec)
         } else {
             self.publish_control(&envelope)

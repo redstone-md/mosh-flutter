@@ -70,7 +70,7 @@ final orgAndToastScenes = <FigmaScene>[
         label: 'Northwind design',
         deviceFingerprint: selfFp,
         orgPubkey: orgKey,
-        memberPeerIds: const [
+        memberAccountIds: const [
           'peer-alex-7f3a92',
           'peer-maya-1c08de'
         ],

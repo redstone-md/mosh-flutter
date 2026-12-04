@@ -18,7 +18,7 @@ impl OrgSession {
     }
 
     pub(super) fn in_roster(&self) -> bool {
-        self.sender_in_roster(&self.own_peer_id)
+        self.sender_in_roster(&self.own_account)
     }
 
     pub(super) fn snapshot(&self) -> OrgSnapshot {
@@ -26,8 +26,8 @@ impl OrgSession {
             org_pubkey: self.org_pubkey.clone(),
             org_name: self.org_name.clone(),
             mesh_id: self.mesh_id.clone(),
-            own_peer_id: self.own_peer_id.clone(),
-            confirmation_code: org_signing::confirmation_code(&self.own_peer_id),
+            own_account_id: self.own_account.to_string(),
+            confirmation_code: org_signing::confirmation_code(&self.own_account),
             in_roster: self.in_roster(),
             roster_version: self.roster.as_ref().map(|r| r.version),
             members: self
@@ -35,10 +35,10 @@ impl OrgSession {
                 .iter()
                 .flat_map(|roster| &roster.members)
                 .map(|member| OrgMemberView {
-                    moss_peer_id: member.moss_peer_id.clone(),
+                    account_id: member.account_id.to_string(),
                     name: member.name.clone(),
                     role: member.role.clone(),
-                    is_self: member.moss_peer_id == self.own_peer_id,
+                    is_self: member.account_id == self.own_account,
                 })
                 .collect(),
             dm_offers: self.dm_offers.clone(),
@@ -60,7 +60,7 @@ impl OrgSession {
     /// roster, which doubles as the retry loop.
     pub(super) fn publish_hello(&self) {
         let message = OrgMessage::Hello {
-            moss_peer_id: self.own_peer_id.clone(),
+            account: self.own_account.clone(),
             display_name: self.display_name.clone(),
         };
         if let Err(error) = publish_signed(self, &message) {
@@ -144,7 +144,7 @@ impl OrgSession {
                     Ok(message) => message,
                     Err(_) => return,
                 };
-                self.handle_message(&env.peer_id, message);
+                self.handle_message(&AccountId::new(env.peer_id), message);
             }
         }
     }
@@ -153,41 +153,35 @@ impl OrgSession {
     /// definition sent by not-yet-members; the envelope still proves key
     /// possession, and the membership decision is the admin CLI's). Every
     /// other message requires the verified sender to be a roster member.
-    pub(super) fn handle_message(&mut self, sender_peer_id: &str, message: OrgMessage) {
+    pub(super) fn handle_message(&mut self, sender: &AccountId, message: OrgMessage) {
         match message {
             OrgMessage::Hello { .. } => {
-                if sender_peer_id != self.own_peer_id {
+                if *sender != self.own_account {
                     // Serve the roster to whoever just arrived.
                     self.publish_roster();
                 }
             }
             OrgMessage::DmOffer {
                 offer_id,
-                target_peer_id,
+                target,
                 from_name,
                 invite_uri,
             } => {
-                self.receive_dm_offer(
-                    sender_peer_id,
-                    target_peer_id,
-                    offer_id,
-                    from_name,
-                    invite_uri,
-                );
+                self.receive_dm_offer(sender, target, offer_id, from_name, invite_uri);
             }
             OrgMessage::GroupOffer {
                 offer_id,
-                target_peer_id,
+                target,
                 from_name,
                 group_label,
                 group_invite_uri,
             } => {
-                if !self.accept_offer(sender_peer_id, &target_peer_id, &offer_id, "group") {
+                if !self.accept_offer(sender, &target, &offer_id, "group") {
                     return;
                 }
                 self.group_offers.push(OrgGroupOfferView {
                     offer_id,
-                    from_peer_id: sender_peer_id.to_string(),
+                    from_account_id: sender.to_string(),
                     from_name,
                     group_label,
                     group_invite_uri,
@@ -198,29 +192,39 @@ impl OrgSession {
 
     fn receive_dm_offer(
         &mut self,
-        sender: &str,
-        target: String,
+        sender: &AccountId,
+        target: AccountId,
         id: String,
         name: String,
         uri: String,
     ) {
-        if crate::private_dm_runtime::invite_ownership::verify_offered_invite(&uri, sender, &target)
-            .is_err()
+        if crate::private_dm_runtime::invite_ownership::verify_offered_invite(
+            &uri,
+            sender.as_str(),
+            target.as_str(),
+        )
+        .is_err()
             || !self.accept_offer(sender, &target, &id, "dm")
         {
             return;
         }
         self.dm_offers.push(OrgDmOfferView {
             offer_id: id,
-            from_peer_id: sender.to_string(),
+            from_account_id: sender.to_string(),
             from_name: name,
             invite_uri: uri,
         });
     }
 
     /// Deduplicate live offers; durable resolutions also survive a restart.
-    fn accept_offer(&mut self, sender: &str, target: &str, id: &str, kind: &str) -> bool {
-        if target != self.own_peer_id {
+    fn accept_offer(
+        &mut self,
+        sender: &AccountId,
+        target: &AccountId,
+        id: &str,
+        kind: &str,
+    ) -> bool {
+        if *target != self.own_account {
             return false;
         }
         if !self.sender_in_roster(sender) {
@@ -235,10 +239,10 @@ impl OrgSession {
         !self.resolved_offer_ids.contains(id) && self.seen_offer_ids.insert(id.to_string())
     }
 
-    pub(super) fn sender_in_roster(&self, sender_peer_id: &str) -> bool {
+    pub(super) fn sender_in_roster(&self, sender: &AccountId) -> bool {
         self.roster
             .as_ref()
-            .is_some_and(|r| r.members.iter().any(|m| m.moss_peer_id == sender_peer_id))
+            .is_some_and(|r| r.members.iter().any(|m| m.account_id == *sender))
     }
 
     pub(super) fn absorb_roster_bytes(&mut self, persistence: Option<&Persistence>, bytes: &[u8]) {

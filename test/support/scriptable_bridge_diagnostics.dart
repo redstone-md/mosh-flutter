@@ -12,10 +12,11 @@ mixin _BridgeDiagnostics on _ScriptableBridgeState {
       () => _nativeStatus ?? cannedNativeRuntimeStatus());
 
   @override
-  Future<MossLibraryInfo> mossLibraryInfo({String? peerMossId}) => runScripted(
-      BridgeMethod.mossLibraryInfo,
-      {'peerMossId': peerMossId},
-      () => _mossLibraryInfo ?? cannedMossLibraryInfo());
+  Future<MossLibraryInfo> mossLibraryInfo({String? peerAccountId}) =>
+      runScripted(
+          BridgeMethod.mossLibraryInfo,
+          {'peerAccountId': peerAccountId},
+          () => _mossLibraryInfo ?? cannedMossLibraryInfo());
 
   @override
   Future<bool> readReceiptsEnabled() => runScripted(

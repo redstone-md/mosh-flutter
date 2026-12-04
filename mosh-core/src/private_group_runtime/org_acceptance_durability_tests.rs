@@ -92,7 +92,7 @@ fn a_saved_welcome_retires_the_offer_before_immediate_close_and_stale_org_rewrit
     // rewrite must merge the durable retirement instead of resurrecting it.
     fixture
         .org
-        .link_dm(&fixture.org_key, "unrelated-peer", "unrelated-dm")
+        .link_dm(&fixture.org_key, &"unrelated-peer".into(), "unrelated-dm")
         .unwrap();
     fixture.restart();
     assert!(fixture

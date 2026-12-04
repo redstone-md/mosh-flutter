@@ -96,7 +96,7 @@ Future<void> openMemberDmAction(
     if (linked != null) return _OrgLanding.jump(AppRoutes.dmFor(linked));
     final offered = await ref.read(bridgeFacadeProvider).sendOrgDmOffer(
           orgPubkey: org.orgPubkey,
-          targetPeerId: member.mossPeerId,
+          targetAccountId: member.accountId,
           displayName: invite.displayName,
           listenPort: invite.listenPort,
           staticPeer: invite.staticPeer,
@@ -187,7 +187,7 @@ Future<void> createOrgGroupAction(
             orgPubkey: org.orgPubkey,
             label: orgGroupLabel(label),
             // The one list this action owns: the whole roster but us.
-            memberPeerIds: orgGroupInvitees(org),
+            memberAccountIds: orgGroupInvitees(org),
             displayName: invite.displayName,
             listenPort: invite.listenPort,
             staticPeer: invite.staticPeer,

@@ -40,7 +40,7 @@ impl OrgRuntime {
         node: Arc<MossNode>,
         signer: SigningKey,
     ) -> OrgSession {
-        let own_peer_id = org_signing::peer_id_hex(&signer);
+        let own_account = AccountId::of_signer(&signer);
         let (roster, roster_bytes) = self
             .load_roster(&record.org_pubkey)
             .map(|(r, b)| (Some(r), Some(b)))
@@ -55,7 +55,7 @@ impl OrgRuntime {
             static_peer: record.static_peer,
             node,
             signer,
-            own_peer_id,
+            own_account,
             roster,
             roster_bytes,
             dm_offers: Vec::new(),

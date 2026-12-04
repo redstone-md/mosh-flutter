@@ -31,7 +31,7 @@ impl GroupSession {
                     return Err(error);
                 }
                 let sender = body.scope.membership.verify_binding(self)?;
-                if self.org_pubkey.is_some() && !self.roster_contains(&sender.peer_id) {
+                if self.org_pubkey.is_some() && !self.roster_contains(&sender.account) {
                     return Err(error);
                 }
                 Ok(sender)

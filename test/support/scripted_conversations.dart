@@ -45,7 +45,7 @@ class ScriptedConversations {
       events: group.events,
       needsRejoin: group.needsRejoin,
       orgPubkey: group.orgPubkey,
-      memberPeerIds: group.memberPeerIds,
+      memberAccountIds: group.memberAccountIds,
       typingMembers: group.typingMembers,
     );
   }

@@ -8,7 +8,7 @@ fn two_online_admins_commit_a_departure_once() {
     for b_designated in [false, true] {
         let mut org = TwoAdmins::open("once", b_designated);
         let start = org.epoch(0);
-        let leaver = org_signing::peer_id_hex(&org.leaver_key);
+        let leaver = crate::account_id::AccountId::of_signer(&org.leaver_key).into_string();
         let departure = org.departure();
         org.deliver(0, departure.clone());
         org.deliver(1, departure);
@@ -52,7 +52,7 @@ fn the_next_admin_commits_a_departure_only_after_its_delay() {
     // `b` is designated and never hears the departure.
     let mut org = TwoAdmins::open("fallback", true);
     let start = org.epoch(0);
-    let leaver = org_signing::peer_id_hex(&org.leaver_key);
+    let leaver = crate::account_id::AccountId::of_signer(&org.leaver_key).into_string();
     let departure = org.departure();
     org.deliver(0, departure);
     org.pump(0, 1_000);
@@ -69,7 +69,7 @@ fn the_fallback_still_removes_the_leaver_after_an_unrelated_commit() {
     let _guard = locked();
     let mut org = TwoAdmins::open("stale", true);
     let start = org.epoch(0);
-    let leaver = org_signing::peer_id_hex(&org.leaver_key);
+    let leaver = crate::account_id::AccountId::of_signer(&org.leaver_key).into_string();
     let departure = org.departure();
     org.deliver(0, departure);
     org.pump(0, 0);
@@ -94,7 +94,7 @@ fn a_failed_roster_read_keeps_queued_commits() {
     // `b` is designated and hears nothing, so `a` holds both changes.
     let mut org = TwoAdmins::open("unreadable", true);
     let start = org.epoch(0);
-    let leaver = org_signing::peer_id_hex(&org.leaver_key);
+    let leaver = crate::account_id::AccountId::of_signer(&org.leaver_key).into_string();
     let departure = org.departure();
     org.deliver(0, departure);
     let joiner = org.joiner_key.clone();

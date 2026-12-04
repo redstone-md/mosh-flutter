@@ -69,8 +69,12 @@ pub(super) fn random_id() -> Result<String, OrgError> {
     Ok(hex::encode(bytes))
 }
 
-pub(super) fn upsert_link(links: &mut Vec<OrgDmLink>, peer_id: &str, session_id: Option<String>) {
-    if let Some(link) = links.iter_mut().find(|link| link.peer_id == peer_id) {
+pub(super) fn upsert_link(
+    links: &mut Vec<OrgDmLink>,
+    account: &AccountId,
+    session_id: Option<String>,
+) {
+    if let Some(link) = links.iter_mut().find(|link| link.account_id == *account) {
         // Never downgrade a known session id back to None on a re-offer.
         if session_id.is_some() {
             link.session_id = session_id;
@@ -78,7 +82,7 @@ pub(super) fn upsert_link(links: &mut Vec<OrgDmLink>, peer_id: &str, session_id:
         return;
     }
     links.push(OrgDmLink {
-        peer_id: peer_id.to_string(),
+        account_id: account.to_string(),
         session_id,
     });
 }
@@ -101,7 +105,8 @@ pub(super) enum OrgWire {
 #[serde(tag = "kind")]
 pub(super) enum OrgMessage {
     Hello {
-        moss_peer_id: String,
+        #[serde(rename = "moss_peer_id")]
+        account: AccountId,
         display_name: String,
     },
     /// Roster-driven DM bootstrap (spec §4): carries a regular DM invite URI
@@ -109,7 +114,8 @@ pub(super) enum OrgMessage {
     /// only from verified roster members, accept-once by `offer_id`.
     DmOffer {
         offer_id: String,
-        target_peer_id: String,
+        #[serde(rename = "target_peer_id")]
+        target: AccountId,
         from_name: String,
         invite_uri: String,
     },
@@ -117,7 +123,8 @@ pub(super) enum OrgMessage {
     /// receive offers; the invite URI feeds the normal group join flow.
     GroupOffer {
         offer_id: String,
-        target_peer_id: String,
+        #[serde(rename = "target_peer_id")]
+        target: AccountId,
         from_name: String,
         group_label: Option<String>,
         group_invite_uri: String,

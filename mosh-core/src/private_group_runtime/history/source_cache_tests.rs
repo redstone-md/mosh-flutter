@@ -22,7 +22,7 @@ impl Source {
             conversation: session.deletions.context.clone(),
             mesh_id: session.mesh_id.clone(),
             channel: session.control_channel.clone(),
-            sender_key: sender.peer_id,
+            sender_key: sender.account.into_string(),
             recipient_key: None,
             request_id: "61".repeat(16),
             round: 1,

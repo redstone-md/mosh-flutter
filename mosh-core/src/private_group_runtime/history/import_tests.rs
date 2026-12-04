@@ -18,7 +18,7 @@ pub(in crate::private_group_runtime::history) fn retained(
     let scope = session.own_history_scope().unwrap();
     let sender = scope.membership.verify_current(session).unwrap();
     let record = session
-        .retained_history_record(&row, &scope, &sender.peer_id)
+        .retained_history_record(&row, &scope, sender.account.as_str())
         .unwrap();
     (record, sender)
 }
@@ -100,7 +100,7 @@ fn erased_slot_discards_partial_bytes_and_requires_the_verified_original_tombsto
     let session = fixture.runtime.groups.get_mut(&fixture.id).unwrap();
     let scope = session.own_history_scope().unwrap();
     let erased = session
-        .retained_history_record(&row, &scope, &sender.peer_id)
+        .retained_history_record(&row, &scope, sender.account.as_str())
         .unwrap();
     assert_eq!(
         erased.acceptance.record_hash,

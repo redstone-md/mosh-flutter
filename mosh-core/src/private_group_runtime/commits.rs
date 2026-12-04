@@ -36,7 +36,7 @@ impl GroupSession {
             let incoming = self.unwrap_control(message.payload)?;
             let previous_epoch = self.crypto.epoch();
             self.incoming_org_control = incoming.original_org;
-            let result = self.handle_control(incoming.payload, incoming.sender_peer_id);
+            let result = self.handle_control(incoming.payload, incoming.sender_account);
             self.incoming_org_control = None;
             if self.crypto.epoch() != previous_epoch {
                 self.history_dispatch.invalidate();

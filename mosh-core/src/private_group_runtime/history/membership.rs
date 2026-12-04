@@ -93,7 +93,7 @@ impl GroupSession {
             "group/{}/local-membership/{}/{}/{:020}/{}",
             hex::encode(Sha256::digest(self.group_id.as_bytes())),
             hex::encode(&sender.mls_signer),
-            sender.peer_id,
+            sender.account,
             context.epoch,
             context.hash
         );
@@ -110,7 +110,7 @@ impl GroupSession {
                 mesh_id: self.mesh_id.clone(),
                 context,
                 mls_key: hex::encode(&sender.mls_signer),
-                moss_key: sender.peer_id.clone(),
+                moss_key: sender.account.to_string(),
                 binding_hash: hex::encode(Sha256::digest(proof)),
             },
             binding_channel: channel.into(),

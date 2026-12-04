@@ -1,3 +1,4 @@
+use crate::account_id::AccountId;
 use ed25519_dalek::SigningKey;
 
 const IDENTITY_VERSION: u8 = 1;
@@ -39,15 +40,10 @@ pub fn signing_key_from_identity(blob: &[u8]) -> Result<SigningKey, OrgSigningEr
     Ok(key)
 }
 
-/// The moss peer-id IS the node's Ed25519 public key, hex-encoded.
-pub fn peer_id_hex(key: &SigningKey) -> String {
-    hex::encode(key.verifying_key().to_bytes())
-}
-
 /// Join-flow verification code the member dictates to the admin over the
-/// trusted channel: first 12 hex of the peer-id, chunked by 4 (spec §10).
-pub fn confirmation_code(peer_id_hex: &str) -> String {
-    let head: String = peer_id_hex.chars().take(12).collect();
+/// trusted channel: first 12 hex of the account id, chunked by 4 (spec §10).
+pub fn confirmation_code(account: &AccountId) -> String {
+    let head: String = account.as_str().chars().take(12).collect();
     head.as_bytes()
         .chunks(4)
         .map(|chunk| std::str::from_utf8(chunk).unwrap_or_default())
@@ -69,12 +65,12 @@ mod tests {
     }
 
     #[test]
-    fn extracts_signing_key_and_peer_id() {
+    fn extracts_signing_key_and_account_id() {
         let seed = [7u8; 32];
         let expected = SigningKey::from_bytes(&seed);
         let extracted = signing_key_from_identity(&blob_for_seed(seed)).unwrap();
         assert_eq!(
-            peer_id_hex(&extracted),
+            AccountId::of_signer(&extracted).into_string().as_str(),
             hex::encode(expected.verifying_key().to_bytes())
         );
     }
@@ -94,6 +90,9 @@ mod tests {
 
     #[test]
     fn confirmation_code_chunks_first_12_hex() {
-        assert_eq!(confirmation_code("a1b2c3d4e5f6ffff"), "a1b2-c3d4-e5f6");
+        assert_eq!(
+            confirmation_code(&"a1b2c3d4e5f6ffff".into()),
+            "a1b2-c3d4-e5f6"
+        );
     }
 }

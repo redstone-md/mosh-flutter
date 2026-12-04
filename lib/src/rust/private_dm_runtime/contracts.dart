@@ -376,8 +376,8 @@ class SessionSnapshot {
   /// How the counterpart is reachable through moss right now.
   final PeerTransport transport;
 
-  /// The counterpart's moss peer id, once a handshake frame carried it.
-  final String? peerMossId;
+  /// The counterpart's account id, once a handshake frame carried it.
+  final String? peerAccountId;
 
   /// What the last request to reach the counterpart answered.
   final ConnectOutcome? lastConnectOutcome;
@@ -416,7 +416,7 @@ class SessionSnapshot {
     required this.peerDisplayName,
     required this.state,
     required this.transport,
-    this.peerMossId,
+    this.peerAccountId,
     this.lastConnectOutcome,
     this.inviteUri,
     required this.inviteAvailable,
@@ -445,7 +445,7 @@ class SessionSnapshot {
       peerDisplayName.hashCode ^
       state.hashCode ^
       transport.hashCode ^
-      peerMossId.hashCode ^
+      peerAccountId.hashCode ^
       lastConnectOutcome.hashCode ^
       inviteUri.hashCode ^
       inviteAvailable.hashCode ^
@@ -476,7 +476,7 @@ class SessionSnapshot {
           peerDisplayName == other.peerDisplayName &&
           state == other.state &&
           transport == other.transport &&
-          peerMossId == other.peerMossId &&
+          peerAccountId == other.peerAccountId &&
           lastConnectOutcome == other.lastConnectOutcome &&
           inviteUri == other.inviteUri &&
           inviteAvailable == other.inviteAvailable &&

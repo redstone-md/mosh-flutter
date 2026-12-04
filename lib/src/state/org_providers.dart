@@ -63,10 +63,10 @@ class OfferedGroupInvitesNotifier extends Notifier<Map<String, Set<String>>> {
   Map<String, Set<String>> build() => const {};
 
   /// Mark the peer-ids as offered for this group.
-  void markInvited(String groupId, Iterable<String> memberPeerIds) {
+  void markInvited(String groupId, Iterable<String> memberAccountIds) {
     final next = Map<String, Set<String>>.from(state);
     final merged = Set<String>.from(next[groupId] ?? const <String>{});
-    merged.addAll(memberPeerIds);
+    merged.addAll(memberAccountIds);
     next[groupId] = merged;
     state = next;
   }
@@ -144,12 +144,12 @@ final orgAddPromptProvider =
   if (!selfIsAdmin) return null;
 
   final alreadyOffered = offered[groupId] ?? const <String>{};
-  final groupPeers = group.memberPeerIds.toSet();
+  final groupPeers = group.memberAccountIds.toSet();
   final missing = org.members
       .where((m) => !m.isSelf)
-      .where((m) => !groupPeers.contains(m.mossPeerId))
-      .where((m) => !alreadyOffered.contains(m.mossPeerId))
-      .map((m) => m.mossPeerId)
+      .where((m) => !groupPeers.contains(m.accountId))
+      .where((m) => !alreadyOffered.contains(m.accountId))
+      .map((m) => m.accountId)
       .toList();
   if (missing.isEmpty) return null;
 

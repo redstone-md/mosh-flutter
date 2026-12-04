@@ -56,11 +56,11 @@ impl PrivateDmSession {
             return Ok(());
         }
         let key_package = decode(&key_package_b64)?;
-        let sender_account = AccountId::new(sender.peer_id.as_str());
+        let sender_account = AccountId::new(sender.account.as_str());
         if account.as_ref() != Some(&sender_account)
             || self
                 .expected_invitee()?
-                .is_some_and(|expected| expected != sender.peer_id)
+                .is_some_and(|expected| expected != sender.account)
             || self.crypto.key_package_signer(&key_package)? != hex::encode(&sender.mls_signer)
         {
             return Err(PrivateDmRuntimeError::InvalidInvite(

@@ -12,7 +12,7 @@
 
 use std::fmt;
 
-use ed25519_dalek::VerifyingKey;
+use ed25519_dalek::{SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 
 /// The durable "who" of a DM counterpart, a linked device, an org member or
@@ -32,6 +32,11 @@ impl AccountId {
     /// The account whose key this is: its public half, hex-encoded.
     pub fn of_key(key: &VerifyingKey) -> Self {
         Self(hex::encode(key.to_bytes()))
+    }
+
+    /// The account that signs with `key`.
+    pub fn of_signer(key: &SigningKey) -> Self {
+        Self::of_key(&key.verifying_key())
     }
 
     pub fn as_str(&self) -> &str {
@@ -54,6 +59,24 @@ impl From<String> for AccountId {
         Self(id)
     }
 }
+
+/// A signed frame names its author as a plain string; comparing that claim
+/// with a verified account needs no conversion.
+macro_rules! compares_with_text {
+    ($($text:ty),*) => {$(
+        impl PartialEq<$text> for AccountId {
+            fn eq(&self, other: &$text) -> bool {
+                self.0 == *other
+            }
+        }
+        impl PartialEq<AccountId> for $text {
+            fn eq(&self, other: &AccountId) -> bool {
+                *self == other.0
+            }
+        }
+    )*};
+}
+compares_with_text!(str, &str, String);
 
 impl fmt::Display for AccountId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {

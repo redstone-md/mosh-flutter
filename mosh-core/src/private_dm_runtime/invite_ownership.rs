@@ -80,7 +80,7 @@ pub(super) fn verify_invite_owner(
     .map_err(|error| error.to_string())?;
     let owner = proof.verify(&context(invite))?;
     if owner.payload != unsigned.as_str().as_bytes()
-        || invite.peer_account.as_ref().map(AccountId::as_str) != Some(owner.peer_id.as_str())
+        || invite.peer_account.as_ref().map(AccountId::as_str) != Some(owner.account.as_str())
         || hex::encode_upper(&owner.mls_signer[..16]) != invite.fingerprint
     {
         return Err("invite ownership proof does not match the invitation".into());
@@ -138,7 +138,7 @@ pub(crate) fn verify_offered_invite(
     let invite = ParsedInvite::parse(raw).map_err(|error| error.to_string())?;
     let owner = verify_invite_owner(raw, &invite)?
         .ok_or("offered invitation requires an ownership proof")?;
-    if owner.peer_id != expected_peer || target_peer(raw)?.as_deref() != Some(expected_target) {
+    if owner.account != expected_peer || target_peer(raw)?.as_deref() != Some(expected_target) {
         return Err("DM owner differs from the offering member".into());
     }
     Ok(())

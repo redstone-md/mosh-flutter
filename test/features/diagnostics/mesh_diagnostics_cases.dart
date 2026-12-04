@@ -124,7 +124,7 @@ void main() {
           MeshDiagnostics(
             mesh: _mesh,
             libraryInfo: info,
-            peerMossId: 'peer-cdcd',
+            peerAccountId: 'peer-cdcd',
           ),
         );
 

@@ -128,7 +128,7 @@ impl GroupSession {
             ));
         }
         let member = scope.membership.verify_current(self)?;
-        if member.peer_id != peer {
+        if member.account != peer {
             return Err(PrivateGroupError::Codec(
                 "history carrier membership differs".into(),
             ));

@@ -71,7 +71,7 @@ SessionSnapshot _dm({
       peerDisplayName: 'Maya Chen',
       state: state,
       transport: transport,
-      peerMossId: populated ? _peerId : null,
+      peerAccountId: populated ? _peerId : null,
       lastConnectOutcome:
           populated ? ConnectOutcome.requested : ConnectOutcome.failed,
       inviteUri: null,

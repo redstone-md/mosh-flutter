@@ -16,7 +16,7 @@ import '../../support/scriptable_bridge.dart';
 const String _groupId = 'org-group-1';
 const String _orgPubkey = 'org-pub-1';
 
-GroupSnapshot _group({required List<String> memberPeerIds}) => GroupSnapshot(
+GroupSnapshot _group({required List<String> memberAccountIds}) => GroupSnapshot(
       groupId: _groupId,
       meshId: 'testmesh',
       label: 'Squad',
@@ -25,14 +25,14 @@ GroupSnapshot _group({required List<String> memberPeerIds}) => GroupSnapshot(
       creatorFingerprint: 'fp-me',
       isAdmin: true,
       state: 'ready',
-      memberCount: BigInt.from(memberPeerIds.length),
+      memberCount: BigInt.from(memberAccountIds.length),
       messages: const [],
       attachments: const [],
       dmOffers: const [],
       events: const [],
       needsRejoin: false,
       orgPubkey: _orgPubkey,
-      memberPeerIds: memberPeerIds,
+      memberAccountIds: memberAccountIds,
       typingMembers: const [],
     );
 
@@ -40,18 +40,18 @@ OrgSnapshot _org({required String selfRole}) => OrgSnapshot(
       orgPubkey: _orgPubkey,
       orgName: 'Acme',
       meshId: 'testmesh',
-      ownPeerId: 'peer-me',
+      ownAccountId: 'peer-me',
       confirmationCode: '000000',
       inRoster: true,
       members: [
         OrgMemberView(
-          mossPeerId: 'peer-me',
+          accountId: 'peer-me',
           name: 'me',
           role: selfRole,
           isSelf: true,
         ),
         const OrgMemberView(
-          mossPeerId: 'peer-bob',
+          accountId: 'peer-bob',
           name: 'bob',
           role: 'member',
           isSelf: false,
@@ -84,7 +84,7 @@ void main() {
     await _pump(
       tester,
       bridge: bridge,
-      group: _group(memberPeerIds: const ['peer-me']),
+      group: _group(memberAccountIds: const ['peer-me']),
       org: _org(selfRole: 'admin'),
     );
 
@@ -97,14 +97,14 @@ void main() {
     final call = bridge.lastCall(BridgeMethod.orgGroupInviteMembers);
     expect(call?.arg<String>('orgPubkey'), _orgPubkey);
     expect(call?.arg<String>('groupId'), _groupId);
-    expect(call?.arg<List<String>>('memberPeerIds'), ['peer-bob']);
+    expect(call?.arg<List<String>>('memberAccountIds'), ['peer-bob']);
   });
 
   testWidgets('nobody is missing, so there is no prompt', (tester) async {
     await _pump(
       tester,
       bridge: ScriptableBridge(),
-      group: _group(memberPeerIds: const ['peer-me', 'peer-bob']),
+      group: _group(memberAccountIds: const ['peer-me', 'peer-bob']),
       org: _org(selfRole: 'admin'),
     );
 
@@ -115,7 +115,7 @@ void main() {
     await _pump(
       tester,
       bridge: ScriptableBridge(),
-      group: _group(memberPeerIds: const ['peer-me']),
+      group: _group(memberAccountIds: const ['peer-me']),
       org: _org(selfRole: 'member'),
     );
 

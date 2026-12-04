@@ -55,7 +55,7 @@ impl JoinPreparation {
             .transpose()?;
         let identity = org_signer
             .as_ref()
-            .map(org_signing::peer_id_hex)
+            .map(|signer| AccountId::of_signer(signer).into_string())
             .unwrap_or_else(|| request.display_name.clone());
         let prepared = PendingJoinRecovery::prepare(&identity, recovery)?;
         Ok(Self {

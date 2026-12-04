@@ -2,6 +2,7 @@
 //! Verification precedes MLS decryption, so tampered headers cannot consume
 //! a legitimate message's receive ratchet.
 
+use crate::account_id::AccountId;
 use crate::mls_crypto::MlsSessionCrypto;
 use crate::org_envelope::{self, OrgContext, OrgSigned};
 use ed25519_dalek::{Signature, SigningKey, VerifyingKey};
@@ -59,7 +60,8 @@ mod compact_identity {
 }
 
 pub(crate) struct VerifiedSender {
-    pub(crate) peer_id: String,
+    /// The account whose key signed the proof.
+    pub(crate) account: AccountId,
     pub(crate) mls_signer: Vec<u8>,
     pub(crate) payload: Vec<u8>,
 }
@@ -107,7 +109,7 @@ impl SenderProof {
         )
         .map_err(|error| error.to_string())?;
         Ok(VerifiedSender {
-            peer_id: self.identity.peer_id.to_lowercase(),
+            account: AccountId::new(self.identity.peer_id.to_lowercase()),
             mls_signer: bound.mls_signer,
             payload: crate::conversation::decode(&bound.payload_b64)
                 .map_err(|error| error.to_string())?,
