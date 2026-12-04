@@ -159,6 +159,35 @@ fn opened(nets: &Nets, member: &Member, mesh: &str) -> bool {
         .any(|room| room == mesh)
 }
 
+// Anyone can write an invitation that names a contact the joiner trusts;
+// only the contact's own signature lets it stand for the group.
+#[test]
+fn a_forged_invite_naming_a_trusted_contact_keeps_the_joiner_off_moss() {
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let nets = Nets::new();
+    let (alice, mut bob, mut mallory) = (nets.member(), nets.member(), nets.member());
+    nets.link(&bob, &mallory);
+    nets.link(&bob, &alice);
+    bob.trust(&alice, true);
+    let group = create(&mut mallory);
+    let forged = group
+        .invite_uri
+        .replace(&mallory.account, &alice.account)
+        .replace(
+            &onion_of(&mallory.account).to_string(),
+            &onion_of(&alice.account).to_string(),
+        );
+    assert_ne!(forged, group.invite_uri);
+
+    join(&mut bob, &forged);
+    for _ in 0..3 {
+        bob.runtime.poll(&group.group_id).unwrap();
+    }
+
+    assert!(!opened(&nets, &bob, &group.mesh_id));
+    assert_eq!(nets.direct.all_publish_attempts(&bob.account), 0);
+}
+
 #[test]
 fn an_untrusted_joiner_never_reaches_moss_and_takes_the_group_off_it() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());

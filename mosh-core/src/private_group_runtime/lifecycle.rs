@@ -40,6 +40,7 @@ impl PrivateGroupRuntime {
         let invite_uri = naming_inviter(
             &build_invite_uri(&mesh_id, &group_id, &creator_fingerprint, &label),
             &inviter,
+            room.node.account_signer(),
         );
 
         let record = PersistedGroupSession {

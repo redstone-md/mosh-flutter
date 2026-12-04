@@ -275,12 +275,16 @@ fn app_runtime(directory: &TempDirectory) -> (PrivateDmRuntime, Arc<SharedMossNo
     crate::account_key::set_account_keystore(store.clone());
     let shared = SharedMossNode::new(Arc::new(MossFfiRuntime::load_default().unwrap()));
     let tor = crate::private_dm_runtime::transport::memory::MemoryNet::onion_net();
+    let routes = RoutedDmTransport::new(
+        MossDmTransport::new(shared.clone()),
+        tor.endpoint("tor"),
+        AnonymitySettings::new(false),
+    );
     let runtime = PrivateDmRuntime::anonymous(
         shared.clone(),
         Arc::new(AttachmentStore::new(directory.path()).unwrap()),
         Some(store),
-        tor.endpoint("tor"),
-        AnonymitySettings::new(false),
+        routes,
     );
     (runtime, shared)
 }

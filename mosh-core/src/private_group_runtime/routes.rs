@@ -144,15 +144,19 @@ impl GroupSession {
         members
     }
 
+    /// The inviter stands for the whole group only when its account signed
+    /// the invitation; a forged one is dialled over Tor but never trusted.
     fn inviter_members(&self) -> RoomMembers {
-        let inviter = self
+        let invite = self
             .invite_uri
             .as_deref()
-            .and_then(|uri| ParsedGroupInvite::parse(uri).ok())
-            .and_then(|invite| invite.inviter);
+            .and_then(|uri| ParsedGroupInvite::parse(uri).ok());
         RoomMembers {
-            complete: inviter.is_some(),
-            members: inviter.into_iter().collect(),
+            complete: invite.as_ref().is_some_and(|invite| invite.inviter_signed),
+            members: invite
+                .and_then(|invite| invite.inviter)
+                .into_iter()
+                .collect(),
         }
     }
 
