@@ -93,8 +93,15 @@ mixin _BridgeNativeCalls on _ScriptableBridgeState {
       cameraId: cameraId,
       localVideo: s.localVideo,
       remoteVideo: s.remoteVideo,
+      route: s.route,
     );
   }
+
+  @override
+  Future<void> nativeCallDirectly(
+          {required String sessionId, required String callId}) =>
+      runScripted(BridgeMethod.nativeCallDirectly,
+          {'sessionId': sessionId, 'callId': callId}, () {});
 
   @override
   Future<native_media.Snapshot?> nativeCallSnapshot({

@@ -15,6 +15,7 @@ import 'package:mosh/src/rust/native_call/types.dart' as native;
 import 'package:mosh/src/rust/persistence.dart' show PersistenceRuntimeStatus;
 import 'package:mosh/src/rust/outbound_delivery.dart';
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
+import 'package:mosh/src/rust/private_dm_runtime/transport/call_path.dart';
 import 'package:mosh/src/state/native_call_owner_provider.dart';
 
 import '../../../test/features/routing/shell_harness.dart';
@@ -111,7 +112,9 @@ native.Snapshot callMedia(
         input: microphoneAvailable ? 'usb-mic' : null,
         output: 'headphones',
         localVideo: camera ? _hd : _none,
-        remoteVideo: remoteFrames ? _hd : _none);
+        remoteVideo: remoteFrames ? _hd : _none,
+        route: const CallRoute(
+            kind: CallRouteKind.connecting, relays: [], askDirect: false));
 
 ChatMessage _text(int minute, bool mine, String body) => TestMessages.dm(
     fromDevice: mine ? _me : _peer,

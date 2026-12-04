@@ -6,6 +6,7 @@ import 'package:mosh/src/features/voice_call/call_view.dart';
 import 'package:mosh/src/features/voice_call/call_view_state.dart';
 import 'package:mosh/src/app/mosh_select.dart';
 import 'package:mosh/src/features/voice_call/call_video_textures.dart';
+import 'package:mosh/src/rust/private_dm_runtime/transport/call_path.dart';
 import '../../support/native_call_fixture.dart';
 import '../../support/pump.dart';
 
@@ -100,12 +101,58 @@ void main() {
     }
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('the header names the path that carried the last packet',
+      (tester) async {
+    const relays = [
+      CallRelay(operatorName: 'op-a', shortId: 'aaaa1111'),
+      CallRelay(operatorName: '', shortId: 'bbbb2222'),
+    ];
+    for (final (route, path) in [
+      (
+        const CallRoute(
+            kind: CallRouteKind.onion, relays: relays, askDirect: false),
+        'through Moss relays: op-a · bbbb2222'
+      ),
+      (
+        const CallRoute(
+            kind: CallRouteKind.direct, relays: [], askDirect: false),
+        'direct, they see your IP'
+      ),
+      (
+        const CallRoute(
+            kind: CallRouteKind.relayed, relays: [], askDirect: false),
+        'through a Moss relay'
+      ),
+    ]) {
+      await pumpScreen(tester,
+          Scaffold(body: CallView(call: _call(route: route), onAction: (_) {})),
+          settle: false);
+      expect(find.text(path), findsOneWidget);
+    }
+    await pumpScreen(
+        tester,
+        Scaffold(
+            body: CallView(
+                call: _call(
+                    route: const CallRoute(
+                        kind: CallRouteKind.connecting,
+                        relays: [],
+                        askDirect: false)),
+                onAction: (_) {})),
+        settle: false);
+    expect(find.textContaining('Moss'), findsNothing);
+    expect(find.textContaining('IP'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
 
-CallViewState _call() => CallViewState(
+CallViewState _call({CallRoute? route}) => CallViewState(
     sessionId: 'dm',
     callId: 'call',
     peer: 'Alice',
     phase: CallViewPhase.active,
     audioReady: true,
-    media: CallMediaView.fromSnapshot(nativeCallSnapshot()));
+    media: CallMediaView.fromSnapshot(route == null
+        ? nativeCallSnapshot()
+        : nativeCallSnapshot(route: route)));

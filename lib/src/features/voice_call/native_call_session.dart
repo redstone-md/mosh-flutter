@@ -63,6 +63,10 @@ class NativeCallSession {
     _timer = Timer.periodic(pollInterval, (_) => unawaited(_poll()));
   }
 
+  /// The user agreed to go direct, which shows the other side this IP.
+  Future<void> callDirectly() =>
+      bridge.nativeCallDirectly(sessionId: sessionId, callId: callId);
+
   void rebind(String canonical) {
     if (canonical == callId) return;
     callId = canonical;

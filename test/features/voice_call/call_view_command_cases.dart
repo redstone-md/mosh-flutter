@@ -6,7 +6,9 @@ import 'package:mosh/src/features/voice_call/call_view.dart';
 import 'package:mosh/src/features/voice_call/call_view_state.dart';
 import 'package:mosh/src/features/voice_call/voice_call_layer.dart';
 import 'package:mosh/src/gateway/conversation_target.dart';
+import 'package:mosh/src/rust/native_call/types.dart' as native;
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
+import 'package:mosh/src/rust/private_dm_runtime/transport/call_path.dart';
 import 'package:mosh/src/state/conversation_providers.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
 import 'package:mosh/src/state/native_call_owner_provider.dart';
@@ -88,16 +90,77 @@ void main() {
     bridge.release(BridgeMethod.callEnd);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+      'a call whose anonymous path failed asks, and declining ends the call',
+      (tester) async {
+    final (gateway: _, :bridge, container: _) = await _activeCall(tester,
+        snapshot: _askingDirect(), form: CallForm.open);
+    expect(find.text('Call directly?'), findsOneWidget);
+
+    await tester.tap(find.text('End call'));
+    await tester.pump();
+
+    expect(
+        bridge.lastCall(BridgeMethod.callEnd)!.arg<String>('callId'), 'first');
+    expect(bridge.countOf(BridgeMethod.nativeCallDirectly), 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('agreeing to the question asks Rust to go direct',
+      (tester) async {
+    final (gateway: _, :bridge, container: _) = await _activeCall(tester,
+        snapshot: _askingDirect(), form: CallForm.open);
+
+    await tester.tap(find.text('Call directly'));
+    await tester.pump();
+
+    expect(bridge.lastCall(BridgeMethod.nativeCallDirectly)!.args,
+        {'sessionId': 's', 'callId': 'first'});
+    expect(bridge.countOf(BridgeMethod.callEnd), 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a call on its anonymous path asks nothing', (tester) async {
+    await _activeCall(tester,
+        form: CallForm.open,
+        snapshot: nativeCallSnapshot(
+            sessionId: 's',
+            callId: 'first',
+            microphone: true,
+            route: const CallRoute(
+                kind: CallRouteKind.onion, relays: [], askDirect: false)));
+    expect(find.text('Call directly?'), findsNothing);
+    expect(find.text('through Moss relays'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a minimized call says its anonymous path failed',
+      (tester) async {
+    await _activeCall(tester, snapshot: _askingDirect());
+    expect(find.text('No anonymous path to them'), findsOneWidget);
+    expect(find.text('Call directly?'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
+
+native.Snapshot _askingDirect() => nativeCallSnapshot(
+    sessionId: 's',
+    callId: 'first',
+    microphone: true,
+    route: const CallRoute(
+        kind: CallRouteKind.failed, relays: [], askDirect: true));
 
 /// The layer of session 's' over its active call 'first', with the native
 /// media the microphone belongs to.
 Future<
-    ({
-      ScriptableGateway gateway,
-      ScriptableBridge bridge,
-      ProviderContainer container
-    })> _activeCall(WidgetTester tester) async {
+        ({
+          ScriptableGateway gateway,
+          ScriptableBridge bridge,
+          ProviderContainer container
+        })>
+    _activeCall(WidgetTester tester,
+        {native.Snapshot? snapshot, CallForm form = CallForm.strip}) async {
   mockCallVideoPlugin(tester);
   final gateway = ScriptableGateway()
     ..seedSessions([
@@ -105,7 +168,7 @@ Future<
           sessionId: 's', activeCall: TestCalls.active(callId: 'first'))
     ]);
   final bridge = ScriptableBridge(conversations: gateway.conversations)
-    ..seedNativeCallSnapshot(
+    ..seedNativeCallSnapshot(snapshot ??
         nativeCallSnapshot(sessionId: 's', callId: 'first', microphone: true));
   final media = NativeCallOwner(bridge, () async => true);
   final container = ProviderContainer(overrides: [
@@ -119,7 +182,8 @@ Future<
       tester,
       ReleasesCallMedia(
           media: media,
-          child: Scaffold(body: VoiceCallLayer(sessionId: 's', l: l))),
+          child:
+              Scaffold(body: VoiceCallLayer(sessionId: 's', l: l, form: form))),
       container: container,
       settle: false);
   await tester.pump(const Duration(milliseconds: 50));
