@@ -1,3 +1,4 @@
+pub mod account_id;
 pub mod attachment_crypto;
 pub mod attachment_runtime;
 pub mod attachment_store;
