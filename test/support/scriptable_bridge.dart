@@ -115,6 +115,7 @@ enum BridgeMethod {
   callDecline,
   callEnd,
   torStatus,
+  setTorAllowed,
   alwaysAnonymous,
   setAlwaysAnonymous,
   setContactTrusted,

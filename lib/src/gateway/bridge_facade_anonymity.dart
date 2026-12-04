@@ -5,6 +5,10 @@ part of 'bridge_facade.dart';
 mixin AnonymityBridge {
   Future<TorStatus> torStatus() => anonymity_api.torStatus();
 
+  /// Whether a phone may run Tor now; see `torForegroundProvider`.
+  Future<void> setTorAllowed({required bool allowed}) =>
+      anonymity_api.setTorAllowed(allowed: allowed);
+
   /// A file read, so the settings screen can show it before any chat exists.
   Future<bool> alwaysAnonymous() => anonymity_api.alwaysAnonymous();
 
