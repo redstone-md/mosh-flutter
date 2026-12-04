@@ -2,7 +2,8 @@
 
 Date: 2026-12-02
 Status: Accepted (MOSH-159, spec MOSH-153). Owner decisions of 2026-12-02 are
-included. Requires the Moss anonymous rooms of MOSH-166.
+included. Requests travel over Tor since MOSH-177 ("Routes over Tor"); the
+Moss anonymous rooms of MOSH-166 below are history.
 Builds on [ADR 0030](0030-linked-desktop-dm-clients.md),
 [ADR 0038](0038-authenticated-group-senders-and-dm-offers.md),
 [ADR 0042](0042-durable-compact-dm-invitations.md) and the device metadata
@@ -60,7 +61,8 @@ already linked):
 - the address signing key, Ed25519, info `mosh-contact-sign-v1`;
 - the sealing key pair, HPKE DHKEM-X25519/HKDF-SHA256/AES-128-GCM (the DM
   ciphersuite's HPKE), info `mosh-contact-seal-v1`;
-- the host key, Ed25519, info `mosh-contact-host-v1`, used only by Moss;
+- the host key, Ed25519, info `mosh-contact-host-v1`, the identity key of
+  the address's onion service ("Routes over Tor");
 - the route: room `contact-<hex of SHA-256("mosh-contact-route-v1" || address
   public key)[0..16]>`, request channel `contact-<route>-req`.
 
@@ -150,25 +152,25 @@ wakes carry no flag and no handle, 291 bytes at most; they still open.
 - **What is left out.** The generation is not in the link, because every key
   changes with it. The route is derived from the address key rather than
   carried, so the two cannot disagree. The host key is separate from the
-  address key, so Moss never holds a key that signs links.
+  address key, so Tor's keystore never holds a key that signs links.
 - **What the link does not contain:** an installation Moss id, an MLS key, a
   device's wake address or an account id. Its request wake handle belongs to
   the address, not to a device.
 
 ### Before Accept: a request, not a chat
 
-Nothing outside the anonymous room happens before the owner accepts: no
+Nothing outside the contact route happens before the owner accepts: no
 invitation, no DM, no MLS group.
 
-- **Owner installations.** Every installation of the account hosts the route
-  with the host seed and subscribes to the request channel.
+- **Owner installations.** Every installation of the account hosts the route,
+  the onion service of the host seed, and takes its request channel.
 - **Opening a link.** The opener checks the link and refuses its own account's
   address locally. It returns the existing chat or request when one already
   came from the same address key.
 - **Starting a request.** Otherwise the opener saves an outgoing request: a
   random 16-byte request id, a one-time HPKE reply key pair, a one-time Ed25519
-  request key, the link and the texts it writes. It joins the route as a guest
-  and subscribes only to its reply channel,
+  request key, the link and the texts it writes. It dials the route and listens
+  only on its reply channel,
   `contact-<route>-reply-<hex of SHA-256("mosh-contact-reply-v1" || request
   id)[0..16]>`. It publishes on the request channel without subscribing to
   it, so a frame on that channel never reaches another opener.
@@ -372,16 +374,15 @@ any wake.
 
 - **To the owner.** The owner's devices learn the opener's Moss id, which the
   opener proves.
-- **To link holders.** Link holders see how many owner devices are hosting and
-  when they come and go (within Moss's 90 s record TTL), under throwaway ids.
-  They see neither the devices' Moss ids nor their IPs.
+- **To link holders.** Link holders see whether the address's onion service
+  answers, and so when some owner device is online. They see neither the
+  devices' Moss ids nor their IPs.
 - **Acknowledgements.** An acknowledgement reveals only that some owner device
   is online.
 - **Between openers.** Openers do not see each other.
-- **Cores.** A link holder who also runs one of the host's Moss cores learns
-  that host device's IP, and through the parent node its stable id. The opener's
-  IP is visible to the cores it dials.
-- **Accepted by the owner.** These residual leaks are accepted.
+- **Tor.** Neither side's IP leaves Tor. Only the request wake reaches a
+  server, the wake service, and it goes through Tor too ("Waking an owner
+  phone").
 
 **After Accept,** the opener learns the accepting installation's Moss id from
 the invitation, and the chat has the exposure of any DM, as with one-time
@@ -408,8 +409,6 @@ A small native address module owns the table, with its own lock.
   address module never calls into the DM or device-link owners.
 - **Routing.** The DM runtime claims the `contact-` channels in the inbox and
   handles them in its service step, where Accept also mints.
-- **Moss bindings.** The two Moss symbols are optional, as
-  `Moss_SetRoomPeerDiscovery` is.
 
 **Bridge commands** are additive:
 
@@ -432,22 +431,32 @@ an outgoing request. Bindings are regenerated with
 `mosh://invite/` in deep links, paste, join detection and the in-app QR
 scanner. Flutter only routes; the native parser verifies the signature.
 
-### Pinned cores
+### Routes over Tor
 
-Owner decision of 2026-12-02. Anonymous rooms attach only to the cores pinned
-in the node config, so every build must ship the same list:
+MOSH-177, owner decision of 2026-12-04. Requests no longer travel through
+Moss anonymous rooms on pinned cores; that path and the pinned MossSpore core
+are gone, with no compatibility, as nobody used them yet.
 
-- **Production.** The project runs its own MossSpore core at
-  `87.58.197.134:4001`. Builds pass this list as `anonymous_room_cores`. It is
-  an IP literal because Moss matches seed addresses as strings. The list is one
-  constant beside the other Moss node settings in mosh-core.
-- **Isolated test runs.** The list is replaced by the scenario's own core from
-  `MOSH_TEST_ANONYMOUS_ROOM_CORE`, which must be a `127.0.0.1` address, with or
-  without the local test tracker. Under the tracker and without a scenario
-  core it is an empty list. No test dials the production core.
-- **Native scenarios.** The harness starts one Moss node per scenario in its
-  own process on loopback, configured to act as a relaying core, and points
-  `anonymous_room_cores` at it.
+- **The link names the owner's .onion.** The host key is the identity key of
+  an onion service, so its public half in the link is the address's .onion.
+  Every device of the account derives the same key and hosts the same
+  service, named after the route in arti's keystore. Tor's keystore never
+  holds the address key, which signs links.
+- **Opening.** The opener dials the .onion on port 443 and keeps one stream
+  per route. Its first frame names the reply channels it listens on, which
+  must be the route's; then it writes its sealed frames. The owner takes only
+  frames on the request channel and answers on the same stream, only on a
+  channel that stream listens on, so openers never see each other's frames.
+  Frames are the length-prefixed frames of the DM stream (ADR 0058). A
+  dropped stream is dialled again from 2 s, doubling to 60 s, while the
+  route is joined. Request frames wait in an inbox of their own, at most 128,
+  so a flood on a public address cannot crowd out the chats.
+- **Reset** moves the address to a new .onion. Once the old generation has no
+  `pending` or `accepting` request left, its service stops and its keys and
+  service state are deleted, so nothing can host the old .onion again.
+- **Tor starts on demand.** Hosting or joining a route starts Tor
+  ([ADR 0058](0058-anonymous-dms-over-tor.md), "When Tor runs"). An address
+  on a transport without Tor is unavailable; one-time invitations still work.
 
 **QR codes.** The QR shows the same string the Copy button copies. In-app
 scanning reuses `DeviceQrScanner` on Android and iOS: the `camera` plugin
@@ -494,6 +503,14 @@ carries a wake handle of the address itself:
   address and handle, so one link holder cannot spend the wakes real
   openers need. An opener's wakes at 15 s, 2 and 6 minutes fit that share;
   its 14 and 30 minute ones may be refused, and the next hour's go out.
+- **Through Tor.** The opener sends the wake through Tor (MOSH-177), so the
+  wake service learns no opener's address. The caller address it counts is
+  then a Tor exit: openers who share an exit share its three wakes an hour,
+  and one who changes circuits escapes that share. The limits per handle
+  still hold. A wake taken while Tor still starts waits for it in the core,
+  and one Tor cannot carry is refused, never sent directly. The app's HTTP
+  client sends it through a loopback tunnel the core opens to the build's
+  wake service, so TLS stays between the app and the service.
 - **The woken phone.** It starts background execution for 90 s, as a call
   push does for 45 s. The DM runtime hosts the route, stores the request, and
   background delivery raises "Новый запрос на переписку" once. A phone on
@@ -538,14 +555,16 @@ carries a wake handle of the address itself:
   there is no mailbox.
 - Builds of 0.31.0 reject links that carry the request wake handle, because
   they refuse any flag.
-- Every owner device hosts one anonymous room, two while a reset generation
-  still has undecided requests. Each opener joins one room per pending
-  request. In Moss each room is a child node with one or two carrier sessions.
+- Every owner device hosts one onion service per address, two while a reset
+  generation still has undecided requests. Each opener keeps one Tor stream
+  per pending request. Linked devices host the same .onion, so their service
+  descriptors replace each other and a request reaches one of them at a
+  time; device metadata brings it to the others.
 - Two linked devices that create an address while unable to reach each other
   each get one. The merge keeps one, and the other link stops admitting new
   openers, even if it was already shared.
-- Without a Moss build that has anonymous rooms the address is unavailable;
-  one-time invitations keep working.
+- Without Tor the address is unavailable; one-time invitations keep
+  working.
 - Older builds cannot open a contact link. Older linked devices ignore the new
   metadata variants and keep working. An older owner build drops a
   withdrawal it cannot read, so a request withdrawn to it stays listed there

@@ -7,7 +7,6 @@ use crate::contact_address::{
     truncate_name, ContactLink, ContactOpened, OpenerFrame, OutgoingRequest, OwnerFrame,
     RequestIntro, FRAME_BYTES_MAX,
 };
-use crate::private_dm_runtime::transport::AnonymousRooms;
 use ed25519_dalek::SigningKey;
 
 impl PrivateDmRuntime {
@@ -98,10 +97,9 @@ impl PrivateDmRuntime {
         name: &str,
         in_person: bool,
     ) -> Result<OutgoingRequest, ContactAddressError> {
-        let rooms = self
-            .transport
-            .anonymous_rooms()
-            .ok_or(ContactAddressError::Unavailable)?;
+        if self.transport.contact_routes().is_none() {
+            return Err(ContactAddressError::Unavailable);
+        }
         let opener = self
             .transport
             .local_account()
@@ -121,7 +119,7 @@ impl PrivateDmRuntime {
             request_key,
             proof: Vec::new(),
         };
-        intro.proof = prove(rooms, address, &intro)?;
+        intro.proof = prove(self.transport.as_ref(), address, &intro)?;
         Ok(OutgoingRequest {
             link: link.to_string(),
             intro,
@@ -267,9 +265,9 @@ impl PrivateDmRuntime {
 }
 
 /// This installation's signature over `intro` for `address`, so the owner
-/// learns a Moss id the opener holds.
+/// learns an account the opener holds.
 fn prove(
-    rooms: &dyn AnonymousRooms,
+    transport: &dyn DmTransport,
     address: &ContactLink,
     intro: &RequestIntro,
 ) -> Result<Vec<u8>, ContactAddressError> {
@@ -281,7 +279,7 @@ fn prove(
         &intro.name,
     );
     let room = address.route().room();
-    let signed = rooms
+    let signed = transport
         .sign_as_installation(&proof_context(&room), &payload)
         .map_err(failed)?;
     Ok(signed.sig)

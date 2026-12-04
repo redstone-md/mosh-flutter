@@ -11,7 +11,6 @@ use std::{
 
 mod activity;
 mod announcer;
-mod anonymous;
 mod callbacks;
 mod config;
 mod discovery;
@@ -141,8 +140,6 @@ pub struct MossFfiRuntime {
     unsubscribe_room: MossRoomChannel,
     publish_room: MossPublishRoom,
     set_room_peer_discovery: Option<MossRoomPeerDiscovery>,
-    host_anonymous_room: Option<MossAnonymousRoom>,
-    join_anonymous_room: Option<MossAnonymousRoom>,
     connect: MossConnect,
     connect_to_peer: MossConnect,
     publish: MossPublish,

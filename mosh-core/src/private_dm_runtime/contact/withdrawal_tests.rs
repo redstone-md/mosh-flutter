@@ -10,7 +10,7 @@ use crate::contact_address::{
     OwnerFrame, WITHDRAW_FRAME_ID,
 };
 use crate::private_dm_runtime::transport::memory::MemoryNet;
-use crate::private_dm_runtime::transport::AnonymousRooms;
+use crate::private_dm_runtime::transport::ContactRoutes;
 use crate::test_temp_directory::TempDirectory;
 use ed25519_dalek::SigningKey;
 
@@ -109,7 +109,7 @@ fn a_withdrawn_request_leaves_the_owner_and_stays_out() {
         Err(ContactAddressError::MissingRequest)
     );
     assert!(
-        !net.in_anonymous_room(&opener.peer, &room(&link)),
+        !net.on_contact_route(&opener.peer, &room(&link)),
         "an acknowledged withdrawal leaves the route"
     );
 
@@ -131,12 +131,12 @@ fn a_withdrawal_reaches_an_owner_that_was_offline() {
     net.take_offline(&owner.peer);
     opener.runtime.delete_contact_request(&request).unwrap();
     step(&mut [&mut opener], now + MINUTE_MS);
-    assert!(net.in_anonymous_room(&opener.peer, &room(&link)));
+    assert!(net.on_contact_route(&opener.peer, &room(&link)));
 
     let mut owner = restarted(&net, owner);
     step(&mut [&mut owner, &mut opener], now + 3 * MINUTE_MS);
     assert!(incoming(&mut owner).is_empty(), "the owner still lists it");
-    assert!(!net.in_anonymous_room(&opener.peer, &room(&link)));
+    assert!(!net.on_contact_route(&opener.peer, &room(&link)));
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn a_withdrawal_outlives_an_opener_restart() {
     let mut owner = restarted(&net, owner);
     step(&mut [&mut owner, &mut opener], now + 3 * MINUTE_MS);
     assert!(incoming(&mut owner).is_empty(), "the owner still lists it");
-    assert!(!net.in_anonymous_room(&opener.peer, &room(&link)));
+    assert!(!net.on_contact_route(&opener.peer, &room(&link)));
 }
 
 #[test]
@@ -321,9 +321,9 @@ fn a_withdrawal_no_owner_answers_expires_and_leaves_the_route() {
     opener.runtime.delete_contact_request(&request).unwrap();
 
     step(&mut [&mut opener], now + 29 * DAY_MS);
-    assert!(net.in_anonymous_room(&opener.peer, &room(&link)));
+    assert!(net.on_contact_route(&opener.peer, &room(&link)));
     step(&mut [&mut opener], now + 31 * DAY_MS);
-    assert!(!net.in_anonymous_room(&opener.peer, &room(&link)));
+    assert!(!net.on_contact_route(&opener.peer, &room(&link)));
     assert_eq!(owed(&mut opener), 0);
 }
 
@@ -348,7 +348,7 @@ fn every_withdrawal_reaches_the_owner_after_asking_again() {
     let mut owner = restarted(&net, owner);
     step(&mut [&mut owner, &mut opener], now + 3 * MINUTE_MS);
     assert!(incoming(&mut owner).is_empty(), "the owner still lists one");
-    assert!(!net.in_anonymous_room(&opener.peer, &room(&link)));
+    assert!(!net.on_contact_route(&opener.peer, &room(&link)));
     assert_eq!(owed(&mut opener), 0);
 }
 

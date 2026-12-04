@@ -195,6 +195,7 @@ void main() {
     final handed = <String>[];
     var waiting = [
       WakeRequest(
+          anonymous: false,
           service: service.uri.toString(),
           handle: 'request-handle',
           kind: WakeKind.request),

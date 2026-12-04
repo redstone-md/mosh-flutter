@@ -23,11 +23,11 @@ use crate::node_addresses::NodeAddress;
 use crate::onion_address::OnionAddress;
 use flutter_rust_bridge::frb;
 
-mod anonymous;
+mod contact_routes;
 mod moss;
 mod routed;
 pub mod tor;
-pub use anonymous::AnonymousRooms;
+pub use contact_routes::ContactRoutes;
 pub use moss::MossDmTransport;
 pub use routed::{AnonymitySettings, RoutedDmTransport};
 pub use tor::{TorDirs, TorDmTransport, TorPhase, TorStatus};
@@ -112,6 +112,18 @@ pub trait DmTransport: Send + Sync {
     /// facts it is chosen from.
     fn note_counterpart(&self, _room: &str, _counterpart: &Counterpart) {}
 
+    /// Whether `room` goes through Tor only, so nothing else sent for its
+    /// conversation, its wakes included, may show this installation's
+    /// address. A transport without Tor says no.
+    fn tor_only(&self, _room: &str) -> bool {
+        false
+    }
+
+    /// Something needs this transport's network now: an anonymous chat, a
+    /// contact route, the "always anonymous" switch. A transport that runs
+    /// only on demand (Tor) starts; one that is always on ignores it.
+    fn demand(&self) {}
+
     /// This installation's onion address, once its onion service exists.
     fn local_onion(&self) -> Option<OnionAddress> {
         None
@@ -137,9 +149,20 @@ pub trait DmTransport: Send + Sync {
     /// judged against it is judged against the same moment.
     fn reach_in(&self, peer: &AccountId, info: &MeshInfo) -> PeerTransport;
 
-    /// Anonymous rooms, when this transport can carry them (ADR 0056).
-    fn anonymous_rooms(&self) -> Option<&dyn AnonymousRooms> {
+    /// Contact address routes, when this transport can carry them
+    /// (ADR 0056).
+    fn contact_routes(&self) -> Option<&dyn ContactRoutes> {
         None
+    }
+
+    /// Signs `payload` with this installation's identity, which is what an
+    /// opener proves to the owner of a contact address.
+    fn sign_as_installation(
+        &self,
+        _context: &crate::org_envelope::OrgContext,
+        _payload: &[u8],
+    ) -> Result<crate::org_envelope::OrgSigned, String> {
+        Err("transport has no identity".into())
     }
 
     /// This installation's own account, once its identity is loaded.

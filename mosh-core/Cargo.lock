@@ -4327,6 +4327,8 @@ dependencies = [
  "tor-cell",
  "tor-hscrypto",
  "tor-hsservice",
+ "tor-keymgr",
+ "tor-llcrypto",
  "tor-proto",
  "tor-rtcompat",
  "url",

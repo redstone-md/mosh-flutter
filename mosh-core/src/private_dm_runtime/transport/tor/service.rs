@@ -1,10 +1,10 @@
-//! Starting arti and hosting this installation's onion service.
+//! Starting arti and hosting this installation's onion services: its DM
+//! service and every contact route it hosts.
 
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use arti_client::config::onion_service::OnionServiceConfigBuilder;
-use arti_client::config::TorClientConfigBuilder;
 use arti_client::{DataStream, TorClient};
 use futures::{Stream, StreamExt as _};
 use tor_cell::relaycell::msg::{Connected, End, EndReason};
@@ -13,23 +13,26 @@ use tor_proto::stream::IncomingStreamRequest;
 use tor_rtcompat::tokio::TokioRustlsRuntime;
 
 use super::framing::read_frame;
-use super::{Shared, TorDirs, TorPhase, TorStatus};
+use super::keys::{nickname, Keys, DM_SERVICE};
+use super::{lock, routes, Shared, TorDirs, TorPhase, TorStatus};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 
 pub(super) type Client = TorClient<TokioRustlsRuntime>;
 
-/// The virtual port Mosh listens on behind its onion address.
+/// The virtual port Mosh listens on behind its onion addresses.
 pub(super) const PORT: u16 = 443;
-/// The service's key lives in the state dir under this name, so every
-/// launch hosts the same address.
-const NICKNAME: &str = "mosh-dm";
 /// A start that has not reached the Tor network by then is reported as
 /// failed. arti keeps trying, and a later success clears the failure.
 const START_DEADLINE: Duration = Duration::from_secs(120);
 const BOOTSTRAP_RETRY: Duration = Duration::from_secs(15);
 
-/// Starts the client and the service, then bootstraps until it succeeds.
-pub(super) async fn run(shared: Arc<Shared>, dirs: TorDirs, handle: tokio::runtime::Handle) {
+/// The engine's launch: arti and the services, on the engine's runtime.
+pub(super) fn start(shared: Arc<Shared>, dirs: TorDirs, handle: &tokio::runtime::Handle) {
+    handle.spawn(run(shared, dirs, handle.clone()));
+}
+
+/// Starts the client and the services, then bootstraps until it succeeds.
+async fn run(shared: Arc<Shared>, dirs: TorDirs, handle: tokio::runtime::Handle) {
     let service = match launch(&shared, &dirs, handle) {
         Ok(service) => service,
         Err(reason) => {
@@ -38,6 +41,9 @@ pub(super) async fn run(shared: Arc<Shared>, dirs: TorDirs, handle: tokio::runti
             return;
         }
     };
+    for room in shared.routes.hosted() {
+        routes::launch_host(&shared, &room);
+    }
     let watchdog = Arc::downgrade(&shared);
     tokio::spawn(async move {
         tokio::time::sleep(START_DEADLINE).await;
@@ -50,7 +56,7 @@ pub(super) async fn run(shared: Arc<Shared>, dirs: TorDirs, handle: tokio::runti
             }
         }
     });
-    let Some(client) = shared.client.get().cloned() else {
+    let Some(client) = shared.client() else {
         return;
     };
     while let Err(error) = client.bootstrap().await {
@@ -69,8 +75,7 @@ pub(super) async fn run(shared: Arc<Shared>, dirs: TorDirs, handle: tokio::runti
     std::future::pending::<()>().await;
 }
 
-/// The client, the onion service and its accept loop. The address is known
-/// as soon as this returns, before the network is.
+/// The client, the DM service and its accept loop.
 fn launch(
     shared: &Arc<Shared>,
     dirs: &TorDirs,
@@ -79,29 +84,31 @@ fn launch(
     // arti leaves the TLS provider to the app and panics without one; a
     // provider installed earlier is just as good.
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    let config = TorClientConfigBuilder::from_directories(&dirs.state, &dirs.cache)
-        .build()
-        .map_err(|error| error.to_string())?;
+    let keys = Keys::open(dirs)?;
     let client = TorClient::with_runtime(TokioRustlsRuntime::from(handle))
-        .config(config)
+        .config(keys.config().clone())
         .create_unbootstrapped()
         .map_err(|error| error.to_string())?;
-    let nickname: HsNickname = NICKNAME.parse().map_err(|error| format!("{error}"))?;
-    let service_config = OnionServiceConfigBuilder::default()
-        .nickname(nickname)
-        .build()
-        .map_err(|error| error.to_string())?;
-    let (service, requests) = client
-        .launch_onion_service(service_config)
-        .map_err(|error| error.to_string())?
-        .ok_or("onion service disabled")?;
-    let onion = service
-        .onion_address()
-        .ok_or("onion service has no address")?;
-    let _ = shared.onion.set(onion.into());
-    let _ = shared.client.set(client);
+    let client = Arc::new(client);
+    *lock(&shared.client) = Some(Arc::clone(&client));
+    let (service, requests) = launch_service(&client, &nickname(DM_SERVICE)?)?;
     tokio::spawn(accept(Arc::downgrade(shared), requests));
     Ok(service)
+}
+
+/// Launches the onion service whose key is kept under `name`.
+pub(super) fn launch_service(
+    client: &Client,
+    name: &HsNickname,
+) -> Result<(Arc<RunningOnionService>, impl Stream<Item = RendRequest>), String> {
+    let config = OnionServiceConfigBuilder::default()
+        .nickname(name.clone())
+        .build()
+        .map_err(|error| error.to_string())?;
+    client
+        .launch_onion_service(config)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| "onion service disabled".to_string())
 }
 
 /// Takes every stream to our port and files the frames it carries.

@@ -7,6 +7,9 @@ use serde::Serialize;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TorPhase {
+    /// Not running: nothing has needed Tor yet, or the phone is in the
+    /// background.
+    Idle,
     /// Bootstrapping: anonymous chats wait.
     Starting,
     /// Connected to the Tor network.

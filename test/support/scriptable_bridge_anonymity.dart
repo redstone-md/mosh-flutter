@@ -13,6 +13,10 @@ mixin _BridgeAnonymity on _ScriptableBridgeState {
       runScripted(BridgeMethod.torStatus, const {}, () => _torStatus);
 
   @override
+  Future<void> setTorAllowed({required bool allowed}) =>
+      runScripted(BridgeMethod.setTorAllowed, {'allowed': allowed}, () {});
+
+  @override
   Future<bool> alwaysAnonymous() => runScripted(
       BridgeMethod.alwaysAnonymous, const {}, () => _alwaysAnonymous);
 

@@ -1,8 +1,20 @@
 use super::*;
 
 impl DmTransport for MemoryTransport {
-    fn anonymous_rooms(&self) -> Option<&dyn super::super::AnonymousRooms> {
+    fn contact_routes(&self) -> Option<&dyn super::super::ContactRoutes> {
         Some(self)
+    }
+
+    fn sign_as_installation(
+        &self,
+        context: &crate::org_envelope::OrgContext,
+        payload: &[u8],
+    ) -> Result<crate::org_envelope::OrgSigned, String> {
+        let identity = self
+            .identity
+            .as_ref()
+            .ok_or("memory endpoint has no identity")?;
+        Ok(crate::org_envelope::sign(identity, context, payload))
     }
 
     fn set_room_known_peers(&self, room: &str, peers: &[AccountId]) -> Result<(), String> {
@@ -69,6 +81,12 @@ impl DmTransport for MemoryTransport {
         }
     }
 
+    fn demand(&self) {
+        if let Some(endpoint) = self.net.lock().endpoints.get_mut(&self.account) {
+            endpoint.started = true;
+        }
+    }
+
     fn local_onion(&self) -> Option<crate::onion_address::OnionAddress> {
         self.net.lock().onions.then(|| onion_of(&self.account))
     }
@@ -98,7 +116,7 @@ impl DmTransport for MemoryTransport {
     fn publish(&self, room: &str, channel: &str, payload: &[u8]) -> Result<(), PublishError> {
         let mut state = self.net.lock();
         state
-            .publish_anonymous(&self.account, room, channel, payload)
+            .publish_on_route(&self.account, room, channel, payload)
             .unwrap_or_else(|| state.publish_over_links(&self.account, room, channel, payload))
     }
 

@@ -124,10 +124,7 @@ fn a_repeated_invitation_joins_one_chat_whose_id_outlives_a_restart() {
 
     let mut opener = restarted(&net, opener);
     service(&mut [&mut owner, &mut opener]);
-    assert!(
-        !net.in_anonymous_room(&opener.peer, &room),
-        "route rejoined"
-    );
+    assert!(!net.on_contact_route(&opener.peer, &room), "route rejoined");
     assert_eq!(joined_chat(&mut opener), chat[0]);
 }
 

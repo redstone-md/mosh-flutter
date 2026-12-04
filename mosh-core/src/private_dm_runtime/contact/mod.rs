@@ -57,7 +57,7 @@ pub(super) struct ContactDesk {
     book: Option<SharedBook>,
     /// The route rooms this installation hosts, with their request channels.
     hosted: BTreeMap<String, String>,
-    /// No anonymous rooms on this transport; nothing is retried.
+    /// No contact routes on this transport; nothing is retried.
     unavailable: bool,
     host_retry_ms: u64,
     /// Routes this installation joined for its outgoing requests and
@@ -210,6 +210,8 @@ mod background_tests;
 mod decision_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tor_tests;
 
 #[cfg(test)]
 mod delivery_tests;

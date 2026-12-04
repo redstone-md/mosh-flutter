@@ -20,9 +20,16 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These functions are ignored because they are not marked as `pub`: `anonymity`, `load`, `save`, `setting_path`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AlwaysAnonymous`, `Anonymity`
 
-/// Whether Tor is starting, running, or failed to start.
+/// Whether Tor is idle, starting, running, or failed to start. Asking
+/// never starts it.
 Future<TorStatus> torStatus() =>
     RustLib.instance.api.crateApiAnonymityTorStatus();
+
+/// Whether the app may run Tor now: a phone says so as Mosh comes on
+/// screen or takes a push, and takes it back in the background. Desktops
+/// never call it, so they always may.
+Future<void> setTorAllowed({required bool allowed}) =>
+    RustLib.instance.api.crateApiAnonymitySetTorAllowed(allowed: allowed);
 
 /// Whether every contact, trusted or not, is reached only through Tor.
 /// A file read: the settings screen may ask before any chat exists.

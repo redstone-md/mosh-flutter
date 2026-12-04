@@ -40,7 +40,7 @@ class AlwaysAnonymousToggle extends ConsumerWidget {
 }
 
 String? _torNotice(AppLocalizations l, TorStatus tor) => switch (tor) {
-      TorStatus(phase: TorPhase.running) => null,
+      TorStatus(phase: TorPhase.running || TorPhase.idle) => null,
       TorStatus(phase: TorPhase.starting) => l.torStarting,
       TorStatus(phase: TorPhase.failed, failure: final reason?) =>
         l.torFailed(reason),

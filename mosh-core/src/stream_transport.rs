@@ -77,14 +77,19 @@ fn deframe(payload: &[u8]) -> Option<(String, Vec<u8>)> {
 /// Packet and stream carriers reuse the same frame. Only recognized DM/device
 /// channels enter that owner; untrusted packet sender keys grant no MLS access.
 pub(crate) fn directed_message(payload: &[u8]) -> Option<MossReceivedMessage> {
+    framed_message(payload).filter(|message| {
+        crate::private_dm_runtime::transport::is_directed_dm_channel(&message.channel)
+    })
+}
+
+/// Any frame within the size limits, whatever its channel. Its owner
+/// decides which channels it takes.
+pub(crate) fn framed_message(payload: &[u8]) -> Option<MossReceivedMessage> {
     if payload.len() > MAX_FRAMED_BYTES || payload.first() != Some(&b'{') {
         return None;
     }
     let (channel, payload) = deframe(payload)?;
-    if channel.len() > 256
-        || payload.len() > crate::conversation::MAX_PUBLISH_BYTES
-        || !crate::private_dm_runtime::transport::is_directed_dm_channel(&channel)
-    {
+    if channel.len() > 256 || payload.len() > crate::conversation::MAX_PUBLISH_BYTES {
         return None;
     }
     Some(MossReceivedMessage { channel, payload })

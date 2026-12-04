@@ -42,40 +42,6 @@ fn absent_room_discovery_symbol_preserves_legacy_startup() {
     drop(node);
 }
 
-#[test]
-fn anonymous_rooms_are_unavailable_without_their_symbols_or_pinned_cores() {
-    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    let mut legacy = MossFfiRuntime::load_default().unwrap();
-    legacy.host_anonymous_room = None;
-    legacy.join_anonymous_room = None;
-    let node = Arc::new(legacy)
-        .init_node("legacy-anonymous", &node_config(0, None))
-        .unwrap();
-    node.start().unwrap();
-    assert!(!node.anonymous_rooms_supported());
-    assert!(matches!(
-        node.host_anonymous_room("contact-room", &[1; 32]),
-        Err(MossFfiError::Symbol(_))
-    ));
-    assert!(matches!(
-        node.join_anonymous_room("contact-room", &[2; 32]),
-        Err(MossFfiError::Symbol(_))
-    ));
-    drop(node);
-    let node = Arc::new(MossFfiRuntime::load_default().unwrap())
-        .init_node("unpinned-anonymous", &node_config(0, None))
-        .unwrap();
-    node.start().unwrap();
-    assert!(node.anonymous_rooms_supported());
-    assert!(matches!(
-        node.host_anonymous_room("contact-room", &[1; 32]),
-        Err(MossFfiError::Operation {
-            name: "host_anonymous_room",
-            ..
-        })
-    ));
-}
-
 const TEST_MESH: &str = "mosh-runtime-smoke";
 const TEST_CHANNEL: &str = "mls-control";
 const TEST_PAYLOAD: &[u8] = b"mosh-runtime-payload";

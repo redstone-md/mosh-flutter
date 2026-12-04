@@ -8,8 +8,9 @@
 //! node id, or read one as a counterpart, finds nobody here.
 
 mod addresses;
-mod anonymous;
 mod authentication;
+mod contact_routes;
+mod observe;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -49,9 +50,10 @@ struct Endpoint {
     /// no report, and so no path to anyone.
     fail_mesh_reports: bool,
     mesh_reports: usize,
-    /// The transport has no anonymous rooms, like an older Moss build.
-    no_anonymous_rooms: bool,
-    /// Frames received through anonymous rooms, per channel.
+    /// The transport carries no contact routes, like a Tor that cannot
+    /// start.
+    no_contact_routes: bool,
+    /// Frames received through contact routes, per channel.
     room_frames: HashMap<String, usize>,
     /// Rooms this endpoint opened, in order.
     rooms_opened: Vec<String>,
@@ -61,6 +63,9 @@ struct Endpoint {
     learned: HashMap<String, crate::node_addresses::NodeAddress>,
     since_ms: u64,
     open_rooms: std::collections::HashSet<String>,
+    /// Something demanded the transport. In an onion net an endpoint that
+    /// was never started neither reaches anyone nor is reached.
+    started: bool,
 }
 
 #[derive(Clone)]
@@ -96,7 +101,7 @@ impl Link {
 struct NetState {
     endpoints: HashMap<String, Endpoint>,
     links: HashMap<(String, String), Link>,
-    anonymous: HashMap<String, anonymous::MemoryRoom>,
+    routes: HashMap<String, contact_routes::MemoryRoute>,
     /// A Tor-like net: an endpoint reaches a peer only through the onion
     /// address its sessions learned for it.
     onions: bool,
@@ -146,7 +151,14 @@ impl NetState {
     /// The link from `from` to `to` as `from`'s transport resolves `to`.
     fn link_to(&self, from: &str, to: &AccountId) -> Option<&Link> {
         let known = self.endpoints.get(from)?.known_onions.get(to.as_str());
-        if self.onions && known != Some(&onion_of(to.as_str())) {
+        let started = |account: &str| {
+            self.endpoints
+                .get(account)
+                .is_some_and(|endpoint| endpoint.started)
+        };
+        if self.onions
+            && (known != Some(&onion_of(to.as_str())) || !started(from) || !started(to.as_str()))
+        {
             return None;
         }
         let key = (self.node_of(from)?.to_owned(), self.dial_node(from, to)?);
@@ -310,40 +322,6 @@ impl MemoryNet {
         if let Some(endpoint) = self.lock().endpoints.get_mut(from) {
             endpoint.fail_mesh_reports = fail;
         }
-    }
-
-    /// How many stream sends `from` tried.
-    pub fn stream_attempts(&self, from: &str) -> usize {
-        self.lock()
-            .endpoints
-            .get(from)
-            .map_or(0, |endpoint| endpoint.stream_attempts)
-    }
-
-    /// How many publishes `from` tried on `channel`.
-    pub fn publish_attempts(&self, from: &str, channel: &str) -> usize {
-        self.lock()
-            .endpoints
-            .get(from)
-            .and_then(|endpoint| endpoint.publishes.get(channel).copied())
-            .unwrap_or(0)
-    }
-
-    /// Full diagnostic reads made by an endpoint, including failed reads.
-    pub fn mesh_reports(&self, from: &str) -> usize {
-        self.lock()
-            .endpoints
-            .get(from)
-            .map_or(0, |endpoint| endpoint.mesh_reports)
-    }
-
-    /// The peers `from` asked the transport to reach, in order.
-    pub fn connect_requests(&self, from: &str) -> Vec<String> {
-        self.lock()
-            .endpoints
-            .get(from)
-            .map(|endpoint| endpoint.connect_requests.clone())
-            .unwrap_or_default()
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, NetState> {

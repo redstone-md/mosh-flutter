@@ -1,0 +1,327 @@
+//! Contact address routes over Tor (MOSH-177, ADR 0056).
+//!
+//! The owner hosts each address generation as an onion service of its own,
+//! keyed from the address secret. An opener dials it and keeps the stream:
+//! it first names the reply channels it listens on, then writes its sealed
+//! frames, and the owner answers on the same stream. Neither learns the
+//! other's IP, and an opener never sees another opener's frames.
+//!
+//! The registrations outlive the Tor engine: a restart launches every hosted
+//! route and dials every joined one again.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, Weak};
+use std::time::Duration;
+
+use futures::{Stream, StreamExt as _};
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::sync::mpsc;
+use tor_cell::relaycell::msg::{Connected, End, EndReason};
+use tor_hsservice::{handle_rend_requests, RendRequest, RunningOnionService};
+use tor_proto::stream::IncomingStreamRequest;
+
+use super::framing::{read_frame, write_frame};
+use super::{lock, service, Shared};
+use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
+use crate::moss_ffi::MossReceivedMessage;
+use crate::onion_address::OnionAddress;
+use crate::stream_transport::{frame_for_channel, framed_message};
+
+/// The first frame on an opener's stream: the reply channels it listens on,
+/// one per line.
+const LISTEN: &str = "listen";
+/// Frames waiting for the runtime. The address is public, so this is apart
+/// from the DM inbox: a flood of requests cannot crowd out a chat.
+const INBOX_CAP: usize = 128;
+/// Frames queued for one stream before a publish is refused.
+const QUEUE: usize = 32;
+const FIRST_RETRY: Duration = Duration::from_secs(2);
+const LAST_RETRY: Duration = Duration::from_secs(60);
+
+type Writer = mpsc::Sender<Vec<u8>>;
+
+struct Host {
+    channels: Vec<String>,
+    service: Option<Arc<RunningOnionService>>,
+    /// Open opener streams, by stream number, with the channels each listens on.
+    openers: HashMap<u64, (Vec<String>, Writer)>,
+}
+
+struct Guest {
+    onion: OnionAddress,
+    channels: Vec<String>,
+    writer: Option<Writer>,
+}
+
+#[derive(Default)]
+struct Inner {
+    hosts: HashMap<String, Host>,
+    guests: HashMap<String, Guest>,
+    inbox: Vec<MossReceivedMessage>,
+    next_stream: u64,
+}
+
+#[derive(Default)]
+pub(super) struct Routes(Mutex<Inner>);
+
+impl Routes {
+    pub(super) fn host(&self, room: &str, channels: &[String]) {
+        lock(&self.0).hosts.insert(
+            room.to_string(),
+            Host {
+                channels: channels.to_vec(),
+                service: None,
+                openers: HashMap::new(),
+            },
+        );
+    }
+
+    pub(super) fn join(&self, room: &str, onion: OnionAddress, channels: &[String]) {
+        lock(&self.0).guests.insert(
+            room.to_string(),
+            Guest {
+                onion,
+                channels: channels.to_vec(),
+                writer: None,
+            },
+        );
+    }
+
+    /// Forgets `room`; true when this installation hosted it.
+    pub(super) fn leave(&self, room: &str) -> bool {
+        let mut inner = lock(&self.0);
+        inner.guests.remove(room);
+        inner.hosts.remove(room).is_some()
+    }
+
+    pub(super) fn hosted(&self) -> Vec<String> {
+        lock(&self.0).hosts.keys().cloned().collect()
+    }
+
+    pub(super) fn joined(&self) -> Vec<String> {
+        lock(&self.0).guests.keys().cloned().collect()
+    }
+
+    /// Whether `room` is a route this installation hosts or joined.
+    pub(super) fn holds(&self, room: &str) -> bool {
+        let inner = lock(&self.0);
+        inner.hosts.contains_key(room) || inner.guests.contains_key(room)
+    }
+
+    /// Hands a frame to the other side of `room`: from a host to the
+    /// openers listening on `channel`, from an opener to the host. `false`
+    /// when nobody is there to take it.
+    pub(super) fn publish(&self, room: &str, channel: &str, payload: &[u8]) -> bool {
+        let Some(frame) = frame_for_channel(channel, payload) else {
+            return false;
+        };
+        let inner = lock(&self.0);
+        if let Some(host) = inner.hosts.get(room) {
+            let listening = host
+                .openers
+                .values()
+                .filter(|(channels, _)| channels.iter().any(|listened| listened == channel));
+            let mut sent = false;
+            for (_, writer) in listening {
+                sent |= writer.try_send(frame.clone()).is_ok();
+            }
+            return sent;
+        }
+        inner
+            .guests
+            .get(room)
+            .and_then(|guest| guest.writer.as_ref())
+            .is_some_and(|writer| writer.try_send(frame).is_ok())
+    }
+
+    pub(super) fn drain(&self) -> Vec<MossReceivedMessage> {
+        std::mem::take(&mut lock(&self.0).inbox)
+    }
+
+    /// The engine stopped: every service and stream is gone with it.
+    pub(super) fn stopped(&self) {
+        let mut inner = lock(&self.0);
+        for host in inner.hosts.values_mut() {
+            host.service = None;
+            host.openers.clear();
+        }
+        for guest in inner.guests.values_mut() {
+            guest.writer = None;
+        }
+    }
+
+    fn take(&self, message: MossReceivedMessage) {
+        let mut inner = lock(&self.0);
+        if inner.inbox.len() < INBOX_CAP {
+            inner.inbox.push(message);
+        }
+    }
+}
+
+/// Launches the onion service of the hosted `room`, unless it runs. A
+/// failure is logged; the next engine start tries again.
+pub(super) fn launch_host(shared: &Arc<Shared>, room: &str) {
+    if let Err(error) = try_launch_host(shared, room) {
+        dlog::write(LogLevel::Warn, kinds::ROOM, room, &error);
+    }
+}
+
+fn try_launch_host(shared: &Arc<Shared>, room: &str) -> Result<(), String> {
+    let client = shared.client().ok_or("tor is not running")?;
+    if lock(&shared.routes.0)
+        .hosts
+        .get(room)
+        .is_none_or(|host| host.service.is_some())
+    {
+        return Ok(());
+    }
+    let (service, requests) = service::launch_service(&client, &super::keys::nickname(room)?)?;
+    if let Some(host) = lock(&shared.routes.0).hosts.get_mut(room) {
+        host.service = Some(service);
+    }
+    tokio::spawn(accept(Arc::downgrade(shared), room.to_string(), requests));
+    Ok(())
+}
+
+async fn accept(shared: Weak<Shared>, room: String, requests: impl Stream<Item = RendRequest>) {
+    let mut streams = Box::pin(handle_rend_requests(requests));
+    while let Some(request) = streams.next().await {
+        let ours = matches!(
+            request.request(),
+            IncomingStreamRequest::Begin(begin) if begin.port().get() == service::PORT
+        );
+        if !ours {
+            let _ = request.reject(End::new_with_reason(EndReason::DONE)).await;
+            continue;
+        }
+        if let Ok(stream) = request.accept(Connected::new_empty()).await {
+            tokio::spawn(serve_opener(shared.clone(), room.clone(), stream));
+        }
+    }
+}
+
+/// One opener's stream: its listen frame, its frames for the request
+/// channels and the owner's answers back.
+pub(super) async fn serve_opener<S>(shared: Weak<Shared>, room: String, stream: S)
+where
+    S: AsyncRead + AsyncWrite + Send + 'static,
+{
+    let (mut reader, mut writer) = tokio::io::split(stream);
+    let (sender, mut queued) = mpsc::channel::<Vec<u8>>(QUEUE);
+    let id = {
+        let Some(owner) = shared.upgrade() else {
+            return;
+        };
+        let mut inner = lock(&owner.routes.0);
+        inner.next_stream += 1;
+        inner.next_stream
+    };
+    tokio::spawn(async move {
+        while let Some(frame) = queued.recv().await {
+            if write_frame(&mut writer, &frame).await.is_err() {
+                break;
+            }
+        }
+    });
+    let reply_prefix = format!("{room}-reply-");
+    while let Ok(Some(frame)) = read_frame(&mut reader).await {
+        let (Some(owner), Some(message)) = (shared.upgrade(), framed_message(&frame)) else {
+            break;
+        };
+        let mut inner = lock(&owner.routes.0);
+        let Some(host) = inner.hosts.get_mut(&room) else {
+            break;
+        };
+        if message.channel == LISTEN {
+            let listens = String::from_utf8_lossy(&message.payload)
+                .lines()
+                .filter(|channel| channel.starts_with(&reply_prefix))
+                .map(str::to_string)
+                .collect();
+            host.openers.insert(id, (listens, sender.clone()));
+        } else if host.channels.contains(&message.channel) {
+            drop(inner);
+            owner.routes.take(message);
+        }
+    }
+    if let Some(owner) = shared.upgrade() {
+        if let Some(host) = lock(&owner.routes.0).hosts.get_mut(&room) {
+            host.openers.remove(&id);
+        }
+    }
+}
+
+/// Keeps a stream to the host of the joined `room` open while it stays
+/// joined and the engine runs.
+pub(super) async fn dial(shared: Weak<Shared>, room: String) {
+    let mut retry = FIRST_RETRY;
+    loop {
+        let Some(owner) = shared.upgrade() else {
+            return;
+        };
+        let Some((onion, channels)) = lock(&owner.routes.0)
+            .guests
+            .get(&room)
+            .map(|guest| (guest.onion, guest.channels.clone()))
+        else {
+            return;
+        };
+        if let Some(client) = owner.client() {
+            match client.connect((onion.to_string(), service::PORT)).await {
+                Ok(stream) => {
+                    retry = FIRST_RETRY;
+                    carry(&owner, &room, channels, stream).await;
+                }
+                Err(error) => dlog::write(
+                    LogLevel::Info,
+                    kinds::CONNECT,
+                    &room,
+                    &format!("tor connect failed: {error}"),
+                ),
+            }
+        }
+        drop(owner);
+        tokio::time::sleep(retry).await;
+        retry = (retry * 2).min(LAST_RETRY);
+    }
+}
+
+/// Carries one stream to the host: the listen frame first, then frames
+/// both ways until either side closes it.
+pub(super) async fn carry<S>(shared: &Shared, room: &str, channels: Vec<String>, stream: S)
+where
+    S: AsyncRead + AsyncWrite,
+{
+    let (mut reader, mut writer) = tokio::io::split(stream);
+    let Some(listen) = frame_for_channel(LISTEN, channels.join("\n").as_bytes()) else {
+        return;
+    };
+    if write_frame(&mut writer, &listen).await.is_err() {
+        return;
+    }
+    let (sender, mut queued) = mpsc::channel::<Vec<u8>>(QUEUE);
+    if let Some(guest) = lock(&shared.routes.0).guests.get_mut(room) {
+        guest.writer = Some(sender);
+    }
+    loop {
+        tokio::select! {
+            frame = queued.recv() => match frame {
+                Some(frame) if write_frame(&mut writer, &frame).await.is_ok() => {}
+                _ => break,
+            },
+            frame = read_frame(&mut reader) => match frame {
+                Ok(Some(frame)) => {
+                    if let Some(message) = framed_message(&frame)
+                        .filter(|message| channels.contains(&message.channel))
+                    {
+                        shared.routes.take(message);
+                    }
+                }
+                _ => break,
+            },
+        }
+    }
+    if let Some(guest) = lock(&shared.routes.0).guests.get_mut(room) {
+        guest.writer = None;
+    }
+}

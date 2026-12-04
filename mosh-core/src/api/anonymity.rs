@@ -1,18 +1,20 @@
 //! Anonymity in DMs (MOSH-175): whether Tor works, which contacts are
 //! trusted with the direct path, and the "always anonymous" switch.
 //!
-//! Tor starts with the DM runtime and lives as long as the process. Its
-//! state and the onion service key stay in the app's data dir, so the
-//! installation keeps its .onion across launches.
+//! Tor starts the first time something needs it (MOSH-177): an anonymous
+//! chat, a contact address or request, or the switch. A phone runs it only
+//! while Mosh is on screen or handling a push. Its state and the onion
+//! service keys stay in the app's data dir, so the installation keeps its
+//! .onion across launches.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
 use crate::api::conversation_bridge::ConversationBridgeError;
 use crate::private_dm_runtime::{
-    AnonymitySettings, SessionSnapshot, TorDirs, TorDmTransport, TorStatus,
+    AnonymitySettings, DmTransport, SessionSnapshot, TorDirs, TorDmTransport, TorStatus,
 };
 
 #[flutter_rust_bridge::frb(ignore)]
@@ -21,21 +23,53 @@ pub(crate) struct Anonymity {
     pub settings: Arc<AnonymitySettings>,
 }
 
-/// Starts Tor on first use, with the switch as the user last left it.
+static ANONYMITY: OnceLock<Anonymity> = OnceLock::new();
+/// Whether the app may run Tor, kept apart from the transport so a phone
+/// can say so before the data dir is known. Held while the transport is
+/// made, so no answer falls between the two.
+static TOR_ALLOWED: Mutex<bool> = Mutex::new(true);
+
+/// The Tor transport and the switch as the user last left it. A switch
+/// that is on needs Tor at once.
 pub(crate) fn anonymity() -> &'static Anonymity {
-    static ANONYMITY: OnceLock<Anonymity> = OnceLock::new();
+    if let Some(anonymity) = ANONYMITY.get() {
+        return anonymity;
+    }
+    let allowed = TOR_ALLOWED
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     ANONYMITY.get_or_init(|| {
         let data_dir = crate::api::shared_runtime::resolved_data_dir();
+        let always_anonymous = load(&data_dir);
+        let tor = TorDmTransport::new(TorDirs::under(&data_dir));
+        tor.set_allowed(*allowed);
+        if always_anonymous {
+            tor.demand();
+        }
         Anonymity {
-            tor: TorDmTransport::start(TorDirs::under(&data_dir)),
-            settings: AnonymitySettings::new(load(&data_dir)),
+            tor,
+            settings: AnonymitySettings::new(always_anonymous),
         }
     })
 }
 
-/// Whether Tor is starting, running, or failed to start.
+/// Whether Tor is idle, starting, running, or failed to start. Asking
+/// never starts it.
 pub fn tor_status() -> TorStatus {
     anonymity().tor.status()
+}
+
+/// Whether the app may run Tor now: a phone says so as Mosh comes on
+/// screen or takes a push, and takes it back in the background. Desktops
+/// never call it, so they always may.
+pub fn set_tor_allowed(allowed: bool) {
+    let mut current = TOR_ALLOWED
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    *current = allowed;
+    if let Some(anonymity) = ANONYMITY.get() {
+        anonymity.tor.set_allowed(allowed);
+    }
 }
 
 /// Whether every contact, trusted or not, is reached only through Tor.
@@ -50,8 +84,12 @@ pub fn always_anonymous() -> bool {
 pub fn set_always_anonymous(enabled: bool) -> Result<(), String> {
     save(&crate::api::shared_runtime::resolved_data_dir(), enabled)
         .map_err(|error| error.to_string())?;
-    let was = anonymity().settings.always_anonymous();
-    anonymity().settings.set_always_anonymous(enabled);
+    let anonymity = anonymity();
+    let was = anonymity.settings.always_anonymous();
+    anonymity.settings.set_always_anonymous(enabled);
+    if enabled {
+        anonymity.tor.demand();
+    }
     if enabled && !was {
         if let Some(node) = crate::api::shared_runtime::ensure_shared_resources()
             .ok()

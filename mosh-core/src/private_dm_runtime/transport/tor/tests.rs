@@ -1,6 +1,14 @@
+use std::sync::Arc;
+
+use ed25519_dalek::SigningKey;
+
 use super::framing::{read_frame, write_frame};
-use super::Shared;
+use super::keys::{nickname, Keys};
+use super::{Shared, TorDirs, TorDmTransport};
+use crate::onion_address::OnionAddress;
+use crate::private_dm_runtime::transport::DmTransport;
 use crate::stream_transport::{frame_for_channel, MAX_FRAMED_BYTES};
+use crate::test_temp_directory::TempDirectory;
 
 fn block_on<F: std::future::Future>(future: F) -> F::Output {
     tokio::runtime::Builder::new_current_thread()
@@ -51,4 +59,47 @@ fn only_session_frames_reach_the_inbox() {
     assert_eq!(inbox.len(), 1);
     assert_eq!(inbox[0].channel, "mls-data/session-1");
     assert_eq!(inbox[0].payload, b"text");
+}
+
+// A reset retires the old address generation: its route is left, and the
+// old .onion's keys go with it, so nothing can host that address again.
+#[test]
+fn a_retired_contact_route_takes_its_onion_keys_along() {
+    let dir = TempDirectory::new("mosh-tor-contact-retire");
+    let dirs = TorDirs::under(dir.path());
+    let tor = TorDmTransport::with_launch(dirs.clone(), Arc::new(|_, _, _| {}));
+    let routes = tor.contact_routes().unwrap();
+    let (old, new) = ("contact-0000", "contact-1111");
+    routes.host(old, &[1; 32], &[format!("{old}-req")]).unwrap();
+    routes.host(new, &[2; 32], &[format!("{new}-req")]).unwrap();
+
+    routes.leave(old, &[format!("{old}-req")]);
+
+    let keys = Keys::open(&dirs).unwrap();
+    assert_eq!(keys.onion_of(&nickname(old).unwrap()).unwrap(), None);
+    let new_key = SigningKey::from_bytes(&[2; 32]).verifying_key().to_bytes();
+    assert_eq!(
+        keys.onion_of(&nickname(new).unwrap()).unwrap(),
+        Some(OnionAddress::from_bytes(new_key))
+    );
+}
+
+// The wake tunnel on a real loopback socket: no tunnel while Tor is down,
+// and a Bad Gateway, never a direct connection, while it has no circuit.
+#[test]
+fn a_wake_tunnel_without_a_tor_circuit_answers_bad_gateway() {
+    use std::io::{Read as _, Write as _};
+    let dir = TempDirectory::new("mosh-tor-tunnel");
+    let tor = TorDmTransport::with_launch(TorDirs::under(dir.path()), Arc::new(|_, _, _| {}));
+    assert!(tor.tunnel("wake.invalid".to_string(), 443).is_err());
+
+    tor.demand();
+    let port = tor.tunnel("wake.invalid".to_string(), 443).unwrap();
+    let mut client = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    client
+        .write_all(b"CONNECT wake.invalid:443 HTTP/1.1\r\n\r\n")
+        .unwrap();
+    let mut answer = String::new();
+    client.read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 502"), "{answer}");
 }

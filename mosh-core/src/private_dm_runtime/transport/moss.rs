@@ -3,8 +3,7 @@
 use std::sync::Arc;
 
 use super::{
-    call_packet_channel, is_private_dm_inbound, reach_of, AnonymousRooms, DmTransport,
-    PeerTransport, PublishError,
+    call_packet_channel, is_private_dm_inbound, reach_of, DmTransport, PeerTransport, PublishError,
 };
 use crate::account_id::AccountId;
 use crate::conversation::mesh::{self, MeshInfo};
@@ -69,9 +68,19 @@ impl MossDmTransport {
 }
 
 impl DmTransport for MossDmTransport {
-    fn anonymous_rooms(&self) -> Option<&dyn AnonymousRooms> {
-        Some(self)
+    fn sign_as_installation(
+        &self,
+        context: &crate::org_envelope::OrgContext,
+        payload: &[u8],
+    ) -> Result<crate::org_envelope::OrgSigned, String> {
+        let node = self.node()?;
+        Ok(crate::org_envelope::sign(
+            node.account_signer(),
+            context,
+            payload,
+        ))
     }
+
     fn send_to_peer_frame(&self, peer: &AccountId, payload: &[u8]) -> Result<(), String> {
         let node = self.node()?;
         let peer_id = &node_of(&node, peer)?;
@@ -130,7 +139,7 @@ impl DmTransport for MossDmTransport {
         listen_port: u16,
         static_peer: Option<String>,
     ) -> Result<(), String> {
-        runtime::open_room(&self.shared_node, room, channels, listen_port, static_peer).map(|_| ())
+runtime::open_room(&self.shared_node, room, channels, listen_port, static_peer).map(|_| ())
     }
 
     fn close_room(&self, room: &str, channels: &[String], label: &str) {

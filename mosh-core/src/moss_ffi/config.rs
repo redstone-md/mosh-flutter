@@ -18,12 +18,6 @@ pub fn current_bind_interface() -> Option<String> {
         .clone()
 }
 
-/// The cores every installation pins for anonymous rooms (ADR 0056). Moss
-/// matches seed addresses as strings, so this stays an IP literal, and every
-/// build must ship the same list. Debug test runs replace it with the
-/// scenario's local core or none (`test_network`).
-pub const ANONYMOUS_ROOM_CORES: &[&str] = &["87.58.197.134:4001"];
-
 pub fn node_config_json(config: &MossNodeConfig) -> String {
     let config = shipping_config_json(config);
     #[cfg(debug_assertions)]
@@ -39,7 +33,6 @@ pub(super) fn shipping_config_json(config: &MossNodeConfig) -> String {
         "announce_interval_sec": 15,
         "bootstrap_timeout_sec": 12,
         "explicit_retry_max_sec": 30,
-        "anonymous_room_cores": ANONYMOUS_ROOM_CORES,
         "lan_discovery_enabled": true,
         "gossipsub": { "heartbeat_ms": 250 },
         "nat": {

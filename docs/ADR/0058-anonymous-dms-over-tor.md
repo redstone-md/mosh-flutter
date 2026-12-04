@@ -35,6 +35,30 @@ an anonymous contact are refused until MOSH-179.
 or a flag and 32 bytes in a compact invite); each side's rides in the
 KeyPackage and Welcome envelopes. The first one a session learns is pinned.
 
+**When Tor runs** (MOSH-177). Not with the app: Tor starts the first time
+something needs it, and a trusted-only installation never starts it. What
+needs it: a room routed through Tor, a contact route (an address hosted or a
+request sent), "always anonymous", and a trusted room whose counterpart has
+not been heard over Moss for 30 s since it was described, or whose Moss
+publish found no peer, as trust is one-sided and the other side may route
+through Tor. The onion addresses are read from arti's keystore without the
+network, so an invitation carries one while Tor is down.
+
+A phone also has to allow it: Android while Mosh is on screen or a push's
+wake window is open, an iPhone until the app goes to the background.
+Leaving stops Tor, which closes its streams and services; coming back
+starts it again from the warm state dirs with the same addresses, and
+dials again every peer and route asked for before. A sleeping phone's first
+frame may take 10 to 30 s. Desktops always allow it.
+
+Debug test runs set `MOSH_TEST_TOR=off`, so no harness worker reaches the
+live Tor network even when a scenario's contact stays silent on Moss; release
+builds never read it. Only `mosh-core/tests/tor_dm.rs` reaches it.
+
+**Wakes.** A wake shows the wake service who asks. A chat's wake therefore
+takes the chat's route, a message request's always goes through Tor, and
+with "always anonymous" every wake does (ADR 0056, "Waking an owner phone").
+
 **Trust.** Stored per session. A contact whose link was read with the camera
 starts trusted; one from a typed, pasted or image link, a message request, an
 inviter's side or an org starts untrusted. The chat menu changes it, and the
@@ -50,4 +74,10 @@ IP".
 - Onions of a counterpart's linked devices are not carried; those devices
   fail closed (no direct path, no Tor path).
 - arti does not call onion services production-ready, so the mode is beta.
-- Live Tor is covered by one network test (`mosh-core/tests/tor_dm.rs`).
+- Live Tor is covered by one network test (`mosh-core/tests/tor_dm.rs`), a
+  DM and a contact route.
+- Once a trusted side heard its counterpart over Moss, it starts Tor for that
+  room only after a failed Moss publish, so a counterpart that withdrew its
+  trust may wait for that side's next restart or failed publish.
+- Group wakes go through Tor only with "always anonymous" until groups get a
+  route of their own (MOSH-178).

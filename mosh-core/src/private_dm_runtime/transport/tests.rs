@@ -127,10 +127,12 @@ fn an_account_is_reached_at_the_node_it_resolves_to() {
     assert_eq!(reach_of(bob.as_str(), &report), PeerTransport::None);
 }
 
-// The memory model must keep Moss's anonymous-room sinks, or scenarios that
-// assert openers never see each other would pass by construction.
+// The memory model must keep the contact route's sinks (an opener's stream
+// reaches only the onion service, an answer only the stream listening on
+// its channel), or scenarios that assert openers never see each other would
+// pass by construction.
 #[test]
-fn anonymous_room_guests_reach_hosts_and_hosts_reach_only_subscribed_guests() {
+fn contact_route_guests_reach_hosts_and_hosts_reach_only_subscribed_guests() {
     let net = memory::MemoryNet::new();
     let (host, first, second) = (
         net.endpoint("host"),
@@ -161,7 +163,7 @@ fn anonymous_room_guests_reach_hosts_and_hosts_reach_only_subscribed_guests() {
         first.publish("room", "req", b"again"),
         Err(PublishError::NoPeers(_))
     ));
-    net.refuse_anonymous_rooms("second");
+    net.refuse_contact_routes("second");
     assert_eq!(
         second.host("other", &[3; 32], &[]),
         Err(crate::contact_address::ContactAddressError::Unavailable)

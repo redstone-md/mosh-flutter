@@ -15,8 +15,9 @@ mod policy;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
-use super::{AnonymousRooms, Counterpart, DmTransport, PeerTransport, PublishError};
+use super::{ContactRoutes, Counterpart, DmTransport, PeerTransport, PublishError};
 use crate::account_id::AccountId;
 use crate::conversation::mesh::MeshInfo;
 use crate::moss_ffi::MossReceivedMessage;
@@ -47,6 +48,14 @@ impl AnonymitySettings {
     }
 }
 
+/// Where the route policy reads the time, so a test can move it.
+pub type Clock = Arc<dyn Fn() -> Instant + Send + Sync>;
+
+/// How long a trusted counterpart may stay silent on Moss before Tor is
+/// brought up for it: a Moss session to a peer that is online forms well
+/// within this.
+const TRUSTED_GRACE: Duration = Duration::from_secs(30);
+
 const NO_TOR_STREAM: &str = "no tor stream to the counterpart yet";
 const NO_ANONYMOUS_CALLS: &str = "calls with an anonymous contact are not available yet";
 
@@ -55,6 +64,7 @@ pub struct RoutedDmTransport {
     tor: Arc<dyn DmTransport>,
     settings: Arc<AnonymitySettings>,
     policy: Mutex<Policy>,
+    clock: Clock,
 }
 
 impl RoutedDmTransport {
@@ -63,11 +73,21 @@ impl RoutedDmTransport {
         tor: Arc<dyn DmTransport>,
         settings: Arc<AnonymitySettings>,
     ) -> Arc<Self> {
+        Self::with_clock(direct, tor, settings, Arc::new(Instant::now))
+    }
+
+    pub fn with_clock(
+        direct: Arc<dyn DmTransport>,
+        tor: Arc<dyn DmTransport>,
+        settings: Arc<AnonymitySettings>,
+        clock: Clock,
+    ) -> Arc<Self> {
         Arc::new(Self {
             direct,
             tor,
             settings,
             policy: Mutex::new(Policy::default()),
+            clock,
         })
     }
 
@@ -120,6 +140,12 @@ impl RoutedDmTransport {
     /// path the route allows to reach the counterpart.
     fn reconcile(&self, room: &str) {
         let route = self.room_route(room);
+        if self
+            .policy()
+            .needs_tor(room, route, (self.clock)(), TRUSTED_GRACE)
+        {
+            self.tor.demand();
+        }
         let (open, on_moss, peer) = {
             let mut policy = self.policy();
             let peer = policy.counterpart_account(room);
@@ -195,13 +221,18 @@ impl DmTransport for RoutedDmTransport {
     }
 
     fn publish(&self, room: &str, channel: &str, payload: &[u8]) -> Result<(), PublishError> {
+        if crate::contact_address::is_contact_channel(channel) {
+            return self.tor.publish(room, channel, payload);
+        }
         if self.room_route(room) == Route::Tor {
             return self.publish_over_tor(room, channel, payload);
         }
         match self.direct.publish(room, channel, payload) {
-            Err(PublishError::NoPeers(error)) => self
-                .publish_over_tor(room, channel, payload)
-                .map_err(|_| PublishError::NoPeers(error)),
+            Err(PublishError::NoPeers(error)) => {
+                self.tor.demand();
+                self.publish_over_tor(room, channel, payload)
+                    .map_err(|_| PublishError::NoPeers(error))
+            }
             sent => sent,
         }
     }
@@ -243,6 +274,10 @@ impl DmTransport for RoutedDmTransport {
         }
     }
 
+    fn tor_only(&self, room: &str) -> bool {
+        self.room_route(room) == Route::Tor
+    }
+
     fn note_counterpart(&self, room: &str, counterpart: &Counterpart) {
         let changed = {
             let mut policy = self.policy();
@@ -277,8 +312,18 @@ impl DmTransport for RoutedDmTransport {
         self.direct.rotate_address();
     }
 
-    fn anonymous_rooms(&self) -> Option<&dyn AnonymousRooms> {
-        self.direct.anonymous_rooms()
+    /// A contact address lives on Tor only: neither its owner nor an
+    /// opener ever shows the other its IP.
+    fn contact_routes(&self) -> Option<&dyn ContactRoutes> {
+        self.tor.contact_routes()
+    }
+
+    fn sign_as_installation(
+        &self,
+        context: &crate::org_envelope::OrgContext,
+        payload: &[u8],
+    ) -> Result<crate::org_envelope::OrgSigned, String> {
+        self.direct.sign_as_installation(context, payload)
     }
 
     fn local_account(&self) -> Option<AccountId> {
@@ -328,8 +373,18 @@ impl DmTransport for RoutedDmTransport {
 
     fn drain(&self) -> Vec<MossReceivedMessage> {
         let mut frames = self.direct.drain();
+        if !frames.is_empty() {
+            let mut policy = self.policy();
+            for frame in &frames {
+                policy.heard_directly(&frame.channel);
+            }
+        }
         frames.extend(self.tor.drain());
         frames
+    }
+
+    fn demand(&self) {
+        self.tor.demand();
     }
 
     fn enable_call_packets(&self) -> Result<(), String> {

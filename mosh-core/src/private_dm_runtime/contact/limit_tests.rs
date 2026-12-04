@@ -8,7 +8,7 @@ use crate::contact_address::{
     OpenerFrame, RequestIntro,
 };
 use crate::private_dm_runtime::transport::memory::{MemoryNet, MemoryTransport};
-use crate::private_dm_runtime::transport::AnonymousRooms;
+use crate::private_dm_runtime::transport::ContactRoutes;
 use crate::test_temp_directory::TempDirectory;
 use ed25519_dalek::SigningKey;
 

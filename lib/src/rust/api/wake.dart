@@ -8,8 +8,9 @@ import '../conversation/wake/preview.dart';
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `on_dm_runtime`, `setup`, `update`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `from`, `hash`
+// These functions are ignored because they are not marked as `pub`: `is_empty`, `new`, `on_dm_runtime`, `release`, `setup`, `update`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `HeldWakes`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `hash`
 
 /// This installation's wake address, announced in every chat so members
 /// can wake it through their wake service. An empty handle withdraws it.
@@ -33,6 +34,12 @@ Future<void> noteWakeRegistration({required String problem}) =>
 /// The wakes asked for since the last call; Dart sends each to its service.
 Future<List<WakeRequest>> takeWakeRequests() =>
     RustLib.instance.api.crateApiWakeTakeWakeRequests();
+
+/// A loopback port that carries one connection through Tor to the build's
+/// wake service. Dart's client takes it as its proxy for an anonymous
+/// wake and keeps TLS with the service, so the service never learns this
+/// installation's address. An error means Tor is not running here now.
+Future<int> wakeTunnel() => RustLib.instance.api.crateApiWakeWakeTunnel();
 
 /// What this iPhone's notification extension needs to show previews: each
 /// chat with a preview key, under the name the user sees for it.
@@ -76,7 +83,8 @@ enum WakeKind {
 /// One wake for Dart to send: `kind` says what for. A message or call wake
 /// names its `chat`; a call wake its `call_id`, and a message wake may
 /// carry its texts sealed for the phone in `preview`. A request wake names
-/// only the contact address's request handle.
+/// only the contact address's request handle. An `anonymous` wake goes
+/// through [`wake_tunnel`], never directly.
 class WakeRequest {
   final String service;
   final String handle;
@@ -84,6 +92,7 @@ class WakeRequest {
   final String? chat;
   final String? callId;
   final String? preview;
+  final bool anonymous;
 
   const WakeRequest({
     required this.service,
@@ -92,6 +101,7 @@ class WakeRequest {
     this.chat,
     this.callId,
     this.preview,
+    required this.anonymous,
   });
 
   @override
@@ -101,7 +111,8 @@ class WakeRequest {
       kind.hashCode ^
       chat.hashCode ^
       callId.hashCode ^
-      preview.hashCode;
+      preview.hashCode ^
+      anonymous.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -113,5 +124,6 @@ class WakeRequest {
           kind == other.kind &&
           chat == other.chat &&
           callId == other.callId &&
-          preview == other.preview;
+          preview == other.preview &&
+          anonymous == other.anonymous;
 }
