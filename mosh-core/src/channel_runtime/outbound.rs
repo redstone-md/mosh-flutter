@@ -141,9 +141,7 @@ impl ChannelSession {
             &format!("channel:{}", self.name),
             message.message_id.as_deref().unwrap_or_default(),
             message.body.as_bytes(),
-            self.node
-                .identity_signer()
-                .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?,
+            self.node.account_signer(),
             self.deletions.store.as_ref(),
         )
         .map_err(ChannelRuntimeError::Codec)?;

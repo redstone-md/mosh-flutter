@@ -115,7 +115,7 @@ fn targeted_invitation_policy_is_durable_and_a_refused_save_retains_the_manual_i
         .unwrap();
     invite_ownership::verify_offered_invite(
         &uri,
-        &fixture.shared.current().unwrap().public_key_hex().unwrap(),
+        fixture.shared.current().unwrap().account().as_str(),
         &target,
     )
     .unwrap();
@@ -141,11 +141,11 @@ fn targeted_invitation_policy_is_durable_and_a_refused_save_retains_the_manual_i
 #[test]
 fn real_moss_keys_join_a_targeted_dm_and_pending_recovery_keeps_the_authenticated_package() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    let _identities = crate::moss_ffi::replace_test_keystore(None);
+    let _identities = crate::account_key::replace_test_keystore(None);
     let mut creator = Fixture::new();
     let mut target = Fixture::new();
     let target_node = target.shared.acquire(0, None).unwrap();
-    let target_id = target_node.public_key_hex().unwrap();
+    let target_id = target_node.account().into_string();
     let invitation = creator.runtime.create_invite(Fixture::request()).unwrap();
     let uri = creator
         .runtime

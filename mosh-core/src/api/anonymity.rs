@@ -45,10 +45,21 @@ pub fn always_anonymous() -> bool {
 }
 
 /// Turns "always anonymous" on or off. Each chat follows on its next frame.
+/// Turning it on also moves the node, so no trusted contact still knows
+/// where it runs (ADR 0059).
 pub fn set_always_anonymous(enabled: bool) -> Result<(), String> {
     save(&crate::api::shared_runtime::resolved_data_dir(), enabled)
         .map_err(|error| error.to_string())?;
+    let was = anonymity().settings.always_anonymous();
     anonymity().settings.set_always_anonymous(enabled);
+    if enabled && !was {
+        if let Some(node) = crate::api::shared_runtime::ensure_shared_resources()
+            .ok()
+            .and_then(|resources| resources.shared_node.current())
+        {
+            let _ = node.rotate_network_id();
+        }
+    }
     Ok(())
 }
 

@@ -4,57 +4,6 @@ const EVENT_RING_CAPACITY: usize = 64;
 static PEER_REVISION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static EVENT_LOG: Mutex<Vec<MossEvent>> = Mutex::new(Vec::new());
 
-static MOSS_KEYSTORE: Mutex<Option<Arc<dyn MossKeyStore>>> = Mutex::new(None);
-
-/// Register the persistent backing store for the Moss node identity. Call once
-/// (before any node is started) and then `MossFfiRuntime::install_keystore`.
-pub fn set_moss_keystore(store: Arc<dyn MossKeyStore>) {
-    *MOSS_KEYSTORE.lock().expect("moss keystore lock poisoned") = Some(store);
-}
-
-#[cfg(test)]
-pub fn clear_moss_keystore() {
-    *MOSS_KEYSTORE.lock().expect("moss keystore lock poisoned") = None;
-}
-
-#[cfg(test)]
-pub(super) fn swap_test_keystore(
-    store: Option<Arc<dyn MossKeyStore>>,
-) -> Option<Arc<dyn MossKeyStore>> {
-    std::mem::replace(
-        &mut *MOSS_KEYSTORE.lock().unwrap_or_else(|p| p.into_inner()),
-        store,
-    )
-}
-
-#[cfg(test)]
-pub(crate) struct RestoreKeystore(Option<Arc<dyn MossKeyStore>>);
-
-#[cfg(test)]
-impl Drop for RestoreKeystore {
-    fn drop(&mut self) {
-        let _ = swap_test_keystore(self.0.take());
-    }
-}
-
-#[cfg(test)]
-pub(crate) fn replace_test_keystore(store: Option<Arc<dyn MossKeyStore>>) -> RestoreKeystore {
-    RestoreKeystore(swap_test_keystore(store))
-}
-
-/// Leaves the keystore as it is now and puts it back on drop, for a test
-/// that arms it along the way. A test that disarmed it instead would start
-/// the next test's shared node with a fresh identity.
-#[cfg(test)]
-pub(crate) fn preserve_test_keystore() -> RestoreKeystore {
-    RestoreKeystore(
-        MOSS_KEYSTORE
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .clone(),
-    )
-}
-
 pub(super) unsafe extern "C" fn on_moss_message(
     channel: *const c_char,
     _sender_id: *const u8,
@@ -71,40 +20,6 @@ pub(super) unsafe extern "C" fn on_moss_message(
     let payload = unsafe { std::slice::from_raw_parts(data, len as usize) }.to_vec();
 
     crate::inbox::deliver(MossReceivedMessage { channel, payload });
-}
-
-pub(super) unsafe extern "C" fn keystore_load(buffer: *mut u8, capacity: u32) -> u32 {
-    let guard = MOSS_KEYSTORE.lock().expect("moss keystore lock poisoned");
-    let Some(store) = guard.as_ref() else {
-        return 0;
-    };
-    let Some(bytes) = store.load_identity() else {
-        return 0;
-    };
-    let len = bytes.len() as u32;
-    if buffer.is_null() || capacity == 0 {
-        return len; // size probe
-    }
-    if capacity < len {
-        return 0; // buffer too small; Moss probes first, so this is defensive
-    }
-    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), buffer, bytes.len()) };
-    identity::capture_identity(&bytes);
-    len
-}
-
-/// Moss identity save callback. Persists the encoded identity bytes through the
-/// registered host store.
-pub(super) unsafe extern "C" fn keystore_save(data: *const u8, len: u32) {
-    if data.is_null() || len == 0 {
-        return;
-    }
-    let bytes = unsafe { std::slice::from_raw_parts(data, len as usize) }.to_vec();
-    identity::capture_identity(&bytes);
-    let guard = MOSS_KEYSTORE.lock().expect("moss keystore lock poisoned");
-    if let Some(store) = guard.as_ref() {
-        store.save_identity(&bytes);
-    }
 }
 
 pub(super) unsafe extern "C" fn on_moss_event(event_type: i32, detail_json: *const c_char) {

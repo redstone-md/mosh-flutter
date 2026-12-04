@@ -52,11 +52,16 @@ impl PrivateDmSession {
         }
     }
 
+    /// Taking trust back moves the node: the contact knew where it ran
+    /// and must not find it there again (ADR 0059).
     pub(super) fn set_trusted(&mut self, trusted: bool) {
         if self.route.trusted != trusted {
             self.route.trusted = trusted;
             self.record_dirty = true;
             self.describe_counterpart();
+            if !trusted && self.address.told() {
+                self.transport.rotate_address();
+            }
         }
     }
 }

@@ -48,7 +48,7 @@ fn owned_offer_uri(session: &GroupSession, target: &str) -> String {
     url.query_pairs_mut().append_pair("target", target);
     crate::private_dm_runtime::invite_ownership::sign_invite(
         url.as_str(),
-        session.node.identity_signer().unwrap(),
+        session.node.account_signer(),
         &dm,
     )
     .unwrap()
@@ -77,7 +77,7 @@ fn authenticated_org_offers_fit_the_real_moss_publish_limit() {
         )
         .unwrap();
     let wrapped = org_envelope::sign(
-        session.node.identity_signer().unwrap(),
+        session.node.account_signer(),
         &OrgContext {
             org_pubkey: &"a".repeat(64),
             mesh_id: &session.mesh_id,

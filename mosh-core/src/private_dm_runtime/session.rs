@@ -53,6 +53,7 @@ impl PrivateDmSession {
             fingerprint,
             peer_account: None,
             route: Default::default(),
+            address: Default::default(),
             connect_requested_for: None,
             last_connect_outcome: None,
             logged_reach: PeerTransport::None,

@@ -26,7 +26,6 @@ use crate::mls_crypto::{AddOutcome, MlsCryptoError, MlsSessionCrypto};
 use crate::moss_ffi::{MossFfiRuntime, MossNode, MossReceivedMessage};
 use crate::org_envelope::{self, OrgContext, OrgSigned};
 use crate::org_roster::{self, Roster};
-use crate::org_signing;
 use crate::outbound_delivery::{MessageDeliveryMeta, MessageDeliveryStatus, OutboundAttemptRecord};
 use crate::persistence::{Persistence, GROUP_HISTORY};
 use crate::shared_node::SharedMossNode;

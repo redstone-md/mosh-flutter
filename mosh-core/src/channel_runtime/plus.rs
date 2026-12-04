@@ -6,10 +6,7 @@ impl ChannelSession {
         if !self.plus_schedule.due(now) {
             return Ok(());
         }
-        let key = self
-            .node
-            .identity_signer()
-            .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?;
+        let key = self.node.account_signer();
         let Some(frame) = crate::plus::global::frame(
             &self.deletions.context,
             &self.device_fingerprint,

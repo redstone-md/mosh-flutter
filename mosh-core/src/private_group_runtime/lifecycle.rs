@@ -31,23 +31,7 @@ impl PrivateGroupRuntime {
         let participant_id = crypto.random_token("participant")?;
         let creator_fingerprint = crypto.fingerprint();
         let node = self.open_group_room(&mesh_id, &group_id, listen_port, static_peer.clone())?;
-        // The room is open on the shared node: bailing without closing it
-        // would pin the node up with subscriptions nothing ever clears.
-        let device_fingerprint = match node.public_key_hex() {
-            Some(value) => value,
-            None => {
-                runtime::close_room(
-                    &self.shared_node,
-                    &node,
-                    &mesh_id,
-                    &group_channels(&group_id),
-                    &format!("{KIND} {group_id}"),
-                );
-                return Err(PrivateGroupError::Moss(
-                    "public key unavailable".to_string(),
-                ));
-            }
-        };
+        let device_fingerprint = node.account().into_string();
         let invite_uri = build_invite_uri(&mesh_id, &group_id, &creator_fingerprint, &label);
 
         let record = PersistedGroupSession {

@@ -10,7 +10,7 @@ fn join(
     org: &str,
     invite: &str,
 ) {
-    let _identity = crate::moss_ffi::replace_test_keystore(Some(fixture.store.clone()));
+    let _identity = crate::account_key::replace_test_keystore(Some(fixture.store.clone()));
     fixture.id = fixture
         .runtime
         .join_group(JoinGroupRequest {

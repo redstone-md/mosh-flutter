@@ -6,7 +6,6 @@ use crate::conversation::recovery::{
     wire::{HistoryFrame, HistoryMessage},
     HistorySyncReason,
 };
-use crate::private_dm_runtime::transport::moss_route;
 impl GroupSession {
     pub(super) fn drain_history_frames(&mut self) {
         for frame in self.recovery.drain() {
@@ -185,7 +184,8 @@ impl PrivateGroupRuntime {
                 };
                 if group_id != session.group_id
                     || frame.sender_key != sender.account
-                    || moss_route::account_of(&packet.claimed_peer) != sender.account
+                    || session.node.account_of(&packet.claimed_peer).as_ref()
+                        != Some(&sender.account)
                 {
                     return Err(PrivateGroupError::Codec(
                         "directed group carrier differs".into(),

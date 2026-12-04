@@ -19,6 +19,7 @@ use super::wire::channel_session_id;
 use crate::account_id::AccountId;
 use crate::conversation::mesh::MeshInfo;
 use crate::moss_ffi::MossReceivedMessage;
+use crate::node_addresses::NodeAddress;
 use crate::onion_address::OnionAddress;
 use flutter_rust_bridge::frb;
 
@@ -27,9 +28,6 @@ mod moss;
 mod routed;
 pub mod tor;
 pub use anonymous::AnonymousRooms;
-/// The Moss route lookup, for the other Moss carriers of an account: the
-/// device-link stream and the diagnostics RTT probe.
-pub(crate) use moss::route as moss_route;
 pub use moss::MossDmTransport;
 pub use routed::{AnonymitySettings, RoutedDmTransport};
 pub use tor::{TorDirs, TorDmTransport, TorPhase, TorStatus};
@@ -118,6 +116,22 @@ pub trait DmTransport: Send + Sync {
     fn local_onion(&self) -> Option<OnionAddress> {
         None
     }
+
+    /// Where this installation's node runs now, for a trusted contact to
+    /// reach it directly (ADR 0059). None when it may tell no one.
+    fn local_address(&self) -> Option<NodeAddress> {
+        None
+    }
+
+    /// Records where `account` said its node runs. Answers whether the
+    /// account moved, so whoever dialled the old node asks again.
+    fn learn_address(&self, _account: &AccountId, _address: NodeAddress) -> bool {
+        false
+    }
+
+    /// Gives this installation's node a new network id, so a contact that
+    /// knew the old one can no longer find it.
+    fn rotate_address(&self) {}
 
     /// How `peer` is reachable according to one mesh report, so every peer
     /// judged against it is judged against the same moment.

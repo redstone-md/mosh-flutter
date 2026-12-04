@@ -16,9 +16,7 @@ impl ChannelSession {
             &format!("channel-offer:{}", self.name),
             &offer.offer_id,
             &offer.signing_bytes().map_err(ChannelRuntimeError::Codec)?,
-            self.node
-                .identity_signer()
-                .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?,
+            self.node.account_signer(),
             self.deletions.store.as_ref(),
         )
         .map_err(ChannelRuntimeError::Codec)?;

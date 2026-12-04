@@ -166,26 +166,17 @@ impl PrivateGroupRuntime {
             prepared.request.listen_port,
             prepared.request.static_peer.clone(),
         )?;
-        let result = (|| {
-            let fingerprint = node
-                .public_key_hex()
-                .ok_or_else(|| PrivateGroupError::Moss("public key unavailable".into()))?;
-            let record = prepared.record(fingerprint);
-            let mut session = GroupSession::new(
-                record,
-                node.clone(),
-                prepared.crypto,
-                self.groups.persistence().cloned(),
-                Arc::clone(self.groups.attachment_store()),
-                prepared.org_signer,
-            );
-            session.pending_join_package = prepared.key_package;
-            Ok(session)
-        })();
-        if result.is_err() {
-            self.close_group_room(&id, &node, &mesh);
-        }
-        result
+        let record = prepared.record(node.account().into_string());
+        let mut session = GroupSession::new(
+            record,
+            node,
+            prepared.crypto,
+            self.groups.persistence().cloned(),
+            Arc::clone(self.groups.attachment_store()),
+            prepared.org_signer,
+        );
+        session.pending_join_package = prepared.key_package;
+        Ok(session)
     }
 }
 

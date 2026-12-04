@@ -17,9 +17,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
+use crate::account_key::set_account_keystore;
 use crate::attachment_store::AttachmentStore;
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
-use crate::moss_ffi::{set_moss_keystore, MossFfiRuntime};
+use crate::moss_ffi::MossFfiRuntime;
 use crate::persistence::Persistence;
 use crate::shared_node::SharedMossNode;
 
@@ -158,8 +159,7 @@ fn construct_resources() -> Result<SharedResources, String> {
     }
     .map_err(|error| error.to_string())?;
     let persistence = Arc::new(persistence);
-    set_moss_keystore(persistence.clone());
-    moss.install_keystore().map_err(|error| error.to_string())?;
+    set_account_keystore(persistence.clone());
     restore_vpn_bypass(&data_dir);
     let shared_node = SharedMossNode::new(Arc::new(moss));
     let relay = crate::onion_relay::load(&data_dir, crate::onion_relay::ON_PHONE);

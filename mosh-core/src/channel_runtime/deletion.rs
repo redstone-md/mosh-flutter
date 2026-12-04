@@ -43,10 +43,7 @@ impl ChannelSession {
             .map_err(ChannelRuntimeError::Deletion);
         }
         let authority = self.deletion_authority()?;
-        let key = self
-            .node
-            .identity_signer()
-            .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?;
+        let key = self.node.account_signer();
         let result = shared::admit(
             &mut DeletionContext {
                 book: &mut self.deletions,
@@ -71,10 +68,7 @@ impl ChannelSession {
     }
 
     pub(super) fn deletion_authority(&self) -> Result<DeletionAuthority, ChannelRuntimeError> {
-        let key = self
-            .node
-            .identity_signer()
-            .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?;
+        let key = self.node.account_signer();
         let own = crate::message_deletion::ownership::moss_accounts(
             self.deletions.store.as_ref(),
             Some(self.device_fingerprint.as_str()),
@@ -121,10 +115,7 @@ impl ChannelSession {
         }
         let message = cipher::open_channel(&self.deletions.context, &frame)
             .map_err(ChannelRuntimeError::Codec)?;
-        let key = self
-            .node
-            .identity_signer()
-            .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?;
+        let key = self.node.account_signer();
         let replies = DeletionContext {
             book: &mut self.deletions,
             log: &mut self.messages,
@@ -150,9 +141,7 @@ impl ChannelSession {
         {
             let frame = cipher::seal_channel(
                 &self.deletions.context,
-                self.node
-                    .identity_signer()
-                    .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?,
+                self.node.account_signer(),
                 &message,
             )
             .map_err(ChannelRuntimeError::Codec)?;

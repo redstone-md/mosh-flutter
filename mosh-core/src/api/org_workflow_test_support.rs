@@ -216,6 +216,6 @@ fn seed_node_identity(store: &Persistence) -> String {
     identity.extend_from_slice(&[90; 32]);
     identity.extend_from_slice(&node_key.verifying_key().to_bytes());
     identity.extend_from_slice(&[0; 64]);
-    store.put_moss_identity(&identity).unwrap();
+    store.put_account_key(&identity).unwrap();
     crate::account_id::AccountId::of_signer(&node_key).into_string()
 }

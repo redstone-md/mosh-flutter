@@ -20,6 +20,7 @@ use super::{AnonymousRooms, Counterpart, DmTransport, PeerTransport, PublishErro
 use crate::account_id::AccountId;
 use crate::conversation::mesh::MeshInfo;
 use crate::moss_ffi::MossReceivedMessage;
+use crate::node_addresses::NodeAddress;
 use crate::onion_address::OnionAddress;
 use policy::{OpenRoom, Policy, Route};
 
@@ -258,6 +259,22 @@ impl DmTransport for RoutedDmTransport {
 
     fn local_onion(&self) -> Option<OnionAddress> {
         self.tor.local_onion()
+    }
+
+    /// "Always anonymous" tells no one where the node runs.
+    fn local_address(&self) -> Option<NodeAddress> {
+        if self.settings.always_anonymous() {
+            return None;
+        }
+        self.direct.local_address()
+    }
+
+    fn learn_address(&self, account: &AccountId, address: NodeAddress) -> bool {
+        self.direct.learn_address(account, address)
+    }
+
+    fn rotate_address(&self) {
+        self.direct.rotate_address();
     }
 
     fn anonymous_rooms(&self) -> Option<&dyn AnonymousRooms> {

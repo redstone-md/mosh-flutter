@@ -14,8 +14,7 @@ fn a_device_keeps_its_user_and_key_without_touching_existing_history() {
             .as_bytes(),
     );
     let db = Arc::new(Persistence::open_with_dek(&path, [73; 32]).unwrap());
-    db.put_moss_identity(b"existing transport identity")
-        .unwrap();
+    db.put_account_key(b"existing transport identity").unwrap();
     db.put_session("existing-dm", b"existing contact").unwrap();
     db.append_message("existing-dm", 123, "message-1", b"existing text")
         .unwrap();
@@ -31,7 +30,7 @@ fn a_device_keeps_its_user_and_key_without_touching_existing_history() {
     assert_eq!(identity.device(), &device);
     assert_eq!(identity.roster().devices().unwrap(), vec![device]);
     assert_eq!(
-        db.get_moss_identity().unwrap().unwrap(),
+        db.get_account_key().unwrap().unwrap(),
         b"existing transport identity"
     );
     assert_eq!(

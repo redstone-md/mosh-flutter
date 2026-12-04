@@ -95,7 +95,7 @@ fn a_roster_near_the_version_ceiling_rejects_an_unreachable_claim() {
 
     let admin_seed = [101u8; 32];
     persistence
-        .put_moss_identity(&identity_blob(admin_seed))
+        .put_account_key(&identity_blob(admin_seed))
         .unwrap();
     let admin_peer =
         crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&admin_seed)).into_string();

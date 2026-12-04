@@ -17,10 +17,11 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use mosh_core::account_key::set_account_keystore;
 use mosh_core::attachment_store::AttachmentStore;
 use mosh_core::chat_names::{ChatNameError, ChatNameSnapshot};
 use mosh_core::device_link::DeviceLinkRuntime;
-use mosh_core::moss_ffi::{set_moss_keystore, MossFfiRuntime};
+use mosh_core::moss_ffi::MossFfiRuntime;
 use mosh_core::persistence::Persistence;
 use mosh_core::private_dm_runtime::PrivateDmRuntime;
 use mosh_core::shared_node::SharedMossNode;
@@ -258,9 +259,8 @@ pub fn peer_process_with(extra: fn(&Persistence, &str, &Value) -> Option<Value>)
         .try_into()
         .unwrap();
     let store = Arc::new(Persistence::open_with_dek(&dir.join("history.redb"), key).unwrap());
-    set_moss_keystore(store.clone());
+    set_account_keystore(store.clone());
     let moss = Arc::new(MossFfiRuntime::load_default().unwrap());
-    moss.install_keystore().unwrap();
     let shared = SharedMossNode::new(moss);
     let node = shared.acquire(port, None).unwrap();
     let runtime = Arc::new(Mutex::new(

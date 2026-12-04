@@ -46,9 +46,7 @@ impl ChannelRuntime {
                 blob_topic: rec.blob_topic.clone(),
                 mesh_id: rec.mesh_id.clone(),
                 display_name: rec.display_name.clone(),
-                device_fingerprint: node
-                    .public_key_hex()
-                    .unwrap_or_else(|| rec.device_fingerprint.clone()),
+                device_fingerprint: node.account().into_string(),
                 listen_port: rec.listen_port,
                 static_peer: rec.static_peer.clone(),
                 node,
@@ -92,23 +90,7 @@ impl ChannelRuntime {
             listen_port,
             static_peer.clone(),
         )?;
-        // The room is open on the shared node, so bailing without closing it
-        // would pin the node up with subscriptions nothing ever clears.
-        let device_fingerprint = match node.public_key_hex() {
-            Some(value) => value,
-            None => {
-                runtime::close_room(
-                    &self.shared_node,
-                    &node,
-                    &mesh_id,
-                    &[topic, blob_topic],
-                    &format!("{KIND} {normalized}"),
-                );
-                return Err(ChannelRuntimeError::Moss(
-                    "public key unavailable".to_string(),
-                ));
-            }
-        };
+        let device_fingerprint = node.account().into_string();
 
         let session = ChannelSession {
             recovery: Default::default(),

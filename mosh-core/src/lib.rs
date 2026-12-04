@@ -1,4 +1,5 @@
 pub mod account_id;
+pub mod account_key;
 pub mod attachment_crypto;
 pub mod attachment_runtime;
 pub mod attachment_store;
@@ -22,6 +23,7 @@ pub mod moss_ffi;
 pub mod moss_runtime;
 mod native_call;
 pub mod network_inventory;
+pub mod node_addresses;
 pub mod onion_address;
 pub mod onion_relay;
 pub mod openmls_crypto;

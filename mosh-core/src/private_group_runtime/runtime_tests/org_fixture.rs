@@ -37,7 +37,7 @@ fn pin_identity(store: &Persistence) -> String {
     blob.extend_from_slice(
         &hex::decode("7b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f13").unwrap(),
     );
-    store.put_moss_identity(&blob).unwrap();
+    store.put_account_key(&blob).unwrap();
     crate::account_id::AccountId::of_signer(&transport).into_string()
 }
 
@@ -144,7 +144,7 @@ impl TwoAdmins {
     pub(super) fn open(name: &str, b_designated: bool) -> Self {
         drain_received_messages();
         let (stores, paths) = temp_stores(name);
-        let _identity = crate::moss_ffi::replace_test_keystore(Some(stores[0].clone()));
+        let _identity = crate::account_key::replace_test_keystore(Some(stores[0].clone()));
         let peer_a = pin_identity(&stores[0]);
         let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
         let b_key = admin_key(&peer_a, b_designated);

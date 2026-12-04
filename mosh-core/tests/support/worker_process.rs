@@ -3,8 +3,9 @@
 //! answers JSON commands on stdin.
 use crate::link_support::stdio;
 
+use mosh_core::account_key::set_account_keystore;
 use mosh_core::attachment_store::AttachmentStore;
-use mosh_core::moss_ffi::{set_moss_keystore, MossFfiRuntime, MossNode};
+use mosh_core::moss_ffi::{MossFfiRuntime, MossNode};
 use mosh_core::persistence::Persistence;
 use mosh_core::private_dm_runtime::PrivateDmRuntime;
 use mosh_core::shared_node::SharedMossNode;
@@ -28,7 +29,7 @@ pub fn store() -> Arc<Persistence> {
         .try_into()
         .unwrap();
     let store = Arc::new(Persistence::open_with_dek(&dir.join("history.redb"), key).unwrap());
-    set_moss_keystore(store.clone());
+    set_account_keystore(store.clone());
     store
 }
 
@@ -49,7 +50,6 @@ pub fn start() -> Started {
     stdio::isolate_from_moss();
     let store = store();
     let moss = Arc::new(MossFfiRuntime::load_default().unwrap());
-    moss.install_keystore().unwrap();
     let shared = SharedMossNode::new(moss);
     let node = shared.acquire(0, None).unwrap();
     let attachments = Arc::new(AttachmentStore::new(test_dir()).unwrap());

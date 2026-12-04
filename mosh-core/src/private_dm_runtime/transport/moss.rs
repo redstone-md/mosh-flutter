@@ -12,9 +12,10 @@ use crate::conversation::runtime;
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::inbox;
 use crate::moss_ffi::MossReceivedMessage;
+use crate::node_addresses::NodeAddress;
 use crate::shared_node::SharedMossNode;
 
-pub(crate) mod route;
+mod route;
 use route::node_of;
 
 fn packet_inbox() -> &'static inbox::Inbox {
@@ -73,7 +74,7 @@ impl DmTransport for MossDmTransport {
     }
     fn send_to_peer_frame(&self, peer: &AccountId, payload: &[u8]) -> Result<(), String> {
         let node = self.node()?;
-        let peer_id = node_of(peer);
+        let peer_id = &node_of(&node, peer)?;
         if self.reach(peer) == PeerTransport::Relayed {
             return node
                 .send_to_peer(peer_id, payload)
@@ -95,9 +96,15 @@ impl DmTransport for MossDmTransport {
         }
     }
     fn set_room_known_peers(&self, room: &str, peers: &[AccountId]) -> Result<(), String> {
-        let nodes: Vec<String> = peers.iter().map(|peer| node_of(peer).to_owned()).collect();
-        self.node()?
-            .set_room_known_peers(room, &nodes)
+        let node = self.node()?;
+        // A peer without a known node cannot be named, so an incomplete set
+        // goes back to automatic discovery rather than leaving one out.
+        let nodes = peers
+            .iter()
+            .map(|peer| node.node_of(peer))
+            .collect::<Option<Vec<String>>>()
+            .unwrap_or_default();
+        node.set_room_known_peers(room, &nodes)
             .map_err(|error| error.to_string())
     }
 
@@ -109,7 +116,7 @@ impl DmTransport for MossDmTransport {
     ) -> Result<Option<String>, String> {
         let node = self.node()?;
         super::super::admission_authentication::sign_key_package(
-            node.identity_signer().map_err(|error| error.to_string())?,
+            node.account_signer(),
             crypto,
             mesh,
             payload,
@@ -147,10 +154,39 @@ impl DmTransport for MossDmTransport {
             })
     }
 
+    /// A peer whose node is not known yet has nothing to dial. The request
+    /// stands: once the peer announces a node, `learn_address` says it
+    /// moved and the session asks again.
     fn connect_peer(&self, peer: &AccountId) -> Result<(), String> {
-        self.node()?
-            .connect_to_peer(node_of(peer))
-            .map_err(|error| error.to_string())
+        let node = self.node()?;
+        match node.node_of(peer) {
+            Some(target) => node
+                .connect_to_peer(&target)
+                .map_err(|error| error.to_string()),
+            None => Ok(()),
+        }
+    }
+
+    fn local_address(&self) -> Option<NodeAddress> {
+        self.node().ok()?.network_address()
+    }
+
+    fn learn_address(&self, account: &AccountId, address: NodeAddress) -> bool {
+        self.shared_node.addresses().learn(account, address)
+    }
+
+    fn rotate_address(&self) {
+        let rotated = self
+            .node()
+            .and_then(|node| node.rotate_network_id().map_err(|error| error.to_string()));
+        if let Err(error) = rotated {
+            dlog::write(
+                LogLevel::Warn,
+                kinds::CONNECT,
+                "rotate",
+                &format!("the node kept its network id: {error}"),
+            );
+        }
     }
 
     fn reach(&self, peer: &AccountId) -> PeerTransport {
@@ -159,11 +195,14 @@ impl DmTransport for MossDmTransport {
     }
 
     fn reach_in(&self, peer: &AccountId, info: &MeshInfo) -> PeerTransport {
-        reach_of(node_of(peer), info)
+        self.node()
+            .ok()
+            .and_then(|node| node.node_of(peer))
+            .map_or(PeerTransport::None, |node| reach_of(&node, info))
     }
 
     fn local_account(&self) -> Option<AccountId> {
-        Some(route::account_of(&self.node().ok()?.public_key_hex()?))
+        Some(self.node().ok()?.account())
     }
 
     fn authenticate_invite(
@@ -172,11 +211,7 @@ impl DmTransport for MossDmTransport {
         crypto: &crate::mls_crypto::MlsSessionCrypto,
     ) -> Result<String, String> {
         let node = self.node()?;
-        super::super::invite_ownership::sign_invite(
-            invite,
-            node.identity_signer().map_err(|error| error.to_string())?,
-            crypto,
-        )
+        super::super::invite_ownership::sign_invite(invite, node.account_signer(), crypto)
     }
 
     fn mesh_info(&self) -> Option<MeshInfo> {
@@ -191,7 +226,7 @@ impl DmTransport for MossDmTransport {
         // OpenStream here could block the runtime on a stale route for 20 s.
         // Relay sends still wait for Moss's bounded relay result.
         node.send_stream(
-            node_of(peer),
+            &node_of(&node, peer)?,
             crate::stream_transport::ATTACHMENT_STREAM_ID,
             payload,
         )
@@ -222,21 +257,26 @@ impl DmTransport for MossDmTransport {
     }
 
     fn send_call_packet(&self, peer: &AccountId, packet: &[u8]) -> Result<(), String> {
-        self.node()?
-            .send_to_peer(node_of(peer), packet)
+        let node = self.node()?;
+        node.send_to_peer(&node_of(&node, peer)?, packet)
             .map_err(|error| error.to_string())
     }
 
+    /// A packet from a node no account announced is nobody's, so it is
+    /// dropped: a call only takes media from the account it rings.
     fn drain_call_packets(&self) -> Vec<MossReceivedMessage> {
-        packet_inbox()
-            .drain()
+        let packets = packet_inbox().drain();
+        let Ok(node) = self.node() else {
+            return Vec::new();
+        };
+        packets
             .into_iter()
             .filter_map(|packet| {
-                let node = packet
+                let sender = packet
                     .channel
                     .strip_prefix(crate::moss_ffi::PACKET_INBOX_CHANNEL_PREFIX)?;
                 Some(MossReceivedMessage {
-                    channel: call_packet_channel(&route::account_of(node)),
+                    channel: call_packet_channel(&node.account_of(sender)?),
                     payload: packet.payload,
                 })
             })

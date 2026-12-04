@@ -52,6 +52,7 @@ impl DmTransport for MemoryTransport {
         let mut state = self.net.lock();
         if let Some(endpoint) = state.endpoints.get_mut(&self.account) {
             endpoint.rooms_opened.push(room.to_string());
+            endpoint.open_rooms.insert(room.to_string());
         }
         Ok(())
     }
@@ -72,13 +73,33 @@ impl DmTransport for MemoryTransport {
         self.net.lock().onions.then(|| onion_of(&self.account))
     }
 
-    fn close_room(&self, _room: &str, _channels: &[String], _label: &str) {}
+    fn close_room(&self, room: &str, _channels: &[String], _label: &str) {
+        if let Some(endpoint) = self.net.lock().endpoints.get_mut(&self.account) {
+            endpoint.open_rooms.remove(room);
+        }
+    }
+
+    fn local_address(&self) -> Option<crate::node_addresses::NodeAddress> {
+        self.net.lock().local_address(&self.account)
+    }
+
+    fn learn_address(
+        &self,
+        account: &AccountId,
+        address: crate::node_addresses::NodeAddress,
+    ) -> bool {
+        self.net.lock().learn(&self.account, account, address)
+    }
+
+    fn rotate_address(&self) {
+        self.net.lock().move_to_new_node(&self.account);
+    }
 
     fn publish(&self, room: &str, channel: &str, payload: &[u8]) -> Result<(), PublishError> {
         let mut state = self.net.lock();
         state
             .publish_anonymous(&self.account, room, channel, payload)
-            .unwrap_or_else(|| state.publish_over_links(&self.account, channel, payload))
+            .unwrap_or_else(|| state.publish_over_links(&self.account, room, channel, payload))
     }
 
     fn connect_peer(&self, peer: &AccountId) -> Result<(), String> {
@@ -102,8 +123,8 @@ impl DmTransport for MemoryTransport {
     fn reach_in(&self, peer: &AccountId, info: &MeshInfo) -> PeerTransport {
         let state = self.net.lock();
         state
-            .node_of(peer.as_str())
-            .map_or(PeerTransport::None, |node| reach_of(node, info))
+            .dial_node(&self.account, peer)
+            .map_or(PeerTransport::None, |node| reach_of(&node, info))
     }
 
     fn local_account(&self) -> Option<AccountId> {
@@ -207,7 +228,7 @@ impl DmTransport for MemoryTransport {
                 let node = packet
                     .channel
                     .strip_prefix(crate::moss_ffi::PACKET_INBOX_CHANNEL_PREFIX)?;
-                let sender = AccountId::new(state.account_of(node)?);
+                let sender = AccountId::new(state.sender_account(&self.account, node)?);
                 Some(MossReceivedMessage {
                     channel: call_packet_channel(&sender),
                     payload: packet.payload,

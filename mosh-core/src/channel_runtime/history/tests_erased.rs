@@ -21,8 +21,7 @@ fn verified_erasure_replaces_a_durable_partial_without_reassembling_deleted_byte
         .get("mid-fragment-delete")
         .unwrap()
         .node
-        .identity_signer()
-        .unwrap()
+        .account_signer()
         .clone();
     let record = ChannelRecord {
         message_id: sent.message_id.clone(),

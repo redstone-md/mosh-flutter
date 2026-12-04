@@ -19,7 +19,7 @@ fn an_unavailable_org_signer_does_not_acquire_a_room_during_restore() {
     crate::moss_ffi::drain_received_messages();
     let directory = TempDirectory::new("mosh-group-signer-restore");
     let store = Arc::new(open_test_store(&directory.path().join("history.redb")));
-    store.put_moss_identity(&identity()).unwrap();
+    store.put_account_key(&identity()).unwrap();
     let attachments = Arc::new(AttachmentStore::new(directory.path()).unwrap());
     let moss = Arc::new(MossFfiRuntime::load_default().unwrap());
     let id = {
@@ -39,14 +39,14 @@ fn an_unavailable_org_signer_does_not_acquire_a_room_during_restore() {
             .unwrap()
             .group_id
     };
-    store.put_moss_identity(b"corrupt node identity").unwrap();
+    store.put_account_key(b"corrupt node identity").unwrap();
     let shared = SharedMossNode::new(moss);
     let mut restored =
         PrivateGroupRuntime::from_shared_node(shared.clone(), attachments, Some(store.clone()));
     restored.rehydrate();
     assert!(restored.list().unwrap().groups.is_empty());
     assert!(shared.current().is_none());
-    store.put_moss_identity(&identity()).unwrap();
+    store.put_account_key(&identity()).unwrap();
     restored.rehydrate();
     assert_eq!(restored.poll(&id).unwrap().member_count, 1);
 }

@@ -71,9 +71,7 @@ impl PrivateGroupRuntime {
             ),
         )?;
         let mut restored_record = record.clone();
-        restored_record.device_fingerprint = node
-            .public_key_hex()
-            .unwrap_or_else(|| record.device_fingerprint.clone());
+        restored_record.device_fingerprint = node.account().into_string();
         let mut session = GroupSession::new(
             restored_record,
             node,

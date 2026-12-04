@@ -1,6 +1,7 @@
 use super::*;
+use crate::account_key::set_account_keystore;
 use crate::device_link::wire::{self, LinkMessage};
-use crate::moss_ffi::{set_moss_keystore, MossFfiRuntime};
+use crate::moss_ffi::MossFfiRuntime;
 
 #[test]
 fn fresh_approval_completes_after_an_early_roster_notice() {
@@ -40,9 +41,8 @@ fn early_roster_notice_process() {
     std::fs::create_dir_all(&dir).unwrap();
     let store =
         Arc::new(Persistence::open_with_dek(&dir.join("own.redb"), rand::random()).unwrap());
-    set_moss_keystore(store.clone());
+    set_account_keystore(store.clone());
     let moss = Arc::new(MossFfiRuntime::load_default().unwrap());
-    moss.install_keystore().unwrap();
     let shared = SharedMossNode::new(moss);
     let mut rt = DeviceLinkRuntime::open(shared.clone(), store.clone()).unwrap();
     let key = ed25519_dalek::SigningKey::generate(&mut rand::rngs::OsRng);

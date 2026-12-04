@@ -2,7 +2,6 @@
 use super::{bounded::Bounded, DispatchPermit, PREFIX};
 use crate::account_id::AccountId;
 use crate::moss_ffi::MossNode;
-use crate::private_dm_runtime::transport::moss_route;
 use std::{
     sync::{Arc, Condvar, Mutex, OnceLock},
     time::{Duration, Instant},
@@ -98,8 +97,13 @@ fn dispatch(job: Job) {
         return;
     };
     // Generation locks were released by claim; only this isolated worker may block.
-    let route = moss_route::node_of(&job.recipient);
-    if job.node.send_to_peer(route, &job.carrier).is_err() {
+    // A recipient whose node this installation was never told is not
+    // dialled; recovery retries once one is known (ADR 0059).
+    let sent = job
+        .node
+        .node_of(&job.recipient)
+        .is_some_and(|route| job.node.send_to_peer(&route, &job.carrier).is_ok());
+    if !sent {
         crate::diagnostics_log::write(
             crate::diagnostics_log::LogLevel::Warn,
             crate::diagnostics_log::kinds::FRAME,

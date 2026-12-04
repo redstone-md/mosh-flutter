@@ -55,7 +55,7 @@ mod peer_id {
 
         assert_eq!(
             node.account(&store).ok().map(AccountId::into_string),
-            running.public_key_hex()
+            Some(running.account().into_string())
         );
         drop(node);
         assert!(shared.current().is_some(), "the link never held the node");
@@ -71,7 +71,7 @@ mod peer_id {
         let mut node = MossDeviceNode::new(shared.clone());
 
         let account = node.account(&store).unwrap().into_string();
-        assert_eq!(Some(account), shared.current().unwrap().public_key_hex());
+        assert_eq!(account, shared.current().unwrap().account().into_string());
         drop(node);
         assert!(
             shared.current().is_none(),

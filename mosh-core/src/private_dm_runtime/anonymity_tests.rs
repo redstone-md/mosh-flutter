@@ -1,5 +1,6 @@
 //! Which path a contact gets (MOSH-175). Each installation runs the routed
-//! transport over two in-memory nets: `direct` stands in for Moss, `tor` for
+//! transport over two in-memory nets: `direct` stands in for Moss, where a
+//! node is reached only once its owner announced it (MOSH-178), `tor` for
 //! Tor, where a peer is reached only through the onion address learned from
 //! the invitation or the handshake. A contact that is not trusted must never
 //! cause traffic on the direct net, from either side.
@@ -10,17 +11,17 @@ use super::tests::temp_store;
 use super::*;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 
-struct Pair {
-    direct: Arc<MemoryNet>,
-    tor: Arc<MemoryNet>,
-    alice: PrivateDmRuntime,
-    bob: PrivateDmRuntime,
-    alice_settings: Arc<AnonymitySettings>,
+pub(super) struct Pair {
+    pub direct: Arc<MemoryNet>,
+    pub tor: Arc<MemoryNet>,
+    pub alice: PrivateDmRuntime,
+    pub bob: PrivateDmRuntime,
+    pub alice_settings: Arc<AnonymitySettings>,
 }
 
 impl Pair {
-    fn new() -> Self {
-        let direct = MemoryNet::new();
+    pub fn new() -> Self {
+        let direct = MemoryNet::private_addresses();
         direct.link_both(ALICE_ID, BOB_ID, PeerTransport::Direct);
         let tor = MemoryNet::onion_net();
         tor.link_both(ALICE_ID, BOB_ID, PeerTransport::Direct);
@@ -37,7 +38,7 @@ impl Pair {
     }
 
     /// Alice invites by link; Bob accepts it, read in person or not.
-    fn chat(&mut self, bob_in_person: bool) -> String {
+    pub fn chat(&mut self, bob_in_person: bool) -> String {
         let invite = invite(&mut self.alice);
         self.bob
             .accept_invite(AcceptInviteRequest {
@@ -54,7 +55,7 @@ impl Pair {
 
     /// Everything `peer` asked of the direct net: rooms, dials, room frames
     /// and streams.
-    fn direct_traffic(&self, peer: &str, session_id: &str) -> usize {
+    pub fn direct_traffic(&self, peer: &str, session_id: &str) -> usize {
         let frames: usize = session_channels(session_id)
             .iter()
             .map(|channel| self.direct.publish_attempts(peer, channel))
@@ -65,7 +66,7 @@ impl Pair {
             + self.direct.rooms_opened(peer).len()
     }
 
-    fn path(&mut self, peer: &str, session_id: &str) -> PeerTransport {
+    pub fn path(&mut self, peer: &str, session_id: &str) -> PeerTransport {
         let runtime = if peer == ALICE_ID {
             &mut self.alice
         } else {
@@ -85,7 +86,7 @@ fn routed(
     PrivateDmRuntime::with_transport(transport, temp_store(), None)
 }
 
-fn exchange(pair: &mut Pair, session_id: &str, body: &str) {
+pub(super) fn exchange(pair: &mut Pair, session_id: &str, body: &str) {
     pair.alice
         .send_message(session_id, body.to_string())
         .expect("a text never fails to queue");
@@ -148,34 +149,42 @@ fn a_text_waits_in_the_queue_while_tor_has_no_path() {
     );
 }
 
+/// Trust is one-sided: Bob met Alice in person and trusts her, but she
+/// never told him where her node runs, so he still reaches her over Tor.
 #[test]
-fn a_contact_added_in_person_is_trusted_with_the_direct_path() {
+fn a_contact_added_in_person_is_trusted_but_reached_directly_only_once_it_trusts_back() {
     let mut pair = Pair::new();
     let session = pair.chat(true);
 
     assert!(pair.bob.poll_session(&session).unwrap().trusted);
     assert!(!pair.alice.poll_session(&session).unwrap().trusted);
     pair.bob
-        .send_message(&session, "straight to you".to_string())
+        .send_message(&session, "to you".to_string())
         .unwrap();
     pair.alice.poll_session(&session).unwrap();
     assert_eq!(
         bodies_from(&mut pair.alice, &session, "Bob"),
-        vec!["straight to you"]
+        vec!["to you"]
     );
-    assert_eq!(pair.path(BOB_ID, &session), PeerTransport::Direct);
-    assert!(pair.direct_traffic(BOB_ID, &session) > 0);
+    assert_eq!(pair.path(BOB_ID, &session), PeerTransport::Tor);
+    assert_eq!(pair.direct.learned_node(BOB_ID, ALICE_ID), None);
     assert_eq!(
         pair.direct_traffic(ALICE_ID, &session),
         0,
         "Alice never trusted Bob, so she still hides from him"
     );
+
+    pair.alice.set_contact_trusted(&session, true).unwrap();
+    exchange(&mut pair, &session, "now we both trust");
+    pair.bob.poll_session(&session).unwrap();
+    assert_eq!(pair.path(BOB_ID, &session), PeerTransport::Direct);
+    assert_eq!(pair.path(ALICE_ID, &session), PeerTransport::Direct);
 }
 
 #[test]
 fn trust_set_by_hand_opens_and_closes_the_direct_path() {
     let mut pair = Pair::new();
-    let session = pair.chat(false);
+    let session = pair.chat(true);
 
     let trusted = pair.alice.set_contact_trusted(&session, true).unwrap();
     assert!(trusted.trusted);
@@ -193,7 +202,7 @@ fn trust_set_by_hand_opens_and_closes_the_direct_path() {
 #[test]
 fn always_anonymous_takes_the_direct_path_from_trusted_contacts_too() {
     let mut pair = Pair::new();
-    let session = pair.chat(false);
+    let session = pair.chat(true);
     pair.alice.set_contact_trusted(&session, true).unwrap();
     exchange(&mut pair, &session, "direct while allowed");
     let before = pair.direct_traffic(ALICE_ID, &session);

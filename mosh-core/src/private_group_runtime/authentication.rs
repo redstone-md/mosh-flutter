@@ -22,9 +22,7 @@ impl GroupSession {
         let payload = serde_json::to_vec(value)
             .map_err(|error| PrivateGroupError::Codec(error.to_string()))?;
         SenderProof::sign(
-            self.node
-                .identity_signer()
-                .map_err(|error| PrivateGroupError::Moss(error.to_string()))?,
+            self.node.account_signer(),
             &self.crypto,
             &self.application_context(channel),
             payload,

@@ -99,7 +99,7 @@ impl Fixture {
         let store = Arc::new(
             Persistence::open_with_dek(&directory.path().join("history.redb"), [85; 32]).unwrap(),
         );
-        store.put_moss_identity(&identity_blob([86; 32])).unwrap();
+        store.put_account_key(&identity_blob([86; 32])).unwrap();
         let own_peer = crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&[86; 32]))
             .into_string();
         let member = SigningKey::from_bytes(&[87; 32]);

@@ -57,6 +57,13 @@ pub enum ControlEnvelope {
         participant_id: String,
         ciphertext_b64: String,
     },
+    /// Where the sender's node runs, MLS-encrypted, for a trusted
+    /// counterpart and own devices (ADR 0059).
+    NodeAddress {
+        session_id: String,
+        participant_id: String,
+        ciphertext_b64: String,
+    },
     KeyPackage {
         session_id: String,
         participant_id: String,

@@ -181,7 +181,7 @@ pub(super) fn control_payload<T: Serialize>(
     Ok(payload)
 }
 
-/// The node identity key doubles as the org control-channel signer. Its
+/// The account key doubles as the org control-channel signer. Its
 /// absence is an error, not a downgrade: an org group must never fall back
 /// to unauthenticated control traffic.
 pub(super) fn load_org_signer(
@@ -189,11 +189,10 @@ pub(super) fn load_org_signer(
 ) -> Result<SigningKey, PrivateGroupError> {
     let blob = persistence
         .ok_or_else(|| PrivateGroupError::Moss("org group requires persistence".to_string()))?
-        .get_moss_identity()
+        .get_account_key()
         .map_err(|error| PrivateGroupError::Moss(error.to_string()))?
-        .ok_or_else(|| PrivateGroupError::Moss("moss identity unavailable".to_string()))?;
-    org_signing::signing_key_from_identity(&blob)
-        .map_err(|error| PrivateGroupError::Moss(error.to_string()))
+        .ok_or_else(|| PrivateGroupError::Moss("account key unavailable".to_string()))?;
+    crate::account_key::decode(&blob).map_err(|error| PrivateGroupError::Moss(error.to_string()))
 }
 
 pub(super) fn decode_json<T: for<'de> Deserialize<'de>>(

@@ -40,7 +40,7 @@ fn deletion(sender: &mut Fixture, receiver: &mut Fixture, message: DeletionMessa
     for message in fragments::split(&message).unwrap() {
         let frame = cipher::seal_channel(
             &session.deletions.context,
-            session.node.identity_signer().unwrap(),
+            session.node.account_signer(),
             &message,
         )
         .unwrap();
@@ -344,8 +344,7 @@ fn forged_deletion(
         .get(ROOM)
         .unwrap()
         .node
-        .identity_signer()
-        .unwrap();
+        .account_signer();
     let actor = hex::encode(key.verifying_key().as_bytes());
     let mut request = crate::message_deletion::protocol::DeleteRequest {
         operation: crate::message_id::occurrence_id("delete"),

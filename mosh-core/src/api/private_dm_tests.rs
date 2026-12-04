@@ -1,7 +1,6 @@
+use crate::account_key::{clear_test_keystore, set_account_keystore};
 use crate::api::shared_runtime::resolve_data_dir;
-use crate::moss_ffi::{
-    clear_moss_keystore, set_moss_keystore, MossFfiRuntime, MossNodeConfig, MOSS_TEST_LOCK,
-};
+use crate::moss_ffi::{MossFfiRuntime, MossNodeConfig, MOSS_TEST_LOCK};
 use crate::persistence::Persistence;
 use crate::secure_storage::{OsSecureSecretStore, SecureSecretStore};
 use std::sync::Arc;
@@ -64,33 +63,31 @@ fn unique_test_dir(label: &str) -> std::path::PathBuf {
     ))
 }
 
-/// Load Moss, open Persistence at `dir/history.redb`, register + install the
-/// keystore, init + start a node, and return its public key hex (the stable
-/// transport identity). Mirrors `construct_runtime`'s ordering: keystore is
-/// installed BEFORE init so Moss loads any existing identity instead of
-/// minting a fresh one.
+/// Load Moss, open Persistence at `dir/history.redb`, register the account
+/// keystore, init + start a node, and return its account and network id.
+/// Mirrors `construct_runtime`'s ordering: the keystore is registered BEFORE
+/// init so the node loads the saved account key instead of minting one.
 fn load_identity_at(
     dir: &std::path::Path,
     mesh_id: &str,
     dek_key: &str,
-) -> (Arc<MossFfiRuntime>, Arc<Persistence>, String) {
+) -> (Arc<MossFfiRuntime>, Arc<Persistence>, (String, String)) {
     let persistence = Arc::new(
         Persistence::open_with_key(&dir.join("history.redb"), dek_key)
             .expect("persistence should open"),
     );
     let moss = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
-    // Register the keystore + install the C callbacks BEFORE init_node, so
-    // Moss resolves identity from the registered store.
-    set_moss_keystore(persistence.clone());
-    moss.install_keystore().expect("keystore should install");
+    // Register the keystore BEFORE init_node, so the node reads the account
+    // key from the registered store.
+    set_account_keystore(persistence.clone());
     let node = moss
         .init_default_node(mesh_id, &lone_node_config())
         .expect("node should init");
     node.start().expect("node should start");
-    let key = node
+    let network = node
         .public_key_hex()
-        .expect("node should expose its public key");
-    (moss, persistence, key)
+        .expect("node should expose its network id");
+    (moss, persistence, (node.account().into_string(), network))
 }
 
 // First real consumer of OsSecureSecretStore (ADR 0011): prove the redb
@@ -107,7 +104,7 @@ fn persistence_and_identity_survive_restart() {
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     // Both loads arm this test's store; the keystore armed before the test
     // (the shared resources', or none) comes back at the end, even on panic.
-    let _keystore = crate::moss_ffi::preserve_test_keystore();
+    let _keystore = crate::account_key::preserve_test_keystore();
 
     let dir = unique_test_dir("identity");
     std::fs::create_dir_all(&dir).expect("test dir should create");
@@ -122,29 +119,33 @@ fn persistence_and_identity_survive_restart() {
         .expect("session record should persist");
     // The keystore MUST have saved the identity for load #2 to reuse it.
     assert!(
-        p1.get_moss_identity()
+        p1.get_account_key()
             .expect("identity read should succeed")
             .is_some(),
-        "first run must have saved the transport identity through the keystore"
+        "first run must have saved the account key through the keystore"
     );
     // --- Simulate a restart: release the process-global keystore (which
     // still holds a ref to p1, so the redb DB lock would otherwise stay
     // held), then drop p1 so the redb handle closes. The DEK stays in the
     // keychain and the DB file stays on disk -- the state a fresh
-    // process sees. `clear_moss_keystore` is the test-only hook for the
+    // process sees. `clear_test_keystore` is the test-only hook for the
     // "process exit drops the global" step; production never clears it.
-    clear_moss_keystore();
+    clear_test_keystore();
     drop(p1);
 
     // --- Load #2: reopen the SAME path. Persistence::open must find the
     // existing DB AND the existing DEK in the keychain (it fail-closes if
-    // the DEK is missing while the DB exists), then Moss must load -- not
-    // mint -- the saved identity.
+    // the DEK is missing while the DB exists), then the node must load --
+    // not mint -- the saved account key, under a network id of its own.
     let (_moss2, p2, identity_b) = load_identity_at(&dir, mesh_id, dek_key.as_str());
 
     assert_eq!(
-        identity_a, identity_b,
-        "transport identity must survive restart (loaded, not regenerated)"
+        identity_a.0, identity_b.0,
+        "the account must survive restart (loaded, not regenerated)"
+    );
+    assert_ne!(
+        identity_a.1, identity_b.1,
+        "the node's network id must not survive restart"
     );
 
     // The persisted history blob must decrypt under the reopened DEK.

@@ -66,14 +66,7 @@ impl HolderVouchV1 {
         };
         let input = vouch.input()?;
         vouch.mls_signature = hex::encode(session.crypto.sign_sender_proof(&input)?);
-        vouch.moss_signature = hex::encode(
-            session
-                .node
-                .identity_signer()
-                .map_err(|e| PrivateGroupError::Moss(e.to_string()))?
-                .sign(&input)
-                .to_bytes(),
-        );
+        vouch.moss_signature = hex::encode(session.node.account_signer().sign(&input).to_bytes());
         Ok(vouch)
     }
 

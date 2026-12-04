@@ -7,6 +7,7 @@
 //! channels speak node ids; sessions speak accounts. A session that dialed a
 //! node id, or read one as a counterpart, finds nobody here.
 
+mod addresses;
 mod anonymous;
 mod authentication;
 
@@ -56,6 +57,10 @@ struct Endpoint {
     rooms_opened: Vec<String>,
     /// Onion addresses its sessions described, by account.
     known_onions: HashMap<String, OnionAddress>,
+    /// Nodes its sessions were told, by account, and since when its own runs.
+    learned: HashMap<String, crate::node_addresses::NodeAddress>,
+    since_ms: u64,
+    open_rooms: std::collections::HashSet<String>,
 }
 
 #[derive(Clone)]
@@ -95,6 +100,9 @@ struct NetState {
     /// A Tor-like net: an endpoint reaches a peer only through the onion
     /// address its sessions learned for it.
     onions: bool,
+    /// Moss after MOSH-178: see [`MemoryNet::private_addresses`].
+    private_addresses: bool,
+    moves: usize,
 }
 
 impl NetState {
@@ -141,10 +149,7 @@ impl NetState {
         if self.onions && known != Some(&onion_of(to.as_str())) {
             return None;
         }
-        let key = (
-            self.node_of(from)?.to_owned(),
-            self.node_of(to.as_str())?.to_owned(),
-        );
+        let key = (self.node_of(from)?.to_owned(), self.dial_node(from, to)?);
         self.links.get(&key)
     }
 
@@ -153,6 +158,7 @@ impl NetState {
     fn publish_over_links(
         &mut self,
         from: &str,
+        room: &str,
         channel: &str,
         payload: &[u8],
     ) -> Result<(), PublishError> {
@@ -169,6 +175,7 @@ impl NetState {
             .filter_map(|((_, to), link)| {
                 Some((self.account_of(to)?.to_owned(), link.drop_if.clone()))
             })
+            .filter(|(to, _)| self.hears_room(to, room))
             .collect();
         if refused || targets.is_empty() {
             return Err(PublishError::NoPeers("no peers reachable".to_string()));

@@ -32,16 +32,11 @@ mod transport_owner;
 
 pub use crate::stream_transport::STREAM_INBOX_CHANNEL_PREFIX;
 pub(crate) use activity::ActivityMode;
-#[cfg(test)]
-pub use callbacks::clear_moss_keystore;
 pub(crate) use callbacks::connected_peer_revision;
 pub use callbacks::{
-    clear_event_log, drain_received_messages, push_app_event, set_moss_keystore,
-    snapshot_event_log, wait_for_payload,
+    clear_event_log, drain_received_messages, push_app_event, snapshot_event_log, wait_for_payload,
 };
-use callbacks::{keystore_load, keystore_save, on_moss_event, on_moss_message, on_stream_payload};
-#[cfg(test)]
-pub(crate) use callbacks::{preserve_test_keystore, replace_test_keystore};
+use callbacks::{on_moss_event, on_moss_message, on_stream_payload};
 pub use config::{
     current_bind_interface, dual_protocol_port, node_config_json, set_bind_interface,
 };
@@ -65,11 +60,6 @@ const POLL_MS: u64 = 50;
 const MOSS_PUBKEY_LEN: usize = 32;
 
 pub type MossHandle = i64;
-
-pub trait MossKeyStore: Send + Sync {
-    fn load_identity(&self) -> Option<Vec<u8>>;
-    fn save_identity(&self, bytes: &[u8]);
-}
 
 #[derive(Clone, Debug)]
 pub struct MossEvent {
@@ -119,7 +109,7 @@ impl std::fmt::Display for MossFfiError {
             Self::Operation { name, code } => write!(formatter, "Moss {name} failed: {code}"),
             Self::DeliveryTimeout => write!(formatter, "Moss delivery timed out"),
             Self::IdentityUnavailable => {
-                write!(formatter, "Moss identity signer could not be verified")
+                write!(formatter, "the node has no network id or no account key")
             }
             Self::InjectedPublishFailure(message) => write!(formatter, "{message}"),
             Self::NoPeers => write!(formatter, "no peers yet, so the message did not go out"),
@@ -180,7 +170,8 @@ pub struct MossNode {
     native: RwLock<transport_owner::NativeNode>,
     mesh_id: String,
     config_json: String,
-    identity_signer: Option<ed25519_dalek::SigningKey>,
+    account_signer: ed25519_dalek::SigningKey,
+    addresses: Arc<crate::node_addresses::NodeAddresses>,
 }
 
 #[derive(Debug, Clone, Default)]

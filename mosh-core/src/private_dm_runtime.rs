@@ -171,6 +171,8 @@ struct PrivateDmSession {
     // How the counterpart may be reached: its onion and whether it is
     // trusted with the direct path. Persisted with the record.
     route: route::ContactRoute,
+    // The node this session last told a trusted counterpart.
+    address: node_address::AddressAdvertisement,
     // Set when a persisted field changed after the record was last written, so
     // persist_session_tail rewrites a record it already finalized. peer_account
     // is the only such field: it can arrive, or change on a peer re-handshake,
@@ -399,6 +401,9 @@ mod blob_route_tests;
 #[cfg(test)]
 #[path = "private_dm_runtime/anonymity_tests.rs"]
 mod anonymity_tests;
+#[cfg(test)]
+#[path = "private_dm_runtime/node_address_tests.rs"]
+mod node_address_tests;
 
 #[cfg(test)]
 #[path = "private_dm_runtime/field_log_tests.rs"]
@@ -415,6 +420,7 @@ mod tests;
 
 mod actions;
 mod lifecycle;
+mod node_address;
 mod pending_join;
 mod resend;
 mod route;

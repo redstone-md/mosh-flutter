@@ -3,7 +3,6 @@
 use super::super::{Persistence, PrivateDmRuntimeError};
 use super::invalid;
 use crate::account_id::AccountId;
-use crate::private_dm_runtime::transport::moss_route;
 use crate::shared_node::SharedMossNode;
 use std::sync::Arc;
 
@@ -45,9 +44,7 @@ impl DeviceNode for MossDeviceNode {
         // Start readers promptly for recently connected device streams.
         node.register_stream_handler(crate::stream_transport::ATTACHMENT_STREAM_ID)
             .map_err(|_| invalid())?;
-        node.public_key_hex()
-            .map(|node| moss_route::account_of(&node))
-            .ok_or_else(invalid)
+        Ok(node.account())
     }
 }
 

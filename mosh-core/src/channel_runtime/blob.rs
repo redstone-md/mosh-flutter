@@ -129,9 +129,7 @@ impl ChannelSession {
             let origin = outgoing
                 .sign(
                     &format!("channel:{}", self.name),
-                    self.node
-                        .identity_signer()
-                        .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?,
+                    self.node.account_signer(),
                     self.deletions.store.as_ref(),
                 )
                 .map_err(ChannelRuntimeError::Codec)?;
@@ -216,10 +214,7 @@ impl ChannelSession {
         request: &mut crate::attachment_runtime::ChunkRequest,
     ) -> Result<(), ChannelRuntimeError> {
         let context = format!("transfer:channel:{}", self.name);
-        let key = self
-            .node
-            .identity_signer()
-            .map_err(|error| ChannelRuntimeError::Moss(error.to_string()))?;
+        let key = self.node.account_signer();
         let author = hex::encode(key.verifying_key().as_bytes());
         request
             .sign_execution(&author, |token, bytes| {

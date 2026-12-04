@@ -17,7 +17,6 @@ pub use crate::openmls_crypto::{
     OpenMlsSmokeStatus,
 };
 use crate::persistence::PersistenceRuntimeStatus;
-use crate::private_dm_runtime::transport::moss_route;
 use crate::secure_storage::{OsSecureSecretStore, SecureStorageStatus};
 use flutter_rust_bridge::frb;
 use std::any::Any;
@@ -267,7 +266,7 @@ fn log_version_once(version: &str) {
 fn peer_rtt_ms(peer: Option<AccountId>) -> Option<u64> {
     let peer = peer?;
     let node = ensure_shared_resources().ok()?.shared_node.current()?;
-    let nanos = node.peer_rtt_ns(moss_route::node_of(&peer))?;
+    let nanos = node.peer_rtt_ns(&node.node_of(&peer)?)?;
     Some(nanos / NANOS_PER_MS)
 }
 

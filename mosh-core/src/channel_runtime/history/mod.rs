@@ -180,10 +180,7 @@ impl ChannelSession {
         round: u64,
         message: HistoryMessage<ChannelRecord>,
     ) -> Result<(), ChannelRuntimeError> {
-        let key = self
-            .node
-            .identity_signer()
-            .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?;
+        let key = self.node.account_signer();
         let mut frame = HistoryFrame {
             version: 1,
             conversation: self.deletions.context.clone(),

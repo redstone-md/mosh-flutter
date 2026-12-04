@@ -118,7 +118,7 @@ impl AnonymousRooms for MossDmTransport {
         payload: &[u8],
     ) -> Result<OrgSigned, String> {
         let node = self.node()?;
-        let signer = node.identity_signer().map_err(|error| error.to_string())?;
+        let signer = node.account_signer();
         Ok(org_envelope::sign(signer, context, payload))
     }
 }

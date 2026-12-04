@@ -5,7 +5,6 @@ use super::types::{DeviceLinkError, DeviceLinkErrorKind, Result};
 use crate::account_id::AccountId;
 use crate::inbox::{self, Inbox};
 use crate::moss_ffi::{MossNode, MossReceivedMessage};
-use crate::private_dm_runtime::transport::moss_route;
 use crate::shared_node::SharedMossNode;
 
 pub const LINK_CHANNEL: &str = "mosh-device-link";
@@ -62,10 +61,7 @@ impl LinkTransport {
     /// This installation's account.
     pub fn account(&self) -> Result<AccountId> {
         match &self.carrier {
-            Carrier::Moss { node, .. } => node
-                .public_key_hex()
-                .map(|node| moss_route::account_of(&node))
-                .ok_or_else(unavailable),
+            Carrier::Moss { node, .. } => Ok(node.account()),
             #[cfg(test)]
             Carrier::Offline { account } => Ok(account.clone()),
         }
@@ -79,7 +75,8 @@ impl LinkTransport {
             #[cfg(test)]
             Carrier::Offline { .. } => return Ok(()),
         };
-        let route = moss_route::node_of(peer);
+        // An own device's node is known only once it announced it.
+        let route = &node.node_of(peer).ok_or_else(disconnected)?;
         if !self.requested.contains(peer) {
             // Moss retains this target and retries its handshake itself.
             node.connect_to_peer(route).map_err(|_| disconnected())?;

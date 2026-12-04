@@ -86,10 +86,10 @@ impl OrgRuntime {
             .as_ref()
             .ok_or(OrgError::IdentityUnavailable)?;
         let blob = p
-            .get_moss_identity()
+            .get_account_key()
             .map_err(|e| OrgError::Persistence(e.to_string()))?
             .ok_or(OrgError::IdentityUnavailable)?;
-        org_signing::signing_key_from_identity(&blob).map_err(|_| OrgError::IdentityUnavailable)
+        crate::account_key::decode(&blob).map_err(|_| OrgError::IdentityUnavailable)
     }
 
     pub(super) fn persist_record(

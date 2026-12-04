@@ -272,9 +272,7 @@ pub(in crate::private_group_runtime) fn joiner_binding(
     record: &PersistedGroupSession,
     package: &[u8],
 ) -> Result<SenderProof, PrivateGroupError> {
-    let identity = node
-        .identity_signer()
-        .map_err(|e| PrivateGroupError::Moss(e.to_string()))?;
+    let identity = node.account_signer();
     let moss_key = hex::encode(identity.verifying_key().to_bytes());
     SenderProof::sign(
         identity,

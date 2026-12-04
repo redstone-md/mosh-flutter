@@ -122,12 +122,7 @@ impl GroupSession {
             signature: String::new(),
         };
         frame
-            .seal_payload(
-                self.node
-                    .identity_signer()
-                    .map_err(|e| PrivateGroupError::Moss(e.to_string()))?,
-                body,
-            )
+            .seal_payload(self.node.account_signer(), body)
             .map_err(PrivateGroupError::Codec)?;
         Ok(ControlEnvelope::History {
             group_id: self.group_id.clone(),

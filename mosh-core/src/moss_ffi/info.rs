@@ -14,16 +14,12 @@ impl MossNode {
         if take_test_public_key_unavailable() {
             return None;
         }
-        if !self.transport_running() {
-            return self
-                .identity_signer
-                .as_ref()
-                .map(|key| hex::encode(key.verifying_key().to_bytes()));
-        }
-        self.identity_public_key_hex()
+        self.network_id()
     }
 
-    pub(super) fn identity_public_key_hex(&self) -> Option<String> {
+    /// The node's network id. Every node Moss births gets a new one, and a
+    /// suspended transport has none.
+    pub(super) fn network_id(&self) -> Option<String> {
         let handle = self.handle().ok()?;
         let ptr = unsafe { (self.runtime.get_public_key)(*handle) };
         if ptr.is_null() {

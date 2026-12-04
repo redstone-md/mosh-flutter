@@ -33,7 +33,7 @@ mod tests {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let directory = TempDirectory::new("shared-node-onion-relay");
         let store = Arc::new(open_test_store(&directory.path().join("store")));
-        let _identity = crate::moss_ffi::replace_test_keystore(Some(store));
+        let _identity = crate::account_key::replace_test_keystore(Some(store));
         let shared = SharedMossNode::new(Arc::new(MossFfiRuntime::load_default().unwrap()));
 
         let node = shared.acquire(0, None).unwrap();
@@ -58,7 +58,7 @@ mod tests {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let directory = TempDirectory::new("shared-node-onion-resume");
         let store = Arc::new(open_test_store(&directory.path().join("store")));
-        let _identity = crate::moss_ffi::replace_test_keystore(Some(store));
+        let _identity = crate::account_key::replace_test_keystore(Some(store));
         let mut moss = MossFfiRuntime::load_default().unwrap();
         moss.record_onion_relay();
         let shared = SharedMossNode::new(Arc::new(moss));

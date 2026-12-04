@@ -16,8 +16,7 @@ fn recovered_incoming_alerts_are_atomic_and_exclude_unsigned_own_and_repeated_ro
         .get("background-history")
         .unwrap()
         .node
-        .identity_signer()
-        .unwrap()
+        .account_signer()
         .clone();
     let rows = vec![
         record("unsigned", None),

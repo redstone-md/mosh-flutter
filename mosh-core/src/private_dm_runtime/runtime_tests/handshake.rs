@@ -12,7 +12,7 @@ fn private_dm_runtime_exchanges_e2ee_message_over_moss() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     // Each node mints its own identity, whatever an earlier test armed.
-    let _identities = crate::moss_ffi::replace_test_keystore(None);
+    let _identities = crate::account_key::replace_test_keystore(None);
     drain_received_messages();
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
     let mut alice = PrivateDmRuntime::from_shared(Arc::clone(&runtime), temp_store(), None);
@@ -71,7 +71,7 @@ fn accept_invite_preseeds_peer_account_from_the_invite() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     // Each node mints its own identity, whatever an earlier test armed.
-    let _identities = crate::moss_ffi::replace_test_keystore(None);
+    let _identities = crate::account_key::replace_test_keystore(None);
     drain_received_messages();
 
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
@@ -128,7 +128,7 @@ fn sessions_request_explicit_connect_to_counterpart() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     // Each node mints its own identity, whatever an earlier test armed.
-    let _identities = crate::moss_ffi::replace_test_keystore(None);
+    let _identities = crate::account_key::replace_test_keystore(None);
     drain_received_messages();
 
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
@@ -206,7 +206,7 @@ fn bob_retransmits_key_package_until_joined() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     // Each node mints its own identity, whatever an earlier test armed.
-    let _identities = crate::moss_ffi::replace_test_keystore(None);
+    let _identities = crate::account_key::replace_test_keystore(None);
     drain_received_messages();
 
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
@@ -269,7 +269,7 @@ fn alice_caches_welcome_and_reanswers_repeat_key_package() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     // Each node mints its own identity, whatever an earlier test armed.
-    let _identities = crate::moss_ffi::replace_test_keystore(None);
+    let _identities = crate::account_key::replace_test_keystore(None);
     drain_received_messages();
 
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
@@ -337,7 +337,7 @@ fn repeat_control_frames_reach_the_handler_while_data_still_dedups() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     // Each node mints its own identity, whatever an earlier test armed.
-    let _identities = crate::moss_ffi::replace_test_keystore(None);
+    let _identities = crate::account_key::replace_test_keystore(None);
     drain_received_messages();
 
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));

@@ -83,7 +83,7 @@ fn temp_persistence(tag: &str, seed: [u8; 32]) -> (Arc<Persistence>, PathBuf) {
     path.push(format!("mosh-org-rt-{tag}-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let p = Persistence::open_with_dek(&path, [9u8; 32]).expect("store should open");
-    p.put_moss_identity(&identity_blob(seed)).unwrap();
+    p.put_account_key(&identity_blob(seed)).unwrap();
     (Arc::new(p), path)
 }
 
