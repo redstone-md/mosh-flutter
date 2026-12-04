@@ -83,3 +83,23 @@ fn a_retired_contact_route_takes_its_onion_keys_along() {
         Some(OnionAddress::from_bytes(new_key))
     );
 }
+
+// The wake tunnel on a real loopback socket: no tunnel while Tor is down,
+// and a Bad Gateway, never a direct connection, while it has no circuit.
+#[test]
+fn a_wake_tunnel_without_a_tor_circuit_answers_bad_gateway() {
+    use std::io::{Read as _, Write as _};
+    let dir = TempDirectory::new("mosh-tor-tunnel");
+    let tor = TorDmTransport::with_launch(TorDirs::under(dir.path()), Arc::new(|_, _, _| {}));
+    assert!(tor.tunnel("wake.invalid".to_string(), 443).is_err());
+
+    tor.demand();
+    let port = tor.tunnel("wake.invalid".to_string(), 443).unwrap();
+    let mut client = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    client
+        .write_all(b"CONNECT wake.invalid:443 HTTP/1.1\r\n\r\n")
+        .unwrap();
+    let mut answer = String::new();
+    client.read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 502"), "{answer}");
+}

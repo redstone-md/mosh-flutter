@@ -156,6 +156,33 @@ fn two_installations_talk_through_their_onions() {
         started.elapsed().as_secs_f64()
     );
     contact_route_answers_on_its_own_stream(&alice.tor, &bob.tor, Instant::now());
+    a_wake_tunnel_reaches_its_target_through_tor(&alice.tor, &bob.tor, Instant::now());
+}
+
+/// The loopback tunnel anonymous wakes take: Alice's tunnel answers a
+/// CONNECT only once Tor has reached its target, here Bob's .onion.
+fn a_wake_tunnel_reaches_its_target_through_tor(
+    alice: &TorDmTransport,
+    bob: &TorDmTransport,
+    started: Instant,
+) {
+    use std::io::{Read as _, Write as _};
+    let target = bob.local_onion().unwrap().to_string();
+    let answer = wait_for("a CONNECT through the tunnel", started, || {
+        let port = alice.tunnel(target.clone(), 443).ok()?;
+        let mut client = std::net::TcpStream::connect(("127.0.0.1", port)).ok()?;
+        client
+            .write_all(format!("CONNECT {target}:443 HTTP/1.1\r\n\r\n").as_bytes())
+            .ok()?;
+        let mut answer = [0; 12];
+        client.read_exact(&mut answer).ok()?;
+        Some(answer).filter(|answer| answer == b"HTTP/1.1 200")
+    });
+    assert_eq!(&answer, b"HTTP/1.1 200");
+    eprintln!(
+        "tor_dm: wake tunnel connected {:.1}s after it was opened",
+        started.elapsed().as_secs_f64()
+    );
 }
 
 /// Alice hosts a contact route, Bob joins it by its key alone and asks; the
