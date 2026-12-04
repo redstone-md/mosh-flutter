@@ -252,8 +252,11 @@ of the earlier leaf; the room belongs to both and closes with the last of them.
 At startup a stored group signed by the notice's own leaf is a leave cut short
 and is finished; one signed by another leaf is a rejoin and stays.
 
-A DM uses `DmTransport`; production answers with `MossDmTransport`, and focused
-protocol tests use `MemoryNet`. Transport owns room membership, publication,
+A DM uses `DmTransport`; production answers with `RoutedDmTransport`, which
+sends a trusted contact through `MossDmTransport` and every other contact only
+through `TorDmTransport` (embedded arti, one onion service per installation;
+[ADR 0058](ADR/0058-anonymous-dms-over-tor.md)). Focused protocol tests use
+`MemoryNet`. Transport owns room membership, publication,
 reachability and inbox drains. Voice media has a separate inbox/lock.
 One `SharedMossNode` serves all conversations. Opening a room rolls back its node
 reference on failure; leaving unsubscribes before releasing the room and node.

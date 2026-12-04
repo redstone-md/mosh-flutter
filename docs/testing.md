@@ -88,6 +88,15 @@ through one of them keeps the product's own value: that is the contract it
 checks. The 30 to 90 second budgets are ceilings that only a failure spends.
 A scenario that waits through a timer twice is cheaper as two scenarios.
 
+## Live Tor
+
+`mosh-core/tests/tor_dm.rs` is the one test on the live Tor network: two
+installations, each with an embedded arti, exchange a DM through their
+.onion addresses. It is `#[ignore]`d as a network test and runs only on
+request, with `cargo test --test tor_dm -- --ignored --nocapture`; it prints
+how long delivery took (about 40 s from a cold start). Route policy, trust and
+the outbox are tested on the in-memory nets instead.
+
 Read the log before raising a budget:
 
 - `scenario <test> took <seconds>` is each scenario's own time.
