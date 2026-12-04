@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use mosh_core::api::{conversation, device_link, private_dm};
+use mosh_core::api::{anonymity, conversation, device_link, private_dm};
 use mosh_core::private_dm_runtime::{AcceptInviteRequest, StartSessionRequest};
 use serde_json::{json, Value};
 
@@ -60,22 +60,25 @@ fn answer(action: &str, command: &Value) -> Value {
 
 fn dm_command(action: &str, argument: String, command: &Value) -> Value {
     match action {
-        "dm_invite" => serde_json::to_value(
-            private_dm::create_invite(StartSessionRequest {
+        "dm_invite" => {
+            let invite = private_dm::create_invite(StartSessionRequest {
                 display_name: "Original desktop".into(),
                 listen_port: 0,
                 static_peer: None,
             })
-            .unwrap(),
-        )
-        .unwrap(),
+            .unwrap();
+            // These scenarios test the Moss path: both sides trust each
+            // other, the way contacts met in person do (MOSH-175).
+            anonymity::set_contact_trusted(invite.session_id.clone(), true).unwrap();
+            serde_json::to_value(invite).unwrap()
+        }
         "dm_accept" => serde_json::to_value(
             private_dm::accept_invite(AcceptInviteRequest {
                 display_name: "Counterpart".into(),
                 invite_uri: argument,
                 listen_port: 0,
                 static_peer: None,
-                in_person: false,
+                in_person: true,
             })
             .unwrap(),
         )
