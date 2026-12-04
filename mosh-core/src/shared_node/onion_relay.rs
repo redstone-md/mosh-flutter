@@ -48,4 +48,29 @@ mod tests {
         drop(reborn);
         shared.release();
     }
+
+    /// Resuming re-creates the native node from its birth config, which
+    /// predates a consent given while it ran.
+    #[test]
+    fn a_resumed_node_is_given_the_consent_again() {
+        let _lock = crate::moss_ffi::MOSS_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let directory = TempDirectory::new("shared-node-onion-resume");
+        let store = Arc::new(open_test_store(&directory.path().join("store")));
+        let _identity = crate::moss_ffi::replace_test_keystore(Some(store));
+        let mut moss = MossFfiRuntime::load_default().unwrap();
+        moss.record_onion_relay();
+        let shared = SharedMossNode::new(Arc::new(moss));
+
+        let node = shared.acquire(0, None).unwrap();
+        shared
+            .set_onion_relay(OnionRelay::consent(true, false).unwrap())
+            .unwrap();
+        node.suspend_transport().unwrap();
+        node.resume_transport().unwrap();
+        assert_eq!(crate::moss_ffi::take_onion_relay_calls(), [true, true]);
+        drop(node);
+        shared.release();
+    }
 }

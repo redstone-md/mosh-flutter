@@ -102,3 +102,31 @@ impl Drop for TestPublicKeyUnavailableGuard {
         TEST_PUBLIC_KEY_UNAVAILABLE.set(false);
     }
 }
+
+/// The relay consents handed to Moss since the last take, in order.
+static ONION_RELAY_CALLS: Mutex<Vec<bool>> = Mutex::new(Vec::new());
+
+unsafe extern "C" fn record_onion_relay(_handle: MossHandle, enabled: i32, _kbps: i32) -> i32 {
+    ONION_RELAY_CALLS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .push(enabled == 1);
+    MOSS_OK
+}
+
+impl MossFfiRuntime {
+    /// Record every relay consent this runtime's nodes are given instead of
+    /// handing it to Moss. Hold `MOSS_TEST_LOCK` while reading the record.
+    pub(crate) fn record_onion_relay(&mut self) {
+        self.set_onion_relay = Some(record_onion_relay);
+        take_onion_relay_calls();
+    }
+}
+
+pub(crate) fn take_onion_relay_calls() -> Vec<bool> {
+    std::mem::take(
+        &mut *ONION_RELAY_CALLS
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()),
+    )
+}
