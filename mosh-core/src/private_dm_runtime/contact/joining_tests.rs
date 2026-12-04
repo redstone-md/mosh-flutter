@@ -157,3 +157,34 @@ fn a_join_a_restart_lost_before_its_welcome_asks_again() {
     service(&mut [&mut owner, &mut opener]);
     assert_eq!(joined_chat(&mut opener), lost[0]);
 }
+
+// The QR people show each other is the contact address: read with the
+// camera, the chat it becomes is trusted with the direct path (MOSH-175).
+// The owner trusted nobody, and a link opened any other way stays untrusted.
+#[test]
+fn a_contact_address_read_in_person_makes_a_trusted_chat() {
+    for in_person in [true, false] {
+        let dir = TempDirectory::new("mosh-contact-in-person");
+        let net = MemoryNet::new();
+        let mut owner = installation(&net, &dir, 1);
+        let mut opener = installation(&net, &dir, 2);
+        net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
+        let link = owner.runtime.ensure_contact_address("Аня").unwrap();
+        opener
+            .runtime
+            .open_contact_address(&link, "Боря", in_person)
+            .unwrap();
+        service(&mut [&mut owner, &mut opener]);
+        let incoming = requests(&mut owner)[0].request_id.clone();
+        let accepted = owner.runtime.accept_contact_request(&incoming).unwrap();
+        service(&mut [&mut owner, &mut opener]);
+
+        let chat = joined_chat(&mut opener);
+        assert_eq!(
+            opener.runtime.poll_session(&chat).unwrap().trusted,
+            in_person
+        );
+        let owner_chat = accepted.chat_session_id.expect("accepted into a chat");
+        assert!(!owner.runtime.poll_session(&owner_chat).unwrap().trusted);
+    }
+}
