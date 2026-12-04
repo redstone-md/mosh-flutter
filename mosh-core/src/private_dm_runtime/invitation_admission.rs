@@ -6,6 +6,7 @@ impl PrivateDmSession {
         &mut self,
         name: &str,
         account: Option<AccountId>,
+        onion: Option<OnionAddress>,
         package: &str,
     ) -> Result<(), PrivateDmRuntimeError> {
         let signer = self.crypto.key_package_signer(&decode(package)?)?;
@@ -18,9 +19,11 @@ impl PrivateDmSession {
         }
         let previous_name = self.peer_display_name.clone();
         let previous_account = self.peer_account.clone();
+        let previous_onion = self.route.peer_onion;
         let previous_dirty = self.record_dirty;
         self.note_peer_name(name);
         self.note_peer_account(account);
+        self.pin_peer_onion(onion);
         let result = self.answer_key_package(package);
         if result.is_err()
             && !self
@@ -30,6 +33,7 @@ impl PrivateDmSession {
         {
             self.peer_display_name = previous_name;
             self.peer_account = previous_account;
+            self.route.peer_onion = previous_onion;
             self.record_dirty = previous_dirty;
         }
         result
@@ -153,6 +157,7 @@ impl PrivateDmSession {
             welcome_b64: encode(&welcome),
             ratchet_tree_b64: encode(&tree),
             account: self.transport.local_account(),
+            onion: self.transport.local_onion(),
         };
         let payload = serde_json::to_vec(&envelope)
             .map_err(|error| PrivateDmRuntimeError::Codec(error.to_string()))?;

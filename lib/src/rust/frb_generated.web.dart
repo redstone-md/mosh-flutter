@@ -6,6 +6,7 @@
 // Static analysis wrongly picks the IO variant, thus ignore this
 // ignore_for_file: argument_type_not_assignable
 
+import 'api/anonymity.dart';
 import 'api/attachment_stream.dart';
 import 'api/audio_devices.dart';
 import 'api/background.dart';
@@ -65,6 +66,7 @@ import 'plus/recovery_types.dart';
 import 'plus/types.dart';
 import 'private_dm_runtime/contracts.dart';
 import 'private_dm_runtime/transport.dart';
+import 'private_dm_runtime/transport/tor/status.dart';
 import 'private_group_runtime.dart';
 import 'private_group_runtime/wire_types.dart';
 import 'secure_storage.dart';
@@ -877,6 +879,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Surface dco_decode_surface(dynamic raw);
+
+  @protected
+  TorPhase dco_decode_tor_phase(dynamic raw);
+
+  @protected
+  TorStatus dco_decode_tor_status(dynamic raw);
 
   @protected
   TypingMember dco_decode_typing_member(dynamic raw);
@@ -1836,6 +1844,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Surface sse_decode_surface(SseDeserializer deserializer);
+
+  @protected
+  TorPhase sse_decode_tor_phase(SseDeserializer deserializer);
+
+  @protected
+  TorStatus sse_decode_tor_status(SseDeserializer deserializer);
 
   @protected
   TypingMember sse_decode_typing_member(SseDeserializer deserializer);
@@ -2843,6 +2857,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_surface(Surface self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tor_phase(TorPhase self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tor_status(TorStatus self, SseSerializer serializer);
 
   @protected
   void sse_encode_typing_member(TypingMember self, SseSerializer serializer);

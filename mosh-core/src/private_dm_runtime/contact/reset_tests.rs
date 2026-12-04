@@ -191,7 +191,7 @@ fn the_own_old_link_is_refused_while_its_room_still_serves_requests() {
     owner.runtime.reset_contact_address().unwrap();
 
     assert_eq!(
-        owner.runtime.open_contact_address(&old, "Аня"),
+        owner.runtime.open_contact_address(&old, "Аня", false),
         Err(ContactAddressError::OwnAddress)
     );
     assert!(net.in_anonymous_room(&owner.peer, &room_of(&old)));
@@ -218,7 +218,7 @@ fn every_older_own_link_is_refused_after_its_room_is_gone_and_after_a_restart() 
     for old in [&first, &second] {
         assert!(!net.in_anonymous_room(&owner.peer, &room_of(old)));
         assert_eq!(
-            owner.runtime.open_contact_address(old, "Аня"),
+            owner.runtime.open_contact_address(old, "Аня", false),
             Err(ContactAddressError::OwnAddress)
         );
     }

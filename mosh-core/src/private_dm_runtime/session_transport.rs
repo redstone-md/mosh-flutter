@@ -143,6 +143,7 @@ impl PrivateDmSession {
     /// nothing, and its key package leaves whether or not the store takes
     /// its placeholder.
     pub(super) fn saved(&self) -> Result<Saved<'_>, PrivateDmRuntimeError> {
+        self.describe_counterpart();
         if self.devices_live() {
             self.device_frames_may_leave()?;
         }
@@ -211,6 +212,7 @@ impl PrivateDmSession {
     /// re-registers on the id change. Driven by the same ~1s drain tick as
     /// pump_handshake.
     pub(super) fn pump_peer_connect(&mut self) {
+        self.describe_counterpart();
         self.connect_devices();
         self.connect_counterpart();
         self.refresh_room_discovery();

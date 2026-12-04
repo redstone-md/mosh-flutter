@@ -246,6 +246,55 @@
   "@transportMesh": {
     "description": "How a connected contact is reached when there is no direct or relayed path: messages travel through other peers of the network"
   },
+  "transportTor": "through Tor (beta)",
+  "@transportTor": {
+    "description": "How the contact is reached: through Tor, so neither side sees the other's IP. The mode is in beta"
+  },
+  "transportDirectExposed": "direct, your contact sees your IP",
+  "@transportDirectExposed": {
+    "description": "The chat header's path for a trusted contact on a direct connection, which shows each side the other's IP address"
+  },
+  "dmTorFailed": "Tor did not start, messages are waiting",
+  "@dmTorFailed": {
+    "description": "Chat header line for an anonymous chat while Tor failed to start"
+  },
+  "torFailed": "Tor did not start: {reason}",
+  "@torFailed": {
+    "description": "Settings notice when Tor failed to start",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "torStarting": "Tor is starting. Anonymous chats wait until it connects",
+  "@torStarting": {
+    "description": "Settings notice while Tor is still connecting"
+  },
+  "chatTrustContact": "Trust this contact",
+  "@chatTrustContact": {
+    "description": "Chat menu action: allow the direct path with this contact, which shows them your IP"
+  },
+  "chatUntrustContact": "Stop trusting",
+  "@chatUntrustContact": {
+    "description": "Chat menu action: take back the direct path, the chat goes through Tor again"
+  },
+  "settingsAlwaysAnonymousTitle": "Always anonymous (beta)",
+  "@settingsAlwaysAnonymousTitle": {
+    "description": "Privacy settings switch that sends every chat through Tor"
+  },
+  "settingsAlwaysAnonymousSubtitle": "Every chat goes only through Tor, trusted contacts too",
+  "@settingsAlwaysAnonymousSubtitle": {
+    "description": "Line under the always-anonymous switch"
+  },
+  "settingsAlwaysAnonymousDetailsTitle": "How it works",
+  "@settingsAlwaysAnonymousDetailsTitle": {
+    "description": "Fold that explains the always-anonymous switch"
+  },
+  "settingsAlwaysAnonymousDetails": "A chat with a contact you do not trust goes through Tor, and they do not see your IP. A contact added by QR in person gets the direct path: it is faster, but they see your IP. Trust is given or taken back in the chat menu, and this switch removes the direct path for everyone. Calls through Tor do not work yet.",
+  "@settingsAlwaysAnonymousDetails": {
+    "description": "What the always-anonymous switch does"
+  },
   "backToConversations": "Back to conversations",
   "@backToConversations": {
     "description": "Mobile back control that returns from a chat pane to the conversation rail"

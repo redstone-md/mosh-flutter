@@ -77,13 +77,16 @@ pub fn ensure_contact_address(display_name: String) -> Result<String, ContactAdd
 }
 
 /// Opens a `mosh://contact/` link: the chat or request that already came
-/// from it, or a new request introduced as `display_name`.
+/// from it, or a new request introduced as `display_name`. `in_person`
+/// says the link was scanned from the owner's screen, which trusts the chat
+/// it becomes with the direct path.
 pub fn open_contact_address(
     link: String,
     display_name: String,
+    in_person: bool,
 ) -> Result<ContactOpenResult, ContactAddressFailure> {
     Ok(
-        match runtime()?.open_contact_address(&link, &display_name)? {
+        match runtime()?.open_contact_address(&link, &display_name, in_person)? {
             ContactOpened::Request(request) => ContactOpenResult {
                 request: Some(request),
                 chat_session_id: None,

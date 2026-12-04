@@ -30,6 +30,7 @@ import 'package:mosh/src/rust/private_group_runtime.dart'
         GroupSnapshot,
         JoinGroupRequest;
 import 'package:mosh/src/rust/vpn_consent.dart' show VpnBypassConsent;
+import 'package:mosh/src/rust/private_dm_runtime/transport/tor/status.dart';
 
 import 'gateway_snapshots.dart';
 import 'scripted_calls.dart';
@@ -43,6 +44,7 @@ part 'scriptable_bridge_network.dart';
 part 'scriptable_bridge_calls.dart';
 part 'scriptable_bridge_native_calls.dart';
 part 'scriptable_bridge_contact_address.dart';
+part 'scriptable_bridge_anonymity.dart';
 
 /// Every method on [BridgeFacade]. Tests name a method through this enum, so
 /// a typo is a compile error instead of a call that is never scripted.
@@ -110,6 +112,10 @@ enum BridgeMethod {
   callAccept,
   callDecline,
   callEnd,
+  torStatus,
+  alwaysAnonymous,
+  setAlwaysAnonymous,
+  setContactTrusted,
 }
 
 /// One recorded call to the bridge facade.
@@ -125,7 +131,8 @@ class ScriptableBridge extends _ScriptableBridgeState
         _BridgeNetwork,
         _BridgeCalls,
         _BridgeNativeCalls,
-        _BridgeContactAddress {
+        _BridgeContactAddress,
+        _BridgeAnonymity {
   ScriptableBridge({super.conversations});
 }
 

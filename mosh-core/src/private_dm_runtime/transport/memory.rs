@@ -18,6 +18,7 @@ use super::{call_packet_channel, reach_of, DmTransport, PeerTransport, PublishEr
 use crate::account_id::AccountId;
 use crate::conversation::mesh::{MeshInfo, PeerDetail};
 use crate::moss_ffi::MossReceivedMessage;
+use crate::onion_address::OnionAddress;
 use crate::stream_transport::{passthrough_or_deframe, stream_inbox_channel};
 
 type DropRule = Arc<dyn Fn(&str, &[u8]) -> bool + Send + Sync>;
@@ -51,6 +52,10 @@ struct Endpoint {
     no_anonymous_rooms: bool,
     /// Frames received through anonymous rooms, per channel.
     room_frames: HashMap<String, usize>,
+    /// Rooms this endpoint opened, in order.
+    rooms_opened: Vec<String>,
+    /// Onion addresses its sessions described, by account.
+    known_onions: HashMap<String, OnionAddress>,
 }
 
 #[derive(Clone)]
@@ -87,6 +92,9 @@ struct NetState {
     endpoints: HashMap<String, Endpoint>,
     links: HashMap<(String, String), Link>,
     anonymous: HashMap<String, anonymous::MemoryRoom>,
+    /// A Tor-like net: an endpoint reaches a peer only through the onion
+    /// address its sessions learned for it.
+    onions: bool,
 }
 
 impl NetState {
@@ -129,6 +137,10 @@ impl NetState {
 
     /// The link from `from` to `to` as `from`'s transport resolves `to`.
     fn link_to(&self, from: &str, to: &AccountId) -> Option<&Link> {
+        let known = self.endpoints.get(from)?.known_onions.get(to.as_str());
+        if self.onions && known != Some(&onion_of(to.as_str())) {
+            return None;
+        }
         let key = (
             self.node_of(from)?.to_owned(),
             self.node_of(to.as_str())?.to_owned(),
@@ -200,6 +212,23 @@ impl MemoryNet {
 
     pub fn new() -> Arc<Self> {
         Arc::new(Self::default())
+    }
+
+    /// A net that stands in for Tor: a peer is reached only through the
+    /// onion address a session described for it, and every endpoint has one.
+    pub fn onion_net() -> Arc<Self> {
+        let net = Self::default();
+        net.lock().onions = true;
+        Arc::new(net)
+    }
+
+    /// The rooms `from` opened on this net.
+    pub fn rooms_opened(&self, from: &str) -> Vec<String> {
+        self.lock()
+            .endpoints
+            .get(from)
+            .map(|endpoint| endpoint.rooms_opened.clone())
+            .unwrap_or_default()
     }
 
     /// The endpoint of `account`, registered on first use.
@@ -349,3 +378,9 @@ impl super::super::devices::DeviceNode for Arc<MemoryTransport> {
 }
 
 mod transport;
+
+/// The onion address an account answers on in an onion net.
+pub fn onion_of(account: &str) -> OnionAddress {
+    use sha2::{Digest, Sha256};
+    OnionAddress::from_bytes(Sha256::digest(account.as_bytes()).into())
+}

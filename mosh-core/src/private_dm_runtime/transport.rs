@@ -19,15 +19,20 @@ use super::wire::channel_session_id;
 use crate::account_id::AccountId;
 use crate::conversation::mesh::MeshInfo;
 use crate::moss_ffi::MossReceivedMessage;
+use crate::onion_address::OnionAddress;
 use flutter_rust_bridge::frb;
 
 mod anonymous;
 mod moss;
+mod routed;
+pub mod tor;
 pub use anonymous::AnonymousRooms;
 /// The Moss route lookup, for the other Moss carriers of an account: the
 /// device-link stream and the diagnostics RTT probe.
 pub(crate) use moss::route as moss_route;
 pub use moss::MossDmTransport;
+pub use routed::{AnonymitySettings, RoutedDmTransport};
+pub use tor::{TorDirs, TorDmTransport, TorPhase, TorStatus};
 
 /// How the counterpart is reachable through the transport right now.
 #[frb(non_opaque)]
@@ -40,6 +45,20 @@ pub enum PeerTransport {
     Relayed,
     /// Not reachable, or the peer is not known yet.
     None,
+    /// Through Tor, to the counterpart's onion service. Neither side learns
+    /// the other's IP.
+    Tor,
+}
+
+/// What a session knows about the counterpart of its room: every account
+/// that speaks for it (the counterpart and its linked devices), its onion
+/// address, and whether the user lets it have a direct path. A transport
+/// with a route policy picks the path from this; the others ignore it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Counterpart {
+    pub accounts: Vec<AccountId>,
+    pub onion: Option<OnionAddress>,
+    pub trusted: bool,
 }
 
 /// Why the transport did not take a frame.
@@ -89,6 +108,16 @@ pub trait DmTransport: Send + Sync {
     }
 
     fn reach(&self, peer: &AccountId) -> PeerTransport;
+
+    /// Tell the transport who `room`'s counterpart is. Called before every
+    /// outbound frame of the room's session, so a route never lags the
+    /// facts it is chosen from.
+    fn note_counterpart(&self, _room: &str, _counterpart: &Counterpart) {}
+
+    /// This installation's onion address, once its onion service exists.
+    fn local_onion(&self) -> Option<OnionAddress> {
+        None
+    }
 
     /// How `peer` is reachable according to one mesh report, so every peer
     /// judged against it is judged against the same moment.

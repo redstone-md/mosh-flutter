@@ -79,6 +79,7 @@ fn restored_legacy_admission_rejects_an_outsider_without_changing_contact_or_rou
         from_device: "Mallory".into(),
         key_package_b64: encode(&crypto.key_package_bytes().unwrap()),
         account: Some(AccountId::from("c".repeat(64))),
+        onion: None,
     })
     .unwrap();
     publish_package(&mut fixture, &invitation, &forged);

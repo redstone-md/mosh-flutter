@@ -68,7 +68,10 @@ fn the_opener_request_names_its_chat_until_the_app_dismisses_it() {
 
     let chat = joined_chat(&mut opener);
     assert_eq!(
-        opener.runtime.open_contact_address(&link, "Боря").unwrap(),
+        opener
+            .runtime
+            .open_contact_address(&link, "Боря", false)
+            .unwrap(),
         ContactOpened::Chat(chat)
     );
 }

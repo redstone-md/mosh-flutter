@@ -1,5 +1,6 @@
 use super::contracts::PrivateDmRuntimeError;
 use crate::account_id::AccountId;
+use crate::onion_address::OnionAddress;
 
 const INVITE_PREFIX: &str = "mosh://invite";
 const TRACKER_BOOTSTRAP: &str = "default-public-trackers";
@@ -20,6 +21,10 @@ pub struct ParsedInvite {
     /// dropped for legacy manual invitations. Ownership proofs require this ID
     /// to match their signer; targeted admission also pins it.
     pub peer_account: Option<AccountId>,
+    /// The creator's onion address (MOSH-175), so a joiner that has to stay
+    /// anonymous can send its KeyPackage over Tor. The ownership proof
+    /// covers it like every other field; an unreadable one is dropped.
+    pub onion: Option<OnionAddress>,
 }
 
 impl ParsedInvite {
@@ -48,6 +53,7 @@ impl ParsedInvite {
                         && id.bytes().all(|byte| byte.is_ascii_hexdigit())
                 })
                 .map(AccountId::new),
+            onion: optional_query(&url, "onion").and_then(|onion| onion.parse().ok()),
         };
         super::invite_ownership::verify_invite_owner(raw, &invite)
             .map_err(PrivateDmRuntimeError::InvalidInvite)?;
@@ -81,11 +87,15 @@ pub fn build_invite_uri(
     session_id: &str,
     fingerprint: &str,
     moss_peer_id: Option<&str>,
+    onion: Option<OnionAddress>,
 ) -> String {
     let moss = moss_peer_id
         .map(|id| format!("&moss={id}"))
         .unwrap_or_default();
-    format!("{INVITE_PREFIX}?mesh={mesh_id}&session={session_id}{moss}#fp={fingerprint}")
+    let onion = onion
+        .map(|onion| format!("&onion={onion}"))
+        .unwrap_or_default();
+    format!("{INVITE_PREFIX}?mesh={mesh_id}&session={session_id}{moss}{onion}#fp={fingerprint}")
 }
 
 pub fn listen_address() -> String {
@@ -112,7 +122,7 @@ mod tests {
 
     #[test]
     fn parse_accepts_a_valid_invite_and_normalizes_the_fingerprint() {
-        let uri = build_invite_uri("mesh-1", "sess-1", FP, None);
+        let uri = build_invite_uri("mesh-1", "sess-1", FP, None, None);
         let parsed = ParsedInvite::parse(&uri).expect("valid invite parses");
         assert_eq!(parsed.mesh_id, "mesh-1");
         assert_eq!(parsed.session_id, "sess-1");
@@ -123,7 +133,7 @@ mod tests {
     #[test]
     fn parse_roundtrips_the_creator_account() {
         let moss_id = "ab".repeat(32);
-        let uri = build_invite_uri("mesh-1", "sess-1", FP, Some(&moss_id));
+        let uri = build_invite_uri("mesh-1", "sess-1", FP, Some(&moss_id), None);
         let parsed = ParsedInvite::parse(&uri).expect("valid invite parses");
         assert_eq!(parsed.peer_account, Some(moss_id.into()));
     }

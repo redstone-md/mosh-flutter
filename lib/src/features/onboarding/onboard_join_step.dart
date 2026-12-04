@@ -19,10 +19,15 @@ class OnboardJoinStep extends ConsumerStatefulWidget {
   const OnboardJoinStep({
     super.key,
     this.initialInviteUri,
+    this.inPerson = false,
   });
 
   /// Seeds the input for a deep link; null leaves manual paste empty.
   final String? initialInviteUri;
+
+  /// [initialInviteUri] was read with the camera, in person ([InPersonLink]).
+  /// It stops counting once the text in the field is changed.
+  final bool inPerson;
 
   @override
   ConsumerState<OnboardJoinStep> createState() => _OnboardJoinStepState();
@@ -99,7 +104,9 @@ class _OnboardJoinStepState extends ConsumerState<OnboardJoinStep> {
     try {
       final destination =
           await LinkJoiner(ProviderScope.containerOf(context, listen: false))
-              .join(kind, uri, flow);
+              .join(kind, uri, flow,
+                  inPerson: widget.inPerson &&
+                      uri == widget.initialInviteUri?.trim());
       if (!mounted) return;
       context.go(destination);
     } catch (e) {

@@ -136,6 +136,10 @@ impl PrivateDmRuntime {
         // Without this the restored session cannot tell whether its
         // counterpart is reachable, and cannot ask the transport to reach it.
         session.peer_account = rec.peer_account.clone();
+        session.route = route::ContactRoute {
+            peer_onion: rec.peer_onion,
+            trusted: rec.trusted,
+        };
         session.membership = rec.membership.clone();
         session.invitation = rec.invitation.clone();
         session.pending_welcome = rec
@@ -232,6 +236,7 @@ impl PrivateDmRuntime {
                 .local_account()
                 .as_ref()
                 .map(AccountId::as_str),
+            self.transport.local_onion(),
         );
         Ok(PrivateDmSession::new(
             SessionRole::Alice,

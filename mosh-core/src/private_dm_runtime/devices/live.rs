@@ -199,6 +199,22 @@ impl PrivateDmSession {
         }
     }
 
+    /// The accounts of the counterpart's linked devices, which take the
+    /// counterpart's route.
+    pub(in crate::private_dm_runtime) fn counterpart_device_accounts(&self) -> Vec<AccountId> {
+        let Some(membership) = &self.membership else {
+            return Vec::new();
+        };
+        membership
+            .topology
+            .clients
+            .iter()
+            .filter(|client| !membership.topology.own(&client.mls_signer))
+            .filter_map(|client| client.device().ok())
+            .map(|device| device.account())
+            .collect()
+    }
+
     /// The best path to any of the counterpart's devices, by `reach`.
     pub(in crate::private_dm_runtime) fn peer_device_reach(
         &self,
@@ -219,6 +235,7 @@ impl PrivateDmSession {
             reaches.fold(PeerTransport::None, |best, reach| match (best, reach) {
                 (PeerTransport::Direct, _) | (_, PeerTransport::Direct) => PeerTransport::Direct,
                 (PeerTransport::Relayed, _) | (_, PeerTransport::Relayed) => PeerTransport::Relayed,
+                (PeerTransport::Tor, _) | (_, PeerTransport::Tor) => PeerTransport::Tor,
                 _ => PeerTransport::None,
             }),
         )

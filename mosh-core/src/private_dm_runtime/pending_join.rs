@@ -94,6 +94,7 @@ impl PrivateDmRuntime {
         crypto: MlsSessionCrypto,
         participant_id: String,
     ) -> Result<PrivateDmSession, PrivateDmRuntimeError> {
+        let in_person = request.in_person;
         let static_peer = request.static_peer.or(invite.peer_address);
         self.open_dm_room(
             &invite.mesh_id,
@@ -132,6 +133,10 @@ impl PrivateDmRuntime {
             Arc::clone(self.sessions.attachment_store()),
         );
         session.peer_account = invite.peer_account;
+        session.route = route::ContactRoute {
+            peer_onion: invite.onion,
+            trusted: in_person,
+        };
         Ok(session)
     }
 }
@@ -150,6 +155,7 @@ fn stage_admission(
         from_device: session.device_id.clone(),
         key_package_b64: encode(&package),
         account: session.transport.local_account(),
+        onion: session.transport.local_onion(),
     };
     let bytes = serde_json::to_vec(&envelope)
         .map_err(|error| PrivateDmRuntimeError::Codec(error.to_string()))?;

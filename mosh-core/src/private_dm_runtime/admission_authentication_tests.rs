@@ -22,6 +22,7 @@ fn signed_package(
         from_device: "claimed name".into(),
         key_package_b64: encode(package),
         account: Some(AccountId::from(peer(seed))),
+        onion: None,
     })
     .unwrap();
     let proof = SenderProof::sign(

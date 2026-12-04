@@ -52,6 +52,7 @@ impl PrivateDmSession {
             mesh_id,
             fingerprint,
             peer_account: None,
+            route: Default::default(),
             connect_requested_for: None,
             last_connect_outcome: None,
             logged_reach: PeerTransport::None,
@@ -152,6 +153,8 @@ impl PrivateDmSession {
             listen_port: self.listen_port,
             static_peer: self.static_peer.clone(),
             peer_account: self.peer_account.clone(),
+            peer_onion: self.route.peer_onion,
+            trusted: self.route.trusted,
             // Only ids of our own messages the peer read survive a restart:
             // the ids of the messages WE receipted are re-derivable from the
             // rehydrated history (the counterpart re-asks only when its

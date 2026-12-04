@@ -174,6 +174,7 @@ class TestSnapshots {
     BigInt? peerTypingUntilMs,
     OutgoingCall? outgoingCall,
     ActiveCall? activeCall,
+    bool trusted = false,
   }) =>
       SessionSnapshot(
         callAvailability: callAvailability,
@@ -199,6 +200,7 @@ class TestSnapshots {
         peerTypingUntilMs: peerTypingUntilMs,
         outgoingCall: outgoingCall,
         activeCall: activeCall,
+        trusted: trusted,
       );
 
   /// Private-group `GroupSnapshot`. Defaults mirror the group tests'

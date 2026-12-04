@@ -75,6 +75,7 @@ fn dm_command(action: &str, argument: String, command: &Value) -> Value {
                 invite_uri: argument,
                 listen_port: 0,
                 static_peer: None,
+                in_person: false,
             })
             .unwrap(),
         )

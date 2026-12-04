@@ -45,6 +45,7 @@ impl PrivateDmSession {
             participant_id,
             key_package_b64,
             account,
+            onion,
             ..
         } = decode_json(&sender.payload)?
         else {
@@ -68,7 +69,7 @@ impl PrivateDmSession {
             ));
         }
         let name = self.crypto.key_package_identity(&key_package)?;
-        self.admit_invitation_package(&name, Some(sender_account), &key_package_b64)
+        self.admit_invitation_package(&name, Some(sender_account), onion, &key_package_b64)
     }
 }
 
@@ -151,6 +152,7 @@ impl PrivateDmRuntime {
             &session.session_id,
             &session.crypto.fingerprint(),
             Some(owner.as_str()),
+            self.transport.local_onion(),
         ))
         .map_err(|error| PrivateDmRuntimeError::InvalidInvite(error.to_string()))?;
         if let Some(token) = session

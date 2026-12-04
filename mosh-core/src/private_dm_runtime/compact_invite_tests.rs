@@ -10,6 +10,7 @@ fn fixture(target: bool) -> (SigningKey, MlsSessionCrypto, String) {
         "session-8899aabbccddeeff",
         &crypto.fingerprint(),
         Some(&hex::encode(identity.verifying_key().to_bytes())),
+        None,
     ))
     .unwrap();
     uri.query_pairs_mut()

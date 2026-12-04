@@ -29,7 +29,7 @@ pub(super) fn command(
         "dm_poll" => result(dm.poll_session(&text("session"))),
         "dm_send" => result(dm.send_message(&text("session"), text("body"))),
         "address" => result(dm.ensure_contact_address(&text("name"))),
-        "open" => result(dm.open_contact_address(&text("link"), &text("name"))),
+        "open" => result(dm.open_contact_address(&text("link"), &text("name"), false)),
         "text" => result(dm.send_contact_request_text(&text("request"), text("body"))),
         "requests" => result(dm.list_contact_requests()),
         "accept" => result(dm.accept_contact_request(&text("request"))),

@@ -51,7 +51,11 @@ pub(super) fn service(installations: &mut [&mut Installation]) {
 }
 
 pub(super) fn open(opener: &mut Installation, link: &str, name: &str) -> String {
-    match opener.runtime.open_contact_address(link, name).unwrap() {
+    match opener
+        .runtime
+        .open_contact_address(link, name, false)
+        .unwrap()
+    {
         ContactOpened::Request(request) => request.request_id,
         ContactOpened::Chat(id) => panic!("expected a request, got chat {id}"),
     }
@@ -272,7 +276,7 @@ fn reopening_returns_the_request_or_the_chat_and_the_own_address_is_refused() {
     net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
     let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     assert_eq!(
-        owner.runtime.open_contact_address(&link, "Аня"),
+        owner.runtime.open_contact_address(&link, "Аня", false),
         Err(ContactAddressError::OwnAddress)
     );
     let request = open(&mut opener, &link, "Боря");
@@ -280,7 +284,7 @@ fn reopening_returns_the_request_or_the_chat_and_the_own_address_is_refused() {
     assert_eq!(
         opener
             .runtime
-            .open_contact_address("mosh://contact/AAAA", "Боря"),
+            .open_contact_address("mosh://contact/AAAA", "Боря", false),
         Err(ContactAddressError::InvalidLink)
     );
     service(&mut [&mut owner, &mut opener]);
@@ -291,7 +295,10 @@ fn reopening_returns_the_request_or_the_chat_and_the_own_address_is_refused() {
         .session_id
         .clone();
     assert_eq!(
-        opener.runtime.open_contact_address(&link, "Боря").unwrap(),
+        opener
+            .runtime
+            .open_contact_address(&link, "Боря", false)
+            .unwrap(),
         ContactOpened::Chat(chat)
     );
 }
@@ -305,7 +312,7 @@ fn without_anonymous_rooms_the_address_is_unavailable() {
     let link = owner.runtime.ensure_contact_address("Аня").unwrap();
     net.refuse_anonymous_rooms(&opener.peer);
     assert_eq!(
-        opener.runtime.open_contact_address(&link, "Боря"),
+        opener.runtime.open_contact_address(&link, "Боря", false),
         Err(ContactAddressError::Unavailable)
     );
     net.refuse_anonymous_rooms(&owner.peer);

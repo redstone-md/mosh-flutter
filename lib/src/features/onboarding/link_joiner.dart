@@ -20,30 +20,43 @@ import 'package:mosh/src/state/session_providers.dart';
 /// route to show afterwards. A failure is thrown to the caller. It reads the
 /// app's [container] rather than the asking widget's ref, so a join that
 /// ends after the step is gone still refreshes the lists.
+/// A link the camera read off the other person's screen. The contact was met
+/// in person, so a chat or a request it opens starts trusted with the direct
+/// path (MOSH-175). A link typed, pasted, deep-linked or read from an image
+/// travels as a plain string and is not trusted.
+final class InPersonLink {
+  const InPersonLink(this.uri);
+
+  final String uri;
+}
+
 class LinkJoiner {
   const LinkJoiner(this.container);
 
   final ProviderContainer container;
 
   Future<String> join(
-          InviteDetectionKind kind, String uri, InviteFlowState flow) =>
+          InviteDetectionKind kind, String uri, InviteFlowState flow,
+          {required bool inPerson}) =>
       switch (kind) {
-        InviteDetectionKind.dm => _acceptDm(uri, flow),
+        InviteDetectionKind.dm => _acceptDm(uri, flow, inPerson),
         InviteDetectionKind.group => _joinGroup(uri, flow),
         InviteDetectionKind.org => _joinOrg(uri, flow),
-        InviteDetectionKind.contact => _openContact(uri, flow),
+        InviteDetectionKind.contact => _openContact(uri, flow, inPerson),
         InviteDetectionKind.empty ||
         InviteDetectionKind.unknown =>
           throw ArgumentError.value(kind, 'kind', 'no link to follow'),
       };
 
-  Future<String> _acceptDm(String uri, InviteFlowState flow) async {
+  Future<String> _acceptDm(
+      String uri, InviteFlowState flow, bool inPerson) async {
     final snapshot = await container.read(bridgeFacadeProvider).acceptInvite(
           request: AcceptInviteRequest(
             inviteUri: uri,
             displayName: flow.senderDisplayName,
             listenPort: flow.listenPort,
             staticPeer: flow.staticPeer,
+            inPerson: inPerson,
           ),
         );
     await container
@@ -54,10 +67,11 @@ class LinkJoiner {
 
   /// The request the contact link led to, or the chat an earlier request
   /// to the same address became.
-  Future<String> _openContact(String link, InviteFlowState flow) async {
+  Future<String> _openContact(
+      String link, InviteFlowState flow, bool inPerson) async {
     final opened = await container
         .read(contactRequestsProvider.notifier)
-        .open(link, flow.senderDisplayName);
+        .open(link, flow.senderDisplayName, inPerson: inPerson);
     return switch (opened) {
       ContactOpenResult(chatSessionId: final chat?) => AppRoutes.dmFor(chat),
       ContactOpenResult(request: final request?) =>

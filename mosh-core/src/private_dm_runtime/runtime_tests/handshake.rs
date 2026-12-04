@@ -30,6 +30,7 @@ fn private_dm_runtime_exchanges_e2ee_message_over_moss() {
         display_name: "Bob".to_string(),
         listen_port: 42131,
         static_peer: Some("127.0.0.1:42130".to_string()),
+        in_person: false,
     })
     .expect("Bob should accept invite");
 
@@ -91,6 +92,7 @@ fn accept_invite_preseeds_peer_account_from_the_invite() {
         display_name: "Bob".to_string(),
         listen_port: 42191,
         static_peer: Some("127.0.0.1:42190".to_string()),
+        in_person: false,
     })
     .expect("Bob should accept invite");
 
@@ -145,6 +147,7 @@ fn sessions_request_explicit_connect_to_counterpart() {
         display_name: "Bob".to_string(),
         listen_port: 42173,
         static_peer: Some("127.0.0.1:42172".to_string()),
+        in_person: false,
     })
     .expect("Bob should accept invite");
 
@@ -222,6 +225,7 @@ fn bob_retransmits_key_package_until_joined() {
         display_name: "Bob".to_string(),
         listen_port: 42181,
         static_peer: Some("127.0.0.1:42180".to_string()),
+        in_person: false,
     })
     .expect("Bob should accept invite");
 
@@ -290,6 +294,7 @@ fn alice_caches_welcome_and_reanswers_repeat_key_package() {
         from_device: "Bob".to_string(),
         key_package_b64,
         account: None,
+        onion: None,
     })
     .expect("KeyPackage envelope should serialize");
 

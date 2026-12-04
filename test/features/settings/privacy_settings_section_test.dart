@@ -10,6 +10,8 @@ import 'package:mosh/src/features/settings/settings_content.dart';
 import 'package:mosh/src/features/settings/settings_navigation.dart';
 import 'package:mosh/src/features/settings/settings_screen.dart';
 
+import 'package:mosh/src/rust/private_dm_runtime/transport/tor/status.dart';
+
 import '../../support/privacy.dart';
 import '../../support/pump.dart';
 import '../../support/scriptable_bridge.dart';
@@ -289,6 +291,35 @@ void main() {
         isTrue);
     expect(fixture.bridge.countOf(BridgeMethod.setReadReceiptsEnabled), 1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('always anonymous is marked beta and saves the switch',
+      (tester) async {
+    final fixture = PrivacyFixture();
+    await _pump(tester, fixture);
+    expect(_l.settingsAlwaysAnonymousTitle, contains('beta'));
+    await _toggle(tester, _l.settingsAlwaysAnonymousTitle);
+    expect(
+        fixture.bridge
+            .argValues<bool>(BridgeMethod.setAlwaysAnonymous, 'enabled'),
+        [true]);
+    expect(
+        tester
+            .widget<MoshSwitch>(_switch(_l.settingsAlwaysAnonymousTitle))
+            .value,
+        isTrue);
+  });
+
+  testWidgets('a Tor that failed to start says why under the switch',
+      (tester) async {
+    final fixture = PrivacyFixture();
+    fixture.bridge.seedTorStatus(const TorStatus(
+        phase: TorPhase.failed, failure: 'the Tor network is unreachable'));
+    await _pump(tester, fixture);
+    expect(find.text(_l.torFailed('the Tor network is unreachable')),
+        findsOneWidget);
+    // Unmounting cancels the recheck of a Tor that is not running.
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   for (final (width, scale) in [(390.0, 1.0), (320.0, 2.0)]) {

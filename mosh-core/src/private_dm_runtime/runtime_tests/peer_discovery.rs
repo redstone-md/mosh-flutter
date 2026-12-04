@@ -25,6 +25,7 @@ fn only_authenticated_hello_replaces_a_stale_moss_pin() {
             from_device: "Bob".to_string(),
             key_package_b64: key_package_b64.clone(),
             account: Some(AccountId::from(moss_peer_id)),
+            onion: None,
         })
         .expect("KeyPackage envelope should serialize")
     };
@@ -330,6 +331,7 @@ fn one_node_serves_the_handshake_and_a_message() {
         display_name: "Bob".to_string(),
         listen_port: 42133,
         static_peer: Some("127.0.0.1:42132".to_string()),
+        in_person: false,
     })
     .expect("Bob should accept invite");
 

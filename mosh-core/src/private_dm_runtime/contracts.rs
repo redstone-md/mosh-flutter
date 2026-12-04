@@ -91,6 +91,11 @@ pub struct AcceptInviteRequest {
     pub display_name: String,
     pub listen_port: u16,
     pub static_peer: Option<String>,
+    /// The link was read from a QR on the other person's screen, in person.
+    /// Only such a contact starts trusted with the direct path (MOSH-175).
+    #[serde(default)]
+    #[frb(default = false)]
+    pub in_person: bool,
 }
 
 /// The MLS-encrypted body of a `TypingIndicator` (DM and group share it).
@@ -145,6 +150,10 @@ pub struct SessionSnapshot {
     /// The counterpart's account id, once a handshake frame carried it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub peer_account_id: Option<String>,
+    /// The user trusts this contact with the direct path. When false every
+    /// frame goes through Tor or waits.
+    #[frb(default = false)]
+    pub trusted: bool,
     /// What the last request to reach the counterpart answered.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_connect_outcome: Option<ConnectOutcome>,

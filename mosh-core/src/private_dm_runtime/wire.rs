@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::contracts::PrivateDmRuntimeError;
 use crate::account_id::AccountId;
 use crate::attachment_runtime::{ChunkFrame, ChunkRequest};
+use crate::onion_address::OnionAddress;
 
 pub const CONTROL_CHANNEL_PREFIX: &str = "mls-control/";
 pub const DATA_CHANNEL_PREFIX: &str = "mls-data/";
@@ -69,6 +70,10 @@ pub enum ControlEnvelope {
             skip_serializing_if = "Option::is_none"
         )]
         account: Option<AccountId>,
+        /// The sender's onion address, so an anonymous counterpart can answer
+        /// over Tor (MOSH-175).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        onion: Option<OnionAddress>,
     },
     Welcome {
         session_id: String,
@@ -82,6 +87,10 @@ pub enum ControlEnvelope {
             skip_serializing_if = "Option::is_none"
         )]
         account: Option<AccountId>,
+        /// The sender's onion address, so an anonymous counterpart can answer
+        /// over Tor (MOSH-175).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        onion: Option<OnionAddress>,
     },
     /// Carries an AttachmentManifest encrypted as an MLS application message,
     /// so the per-attachment AES key never crosses the wire in the clear.
@@ -237,6 +246,7 @@ mod tests {
             from_device: "d".into(),
             key_package_b64: "a2V5".into(),
             account: Some(AccountId::new("ab".repeat(32))),
+            onion: None,
         };
         let json = serde_json::to_string(&with).unwrap();
         assert!(json.contains(&format!("\"moss_peer_id\":\"{}\"", "ab".repeat(32))));

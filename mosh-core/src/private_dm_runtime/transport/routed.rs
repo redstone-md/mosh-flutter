@@ -1,0 +1,334 @@
+//! The DM transport the app runs: Moss and Tor behind one route policy
+//! (MOSH-175).
+//!
+//! A session still talks to one [`DmTransport`] and never learns the path.
+//! Before each outbound frame it describes its counterpart
+//! ([`DmTransport::note_counterpart`]); the policy turns that, and the
+//! "always anonymous" setting, into a route. An anonymous room never touches
+//! Moss: it is not opened there, nothing is published or dialled, and its
+//! room frames go to the counterpart's onion instead. When Tor has no
+//! stream, the frame is refused as "no peers", so a text stays queued.
+//! A trusted counterpart uses Moss and falls back to Tor when Moss has no
+//! path, because trust is one-sided: the other side may still hide from us.
+
+mod policy;
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use super::{AnonymousRooms, Counterpart, DmTransport, PeerTransport, PublishError};
+use crate::account_id::AccountId;
+use crate::conversation::mesh::MeshInfo;
+use crate::moss_ffi::MossReceivedMessage;
+use crate::onion_address::OnionAddress;
+use policy::{OpenRoom, Policy, Route};
+
+/// The "always anonymous" switch, shared with the API that flips it.
+#[derive(Debug, Default)]
+pub struct AnonymitySettings {
+    always_anonymous: AtomicBool,
+}
+
+impl AnonymitySettings {
+    pub fn new(always_anonymous: bool) -> Arc<Self> {
+        Arc::new(Self {
+            always_anonymous: AtomicBool::new(always_anonymous),
+        })
+    }
+
+    pub fn always_anonymous(&self) -> bool {
+        self.always_anonymous.load(Ordering::Relaxed)
+    }
+
+    /// Takes effect for each conversation on its next frame or tick.
+    pub fn set_always_anonymous(&self, enabled: bool) {
+        self.always_anonymous.store(enabled, Ordering::Relaxed);
+    }
+}
+
+const NO_TOR_STREAM: &str = "no tor stream to the counterpart yet";
+const NO_ANONYMOUS_CALLS: &str = "calls with an anonymous contact are not available yet";
+
+pub struct RoutedDmTransport {
+    direct: Arc<dyn DmTransport>,
+    tor: Arc<dyn DmTransport>,
+    settings: Arc<AnonymitySettings>,
+    policy: Mutex<Policy>,
+}
+
+impl RoutedDmTransport {
+    pub fn new(
+        direct: Arc<dyn DmTransport>,
+        tor: Arc<dyn DmTransport>,
+        settings: Arc<AnonymitySettings>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            direct,
+            tor,
+            settings,
+            policy: Mutex::new(Policy::default()),
+        })
+    }
+
+    fn policy(&self) -> std::sync::MutexGuard<'_, Policy> {
+        self.policy
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+    }
+
+    fn room_route(&self, room: &str) -> Route {
+        self.policy()
+            .room_route(room, self.settings.always_anonymous())
+    }
+
+    fn account_route(&self, account: &AccountId) -> Route {
+        self.policy()
+            .account_route(account, self.settings.always_anonymous())
+    }
+
+    fn tor_reach(&self, peer: &AccountId) -> PeerTransport {
+        match self.tor.reach(peer) {
+            PeerTransport::None => PeerTransport::None,
+            _ => PeerTransport::Tor,
+        }
+    }
+
+    /// A room frame, carried to the room's counterpart over Tor.
+    fn publish_over_tor(
+        &self,
+        room: &str,
+        channel: &str,
+        payload: &[u8],
+    ) -> Result<(), PublishError> {
+        let no_stream = || PublishError::NoPeers(NO_TOR_STREAM.to_string());
+        let peer = self
+            .policy()
+            .counterpart_account(room)
+            .ok_or_else(no_stream)?;
+        if self.tor_reach(&peer) == PeerTransport::None {
+            return Err(no_stream());
+        }
+        let frame = crate::stream_transport::frame_for_channel(channel, payload)
+            .ok_or_else(|| PublishError::Other("could not frame the payload".to_string()))?;
+        self.tor
+            .send_to_peer_frame(&peer, &frame)
+            .map_err(PublishError::NoPeers)
+    }
+
+    /// Opens or closes `room` on Moss to match its route, and asks the
+    /// path the route allows to reach the counterpart.
+    fn reconcile(&self, room: &str) {
+        let route = self.room_route(room);
+        let (open, on_moss, peer) = {
+            let mut policy = self.policy();
+            let peer = policy.counterpart_account(room);
+            let Some(state) = policy.room_mut_existing(room) else {
+                return;
+            };
+            let request = peer.clone().map(|peer| (route, peer));
+            let ask = request.is_some() && state.asked != request;
+            if ask {
+                state.asked = request;
+            }
+            (state.open.clone(), state.on_moss, peer.filter(|_| ask))
+        };
+        if let Some(peer) = &peer {
+            if route == Route::Direct {
+                let _ = self.direct.connect_peer(peer);
+            }
+            if self.tor.connect_peer(peer).is_err() {
+                // No onion yet: ask again once the session learns one.
+                self.policy().room_mut(room).asked = None;
+            }
+        }
+        match (route, open, on_moss) {
+            (Route::Direct, Some(open), false) => {
+                if self.open_on_moss(room, &open).is_ok() {
+                    self.policy().room_mut(room).on_moss = true;
+                }
+            }
+            (Route::Tor, Some(open), true) => {
+                self.direct.close_room(room, &open.channels, "anonymous");
+                self.policy().room_mut(room).on_moss = false;
+            }
+            _ => {}
+        }
+    }
+
+    fn open_on_moss(&self, room: &str, open: &OpenRoom) -> Result<(), String> {
+        self.direct.open_room(
+            room,
+            &open.channels,
+            open.listen_port,
+            open.static_peer.clone(),
+        )
+    }
+}
+
+impl DmTransport for RoutedDmTransport {
+    fn open_room(
+        &self,
+        room: &str,
+        channels: &[String],
+        listen_port: u16,
+        static_peer: Option<String>,
+    ) -> Result<(), String> {
+        let open = OpenRoom {
+            channels: channels.to_vec(),
+            listen_port,
+            static_peer,
+        };
+        self.policy().room_mut(room).open = Some(open.clone());
+        if self.room_route(room) == Route::Direct {
+            self.open_on_moss(room, &open)?;
+            self.policy().room_mut(room).on_moss = true;
+        }
+        Ok(())
+    }
+
+    fn close_room(&self, room: &str, channels: &[String], label: &str) {
+        let state = self.policy().remove_room(room);
+        if state.is_some_and(|state| state.on_moss) {
+            self.direct.close_room(room, channels, label);
+        }
+    }
+
+    fn publish(&self, room: &str, channel: &str, payload: &[u8]) -> Result<(), PublishError> {
+        if self.room_route(room) == Route::Tor {
+            return self.publish_over_tor(room, channel, payload);
+        }
+        match self.direct.publish(room, channel, payload) {
+            Err(PublishError::NoPeers(error)) => self
+                .publish_over_tor(room, channel, payload)
+                .map_err(|_| PublishError::NoPeers(error)),
+            sent => sent,
+        }
+    }
+
+    fn connect_peer(&self, peer: &AccountId) -> Result<(), String> {
+        match self.account_route(peer) {
+            Route::Tor => self.tor.connect_peer(peer),
+            Route::Direct => {
+                let _ = self.tor.connect_peer(peer);
+                self.direct.connect_peer(peer)
+            }
+        }
+    }
+
+    fn set_room_known_peers(&self, room: &str, peers: &[AccountId]) -> Result<(), String> {
+        match self.room_route(room) {
+            Route::Direct => self.direct.set_room_known_peers(room, peers),
+            Route::Tor => Ok(()),
+        }
+    }
+
+    fn reach(&self, peer: &AccountId) -> PeerTransport {
+        match self.account_route(peer) {
+            Route::Tor => self.tor_reach(peer),
+            Route::Direct => match self.direct.reach(peer) {
+                PeerTransport::None => self.tor_reach(peer),
+                reach => reach,
+            },
+        }
+    }
+
+    fn reach_in(&self, peer: &AccountId, info: &MeshInfo) -> PeerTransport {
+        match self.account_route(peer) {
+            Route::Tor => self.tor_reach(peer),
+            Route::Direct => match self.direct.reach_in(peer, info) {
+                PeerTransport::None => self.tor_reach(peer),
+                reach => reach,
+            },
+        }
+    }
+
+    fn note_counterpart(&self, room: &str, counterpart: &Counterpart) {
+        let changed = {
+            let mut policy = self.policy();
+            let state = policy.room_mut(room);
+            let changed = state.counterpart.as_ref() != Some(counterpart);
+            state.counterpart = Some(counterpart.clone());
+            changed
+        };
+        if changed {
+            self.tor.note_counterpart(room, counterpart);
+        }
+        self.reconcile(room);
+    }
+
+    fn local_onion(&self) -> Option<OnionAddress> {
+        self.tor.local_onion()
+    }
+
+    fn anonymous_rooms(&self) -> Option<&dyn AnonymousRooms> {
+        self.direct.anonymous_rooms()
+    }
+
+    fn local_account(&self) -> Option<AccountId> {
+        self.direct.local_account()
+    }
+
+    fn authenticate_invite(
+        &self,
+        invite: &str,
+        crypto: &crate::mls_crypto::MlsSessionCrypto,
+    ) -> Result<String, String> {
+        self.direct.authenticate_invite(invite, crypto)
+    }
+
+    fn authenticate_key_package(
+        &self,
+        payload: &[u8],
+        mesh: &str,
+        crypto: &crate::mls_crypto::MlsSessionCrypto,
+    ) -> Result<Option<String>, String> {
+        self.direct.authenticate_key_package(payload, mesh, crypto)
+    }
+
+    fn mesh_info(&self) -> Option<MeshInfo> {
+        self.direct.mesh_info()
+    }
+
+    fn send_to_peer_stream(&self, peer: &AccountId, payload: &[u8]) -> Result<(), String> {
+        match self.account_route(peer) {
+            Route::Tor => self.tor.send_to_peer_stream(peer, payload),
+            Route::Direct => self
+                .direct
+                .send_to_peer_stream(peer, payload)
+                .or_else(|_| self.tor.send_to_peer_stream(peer, payload)),
+        }
+    }
+
+    fn send_to_peer_frame(&self, peer: &AccountId, payload: &[u8]) -> Result<(), String> {
+        match self.account_route(peer) {
+            Route::Tor => self.tor.send_to_peer_frame(peer, payload),
+            Route::Direct => self
+                .direct
+                .send_to_peer_frame(peer, payload)
+                .or_else(|_| self.tor.send_to_peer_frame(peer, payload)),
+        }
+    }
+
+    fn drain(&self) -> Vec<MossReceivedMessage> {
+        let mut frames = self.direct.drain();
+        frames.extend(self.tor.drain());
+        frames
+    }
+
+    fn enable_call_packets(&self) -> Result<(), String> {
+        self.direct.enable_call_packets()
+    }
+
+    /// Call media has no anonymous path until the Moss onion carries it
+    /// (MOSH-179), so an anonymous contact gets none rather than a direct one.
+    fn send_call_packet(&self, peer: &AccountId, packet: &[u8]) -> Result<(), String> {
+        match self.account_route(peer) {
+            Route::Tor => Err(NO_ANONYMOUS_CALLS.to_string()),
+            Route::Direct => self.direct.send_call_packet(peer, packet),
+        }
+    }
+
+    fn drain_call_packets(&self) -> Vec<MossReceivedMessage> {
+        self.direct.drain_call_packets()
+    }
+}

@@ -21,9 +21,11 @@ mixin _BridgeContactAddress on _ScriptableBridgeState {
 
   @override
   Future<ContactOpenResult> openContactAddress(
-          {required String link, required String displayName}) =>
+          {required String link,
+          required String displayName,
+          required bool inPerson}) =>
       runScripted(BridgeMethod.openContactAddress,
-          {'link': link, 'displayName': displayName}, () {
+          {'link': link, 'displayName': displayName, 'inPerson': inPerson}, () {
         final opened = contactOpenResult!;
         if (opened.request case final request?) {
           contactRequests[request.requestId] = request;

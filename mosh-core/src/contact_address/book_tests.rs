@@ -243,6 +243,7 @@ fn a_withdrawal_that_cannot_be_saved_keeps_only_the_request() {
         created_ms: 0,
         chat: None,
         owner_wakes: Default::default(),
+        in_person: false,
     };
     let address_key = request.address().address_key;
     book.sent.save_outgoing(request.clone()).unwrap();

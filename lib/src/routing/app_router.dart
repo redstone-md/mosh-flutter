@@ -11,6 +11,8 @@ import 'package:mosh/src/features/conversation/dm_screen.dart';
 import 'package:mosh/src/features/conversation/channel_screen.dart';
 import 'package:mosh/src/features/conversation/group_screen.dart';
 import 'package:mosh/src/features/invite_paste/invite_paste_screen.dart';
+import 'package:mosh/src/features/onboarding/link_joiner.dart'
+    show InPersonLink;
 import 'package:mosh/src/features/sessions/sessions_screen.dart';
 import 'package:mosh/src/features/settings/settings_screen.dart'
     show SettingsScreen;
@@ -93,8 +95,14 @@ final GoRouter appRouter = GoRouter(
             // (no extra) leaves the field empty for manual paste.
             builder: (BuildContext context, GoRouterState state) {
               final extra = state.extra;
-              final initialInviteUri = extra is String ? extra : null;
-              return InvitePasteScreen(initialInviteUri: initialInviteUri);
+              return InvitePasteScreen(
+                initialInviteUri: switch (extra) {
+                  String uri => uri,
+                  InPersonLink(:final uri) => uri,
+                  _ => null,
+                },
+                inPerson: extra is InPersonLink,
+              );
             },
           ),
           // Two-pane shell. The rail (branch A, /sessions) + the chat (branch B,

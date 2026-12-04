@@ -17,6 +17,7 @@ impl PrivateDmRuntime {
         &mut self,
         link: &str,
         name: &str,
+        in_person: bool,
     ) -> Result<ContactOpened, ContactAddressError> {
         let link = link.trim();
         let address = ContactLink::parse(link).map_err(|_| ContactAddressError::InvalidLink)?;
@@ -39,7 +40,7 @@ impl PrivateDmRuntime {
         if let Some(request) = outgoing {
             return Ok(ContactOpened::Request(request.snapshot()));
         }
-        let request = self.new_request(link, &address, name)?;
+        let request = self.new_request(link, &address, name, in_person)?;
         self.contact_book()?.sent.save_outgoing(request.clone())?;
         self.join_route(&address)?;
         self.repeat_outgoing(now_ms());
@@ -95,6 +96,7 @@ impl PrivateDmRuntime {
         link: &str,
         address: &ContactLink,
         name: &str,
+        in_person: bool,
     ) -> Result<OutgoingRequest, ContactAddressError> {
         let rooms = self
             .transport
@@ -130,6 +132,7 @@ impl PrivateDmRuntime {
             created_ms: now_ms(),
             chat: None,
             owner_wakes: Default::default(),
+            in_person,
         })
     }
 

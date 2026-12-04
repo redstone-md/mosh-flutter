@@ -10,7 +10,11 @@ import 'package:mosh/src/features/conversation/rename_chat_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/state/anonymity_providers.dart';
+import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
 import 'package:mosh/src/state/session_providers.dart';
+import 'package:mosh/src/rust/private_dm_runtime/transport/tor/status.dart'
+    show TorPhase;
 import 'package:mosh/src/features/conversation/conversation_chrome.dart';
 import 'package:mosh/src/features/conversation/conversation_app_bar.dart';
 import 'package:mosh/src/features/conversation/conversation_exit.dart'
@@ -94,7 +98,7 @@ class _DmScreenHeaderState extends ConsumerState<DmScreenHeader> {
     final async = ref.watch(activeSessionProvider(widget.sessionId));
     final s = async.value;
     // What the runtime has proven about the contact, in one line.
-    final status = s == null ? '' : dmHeaderLine(l, s.state, s.transport);
+    final status = s == null ? '' : _headerLine(l, s);
     final target = DmTarget(widget.sessionId);
     final original = s == null ? widget.sessionId : peerLabel(l, s);
     final personal = ref.watch(personalChatNameProvider(target.ref));
@@ -113,6 +117,7 @@ class _DmScreenHeaderState extends ConsumerState<DmScreenHeader> {
       menuActions: [
         ..._invitationActions(s, l),
         _renameAction(l, target, name, original, personal),
+        if (s != null && s.peerAccountId != null) _trustAction(l, s),
         // Block needs a counterpart: a chat nobody joined has none.
         if (s?.peerAccountId != null)
           ChatHeaderMenuAction(
@@ -134,6 +139,33 @@ class _DmScreenHeaderState extends ConsumerState<DmScreenHeader> {
               onSelect: startVideo),
       ],
     );
+  }
+
+  /// The path the chat really takes. It is anonymous unless the contact is
+  /// trusted and "always anonymous" is off.
+  String _headerLine(AppLocalizations l, SessionSnapshot s) {
+    final always = ref.watch(alwaysAnonymousProvider).value ?? false;
+    final tor = ref.watch(torStatusProvider).value;
+    return dmHeaderLine(l, s.state, s.transport,
+        anonymous: always || !s.trusted,
+        torFailed: tor?.phase == TorPhase.failed);
+  }
+
+  /// Gives the contact the direct path, or takes it back.
+  ChatHeaderMenuAction _trustAction(AppLocalizations l, SessionSnapshot s) {
+    final sessionId = widget.sessionId;
+    final bridge = ref.read(bridgeFacadeProvider);
+    // The chat may be closed by the time the answer comes.
+    final container = ProviderScope.containerOf(context, listen: false);
+    return ChatHeaderMenuAction(
+        label: s.trusted ? l.chatUntrustContact : l.chatTrustContact,
+        icon: s.trusted ? MoshIcons.shieldWarning : MoshIcons.shield,
+        disabled: _busy,
+        onSelect: () => _run(() async {
+              await bridge.setContactTrusted(
+                  sessionId: sessionId, trusted: !s.trusted);
+              container.invalidate(activeSessionProvider(sessionId));
+            }));
   }
 
   List<ChatHeaderMenuAction> _invitationActions(

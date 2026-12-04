@@ -54,8 +54,9 @@ impl PrivateDmSession {
                 from_device,
                 key_package_b64,
                 account,
+                onion,
             } if self.is_alice_session(&session_id, &participant_id) => {
-                self.accept_legacy_key_package(&from_device, account, &key_package_b64)
+                self.accept_legacy_key_package(&from_device, account, onion, &key_package_b64)
             }
             ControlEnvelope::Welcome {
                 session_id,
@@ -64,9 +65,14 @@ impl PrivateDmSession {
                 welcome_b64,
                 ratchet_tree_b64,
                 account,
-            } if self.is_bob_session(&session_id, &participant_id) => {
-                self.accept_welcome(&welcome_b64, &ratchet_tree_b64, &from_device, account)
-            }
+                onion,
+            } if self.is_bob_session(&session_id, &participant_id) => self.accept_welcome(
+                &welcome_b64,
+                &ratchet_tree_b64,
+                &from_device,
+                account,
+                onion,
+            ),
             ControlEnvelope::Hello {
                 session_id,
                 participant_id,
@@ -83,6 +89,7 @@ impl PrivateDmSession {
         &mut self,
         name: &str,
         account: Option<AccountId>,
+        onion: Option<OnionAddress>,
         key_package: &str,
     ) -> Result<(), PrivateDmRuntimeError> {
         if self.expected_invitee()?.is_some() {
@@ -90,7 +97,7 @@ impl PrivateDmSession {
                 "targeted DM requires authenticated admission".into(),
             ));
         }
-        self.admit_invitation_package(name, account, key_package)
+        self.admit_invitation_package(name, account, onion, key_package)
     }
 
     fn handle_feedback_control(
@@ -180,6 +187,7 @@ impl PrivateDmSession {
         ratchet_tree_b64: &str,
         _from_device: &str,
         account: Option<AccountId>,
+        onion: Option<OnionAddress>,
     ) -> Result<(), PrivateDmRuntimeError> {
         // A linked client accepts only its authorized private admission.
         if self
@@ -211,6 +219,7 @@ impl PrivateDmSession {
         )?;
         self.note_peer_name(&name);
         self.note_peer_account(owner.map(|owner| owner.account).or(account));
+        self.pin_peer_onion(onion);
         self.note_handshake_frame();
         // Joined: stop retransmitting the KeyPackage.
         self.pending_key_package = None;

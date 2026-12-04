@@ -55,12 +55,14 @@ class ContactRequestsNotifier
   }
 
   /// Opens a contact link as [displayName]: the request it led to, or the
-  /// chat an earlier request became.
-  Future<ContactOpenResult> open(String link, String displayName) async {
+  /// chat an earlier request became. [inPerson] as the facade takes it.
+  Future<ContactOpenResult> open(String link, String displayName,
+      {required bool inPerson}) async {
     final startedUnder = ref;
     final opened = await startedUnder
         .read(bridgeFacadeProvider)
-        .openContactAddress(link: link, displayName: displayName);
+        .openContactAddress(
+            link: link, displayName: displayName, inPerson: inPerson);
     if (startedUnder.mounted) {
       await refresh();
       if (opened.chatSessionId != null && startedUnder.mounted) {

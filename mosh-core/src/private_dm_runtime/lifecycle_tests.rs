@@ -47,6 +47,7 @@ impl Fixture {
             display_name: "Bob".into(),
             listen_port: 0,
             static_peer: None,
+            in_person: false,
         }
     }
 

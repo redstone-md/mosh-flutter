@@ -80,6 +80,7 @@ impl PrivateDmRuntime {
                 display_name: request.intro.name.clone(),
                 listen_port: 0,
                 static_peer: None,
+                in_person: request.in_person,
             })
             .map_err(|error| error.to_string())?;
         if let Some(session) = self.sessions.get_mut(&joined.session_id) {

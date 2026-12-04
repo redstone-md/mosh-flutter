@@ -9,6 +9,7 @@ fn fixture() -> (SigningKey, MlsSessionCrypto, String) {
         "session",
         &crypto.fingerprint(),
         Some(&hex::encode(identity.verifying_key().to_bytes())),
+        None,
     );
     let mut uri = url::Url::parse(&uri).unwrap();
     uri.query_pairs_mut().append_pair("target", &"b".repeat(64));

@@ -40,6 +40,7 @@ fn command(
             display_name: request["name"].as_str().unwrap().into(),
             listen_port: 0,
             static_peer: None,
+            in_person: false,
         })),
         "dm_send" => result(dm.send_message(id, request["body"].as_str().unwrap().into())),
         "evidence" => {

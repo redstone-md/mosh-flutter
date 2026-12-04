@@ -1,0 +1,143 @@
+//! Which path each room and each account may take (MOSH-175).
+//!
+//! The rule is all or nothing: a counterpart gets the direct path only when
+//! the user trusts it and has not asked to be anonymous with everyone.
+//! Everything else goes through Tor or waits. A room nobody has described
+//! yet is anonymous, so a frame that leaves before its session told the
+//! policy who the counterpart is cannot leak.
+
+use std::collections::HashMap;
+
+use super::super::Counterpart;
+use crate::account_id::AccountId;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Route {
+    /// Moss, with Tor as the fallback when Moss has no path.
+    Direct,
+    /// Tor only.
+    Tor,
+}
+
+/// How a room was opened, kept so it can be opened on Moss later when its
+/// route turns direct.
+#[derive(Debug, Clone)]
+pub(super) struct OpenRoom {
+    pub channels: Vec<String>,
+    pub listen_port: u16,
+    pub static_peer: Option<String>,
+}
+
+#[derive(Debug, Default)]
+pub(super) struct RoomState {
+    pub counterpart: Option<Counterpart>,
+    pub open: Option<OpenRoom>,
+    /// Whether the room is open on Moss right now.
+    pub on_moss: bool,
+    /// The route and counterpart the transports were last asked to reach.
+    pub asked: Option<(Route, AccountId)>,
+}
+
+#[derive(Debug, Default)]
+pub(super) struct Policy {
+    rooms: HashMap<String, RoomState>,
+}
+
+impl Policy {
+    pub fn room_mut(&mut self, room: &str) -> &mut RoomState {
+        self.rooms.entry(room.to_string()).or_default()
+    }
+
+    pub fn remove_room(&mut self, room: &str) -> Option<RoomState> {
+        self.rooms.remove(room)
+    }
+
+    pub fn room_mut_existing(&mut self, room: &str) -> Option<&mut RoomState> {
+        self.rooms.get_mut(room)
+    }
+
+    pub fn room_route(&self, room: &str, always_anonymous: bool) -> Route {
+        let trusted = self
+            .rooms
+            .get(room)
+            .and_then(|state| state.counterpart.as_ref())
+            .is_some_and(|counterpart| counterpart.trusted);
+        if trusted && !always_anonymous {
+            Route::Direct
+        } else {
+            Route::Tor
+        }
+    }
+
+    /// An account no conversation names as a counterpart is one of this
+    /// installation's own devices, which always sync directly. One that any
+    /// conversation names takes that conversation's route, and the
+    /// strictest one wins.
+    pub fn account_route(&self, account: &AccountId, always_anonymous: bool) -> Route {
+        let mut named = self
+            .rooms
+            .values()
+            .filter_map(|state| state.counterpart.as_ref())
+            .filter(|counterpart| counterpart.accounts.contains(account))
+            .peekable();
+        if named.peek().is_none() {
+            return Route::Direct;
+        }
+        if !always_anonymous && named.all(|counterpart| counterpart.trusted) {
+            Route::Direct
+        } else {
+            Route::Tor
+        }
+    }
+
+    /// The room's counterpart, the account a room frame goes to over Tor.
+    pub fn counterpart_account(&self, room: &str) -> Option<AccountId> {
+        self.rooms
+            .get(room)?
+            .counterpart
+            .as_ref()?
+            .accounts
+            .first()
+            .cloned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn counterpart(account: &str, trusted: bool) -> Counterpart {
+        Counterpart {
+            accounts: vec![AccountId::new(account)],
+            onion: None,
+            trusted,
+        }
+    }
+
+    #[test]
+    fn only_a_trusted_counterpart_gets_the_direct_path_and_only_without_the_toggle() {
+        let mut policy = Policy::default();
+        policy.room_mut("trusted").counterpart = Some(counterpart("a", true));
+        policy.room_mut("stranger").counterpart = Some(counterpart("b", false));
+        policy.room_mut("undescribed");
+        assert_eq!(policy.room_route("trusted", false), Route::Direct);
+        assert_eq!(policy.room_route("trusted", true), Route::Tor);
+        assert_eq!(policy.room_route("stranger", false), Route::Tor);
+        assert_eq!(policy.room_route("undescribed", false), Route::Tor);
+        assert_eq!(policy.room_route("unknown", false), Route::Tor);
+    }
+
+    #[test]
+    fn an_account_takes_the_strictest_route_any_conversation_gives_it() {
+        let mut policy = Policy::default();
+        policy.room_mut("one").counterpart = Some(counterpart("a", true));
+        policy.room_mut("two").counterpart = Some(counterpart("a", false));
+        let a = AccountId::new("a");
+        assert_eq!(policy.account_route(&a, false), Route::Tor);
+        policy.remove_room("two");
+        assert_eq!(policy.account_route(&a, false), Route::Direct);
+        assert_eq!(policy.account_route(&a, true), Route::Tor);
+        let own_device = AccountId::new("own");
+        assert_eq!(policy.account_route(&own_device, true), Route::Direct);
+    }
+}

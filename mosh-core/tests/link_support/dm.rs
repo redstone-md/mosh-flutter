@@ -20,6 +20,7 @@ pub fn command(dm: &mut PrivateDmRuntime, action: &str, arg: &str, command: &Val
                 display_name: "Counterpart".into(),
                 listen_port: 0,
                 static_peer: None,
+                in_person: false,
             })
             .unwrap(),
         )

@@ -205,6 +205,7 @@ fn a_chat_from_a_one_time_invitation_never_becomes_a_request() {
             display_name: "Боря".into(),
             listen_port: 0,
             static_peer: None,
+            in_person: false,
         })
         .unwrap();
     service(&mut [&mut owner, &mut guest]);

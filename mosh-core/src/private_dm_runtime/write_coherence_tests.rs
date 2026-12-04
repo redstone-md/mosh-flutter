@@ -59,6 +59,7 @@ impl Fixture {
             participant_id: "peer-participant".into(),
             from_device: "Bob".into(),
             account: None,
+            onion: None,
             key_package_b64: encode(&key_package),
         });
         self.runtime.poll_session(&self.session).unwrap();
@@ -199,6 +200,7 @@ fn queued_invitee_keeps_its_record_provisional_until_welcome() {
         "pending-session",
         &inviter.fingerprint(),
         None,
+        None,
     );
     let joined = runtime
         .accept_invite(AcceptInviteRequest {
@@ -206,6 +208,7 @@ fn queued_invitee_keeps_its_record_provisional_until_welcome() {
             display_name: "Bob".into(),
             listen_port: 0,
             static_peer: None,
+            in_person: false,
         })
         .unwrap();
     let sent = runtime

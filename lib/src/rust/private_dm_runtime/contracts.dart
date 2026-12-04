@@ -20,11 +20,16 @@ class AcceptInviteRequest {
   final int listenPort;
   final String? staticPeer;
 
+  /// The link was read from a QR on the other person's screen, in person.
+  /// Only such a contact starts trusted with the direct path (MOSH-175).
+  final bool inPerson;
+
   const AcceptInviteRequest({
     required this.inviteUri,
     required this.displayName,
     required this.listenPort,
     this.staticPeer,
+    this.inPerson = false,
   });
 
   @override
@@ -32,7 +37,8 @@ class AcceptInviteRequest {
       inviteUri.hashCode ^
       displayName.hashCode ^
       listenPort.hashCode ^
-      staticPeer.hashCode;
+      staticPeer.hashCode ^
+      inPerson.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -42,7 +48,8 @@ class AcceptInviteRequest {
           inviteUri == other.inviteUri &&
           displayName == other.displayName &&
           listenPort == other.listenPort &&
-          staticPeer == other.staticPeer;
+          staticPeer == other.staticPeer &&
+          inPerson == other.inPerson;
 }
 
 class ActiveCall {
@@ -379,6 +386,10 @@ class SessionSnapshot {
   /// The counterpart's account id, once a handshake frame carried it.
   final String? peerAccountId;
 
+  /// The user trusts this contact with the direct path. When false every
+  /// frame goes through Tor or waits.
+  final bool trusted;
+
   /// What the last request to reach the counterpart answered.
   final ConnectOutcome? lastConnectOutcome;
   final String? inviteUri;
@@ -417,6 +428,7 @@ class SessionSnapshot {
     required this.state,
     required this.transport,
     this.peerAccountId,
+    this.trusted = false,
     this.lastConnectOutcome,
     this.inviteUri,
     required this.inviteAvailable,
@@ -446,6 +458,7 @@ class SessionSnapshot {
       state.hashCode ^
       transport.hashCode ^
       peerAccountId.hashCode ^
+      trusted.hashCode ^
       lastConnectOutcome.hashCode ^
       inviteUri.hashCode ^
       inviteAvailable.hashCode ^
@@ -477,6 +490,7 @@ class SessionSnapshot {
           state == other.state &&
           transport == other.transport &&
           peerAccountId == other.peerAccountId &&
+          trusted == other.trusted &&
           lastConnectOutcome == other.lastConnectOutcome &&
           inviteUri == other.inviteUri &&
           inviteAvailable == other.inviteAvailable &&

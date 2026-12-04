@@ -6,9 +6,14 @@ mixin ContactAddressBridge {
   Future<String> ensureContactAddress({required String displayName}) =>
       contact_api.ensureContactAddress(displayName: displayName);
 
+  /// [inPerson]: the link was read off the other person's screen with the
+  /// camera, so the contact starts trusted with the direct path (MOSH-175).
   Future<ContactOpenResult> openContactAddress(
-          {required String link, required String displayName}) =>
-      contact_api.openContactAddress(link: link, displayName: displayName);
+          {required String link,
+          required String displayName,
+          required bool inPerson}) =>
+      contact_api.openContactAddress(
+          link: link, displayName: displayName, inPerson: inPerson);
 
   Future<ContactRequestSnapshot> sendContactRequestText(
           {required String requestId, required String body}) =>

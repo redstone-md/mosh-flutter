@@ -17,11 +17,15 @@ Future<String> ensureContactAddress({required String displayName}) =>
         .crateApiContactAddressEnsureContactAddress(displayName: displayName);
 
 /// Opens a `mosh://contact/` link: the chat or request that already came
-/// from it, or a new request introduced as `display_name`.
+/// from it, or a new request introduced as `display_name`. `in_person`
+/// says the link was scanned from the owner's screen, which trusts the chat
+/// it becomes with the direct path.
 Future<ContactOpenResult> openContactAddress(
-        {required String link, required String displayName}) =>
+        {required String link,
+        required String displayName,
+        required bool inPerson}) =>
     RustLib.instance.api.crateApiContactAddressOpenContactAddress(
-        link: link, displayName: displayName);
+        link: link, displayName: displayName, inPerson: inPerson);
 
 /// Writes one more text in an outgoing request.
 Future<ContactRequestSnapshot> sendContactRequestText(

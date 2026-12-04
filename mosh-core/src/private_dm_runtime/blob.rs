@@ -43,6 +43,7 @@ impl PrivateDmSession {
         stream_peer: Option<&AccountId>,
         bytes: &[u8],
     ) -> Result<Carrier, PrivateDmRuntimeError> {
+        self.describe_counterpart();
         let transport = Arc::clone(&self.transport);
         let stream = stream_peer.map(|peer| (&*transport as &dyn DmTransport, peer));
         crate::stream_transport::send_chunk(

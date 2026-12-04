@@ -1,4 +1,5 @@
 import 'package:mosh/src/rust/api/native_call.dart' as native_call_api;
+import 'package:mosh/src/rust/api/anonymity.dart' as anonymity_api;
 import 'package:mosh/src/rust/api/contact_address.dart' as contact_api;
 import 'package:mosh/src/rust/api/contact_address.dart' show ContactOpenResult;
 import 'package:mosh/src/rust/contact_address/snapshot.dart'
@@ -81,7 +82,10 @@ import 'package:mosh/src/rust/network_inventory.dart' show NetworkInterfaceInfo;
 import 'package:mosh/src/rust/org_runtime.dart'
     show JoinOrgRequest, OrgSnapshot;
 import 'package:mosh/src/rust/vpn_consent.dart' show VpnBypassConsent;
+import 'package:mosh/src/rust/private_dm_runtime/transport/tor/status.dart'
+    show TorStatus;
 
+part 'bridge_facade_anonymity.dart';
 part 'bridge_facade_contact_address.dart';
 part 'bridge_facade_native_calls.dart';
 
@@ -92,7 +96,8 @@ part 'bridge_facade_native_calls.dart';
 /// it through `bridgeFacadeProvider` only where a screen needs canned data
 /// or a scripted failure (test/support/scriptable_bridge.dart).
 
-class BridgeFacade with NativeCallBridge, ContactAddressBridge {
+class BridgeFacade
+    with NativeCallBridge, ContactAddressBridge, AnonymityBridge {
   Future<ChatNameSnapshot> personalNames() => names_api.personalNames();
 
   // Diagnostics: app identity + native runtime readiness (S4.8).

@@ -236,6 +236,7 @@ SessionSnapshot copySessionSnapshot(
   String? inviteUri,
   bool? inviteAvailable,
   List<ChatMessage>? messages,
+  bool? trusted,
 }) =>
     SessionSnapshot(
       deletionSummary: base.deletionSummary,
@@ -261,6 +262,7 @@ SessionSnapshot copySessionSnapshot(
       peerTypingUntilMs: base.peerTypingUntilMs,
       outgoingCall: base.outgoingCall,
       activeCall: base.activeCall,
+      trusted: trusted ?? base.trusted,
     );
 
 /// Deterministic 16-char hex fingerprint derived from the session id, so

@@ -15,6 +15,7 @@
 //! kept bridge-friendly so `flutter_rust_bridge` can generate the Dart
 //! bindings without manual glue.
 
+pub mod anonymity;
 pub mod background;
 /// Facade for the contact address and its message requests.
 pub mod contact_address;

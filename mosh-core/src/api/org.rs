@@ -131,6 +131,7 @@ pub fn accept_dm_offer(
             display_name,
             listen_port,
             static_peer,
+            in_person: false,
         },
     )
 }

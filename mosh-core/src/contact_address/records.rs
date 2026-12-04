@@ -72,6 +72,10 @@ pub(crate) struct OutgoingRequest {
     /// acknowledgement starts it afresh.
     #[serde(default)]
     pub owner_wakes: OwnerWakes,
+    /// The link was scanned from the owner's screen in person, so the chat
+    /// it becomes starts trusted with the direct path (MOSH-175).
+    #[serde(default)]
+    pub in_person: bool,
 }
 
 /// When something repeated until the other side answers is due next: at

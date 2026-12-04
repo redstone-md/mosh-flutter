@@ -128,6 +128,7 @@ impl Fixture {
             display_name: "Alice".into(),
             listen_port: 0,
             static_peer: None,
+            in_person: false,
         }
     }
 

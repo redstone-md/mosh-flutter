@@ -2,6 +2,7 @@
 use super::invite::ParsedInvite;
 use crate::account_id::AccountId;
 use crate::mls_crypto::MlsSessionCrypto;
+use crate::onion_address::OnionAddress;
 use crate::org_envelope::{self, OrgContext, OrgSigned};
 use crate::sender_auth::VerifiedSender;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
@@ -12,6 +13,8 @@ const HEADER_BYTES: usize = 82;
 const SIGNATURE_BYTES: usize = 128;
 const TARGET: u8 = 1;
 const TOKEN: u8 = 2;
+/// The creator's onion address follows the target as its 32-byte key.
+const ONION: u8 = 4;
 
 struct Decoded {
     invite: ParsedInvite,
@@ -53,7 +56,9 @@ pub(super) fn sign(
     }
     let mut bytes = vec![
         1,
-        (u8::from(target.is_some()) * TARGET) | (u8::from(token.is_some()) * TOKEN),
+        (u8::from(target.is_some()) * TARGET)
+            | (u8::from(token.is_some()) * TOKEN)
+            | (u8::from(invite.onion.is_some()) * ONION),
     ];
     bytes.extend(mesh);
     bytes.extend(session);
@@ -67,6 +72,9 @@ pub(super) fn sign(
     }
     if let Some(target) = target {
         bytes.extend(hex::decode(target).map_err(|error| error.to_string())?);
+    }
+    if let Some(onion) = invite.onion {
+        bytes.extend(onion.to_bytes());
     }
     let input = org_envelope::signing_input(&context(&invite.mesh_id), &bytes);
     let mls_signature = crypto
@@ -104,13 +112,14 @@ fn decode(raw: &str) -> Result<Decoded, String> {
     if URL_SAFE_NO_PAD.encode(&bytes) != encoded
         || bytes.len() < HEADER_BYTES + SIGNATURE_BYTES
         || bytes[0] != 1
-        || bytes[1] & !(TARGET | TOKEN) != 0
+        || bytes[1] & !(TARGET | TOKEN | ONION) != 0
     {
         return Err("invalid compact invitation".into());
     }
     let flags = bytes[1];
-    let payload_len =
-        HEADER_BYTES + usize::from(flags & TOKEN != 0) * 8 + usize::from(flags & TARGET != 0) * 32;
+    let target_start = HEADER_BYTES + usize::from(flags & TOKEN != 0) * 8;
+    let onion_start = target_start + usize::from(flags & TARGET != 0) * 32;
+    let payload_len = onion_start + usize::from(flags & ONION != 0) * 32;
     if bytes.len() != payload_len + SIGNATURE_BYTES {
         return Err("invalid compact invitation length".into());
     }
@@ -120,10 +129,14 @@ fn decode(raw: &str) -> Result<Decoded, String> {
         peer_address: None,
         peer_account: Some(AccountId::new(hex::encode(&bytes[18..50]))),
         fingerprint: hex::encode_upper(&bytes[50..66]),
+        onion: (flags & ONION != 0).then(|| {
+            let mut key = [0; 32];
+            key.copy_from_slice(&bytes[onion_start..payload_len]);
+            OnionAddress::from_bytes(key)
+        }),
     };
     verify(&bytes, payload_len, &invite.mesh_id)?;
     let token = (flags & TOKEN != 0).then(|| format!("invite-{}", hex::encode(&bytes[82..90])));
-    let target_start = HEADER_BYTES + usize::from(token.is_some()) * 8;
     let target =
         (flags & TARGET != 0).then(|| hex::encode(&bytes[target_start..target_start + 32]));
     let owner = VerifiedSender {
@@ -168,6 +181,7 @@ fn canonical(invite: &ParsedInvite, target: Option<&str>, token: Option<&str>) -
         &invite.session_id,
         &invite.fingerprint,
         invite.peer_account.as_ref().map(AccountId::as_str),
+        invite.onion,
     );
     let mut url = url::Url::parse(&raw).expect("generated invitation URL");
     if let Some(token) = token {

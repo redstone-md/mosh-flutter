@@ -44,12 +44,32 @@ impl DmTransport for MemoryTransport {
 
     fn open_room(
         &self,
-        _room: &str,
+        room: &str,
         _channels: &[String],
         _listen_port: u16,
         _static_peer: Option<String>,
     ) -> Result<(), String> {
+        let mut state = self.net.lock();
+        if let Some(endpoint) = state.endpoints.get_mut(&self.account) {
+            endpoint.rooms_opened.push(room.to_string());
+        }
         Ok(())
+    }
+
+    fn note_counterpart(&self, _room: &str, counterpart: &super::super::Counterpart) {
+        let (Some(account), Some(onion)) = (counterpart.accounts.first(), counterpart.onion) else {
+            return;
+        };
+        let mut state = self.net.lock();
+        if let Some(endpoint) = state.endpoints.get_mut(&self.account) {
+            endpoint
+                .known_onions
+                .insert(account.as_str().to_owned(), onion);
+        }
+    }
+
+    fn local_onion(&self) -> Option<crate::onion_address::OnionAddress> {
+        self.net.lock().onions.then(|| onion_of(&self.account))
     }
 
     fn close_room(&self, _room: &str, _channels: &[String], _label: &str) {}

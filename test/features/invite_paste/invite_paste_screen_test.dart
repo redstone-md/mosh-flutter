@@ -22,6 +22,10 @@ import 'package:mosh/src/features/conversation/dm_screen.dart';
 import 'package:mosh/src/features/conversation/group_screen.dart';
 import 'package:mosh/src/features/invite_paste/invite_paste_screen.dart';
 import 'package:mosh/src/features/onboarding/join_preview.dart';
+import 'package:mosh/src/features/onboarding/link_joiner.dart'
+    show InPersonLink;
+import 'package:mosh/src/rust/private_dm_runtime/contracts.dart'
+    show AcceptInviteRequest;
 import 'package:mosh/src/features/onboarding/start/start_menu.dart';
 import '../../support/scriptable_bridge.dart';
 import '../../support/scriptable_gateway.dart';
@@ -218,6 +222,37 @@ void main() {
     expect(find.byType(DmScreen), findsOneWidget);
     expect(find.byType(InvitePasteScreen), findsNothing);
   });
+
+  // A link the camera read off the other person's screen makes a trusted
+  // contact (MOSH-175); once the field is edited it is just typed text.
+  for (final (edited, trusted) in [(false, true), (true, false)]) {
+    testWidgets('a scanned link joins in person unless edited: $edited',
+        (tester) async {
+      const link = 'mosh://invite?mesh=7x9v&session=drift-41#fp=91A4-D2C8-77B0';
+      final gateway = ScriptableGateway();
+      final bridge = ScriptableBridge(conversations: gateway.conversations);
+      _tallView(tester);
+      final router = await pumpRoute(tester, AppRoutes.chat, overrides: [
+        bridgeFacadeProvider.overrideWithValue(bridge),
+        gatewayProvider.overrideWithValue(gateway),
+      ]);
+      router.go(AppRoutes.join, extra: const InPersonLink(link));
+      await tester.pumpAndSettle();
+      if (edited) {
+        await tester.enterText(
+            find.byType(TextField), link.replaceFirst('drift-41', 'drift-42'));
+        await tester.pump();
+      }
+
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+
+      final request = bridge
+          .argValues<AcceptInviteRequest>(BridgeMethod.acceptInvite, 'request')
+          .single;
+      expect(request.inPerson, trusted);
+    });
+  }
 
   testWidgets('a DM accepted after leaving the step still joins the list',
       (tester) async {

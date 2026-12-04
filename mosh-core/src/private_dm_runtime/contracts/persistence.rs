@@ -29,6 +29,13 @@ pub struct PersistedSession {
     /// before this field existed still load; stored under its old name.
     #[serde(default, rename = "peer_moss_id")]
     pub peer_account: Option<AccountId>,
+    /// The counterpart's onion address, pinned at admission (MOSH-175).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) peer_onion: Option<crate::onion_address::OnionAddress>,
+    /// Whether the user lets this counterpart have the direct path. Only an
+    /// in-person contact starts trusted.
+    #[serde(default)]
+    pub(crate) trusted: bool,
     /// Message ids the counterpart has authenticated a read of, persisted so
     /// a restart does not re-ask (a re-asked receipt is a frame the peer has
     /// to answer again for something it already told us). Defaulted so

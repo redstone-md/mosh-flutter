@@ -107,6 +107,7 @@ impl PrivateDmSession {
                 .local_account()
                 .as_ref()
                 .map(AccountId::as_str),
+            self.transport.local_onion(),
         ))
         .map_err(|error| PrivateDmRuntimeError::InvalidInvite(error.to_string()))?;
         uri.query_pairs_mut().append_pair("token", token);

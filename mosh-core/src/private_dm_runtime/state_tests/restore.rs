@@ -152,6 +152,8 @@ fn a_final_record_without_snapshot_is_kept_and_reported() {
         listen_port: 0,
         static_peer: None,
         peer_account: None,
+        peer_onion: None,
+        trusted: false,
         read_message_ids: vec![],
         call_controls: Default::default(),
         peer_wakes: Default::default(),

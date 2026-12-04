@@ -340,6 +340,7 @@ fn joiner_history_and_session_survive_restart() {
             display_name: "Bob".to_string(),
             listen_port: 42151,
             static_peer: Some("127.0.0.1:42150".to_string()),
+            in_person: false,
         })
         .expect("Bob should accept invite");
 

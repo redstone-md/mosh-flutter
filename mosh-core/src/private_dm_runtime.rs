@@ -30,6 +30,7 @@ use crate::conversation::transfer::Transfer;
 use crate::conversation::{decode, encode, now_ms};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::mls_crypto::MlsSessionCrypto;
+use crate::onion_address::OnionAddress;
 use crate::outbound_delivery::OutboundAttemptRecord;
 use crate::persistence::{Persistence, DM_HISTORY};
 use crate::read_receipts::ReadReceiptsSetting;
@@ -42,8 +43,11 @@ pub use contracts::{
     SessionListSnapshot, SessionSnapshot, SnapshotEvent, StartSessionRequest, TypingBody,
 };
 use invite::{build_invite_uri, listen_address, ParsedInvite};
-use transport::PublishError;
-pub use transport::{DmTransport, MossDmTransport, PeerTransport};
+pub use transport::PublishError;
+pub use transport::{
+    AnonymitySettings, Counterpart, DmTransport, MossDmTransport, PeerTransport, RoutedDmTransport,
+    TorDirs, TorDmTransport, TorPhase, TorStatus,
+};
 use wire::{
     blob_channel, channel_session_id, control_channel, data_channel, decode_json, BlobEnvelope,
     ChannelKind, ControlEnvelope, DataEnvelope,
@@ -164,6 +168,9 @@ struct PrivateDmSession {
     // (pump_handshake only resends while !peer_joined), and losing it makes the
     // session unable to tell whether the counterpart is reachable at all.
     peer_account: Option<AccountId>,
+    // How the counterpart may be reached: its onion and whether it is
+    // trusted with the direct path. Persisted with the record.
+    route: route::ContactRoute,
     // Set when a persisted field changed after the record was last written, so
     // persist_session_tail rewrites a record it already finalized. peer_account
     // is the only such field: it can arrive, or change on a peer re-handshake,
@@ -262,6 +269,15 @@ impl PrivateDmRuntime {
         persistence: Option<Arc<Persistence>>,
     ) -> Self {
         let transport = MossDmTransport::new(shared_node.clone());
+        Self::on_node(shared_node, transport, attachment_store, persistence)
+    }
+
+    pub(super) fn on_node(
+        shared_node: Arc<SharedMossNode>,
+        transport: Arc<dyn DmTransport>,
+        attachment_store: Arc<AttachmentStore>,
+        persistence: Option<Arc<Persistence>>,
+    ) -> Self {
         match persistence {
             Some(store) => Self::with_device_node(
                 transport,
@@ -381,6 +397,10 @@ mod durability_tests;
 mod blob_route_tests;
 
 #[cfg(test)]
+#[path = "private_dm_runtime/anonymity_tests.rs"]
+mod anonymity_tests;
+
+#[cfg(test)]
 #[path = "private_dm_runtime/field_log_tests.rs"]
 mod field_log_tests;
 #[cfg(test)]
@@ -397,6 +417,7 @@ mod actions;
 mod lifecycle;
 mod pending_join;
 mod resend;
+mod route;
 mod service;
 mod session_transport;
 mod storage;

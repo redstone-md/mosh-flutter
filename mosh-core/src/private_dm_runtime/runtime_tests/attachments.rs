@@ -236,6 +236,7 @@ fn private_dm_runtime_transfers_attachment_over_moss() {
         display_name: "Bob".to_string(),
         listen_port: 42133,
         static_peer: Some("127.0.0.1:42132".to_string()),
+        in_person: false,
     })
     .expect("Bob should accept invite");
 
