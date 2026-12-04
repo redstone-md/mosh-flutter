@@ -2,6 +2,7 @@
 pub mod identity;
 mod names_wire;
 mod qr;
+mod rooms;
 pub mod roster;
 mod runtime;
 pub mod transport;

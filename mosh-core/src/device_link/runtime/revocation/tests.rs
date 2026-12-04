@@ -104,6 +104,7 @@ fn early_roster_notice_process() {
         &trusted.key(),
         LinkMessage::Approved {
             roster: roster.clone(),
+            devices_room: None,
         },
     )
     .unwrap();

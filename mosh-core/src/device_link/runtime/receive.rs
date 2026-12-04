@@ -31,7 +31,13 @@ impl DeviceLinkRuntime {
             (Role::Authorizing, LinkMessage::Ready { offer_hash }) => {
                 self.ready(signer, offer_hash)
             }
-            (Role::Joining, LinkMessage::Approved { roster }) => self.approved(signer, roster),
+            (
+                Role::Joining,
+                LinkMessage::Approved {
+                    roster,
+                    devices_room,
+                },
+            ) => self.approved(signer, roster, devices_room),
             (_, LinkMessage::Rejected) => {
                 let expected = match e.role {
                     Role::Authorizing => {
@@ -114,7 +120,7 @@ impl DeviceLinkRuntime {
         let Some(r) = &self.identity.record.receipt else {
             return Ok(false);
         };
-        let Ok((signer, LinkMessage::Approved { roster })) = wire::open(&r.qr, packet) else {
+        let Ok((signer, LinkMessage::Approved { roster, .. })) = wire::open(&r.qr, packet) else {
             return Ok(false);
         };
         if signer != r.trusted.signing_public_key || roster.digest()? != r.roster_hash {
@@ -174,7 +180,12 @@ impl DeviceLinkRuntime {
         Ok(())
     }
 
-    fn approved(&mut self, signer: String, roster: DeviceRoster) -> Result<()> {
+    fn approved(
+        &mut self,
+        signer: String,
+        roster: DeviceRoster,
+        devices_room: Option<[u8; 32]>,
+    ) -> Result<()> {
         let e = self.exchange.as_ref().ok_or_else(invalid)?;
         let trusted = e.trusted.as_ref().ok_or_else(invalid)?;
         if signer != trusted.signing_public_key {
@@ -205,6 +216,7 @@ impl DeviceLinkRuntime {
         record.roster = roster;
         record.account_certificate = None;
         record.pending = None;
+        record.devices_room = devices_room.or(record.devices_room);
         record.consume(&e.qr, now());
         record.receipt = Some(LinkReceipt {
             qr: e.qr.clone(),

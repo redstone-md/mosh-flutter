@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::sync::{Arc, OnceLock};
 
 use super::types::{DeviceLinkError, DeviceLinkErrorKind, Result};
@@ -14,6 +14,7 @@ static INBOX: OnceLock<Inbox> = OnceLock::new();
 pub(crate) struct LinkTransport {
     carrier: Carrier,
     requested: HashSet<AccountId>,
+    rooms: BTreeSet<String>,
     #[cfg(test)]
     pub(crate) sent_packets: Vec<Vec<u8>>,
 }
@@ -33,7 +34,10 @@ impl LinkTransport {
     pub fn new(shared: Arc<SharedMossNode>) -> Result<Self> {
         INBOX.get_or_init(|| inbox::register(|channel| channel == LINK_CHANNEL));
         let node = shared.acquire(0, None).map_err(|_| unavailable())?;
-        if node.register_stream_handler(LINK_STREAM_ID).is_err() {
+        // Own devices' room frames carry where each runs.
+        if node.set_message_callback().is_err()
+            || node.register_stream_handler(LINK_STREAM_ID).is_err()
+        {
             shared.release();
             return Err(unavailable());
         }
@@ -53,6 +57,7 @@ impl LinkTransport {
         Self {
             carrier,
             requested: HashSet::new(),
+            rooms: BTreeSet::new(),
             #[cfg(test)]
             sent_packets: Vec::new(),
         }
@@ -65,6 +70,32 @@ impl LinkTransport {
             #[cfg(test)]
             Carrier::Offline { account } => Ok(account.clone()),
         }
+    }
+
+    /// Keeps this device in exactly the `wanted` rooms ([`super::rooms`]).
+    /// A room that fails to open or to close is tried again next call.
+    pub fn set_rooms(&mut self, wanted: BTreeSet<String>) {
+        let node = match &self.carrier {
+            Carrier::Moss { node, .. } => node,
+            #[cfg(test)]
+            Carrier::Offline { .. } => {
+                self.rooms = wanted;
+                return;
+            }
+        };
+        let held = std::mem::take(&mut self.rooms);
+        self.rooms = held
+            .union(&wanted)
+            .filter(
+                |room| match (held.contains(*room), wanted.contains(*room)) {
+                    (true, true) => true,
+                    (false, true) => node.join_room(room).is_ok(),
+                    (true, false) => node.leave_room(room).is_err(),
+                    (false, false) => false,
+                },
+            )
+            .cloned()
+            .collect();
     }
 
     pub fn send(&mut self, peer: &AccountId, packet: &[u8]) -> Result<()> {
@@ -112,6 +143,7 @@ fn disconnected() -> DeviceLinkError {
 
 impl Drop for LinkTransport {
     fn drop(&mut self) {
+        self.set_rooms(BTreeSet::new());
         match &self.carrier {
             Carrier::Moss { shared, .. } => shared.release(),
             #[cfg(test)]

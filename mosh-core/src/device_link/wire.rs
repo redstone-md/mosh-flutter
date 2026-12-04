@@ -34,6 +34,9 @@ pub(crate) enum LinkMessage {
     },
     Approved {
         roster: DeviceRoster,
+        /// The key of the room own devices meet in (ADR 0059).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        devices_room: Option<[u8; 32]>,
     },
     Ack {
         roster_hash: String,

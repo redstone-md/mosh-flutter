@@ -92,14 +92,18 @@ impl DeviceLinkRuntime {
             return Err(invalid());
         }
         let roster = base.extend(joining.clone(), &self.identity.key())?;
+        let mut record = self.identity.record.clone();
+        let devices_room = *record
+            .devices_room
+            .get_or_insert_with(super::super::rooms::new_room_key);
         let packet = wire::seal(
             &e.qr,
             &self.identity.key(),
             LinkMessage::Approved {
                 roster: roster.clone(),
+                devices_room: Some(devices_room),
             },
         )?;
-        let mut record = self.identity.record.clone();
         record.delivery = Some(LinkDelivery {
             qr: e.qr.clone(),
             joining: Some(joining.clone()),

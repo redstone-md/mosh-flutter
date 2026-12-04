@@ -86,6 +86,10 @@ pub(crate) struct LocalIdentity {
     consumed: Vec<ConsumedRequest>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub roster_delivery: Vec<DeviceDescriptor>,
+    /// The key of the room own devices meet in, once this device linked
+    /// or approved one (ADR 0059).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub devices_room: Option<[u8; 32]>,
 }
 
 impl LocalIdentity {
@@ -140,6 +144,7 @@ impl DeviceIdentity {
                     pending: None,
                     consumed: Vec::new(),
                     roster_delivery: Vec::new(),
+                    devices_room: None,
                 };
                 let bytes = serde_json::to_vec(&candidate).map_err(storage_error)?;
                 store

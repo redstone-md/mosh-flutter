@@ -18,6 +18,10 @@ impl DeviceLinkRuntime {
         self.reload_contact()?;
         self.reconcile_removal()?;
         self.expire()?;
+        self.transport.set_rooms(crate::device_link::rooms::wanted(
+            &self.identity.record,
+            self.exchange.as_ref().map(|e| &e.qr),
+        ));
         for message in self.transport.drain() {
             // Unauthenticated traffic never changes consent or membership.
             if let Err(error) = self.receive(&message.payload) {
