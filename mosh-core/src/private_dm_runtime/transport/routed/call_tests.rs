@@ -1,0 +1,248 @@
+//! Call packets between two installations on the test net, where Moss's
+//! direct path and its onion share one net (MOSH-179).
+use std::sync::Arc;
+
+use crate::account_id::AccountId;
+use crate::private_dm_runtime::transport::memory::MemoryNet;
+use crate::private_dm_runtime::transport::{
+    call_packet_channel, AnonymitySettings, CallPathControl, CallRoute, CallRouteKind, Counterpart,
+    DmTransport, PeerTransport, RoutedDmTransport,
+};
+
+const ALICE: &str = "alice";
+const BOB: &str = "bob";
+const PACKET: &[u8] = b"MCN1 a call packet";
+
+struct Side {
+    transport: Arc<RoutedDmTransport>,
+    settings: Arc<AnonymitySettings>,
+    peer: AccountId,
+}
+
+struct Call {
+    net: Arc<MemoryNet>,
+    alice: Side,
+    bob: Side,
+}
+
+impl Call {
+    /// Two installations whose direct path works both ways, each with the
+    /// other's node in its book, on a net with relays of three operators.
+    /// Each trusts the other or not.
+    fn new(alice_trusts: bool, bob_trusts: bool) -> Self {
+        Self::with_relays(alice_trusts, bob_trusts, &["op-a", "op-b", "op-c"])
+    }
+
+    fn with_relays(alice_trusts: bool, bob_trusts: bool, operators: &[&str]) -> Self {
+        let net = MemoryNet::private_addresses();
+        net.link_both(ALICE, BOB, PeerTransport::Direct);
+        for operator in operators {
+            net.add_onion_relay(operator);
+        }
+        let tor = MemoryNet::onion_net();
+        let side = |me: &str, peer: &str, trusts: bool| {
+            let settings = AnonymitySettings::new(false);
+            let direct = net.endpoint(me);
+            let transport =
+                RoutedDmTransport::new(direct.clone(), tor.endpoint(me), Arc::clone(&settings));
+            let peer = AccountId::new(peer);
+            transport.note_counterpart(
+                &format!("room-{me}"),
+                &Counterpart {
+                    accounts: vec![peer.clone()],
+                    onion: None,
+                    trusted: trusts,
+                },
+            );
+            let node = net.endpoint(peer.as_str()).local_address().unwrap();
+            direct.learn_address(&peer, node);
+            Side {
+                transport,
+                settings,
+                peer,
+            }
+        };
+        let alice = side(ALICE, BOB, alice_trusts);
+        let bob = side(BOB, ALICE, bob_trusts);
+        Self { net, alice, bob }
+    }
+
+    fn paths(side: &Side) -> &dyn CallPathControl {
+        side.transport
+            .call_paths()
+            .expect("routed calls decide paths")
+    }
+
+    /// Lets both sides tell each other what their paths need until
+    /// nothing changes; the transport's jobs run in place in tests.
+    fn settle(&self) {
+        for _ in 0..6 {
+            for (from, to) in [(&self.alice, &self.bob), (&self.bob, &self.alice)] {
+                for signal in Self::paths(from).step_call(&from.peer) {
+                    Self::paths(to).receive_call(&to.peer, signal);
+                }
+            }
+        }
+    }
+
+    fn route(side: &Side) -> CallRoute {
+        Self::paths(side).call_route(&side.peer)
+    }
+
+    fn send(side: &Side) -> Result<(), String> {
+        side.transport.send_call_packet(&side.peer, PACKET)
+    }
+
+    /// The packets `side` received from its peer.
+    fn received(side: &Side) -> usize {
+        let channel = call_packet_channel(&side.peer);
+        side.transport
+            .drain_call_packets()
+            .into_iter()
+            .filter(|packet| packet.channel == channel && packet.payload == PACKET)
+            .count()
+    }
+
+    fn direct_packets(&self) -> usize {
+        self.net.direct_call_packets(ALICE) + self.net.direct_call_packets(BOB)
+    }
+}
+
+#[test]
+fn a_call_one_side_keeps_anonymous_never_goes_direct() {
+    let call = Call::new(false, true);
+    assert!(
+        Call::send(&call.alice).is_err(),
+        "nothing carries media before the onion route is open"
+    );
+
+    call.settle();
+
+    Call::send(&call.alice).unwrap();
+    Call::send(&call.bob).unwrap();
+    assert_eq!(Call::received(&call.bob), 1);
+    assert_eq!(Call::received(&call.alice), 1);
+    assert_eq!(call.direct_packets(), 0, "both nodes know a direct path");
+    assert_eq!(call.net.onion_packets(ALICE), 1);
+    assert_eq!(call.net.onion_packets(BOB), 1);
+}
+
+#[test]
+fn nothing_one_side_is_told_names_the_other_node() {
+    let call = Call::new(false, false);
+    call.settle();
+
+    let bob_node = call.net.node_of(BOB);
+    let alice_node = call.net.node_of(ALICE);
+    assert!(!call.net.onion_seen(ALICE, BOB).is_empty());
+    assert!(!call.net.onion_seen(ALICE, BOB).contains(&bob_node));
+    assert!(!call.net.onion_seen(BOB, ALICE).contains(&alice_node));
+}
+
+#[test]
+fn a_failed_onion_asks_and_goes_direct_only_once_both_agree() {
+    let call = Call::new(false, false);
+    call.net.break_onion(true);
+    call.settle();
+
+    for side in [&call.alice, &call.bob] {
+        let route = Call::route(side);
+        assert_eq!(route.kind, CallRouteKind::Failed);
+        assert!(route.ask_direct);
+        assert!(Call::send(side).is_err());
+    }
+    assert_eq!(call.direct_packets(), 0);
+
+    Call::paths(&call.alice).call_directly(&call.alice.peer);
+    call.settle();
+    assert!(Call::send(&call.alice).is_err(), "bob has not agreed yet");
+    assert!(Call::send(&call.bob).is_err());
+    assert!(Call::route(&call.bob).ask_direct);
+    assert_eq!(call.direct_packets(), 0);
+
+    Call::paths(&call.bob).call_directly(&call.bob.peer);
+    call.settle();
+    Call::send(&call.alice).unwrap();
+    Call::send(&call.bob).unwrap();
+    assert_eq!(Call::received(&call.bob), 1);
+    assert_eq!(Call::route(&call.alice).kind, CallRouteKind::Direct);
+    assert!(!Call::route(&call.alice).ask_direct);
+}
+
+#[test]
+fn always_anonymous_never_asks_to_go_direct() {
+    let call = Call::new(false, false);
+    call.alice.settings.set_always_anonymous(true);
+    call.net.break_onion(true);
+    call.settle();
+
+    let route = Call::route(&call.alice);
+    assert_eq!(route.kind, CallRouteKind::Failed);
+    assert!(!route.ask_direct);
+    Call::paths(&call.alice).call_directly(&call.alice.peer);
+    Call::paths(&call.bob).call_directly(&call.bob.peer);
+    call.settle();
+    assert!(Call::send(&call.alice).is_err());
+    assert_eq!(call.net.direct_call_packets(ALICE), 0);
+}
+
+#[test]
+fn the_indicator_shows_what_carried_the_last_packet() {
+    let anonymous = Call::new(false, false);
+    anonymous.settle();
+    assert_eq!(
+        Call::route(&anonymous.alice).kind,
+        CallRouteKind::Connecting,
+        "an open route that carried nothing yet"
+    );
+    Call::send(&anonymous.alice).unwrap();
+    let route = Call::route(&anonymous.alice);
+    assert_eq!(route.kind, CallRouteKind::Onion);
+    let operators: Vec<_> = route
+        .relays
+        .iter()
+        .map(|r| r.operator_name.as_str())
+        .collect();
+    assert_eq!(operators.len(), 2);
+    assert_ne!(operators[0], operators[1]);
+
+    let trusted = Call::new(true, true);
+    trusted.settle();
+    Call::send(&trusted.alice).unwrap();
+    assert_eq!(Call::route(&trusted.alice).kind, CallRouteKind::Direct);
+    trusted.net.link(ALICE, BOB, PeerTransport::Relayed);
+    Call::send(&trusted.alice).unwrap();
+    assert_eq!(Call::route(&trusted.alice).kind, CallRouteKind::Relayed);
+}
+
+#[test]
+fn maximum_mode_routes_through_three_operators() {
+    let call = Call::new(false, false);
+    call.alice.settings.set_max_calls(true);
+    call.bob.settings.set_max_calls(true);
+    call.settle();
+
+    Call::send(&call.alice).unwrap();
+    let route = Call::route(&call.alice);
+    let mut operators: Vec<_> = route
+        .relays
+        .iter()
+        .map(|r| r.operator_name.clone())
+        .collect();
+    operators.sort();
+    assert_eq!(operators, ["op-a", "op-b", "op-c"]);
+    assert_eq!(Call::received(&call.bob), 1);
+}
+
+#[test]
+fn maximum_mode_without_a_third_operator_asks_instead() {
+    let call = Call::with_relays(false, false, &["op-a", "op-b", "op-b"]);
+    call.alice.settings.set_max_calls(true);
+    call.settle();
+
+    let route = Call::route(&call.alice);
+    assert_eq!(route.kind, CallRouteKind::Failed);
+    assert!(route.ask_direct);
+    assert!(Call::send(&call.alice).is_err());
+    assert_eq!(call.direct_packets(), 0);
+}

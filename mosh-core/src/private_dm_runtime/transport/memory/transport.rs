@@ -208,6 +208,9 @@ impl DmTransport for MemoryTransport {
     /// it. A drop rule sees the channel the receiver will read.
     fn send_call_packet(&self, peer: &AccountId, packet: &[u8]) -> Result<(), String> {
         let mut state = self.net.lock();
+        if let Some(endpoint) = state.endpoints.get_mut(&self.account) {
+            endpoint.direct_call_packets += 1;
+        }
         let link = state
             .link_to(&self.account, peer)
             .filter(|link| link.visible_reach() != PeerTransport::None)
@@ -233,6 +236,13 @@ impl DmTransport for MemoryTransport {
         Ok(())
     }
 
+    fn call_onion(&self) -> Option<Arc<dyn super::super::CallOnion>> {
+        Some(Arc::new(super::onion::MemoryCallOnion {
+            net: Arc::clone(&self.net),
+            account: self.account.clone(),
+        }))
+    }
+
     fn drain_call_packets(&self) -> Vec<MossReceivedMessage> {
         let mut state = self.net.lock();
         let packets = state
@@ -246,7 +256,10 @@ impl DmTransport for MemoryTransport {
                 let node = packet
                     .channel
                     .strip_prefix(crate::moss_ffi::PACKET_INBOX_CHANNEL_PREFIX)?;
-                let sender = AccountId::new(state.sender_account(&self.account, node)?);
+                let sender = state
+                    .sender_account(&self.account, node)
+                    .or_else(|| state.onion.sender(&self.account, node))?;
+                let sender = AccountId::new(sender);
                 Some(MossReceivedMessage {
                     channel: call_packet_channel(&sender),
                     payload: packet.payload,

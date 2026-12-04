@@ -1,6 +1,7 @@
 use super::*;
 use crate::native_call::types::Binding;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
+use crate::private_dm_runtime::transport::CallRouteKind;
 
 #[test]
 #[ignore = "Requires the real native engine through MOSH_MEDIA_ENGINE"]
@@ -33,7 +34,7 @@ fn relay_budget_and_route_changes_apply_while_statistics_are_throttled() {
             .unwrap();
         assert_eq!(
             reporter.budget,
-            capacity(route != PeerTransport::Direct).encoder_bits_per_second,
+            capacity(carrier(CallRouteKind::Connecting, route)).encoder_bits_per_second,
             "route limits cannot wait for the statistics timer"
         );
     }

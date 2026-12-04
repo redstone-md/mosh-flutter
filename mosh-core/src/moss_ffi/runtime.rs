@@ -48,6 +48,7 @@ impl MossFfiRuntime {
             set_packet_callback: try_load_symbol(&library, b"Moss_SetPacketCallback\0"),
             set_activity_mode: try_load_symbol(&library, b"Moss_SetActivityMode\0"),
             set_onion_relay: try_load_symbol(&library, b"Moss_SetOnionRelay\0"),
+            onion_calls: OnionCallSymbols::load(&library),
             #[cfg(target_os = "android")]
             notify_network_changed: try_load_symbol(&library, b"Moss_NotifyNetworkChanged\0"),
             _library: ManuallyDrop::new(library),

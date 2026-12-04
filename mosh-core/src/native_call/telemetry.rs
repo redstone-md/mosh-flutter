@@ -1,11 +1,11 @@
 use super::{
     diagnostics::Longest,
     library::Engine,
-    packets::{capacity, Sender},
+    packets::{capacity, Carrier, Sender},
     state::State,
 };
 use crate::account_id::AccountId;
-use crate::private_dm_runtime::transport::{DmTransport, PeerTransport};
+use crate::private_dm_runtime::transport::{CallRouteKind, DmTransport, PeerTransport};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
@@ -88,9 +88,9 @@ impl Reporter {
         state: &mut State,
     ) -> Result<(), String> {
         let route = peer.map_or(PeerTransport::None, |peer| transport.reach(peer));
-        let relayed = route != PeerTransport::Direct;
-        sender.relayed(relayed);
-        let budget = capacity(relayed).encoder_bits_per_second;
+        let carrier = carrier(state.snapshot.route.kind, route);
+        sender.carrier(carrier);
+        let budget = capacity(carrier).encoder_bits_per_second;
         if self.budget != budget {
             engine.ask(json!({"action":"budget","max_bps":budget}))?;
             self.budget = budget;
@@ -109,7 +109,7 @@ impl Reporter {
         let connected = matches!(
             snapshot["connection"].as_str(),
             Some("Connected" | "Completed")
-        ) && route != PeerTransport::None;
+        ) && (route != PeerTransport::None || carrier == Carrier::Onion);
         state.snapshot.ready = ready && connected;
         self.connected_once |= connected;
         state.snapshot.reconnecting = self.connected_once && !state.snapshot.ready;
@@ -132,6 +132,18 @@ impl Reporter {
         };
         self.diagnostics.update(route, state, &snapshot, pipeline);
         Ok(())
+    }
+}
+
+/// What carries the packets: the route the call's last packet took, or
+/// while none did, how the peer is reached.
+pub(super) fn carrier(route: CallRouteKind, reach: PeerTransport) -> Carrier {
+    match (route, reach) {
+        (CallRouteKind::Onion, _) => Carrier::Onion,
+        (CallRouteKind::Direct, _) => Carrier::Direct,
+        (CallRouteKind::Relayed, _) => Carrier::Relayed,
+        (_, PeerTransport::Direct) => Carrier::Direct,
+        _ => Carrier::Relayed,
     }
 }
 

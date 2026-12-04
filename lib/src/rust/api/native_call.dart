@@ -5,6 +5,7 @@
 
 import '../frb_generated.dart';
 import '../native_call/types.dart';
+import '../private_dm_runtime/transport/call_path.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `hub`
@@ -59,6 +60,14 @@ Future<void> setChoices(
         output: output,
         cameraId: cameraId,
         cameraSelection: cameraSelection);
+
+/// The user agreed to go direct in an anonymous call, which shows the
+/// counterpart this device's IP (MOSH-179). It goes direct once the
+/// counterpart's user agrees too.
+Future<void> callDirectly(
+        {required String sessionId, required String callId}) =>
+    RustLib.instance.api
+        .crateApiNativeCallCallDirectly(sessionId: sessionId, callId: callId);
 
 Future<Snapshot?> snapshot(
         {required String sessionId, required String callId}) =>

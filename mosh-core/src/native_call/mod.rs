@@ -5,6 +5,7 @@ mod devices;
 mod diagnostics;
 mod library;
 mod packets;
+mod path;
 mod recovery;
 mod state;
 mod telemetry;

@@ -23,10 +23,15 @@ use crate::node_addresses::NodeAddress;
 use crate::onion_address::OnionAddress;
 use flutter_rust_bridge::frb;
 
+pub mod call_path;
 mod contact_routes;
 mod moss;
 mod routed;
 pub mod tor;
+pub use call_path::{
+    CallOnion, CallPathControl, CallPaths, CallRoute, CallRouteKind, OnionHop, PathSignal,
+    RendezvousAddress,
+};
 pub use contact_routes::ContactRoutes;
 pub use moss::MossDmTransport;
 pub use routed::{AnonymitySettings, RoutedDmTransport};
@@ -221,6 +226,17 @@ pub trait DmTransport: Send + Sync {
     /// channel of the account that sent it.
     fn drain_call_packets(&self) -> Vec<MossReceivedMessage> {
         Vec::new()
+    }
+
+    /// The Moss onion for calls, when this transport runs a node.
+    fn call_onion(&self) -> Option<std::sync::Arc<dyn CallOnion>> {
+        None
+    }
+
+    /// How calls reach each counterpart, when this transport decides it
+    /// (the routed one). Without it a call goes the one way there is.
+    fn call_paths(&self) -> Option<&dyn CallPathControl> {
+        None
     }
 }
 

@@ -17,8 +17,9 @@ import '../private_dm_runtime/transport/tor/status.dart';
 import 'conversation_bridge.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `anonymity`, `load`, `save`, `setting_path`
+// These functions are ignored because they are not marked as `pub`: `anonymity`, `load`, `move_node`, `save`, `setting_path`, `store`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AlwaysAnonymous`, `Anonymity`
+// These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
 /// Whether Tor is idle, starting, running, or failed to start. Asking
 /// never starts it.
@@ -37,8 +38,20 @@ Future<bool> alwaysAnonymous() =>
     RustLib.instance.api.crateApiAnonymityAlwaysAnonymous();
 
 /// Turns "always anonymous" on or off. Each chat follows on its next frame.
+/// Turning it on also moves the node, so no trusted contact still knows
+/// where it runs (ADR 0059).
 Future<void> setAlwaysAnonymous({required bool enabled}) =>
     RustLib.instance.api.crateApiAnonymitySetAlwaysAnonymous(enabled: enabled);
+
+/// Whether anonymous calls run over three relays of distinct operators
+/// instead of two. A file read like [`always_anonymous`].
+Future<bool> maxAnonymousCalls() =>
+    RustLib.instance.api.crateApiAnonymityMaxAnonymousCalls();
+
+/// Turns the maximum mode for anonymous calls on or off, from the next call.
+Future<void> setMaxAnonymousCalls({required bool enabled}) =>
+    RustLib.instance.api
+        .crateApiAnonymitySetMaxAnonymousCalls(enabled: enabled);
 
 /// Trusts a contact with the direct path, or takes that back.
 Future<SessionSnapshot> setContactTrusted(

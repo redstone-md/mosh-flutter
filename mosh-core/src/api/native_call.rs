@@ -94,6 +94,15 @@ pub fn set_choices(
     )
 }
 
+/// The user agreed to go direct in an anonymous call, which shows the
+/// counterpart this device's IP (MOSH-179). It goes direct once the
+/// counterpart's user agrees too.
+pub fn call_directly(session_id: String, call_id: String) -> Result<(), String> {
+    super::private_dm::ensure_runtime()
+        .map_err(|error| error.to_string())?
+        .call_directly(&session_id, &call_id)
+}
+
 pub fn snapshot(session_id: String, call_id: String) -> Result<Option<Snapshot>, String> {
     Ok(hub()?.snapshot(&session_id, &call_id))
 }

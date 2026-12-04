@@ -112,8 +112,8 @@ fn direct_senders() -> (Arc<MemoryNet>, Sender, Sender) {
     let (a, b) = (net.endpoint("a"), net.endpoint("b"));
     net.link_both("a", "b", PeerTransport::Direct);
     let (sending, returning) = (Sender::new(a), Sender::new(b));
-    sending.relayed(false);
-    returning.relayed(false);
+    sending.carrier(Carrier::Direct);
+    returning.carrier(Carrier::Direct);
     (net, sending, returning)
 }
 
