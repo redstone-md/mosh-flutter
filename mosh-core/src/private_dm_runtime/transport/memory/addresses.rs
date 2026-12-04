@@ -111,6 +111,15 @@ impl MemoryNet {
         }
     }
 
+    /// The rooms `account` has open on this net now.
+    pub fn open_rooms(&self, account: &str) -> usize {
+        let state = self.lock();
+        state
+            .endpoints
+            .get(account)
+            .map_or(0, |endpoint| endpoint.open_rooms.len())
+    }
+
     /// The node `from`'s sessions were told `of` runs.
     pub fn learned_node(&self, from: &str, of: &str) -> Option<String> {
         let state = self.lock();

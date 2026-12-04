@@ -112,6 +112,21 @@ fn always_anonymous_tells_no_contact_the_node() {
     assert_eq!(pair.path(BOB_ID, &session), PeerTransport::Tor);
 }
 
+/// A room still on Moss would announce the new node to the contact, so the
+/// node moves only after every chat left the direct path.
+#[test]
+fn turning_always_anonymous_on_leaves_every_direct_room_before_the_node_moves() {
+    let (pair, _session) = trusted_pair();
+    assert!(pair.direct.open_rooms(ALICE_ID) > 0);
+    let old = pair.direct.node_of(ALICE_ID);
+
+    pair.alice_settings.set_always_anonymous(true);
+    pair.alice.move_node();
+
+    assert_eq!(pair.direct.open_rooms(ALICE_ID), 0);
+    assert_ne!(pair.direct.node_of(ALICE_ID), old);
+}
+
 #[test]
 fn a_member_cannot_place_another_account_on_a_node() {
     let (mut pair, session) = trusted_pair();

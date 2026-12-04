@@ -139,7 +139,10 @@ impl DmTransport for MossDmTransport {
         listen_port: u16,
         static_peer: Option<String>,
     ) -> Result<(), String> {
-runtime::open_room(&self.shared_node, room, channels, listen_port, static_peer).map(|_| ())
+        // A DM room is on Moss only while its route is direct, so its
+        // members are exactly the ones a trusted contact's MLS frame reaches.
+        runtime::open_room(&self.shared_node, room, channels, listen_port, static_peer)
+            .map(|node| node.announce_in(room))
     }
 
     fn close_room(&self, room: &str, channels: &[String], label: &str) {

@@ -1,16 +1,15 @@
 //! The rooms a node announces itself in hear where it runs (ADR 0059).
 //!
 //! The node's network id is new with every node, so the members of its rooms
-//! (channel and group peers, an org, own devices) cannot know it. A room's
-//! owner opts in with [`MossNode::announce_in`]; a DM room never does, since
-//! its contact hears the node only while trusted, over MLS. While a node
+//! (channel and group peers, an org, own devices, a trusted chat) cannot know
+//! it. A room's owner opts in with [`MossNode::announce_in`]; a DM room is on
+//! Moss only while its contact is trusted. While a node
 //! lives, a thread signs its current address with the account key and
 //! publishes it on [`ADDRESS_CHANNEL`] in each such room:
 //! at once in a new room or after the node moved, again when a member moved
 //! or appeared, and every [`REFRESH_MS`] for members who joined since. A room
 //! nobody hears yet is retried with a doubling pause, so a quiet room costs a
-//! few publications, not one a second. Rooms of the anonymous kind are not
-//! joined rooms and never hear it.
+//! few publications, not one a second.
 use super::*;
 use crate::node_addresses::{take_answer_due, NodeAddress, SignedAddress, ADDRESS_CHANNEL};
 use std::collections::HashMap;

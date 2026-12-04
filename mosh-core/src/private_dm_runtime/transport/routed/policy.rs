@@ -54,6 +54,10 @@ impl Policy {
         self.rooms.entry(room.to_string()).or_default()
     }
 
+    pub fn room_ids(&self) -> Vec<String> {
+        self.rooms.keys().cloned().collect()
+    }
+
     pub fn remove_room(&mut self, room: &str) -> Option<RoomState> {
         self.rooms.remove(room)
     }

@@ -40,15 +40,17 @@ recovery, diagnostics) asks it; an account it does not know is not dialled.
   candidates over a call's signalling channel. The receiver takes it only for
   the account the MLS sender speaks for. Untrusted sessions and "always
   anonymous" send nothing.
-- Members of a channel, group, org or own-devices room: while a node lives,
+- Members of a channel, group, org, own-devices or trusted DM room: while a node lives,
   it signs its address with the account key and publishes it on the
   `mosh-node-address` channel of each such room, at once after joining or
   moving, when a member moved or appeared, and every 20 seconds; a room
   nobody hears yet is retried with a doubling pause. Moss names the
   publishing node of each room frame, so a claim counts only from the node it
-  names. A DM room never announces: its contact hears the node only while
-  trusted, over MLS, so untrusting a contact or turning on "always anonymous"
-  is not undone by the room.
+  names. A DM room is on Moss only while its route is direct, that is while
+  its contact is trusted and "always anonymous" is off, so it reaches the
+  same members as the MLS frame. Before the node moves, every DM room
+  follows its route, so a room that lost the direct path is left before the
+  new node could be announced in it.
 - Own devices: a pairing room named after the QR secret during linking, then
   an own-devices room named after a secret the approval hands to the joining
   device (`device_link/rooms.rs`). Both names are hashes.

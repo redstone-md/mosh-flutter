@@ -91,12 +91,9 @@ pub fn set_always_anonymous(enabled: bool) -> Result<(), String> {
         anonymity.tor.demand();
     }
     if enabled && !was {
-        if let Some(node) = crate::api::shared_runtime::ensure_shared_resources()
-            .ok()
-            .and_then(|resources| resources.shared_node.current())
-        {
-            node.rotate_network_id();
-        }
+        crate::api::private_dm::ensure_runtime()
+            .map_err(|error| error.message)?
+            .move_node();
     }
     Ok(())
 }
