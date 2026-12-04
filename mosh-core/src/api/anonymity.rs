@@ -108,6 +108,10 @@ pub fn set_always_anonymous(enabled: bool) -> Result<(), String> {
     if enabled {
         anonymity.tor.demand();
     }
+    // Channels and orgs have no Tor path: their rooms leave Moss before
+    // the node moves, and come back when the setting goes off.
+    crate::api::channel::with_started(|runtime| runtime.follow_anonymity(enabled));
+    super::org::with_started(|runtime| runtime.follow_anonymity(enabled));
     if enabled && !was {
         move_node();
     }

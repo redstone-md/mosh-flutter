@@ -36,6 +36,11 @@ pub(crate) fn ensure_background_runtime() -> Result<(), String> {
     )
 }
 
+/// `act` on the runtime when something has started it; None otherwise.
+pub(crate) fn with_started<R>(act: impl FnOnce(&mut ChannelRuntime) -> R) -> Option<R> {
+    RUNTIME.with_started(act)
+}
+
 fn construct_runtime() -> Result<ChannelRuntime, ChannelRuntimeError> {
     let resources =
         crate::api::shared_runtime::ensure_shared_resources().map_err(ChannelRuntimeError::Moss)?;
@@ -44,6 +49,7 @@ fn construct_runtime() -> Result<ChannelRuntime, ChannelRuntimeError> {
         resources.attachment_store,
         resources.persistence,
     );
+    runtime.follow_anonymity(super::anonymity::anonymity().settings.always_anonymous());
     // Rehydrate saved channels from the encrypted store; with persistence
     // wired it rebuilds joined channels + their tails.
     runtime.rehydrate();

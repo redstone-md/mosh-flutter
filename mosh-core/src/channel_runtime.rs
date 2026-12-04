@@ -91,6 +91,7 @@ impl ChannelRuntime {
         Self {
             shared_node,
             channels: ConversationRuntime::new(attachment_store, persistence, CHANNEL_HISTORY),
+            rooms_hidden: false,
         }
     }
 
@@ -121,6 +122,12 @@ impl ChannelRuntime {
         listen_port: u16,
         static_peer: Option<String>,
     ) -> Result<Arc<MossNode>, ChannelRuntimeError> {
+        if self.rooms_hidden {
+            return self
+                .shared_node
+                .acquire(listen_port, static_peer)
+                .map_err(|error| ChannelRuntimeError::Moss(error.to_string()));
+        }
         let node = runtime::open_room(
             &self.shared_node,
             mesh_id,

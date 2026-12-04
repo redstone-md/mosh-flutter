@@ -32,10 +32,16 @@ fn ensure_runtime() -> Result<MutexGuard<'static, OrgRuntime>, ConversationBridg
     RUNTIME.lock(construct_runtime)
 }
 
+/// `act` on the runtime when something has started it; None otherwise.
+pub(crate) fn with_started<R>(act: impl FnOnce(&mut OrgRuntime) -> R) -> Option<R> {
+    RUNTIME.with_started(act)
+}
+
 fn construct_runtime() -> Result<OrgRuntime, OrgError> {
     let resources =
         crate::api::shared_runtime::ensure_shared_resources().map_err(OrgError::Moss)?;
     let mut runtime = OrgRuntime::from_shared_node(resources.shared_node, resources.persistence);
+    runtime.follow_anonymity(super::anonymity::anonymity().settings.always_anonymous());
     // Rehydrate saved orgs from the encrypted store; with persistence wired
     // it rebuilds joined orgs + their rosters.
     runtime.rehydrate();

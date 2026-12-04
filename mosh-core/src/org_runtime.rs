@@ -196,6 +196,8 @@ pub struct OrgRuntime {
     shared_node: Arc<SharedMossNode>,
     persistence: Option<Arc<Persistence>>,
     orgs: HashMap<String, OrgSession>,
+    /// "Always anonymous" keeps every org's room off Moss (ADR 0059).
+    rooms_hidden: bool,
 }
 
 impl OrgRuntime {
@@ -224,6 +226,7 @@ impl OrgRuntime {
             shared_node,
             persistence,
             orgs: HashMap::new(),
+            rooms_hidden: false,
         }
     }
 
@@ -328,7 +331,7 @@ impl OrgRuntime {
     /// The inverse of [`Self::open_org_room`]. The room stays while another
     /// listed org still gossips on the same mesh.
     fn close_org_room(&self, node: &MossNode, mesh_id: &str, org_pubkey: &str) {
-        if !self.orgs.values().any(|org| org.mesh_id == mesh_id) {
+        if !self.rooms_hidden && !self.orgs.values().any(|org| org.mesh_id == mesh_id) {
             leave_org_room(node, mesh_id, org_pubkey);
         }
         self.shared_node.release();
@@ -347,6 +350,9 @@ impl OrgRuntime {
             .shared_node
             .acquire(listen_port, static_peer.clone())
             .map_err(|e| OrgError::Moss(e.to_string()))?;
+        if self.rooms_hidden {
+            return Ok(node);
+        }
         if let Err(error) = join_org_room(&node, mesh_id) {
             self.shared_node.release();
             return Err(error);
