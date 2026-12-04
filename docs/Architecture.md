@@ -255,7 +255,12 @@ and is finished; one signed by another leaf is a rejoin and stays.
 A DM uses `DmTransport`; production answers with `RoutedDmTransport`, which
 sends a trusted contact through `MossDmTransport` and every other contact only
 through `TorDmTransport` (embedded arti, one onion service per installation;
-[ADR 0058](ADR/0058-anonymous-dms-over-tor.md)). The installation signs with
+[ADR 0058](ADR/0058-anonymous-dms-over-tor.md)). Groups share that transport
+and its policy: a group is on Moss only while every other member is a known,
+trusted contact. Otherwise each frame goes to every member's onion. Members
+prove their account and onion with claims signed at their MLS leaf.
+"Always anonymous" takes channel and org rooms off Moss, as they have no Tor
+carrier. The installation signs with
 an account key Moss never sees, and every Moss node gets a fresh node id.
 Dialling an account goes through the process's address book, which learns a
 node only from a trusted contact's MLS `NodeAddress` frame or from the signed
