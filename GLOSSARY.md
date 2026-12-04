@@ -41,14 +41,15 @@ _Avoid_: account recovery, instant revocation.
 
 **Account id** (идентификатор аккаунта):
 The durable public name of one installation in conversations: the hex public
-key of its identity signing key. DMs, calls, contact requests, linked devices,
+key of its account key, which never reaches Moss (ADR 0059). DMs, calls, contact requests, linked devices,
 orgs and groups name people by it. Linked devices of one Mosh user each have
 their own. See ADR 0057.
 _Avoid_: peer id, node id, Mosh account (the Mosh user behind Mosh+).
 
 **Node id**:
-The network address of an installation's Moss node. Only a transport resolves
-an account id to it, and it may change.
+The network address of an installation's Moss node, new with every node. Only
+a transport resolves an account id to it, through the address book, which
+learns it from trusted contacts and fellow room members (ADR 0059).
 _Avoid_: identity, member id.
 
 ## Personal chats

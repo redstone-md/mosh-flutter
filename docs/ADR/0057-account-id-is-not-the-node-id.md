@@ -42,7 +42,9 @@ fail if a session dials or reads a node id directly.
 
 **Today they are equal.** The identity key is still the Moss node key, so
 `node_of` is the identity and the wire is unchanged. MOSH-178 replaces the
-body of the lookup, MOSH-175 adds a transport behind the same seam.
+body of the lookup, MOSH-175 adds a transport behind the same seam. (Since
+[ADR 0059](0059-the-node-id-rotates-and-only-room-members-learn-it.md) the
+account key is its own and the lookup reads an address book.)
 
 **Frozen wire names.** Signed and persisted fields keep their names and only
 their Rust names change: `moss_peer_id` (DM control frames, org rosters, org

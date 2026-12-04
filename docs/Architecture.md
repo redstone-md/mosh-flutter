@@ -255,7 +255,13 @@ and is finished; one signed by another leaf is a rejoin and stays.
 A DM uses `DmTransport`; production answers with `RoutedDmTransport`, which
 sends a trusted contact through `MossDmTransport` and every other contact only
 through `TorDmTransport` (embedded arti, one onion service per installation;
-[ADR 0058](ADR/0058-anonymous-dms-over-tor.md)). Focused protocol tests use
+[ADR 0058](ADR/0058-anonymous-dms-over-tor.md)). The installation signs with
+an account key Moss never sees, and every Moss node gets a fresh node id.
+Dialling an account goes through the process's address book, which learns a
+node only from a trusted contact's MLS `NodeAddress` frame or from the signed
+announcement each node publishes in the rooms it joined; own devices meet in a
+room named after a secret they share
+([ADR 0059](ADR/0059-the-node-id-rotates-and-only-room-members-learn-it.md)). Focused protocol tests use
 `MemoryNet`. Transport owns room membership, publication,
 reachability and inbox drains. Voice media has a separate inbox/lock.
 One `SharedMossNode` serves all conversations. Opening a room rolls back its node
@@ -533,7 +539,8 @@ upload the iOS app to
 TestFlight ([code signing](../CODE_SIGNING.md)).
 
 Required checks live in [AGENTS.md](../AGENTS.md). Native runtime tests use real
-Moss and independent processes because Moss's keystore is process-global.
+Moss and independent processes, one installation each, because the address book
+and the inbox are process-global.
 `node scripts/moss-test.mjs` starts a local tracker and runs the core suite;
 `--native-ui` exercises the real Flutter linking flow. Widget tests use scripted
 adapters from `test/support/`. The [documentation index](README.md) links current

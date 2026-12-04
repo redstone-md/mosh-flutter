@@ -43,7 +43,8 @@ IP".
 
 ## Consequences
 
-- The address is still discoverable by account id until MOSH-178.
+- The address was discoverable by account id until MOSH-178; see
+  [ADR 0059](0059-the-node-id-rotates-and-only-room-members-learn-it.md).
 - Moss cannot drop a registered connect target, so untrusting a contact closes
   its room at once, but an existing Moss session may live until restart.
 - Onions of a counterpart's linked devices are not carried; those devices
