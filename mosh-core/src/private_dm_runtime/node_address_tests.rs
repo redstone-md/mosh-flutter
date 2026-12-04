@@ -68,6 +68,23 @@ fn a_trusted_contact_is_told_the_node_and_follows_it_to_a_new_one() {
 }
 
 #[test]
+fn a_restarted_contact_is_told_the_node_again() {
+    let (mut pair, session) = trusted_pair();
+    pair.direct.restart(BOB_ID);
+    assert_eq!(pair.direct.learned_node(BOB_ID, ALICE_ID), None);
+
+    exchange(&mut pair, &session, "Bob is back");
+    pair.alice.poll_session(&session).unwrap();
+    pair.bob.poll_session(&session).unwrap();
+
+    assert_eq!(
+        pair.direct.learned_node(BOB_ID, ALICE_ID),
+        Some(pair.direct.node_of(ALICE_ID))
+    );
+    assert_eq!(pair.path(BOB_ID, &session), PeerTransport::Direct);
+}
+
+#[test]
 fn taking_trust_back_moves_the_node_the_contact_knew() {
     let (mut pair, session) = trusted_pair();
     let told = pair.direct.learned_node(BOB_ID, ALICE_ID);

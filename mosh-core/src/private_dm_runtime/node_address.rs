@@ -5,7 +5,8 @@
 //! account. A trusted session tells the whole MLS group, the contact's devices
 //! and its own, its current node in an encrypted control frame, the way a
 //! call tells ICE candidates over its signalling channel. A new node goes at
-//! once; an unchanged one again with the next Hello, so a lost frame is
+//! once, and again when the group changed so a device that joined since
+//! hears it; an unchanged one again with the next Hello, so a lost frame is
 //! repaired. The frame travels the session's ordinary route, so after both
 //! sides moved it crosses over Tor.
 
@@ -19,10 +20,11 @@ pub(super) struct AddressClaim {
     pub address: NodeAddress,
 }
 
-/// What this session last told the group, and with which Hello.
+/// What this session last told the group, in which epoch, with which Hello.
 #[derive(Default)]
 pub(super) struct AddressAdvertisement {
     sent: Option<NodeAddress>,
+    epoch: Option<u64>,
     hello_ms: u64,
 }
 
@@ -48,7 +50,9 @@ impl PrivateDmSession {
         ) else {
             return;
         };
+        let epoch = self.crypto.epoch();
         if self.address.sent.as_ref() == Some(&address)
+            && self.address.epoch == epoch
             && self.address.hello_ms == self.last_hello_send_ms
         {
             return;
@@ -71,6 +75,7 @@ impl PrivateDmSession {
         if self.route_send(ChannelKind::Control, &payload).is_ok() {
             self.address = AddressAdvertisement {
                 sent: Some(address),
+                epoch,
                 hello_ms: self.last_hello_send_ms,
             };
         }
@@ -95,6 +100,9 @@ impl PrivateDmSession {
             }
             self.device_connect_requested.remove(&claim.account);
             self.room_discovery_peers = None;
+            // A member on a new node may have forgotten ours, as a
+            // restarted process does; it hears it again.
+            self.address = AddressAdvertisement::default();
         }
         Ok(())
     }

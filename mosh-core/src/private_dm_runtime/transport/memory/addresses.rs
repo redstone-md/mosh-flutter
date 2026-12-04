@@ -93,6 +93,15 @@ impl MemoryNet {
         self.lock().move_to_new_node(account);
     }
 
+    /// Restarts `account`'s process: a new node that knows no other node.
+    pub fn restart(&self, account: &str) {
+        let mut state = self.lock();
+        state.move_to_new_node(account);
+        if let Some(endpoint) = state.endpoints.get_mut(account) {
+            endpoint.learned.clear();
+        }
+    }
+
     /// Tells `at` the node `of` runs now, the way a shared channel or
     /// group would.
     pub fn introduce(&self, at: &str, of: &str) {
