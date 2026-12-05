@@ -4,8 +4,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:mosh/l10n/app_localizations.dart';
-import 'package:mosh/src/features/conversation/channel_screen.dart';
 import 'package:mosh/src/routing/app_router.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
 import '../../support/message_builders.dart';
@@ -28,16 +26,18 @@ void main() {
     bridge = ScriptableBridge(conversations: gateway.conversations);
   });
 
-  Future<AppLocalizations> pumpChannel(WidgetTester tester) async {
+  Future<void> pumpChannel(WidgetTester tester) async {
     tester.view
       ..physicalSize = const Size(1280, 1100)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await pumpRoute(tester, AppRoutes.channelFor(_channel), overrides: [
-      bridgeFacadeProvider.overrideWithValue(bridge),
-      gatewayProvider.overrideWithValue(gateway),
-    ]);
-    return AppLocalizations.of(tester.element(find.byType(ChannelScreen)))!;
+    await pumpRoute(tester, AppRoutes.channelFor(_channel),
+        overrides: [
+          bridgeFacadeProvider.overrideWithValue(bridge),
+          gatewayProvider.overrideWithValue(gateway),
+        ],
+        builder: (context, child) => Localizations.override(
+            context: context, locale: const Locale('ru'), child: child));
   }
 
   Finder header(String line) =>
@@ -45,18 +45,17 @@ void main() {
 
   testWidgets('a channel on direct connections says members see the IP',
       (tester) async {
-    final l = await pumpChannel(tester);
+    await pumpChannel(tester);
 
-    expect(l.transportDirectExposedToMembers, 'direct, members see your IP');
     expect(
-        header('${l.channelHeaderLine}, ${l.transportDirectExposedToMembers}'),
+        header('Публичный канал, без шифрования, напрямую, участники видят IP'),
         findsOneWidget);
   });
 
   testWidgets('an always anonymous channel claims no path', (tester) async {
     await bridge.setAlwaysAnonymous(enabled: true);
-    final l = await pumpChannel(tester);
+    await pumpChannel(tester);
 
-    expect(header(l.channelHeaderLine), findsOneWidget);
+    expect(header('Публичный канал, без шифрования'), findsOneWidget);
   });
 }

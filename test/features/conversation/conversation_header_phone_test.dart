@@ -130,6 +130,27 @@ void main() {
   }
 
   for (final MapEntry(key: locale, value: line) in {
+    'en': 'direct, members see your IP',
+    'ru': 'напрямую, участники видят IP',
+  }.entries) {
+    testWidgets('$locale, 320: a channel too wide for the phone keeps its IP',
+        (tester) async {
+      tester.view
+        ..physicalSize = const Size(320, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final (screen, overrides, _) = _cases['channel']!;
+      await pumpScreen(
+          tester,
+          Builder(
+              builder: (context) => Localizations.override(
+                  context: context, locale: Locale(locale), child: screen)),
+          overrides: overrides);
+      expect(find.text(line), findsOneWidget);
+    });
+  }
+
+  for (final MapEntry(key: locale, value: line) in {
     'en': 'Admin, 128 members, MLS ready, name change not sent yet',
     'ru': 'Администратор, 128 участников, MLS готов, '
         'название ещё не отправлено',
