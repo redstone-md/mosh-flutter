@@ -96,10 +96,53 @@ pub fn always_anonymous() -> bool {
     load(&crate::api::shared_runtime::resolved_data_dir())
 }
 
-/// Turns "always anonymous" on or off. Each chat follows on its next frame.
-/// Turning it on also moves the node, so no trusted contact still knows
-/// where it runs (ADR 0059).
+/// Turns "always anonymous" on or off on every linked device (MOSH-178).
 pub fn set_always_anonymous(enabled: bool) -> Result<(), String> {
+    follow(enabled)?;
+    let shared = account_book().and_then(|book| {
+        crate::contact_address::lock(&book)
+            .choices
+            .choose_always_anonymous(enabled, crate::conversation::now_ms())
+            .map_err(|error| error.to_string())
+    });
+    if let Err(error) = shared {
+        crate::diagnostics_log::write(
+            crate::diagnostics_log::LogLevel::Warn,
+            crate::diagnostics_log::kinds::ROOM,
+            "always anonymous",
+            &format!("linked devices miss the choice: {error}"),
+        );
+    }
+    Ok(())
+}
+
+/// Takes the "always anonymous" a linked device chose. The device-link
+/// service loop asks after each step, outside its lock.
+pub(crate) fn follow_linked_devices() {
+    let Ok(book) = account_book() else {
+        return;
+    };
+    let chosen = crate::contact_address::lock(&book)
+        .choices
+        .always_anonymous();
+    if let Some(enabled) = chosen.filter(|enabled| *enabled != always_anonymous()) {
+        let _ = follow(enabled);
+    }
+}
+
+/// The account's address table, where the choices linked devices share
+/// are kept.
+fn account_book() -> Result<crate::contact_address::SharedBook, String> {
+    let store = crate::api::shared_runtime::ensure_shared_resources()?
+        .persistence
+        .ok_or("no store")?;
+    crate::contact_address::shared_book(&store).map_err(|error| error.to_string())
+}
+
+/// Turns "always anonymous" on or off here. Each chat follows on its next
+/// frame. Turning it on also moves the node, so no trusted contact still
+/// knows where it runs (ADR 0059).
+fn follow(enabled: bool) -> Result<(), String> {
     save(&crate::api::shared_runtime::resolved_data_dir(), enabled)
         .map_err(|error| error.to_string())?;
     let anonymity = anonymity();

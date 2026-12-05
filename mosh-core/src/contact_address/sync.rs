@@ -7,6 +7,7 @@
 //! holds the invitations Accept minted.
 use super::address::AddressState;
 use super::book::AddressBook;
+use super::choices::Choice;
 use super::decisions::{Blocked, Tombstone};
 use super::generations::{address_of, Retired};
 use super::records::IncomingRequest;
@@ -47,6 +48,13 @@ enum SyncItem {
         moss_id: String,
         blocked: Blocked,
     },
+    /// Whether a chat is trusted with the direct path (MOSH-178).
+    Trust {
+        session_id: String,
+        choice: Choice,
+    },
+    /// The "always anonymous" switch (MOSH-178).
+    AlwaysAnonymous(Choice),
     Past {
         address: String,
     },
@@ -124,6 +132,8 @@ fn merge_item(book: &mut AddressBook, item: SyncItem, now: u64) -> Result<(), Pe
             _ => Ok(()),
         },
         SyncItem::Blocked { moss_id, blocked } => book.decisions.merge_blocked(&moss_id, blocked),
+        SyncItem::Trust { session_id, choice } => book.choices.merge_trust(&session_id, choice),
+        SyncItem::AlwaysAnonymous(choice) => book.choices.merge_always(choice),
         SyncItem::Past { address } if is_address(&address) => book
             .address
             .generations
@@ -185,6 +195,18 @@ fn sync_items(book: &AddressBook, now: u64) -> Vec<Keyed> {
         };
         keyed(format!("b:{moss_id}"), item)
     }));
+    items.extend(book.choices.trust_rows().map(|(session_id, choice)| {
+        let item = SyncItem::Trust {
+            session_id: session_id.clone(),
+            choice: *choice,
+        };
+        keyed(format!("c:{session_id}"), item)
+    }));
+    items.extend(
+        book.choices
+            .always_row()
+            .map(|choice| keyed("o".into(), SyncItem::AlwaysAnonymous(choice))),
+    );
     items.extend(book.address.generations.past().map(|address| {
         let item = SyncItem::Past {
             address: address.clone(),

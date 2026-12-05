@@ -2,6 +2,7 @@
 //! (ADR 0056). The address module owns the records; this runtime hosts the
 //! route, answers and repeats frames in its service step, and on Accept
 //! turns a request into an ordinary DM.
+mod choices;
 mod decisions;
 mod intake;
 mod joining;
@@ -159,7 +160,7 @@ impl PrivateDmRuntime {
 
     /// The contact part of a tick: host the route, repeat what the other
     /// side has not answered, finish requests whose chat was admitted and
-    /// apply what linked devices decided.
+    /// apply what linked devices decided, trust included.
     pub(super) fn pump_contacts(&mut self, now: u64) {
         if self.sessions.persistence().is_none() {
             return;
@@ -170,6 +171,7 @@ impl PrivateDmRuntime {
         self.repeat_invitations(now);
         self.finish_admitted_requests();
         self.settle_contact_requests(now);
+        self.follow_trust_choices();
     }
 }
 

@@ -2,6 +2,7 @@
 //! requests in both directions and the owner's decisions, each a part that
 //! owns its rows.
 use super::address::Address;
+use super::choices::Choices;
 use super::decisions::Decisions;
 use super::keys::AddressKeys;
 use super::records::{Accepted, IncomingRequest, Requests};
@@ -20,6 +21,7 @@ pub(crate) struct AddressBook {
     pub requests: Requests,
     pub sent: Sent,
     pub decisions: Decisions,
+    pub choices: Choices,
     pub(super) siblings: Siblings,
 }
 
@@ -30,12 +32,14 @@ impl AddressBook {
             requests: Requests::new(store.clone()),
             sent: Sent::new(store.clone()),
             decisions: Decisions::new(store.clone()),
+            choices: Choices::new(store.clone()),
             siblings: Default::default(),
             store: store.clone(),
         };
         for (key, row) in store.contact_address_rows()? {
             if !book.address.load(&key, &row)?
                 && !book.decisions.load(&key, &row)?
+                && !book.choices.load(&key, &row)?
                 && !book.requests.load(&key, &row)?
             {
                 book.sent.load(&key, &row)?;

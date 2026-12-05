@@ -83,24 +83,9 @@ impl PrivateDmRuntime {
         Self::on_node(shared_node, routes, attachment_store, persistence)
     }
 
-    /// Trust a contact with the direct path, or take that back. Untrusting
-    /// closes the conversation's Moss room; from then on it uses Tor only.
     /// Moves this installation's node once every chat left the direct path
     /// its route no longer allows (ADR 0059).
     pub fn move_node(&self) {
         self.transport.rotate_address();
-    }
-
-    pub fn set_contact_trusted(
-        &mut self,
-        session_id: &str,
-        trusted: bool,
-    ) -> Result<SessionSnapshot, PrivateDmRuntimeError> {
-        let session = self.session_mut(session_id)?;
-        session.set_trusted(trusted);
-        if let Err(error) = self.sessions.persist_tail() {
-            self.log_persistence_failure(session_id, &error);
-        }
-        self.poll_session(session_id)
     }
 }

@@ -3,6 +3,7 @@
 //! `contact_address` table; it never calls into the DM or device-link owners.
 mod address;
 mod book;
+mod choices;
 mod decisions;
 mod frames;
 mod generations;

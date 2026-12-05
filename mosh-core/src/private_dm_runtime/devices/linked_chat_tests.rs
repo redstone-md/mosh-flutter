@@ -55,3 +55,26 @@ fn blocking_a_chat_on_one_device_closes_it_on_the_other() {
         "the linked device closed its copy"
     );
 }
+
+#[test]
+fn trust_taken_back_on_one_device_holds_on_the_other() {
+    let mut linked = Linked::new("mosh-linked-untrust");
+    let chat = linked.chat(true);
+    let untrusted = linked
+        .alice
+        .runtime
+        .set_contact_trusted(&chat, false)
+        .unwrap();
+    assert!(!untrusted.trusted);
+    crate::contact_address::tests::sync_books(&linked.alice.store, &linked.alice2.store);
+    linked.step(1);
+    assert!(!linked.alice2.runtime.poll_session(&chat).unwrap().trusted);
+    linked
+        .alice2
+        .runtime
+        .set_contact_trusted(&chat, true)
+        .unwrap();
+    crate::contact_address::tests::sync_books(&linked.alice.store, &linked.alice2.store);
+    linked.step(1);
+    assert!(linked.alice.runtime.poll_session(&chat).unwrap().trusted);
+}

@@ -131,6 +131,7 @@ impl AddressBook {
         }
         self.address.clear();
         self.decisions.clear();
+        self.choices.clear();
         self.requests.clear_account();
         Ok(())
     }
