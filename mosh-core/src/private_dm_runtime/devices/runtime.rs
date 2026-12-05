@@ -1,4 +1,5 @@
 use super::super::*;
+use super::pump_order::{self, ChatPackets};
 use super::DeviceNode;
 use super::{invalid, proof::DevicePacket, types::*, DEVICE_CHANNEL, NO_DEVICE_PEERS, RETRY_MS};
 use crate::device_link::identity::DeviceIdentity;
@@ -71,19 +72,22 @@ impl PrivateDmRuntime {
             return;
         };
         note_own_devices(&self.transport, &identity);
-        let mut packets = Vec::new();
+        let mut chats = Vec::new();
         for session in self.sessions.values_mut() {
             if session.device_signer.is_none() {
                 continue;
             }
-            if let Ok(recovery) = session.recovery_packets(&store, now) {
-                packets.extend(recovery);
-            }
+            let mut packets = session.recovery_packets(&store, now).unwrap_or_default();
             packets.extend(session.device_packets(&identity));
             packets.extend(session.removal_packets());
             session.publish_identity_claim(&identity, now);
+            chats.push(ChatPackets::new(session, packets));
         }
-        for (peer, message) in packets {
+        let own_devices: Vec<_> = (identity.roster().devices().unwrap_or_default())
+            .into_iter()
+            .map(|device| device.account())
+            .collect();
+        for (peer, message) in pump_order::ordered(&chats, &own_devices) {
             let _ = send_packet(&self.transport, &identity, &peer, message);
         }
     }

@@ -48,6 +48,9 @@ impl PrivateDmRuntime {
         let mut session = self.pending_device_session(offer, crypto, request.clone(), sender)?;
         self.restore_revoked_history(&mut session)?;
         self.persist_device_session(&session)?;
+        // Its contact's trust counts at once, before any chat this device
+        // takes in later in the step opens (`pump_order.rs`).
+        session.describe_counterpart();
         self.sessions.mark_record_final(&session.session_id);
         self.sessions.insert(session.session_id.clone(), session);
         send_packet(

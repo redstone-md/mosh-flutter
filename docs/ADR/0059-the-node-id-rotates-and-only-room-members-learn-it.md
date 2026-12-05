@@ -52,7 +52,10 @@ recovery, diagnostics) asks it; an account it does not know is not dialled.
   names. A DM room is on Moss only while its route is direct, that is while
   its contact is trusted and "always anonymous" is off. Linked devices that
   joined the chat later, or restarted, learn nodes there before any MLS frame
-  reaches them. Taking trust back always moves the node, and before it moves
+  reaches them. A device being linked into chats learns every untrusted
+  chat with a contact before it takes in another chat with that contact: its
+  sibling sends offers first, and holds an admission back while such a chat
+  cannot be offered to it yet (`devices/pump_order.rs`). Taking trust back always moves the node, and before it moves
   every DM room follows its route, so a room that lost the direct path is
   left before the new node could be announced in it.
 - Own devices: a pairing room named after the QR secret during linking, then

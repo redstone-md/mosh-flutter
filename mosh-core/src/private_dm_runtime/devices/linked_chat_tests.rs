@@ -107,3 +107,25 @@ fn a_contact_who_links_a_device_can_be_called_at_once() {
 
     assert!(linked.bob.runtime.call_start(&chat).is_ok());
 }
+
+// Alice's laptop asked to join a chat she trusts Bob in, and the chat she
+// keeps from him reaches it in the same step as that admission. The laptop
+// knows both before either opens, so it never meets Bob on Moss.
+#[test]
+fn a_new_device_never_meets_a_contact_on_moss_another_chat_holds_back() {
+    let mut linked = Linked::new("mosh-linked-held-back");
+    let trusted = linked.handshake(true);
+    linked.step_until("Alice's laptop asks to join", |linked| {
+        linked.alice2.runtime.sessions.holds(&trusted)
+    });
+    linked.handshake(false);
+    linked.step_until("Alice's laptop joins the trusted chat", |linked| {
+        Linked::members(&linked.alice2, &trusted) > 2
+    });
+    linked.step(4);
+
+    assert!(linked
+        .direct
+        .rooms_opened(&linked.alice2.account)
+        .is_empty());
+}

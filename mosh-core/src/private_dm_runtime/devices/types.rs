@@ -167,6 +167,15 @@ impl DeviceMembership {
             .collect()
     }
 
+    /// The accounts of our own devices that hold the chat.
+    pub(super) fn own_accounts(&self) -> Vec<AccountId> {
+        (self.topology.clients.iter())
+            .filter(|client| self.topology.own(&client.mls_signer))
+            .filter_map(|client| client.device().ok())
+            .map(|device| device.account())
+            .collect()
+    }
+
     pub(crate) fn is_joining(&self) -> bool {
         self.joining.is_some()
     }

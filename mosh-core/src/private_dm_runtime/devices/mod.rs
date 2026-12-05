@@ -9,6 +9,7 @@ mod history;
 mod live;
 mod node;
 mod proof;
+mod pump_order;
 mod reach;
 mod receipts;
 mod recovery;
