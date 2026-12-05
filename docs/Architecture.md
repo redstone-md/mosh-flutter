@@ -263,7 +263,8 @@ at their MLS leaf; in a chat each linked device names its own onion in its
 signed device claim, so an anonymous chat reaches every device of both users.
 Trust and "always anonymous" are account choices that linked devices share.
 Each device tells its siblings the contacts its own chats do not trust, again
-whenever that changes, until they confirm it, and trusts no contact a sibling
+whenever that changes (numbered, so a late set never replaces a newer one),
+until they confirm it, and trusts no contact a sibling
 holds back; a newly linked device trusts no contact at all until every device
 linked before it has told it (`devices/sibling_holds.rs`, kept in the
 `sibling_holds` table for the roster entry that linked the device). Each member of a group says whether the group is off Moss for it, so a

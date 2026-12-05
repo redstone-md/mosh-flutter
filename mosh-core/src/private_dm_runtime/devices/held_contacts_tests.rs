@@ -4,7 +4,7 @@ use super::super::state_tests::{accept, invite};
 use super::linked_fixture::{Contact, Device, Linked};
 use super::DEVICE_CHANNEL;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// The device packet in `payload`, or null.
 fn packet(payload: &[u8]) -> serde_json::Value {
@@ -229,6 +229,53 @@ fn a_contact_held_back_later_leaves_moss_on_every_device() {
         .unwrap();
     linked.step(3);
     assert!(!Linked::anonymous(&mut linked.alice2, &trusted));
+}
+
+// Alice's phone first told her laptop it holds no one back, then that it
+// holds Bob back. The older word arrives last and its confirmation is
+// lost, so the phone believes the laptop took the newer one. The laptop
+// keeps the newer one and never meets Bob on Moss.
+#[test]
+fn an_older_word_arriving_late_never_replaces_a_newer_one() {
+    let mut linked = Linked::new("mosh-linked-reordered-holds");
+    let (alice, laptop) = (linked.alice.account.clone(), linked.alice2.account.clone());
+    let held_up = Arc::new(Mutex::new(Vec::new()));
+    let hold_up = |kept: Option<String>| {
+        let held_up = held_up.clone();
+        move |channel: &str, payload: &[u8]| {
+            let words = channel == DEVICE_CHANNEL && tells_held(payload);
+            if words {
+                held_up.lock().unwrap().push(payload.to_vec());
+            }
+            words || kept.as_ref().is_some_and(|kept| offers(payload, kept))
+        }
+    };
+    linked.direct.drop_frames(&alice, &laptop, hold_up(None));
+    linked.step(2);
+    let older = held_up.lock().unwrap()[0].clone();
+    let untrusted = linked.handshake(false);
+    linked
+        .direct
+        .drop_frames(&alice, &laptop, hold_up(Some(untrusted.clone())));
+    let trusted = linked.chat(true);
+    linked
+        .direct
+        .drop_frames(&alice, &laptop, move |channel, payload| {
+            channel == DEVICE_CHANNEL && offers(payload, &untrusted)
+        });
+    linked.step(2);
+    assert!(Linked::anonymous(&mut linked.alice2, &trusted));
+
+    linked
+        .direct
+        .drop_frames(&laptop, &alice, |channel, payload| {
+            channel == DEVICE_CHANNEL && !packet(payload)["message"]["HeldContactsTaken"].is_null()
+        });
+    let _ = linked.alice2.runtime.receive_device_packet(&older);
+    linked.step(3);
+
+    assert!(linked.rooms_on_moss(&linked.alice2).is_empty());
+    assert!(Linked::anonymous(&mut linked.alice2, &trusted));
 }
 
 // Alice is letting her laptop into a chat she keeps from Bob, and Bob never

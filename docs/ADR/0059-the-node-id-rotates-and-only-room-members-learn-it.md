@@ -56,7 +56,9 @@ recovery, diagnostics) asks it; an account it does not know is not dialled.
   hold back (some chat names them and does not trust them, whether it is
   live, pending, waiting on an admission or kept only as a record), at once
   and again whenever that changes, until the sibling says it took them
-  (`devices/sibling_holds.rs`). A device trusts no contact a sibling holds
+  (`devices/sibling_holds.rs`). Each set carries a counter its sender
+  raises with every change, and a device keeps only the highest, so a set
+  that arrives late never replaces a newer one. A device trusts no contact a sibling holds
   back, so a chat a sibling has not handed it yet never lets it meet that
   contact on Moss. A newly linked device trusts no contact, so every chat
   goes through Tor, until each device listed before it in the roster has

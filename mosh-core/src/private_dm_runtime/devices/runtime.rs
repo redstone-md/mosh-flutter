@@ -4,15 +4,14 @@ use super::{invalid, proof::DevicePacket, types::*, DEVICE_CHANNEL, NO_DEVICE_PE
 use crate::device_link::identity::DeviceIdentity;
 use crate::device_link::roster::DeviceRoster;
 use crate::device_link::types::DeviceDescriptor;
-use std::collections::BTreeSet;
 use std::sync::Arc;
 
 pub(in crate::private_dm_runtime) struct DeviceDmLink {
     node: Box<dyn DeviceNode>,
     last_pump: u64,
-    /// What each sibling said it took of the contacts this device holds
-    /// back (`sibling_holds.rs`).
-    pub(super) told: HashMap<AccountId, BTreeSet<AccountId>>,
+    /// The counter of the newest set of contacts this device holds back
+    /// that each sibling said it took (`sibling_holds.rs`).
+    pub(super) told: HashMap<AccountId, u64>,
 }
 
 impl DeviceDmLink {

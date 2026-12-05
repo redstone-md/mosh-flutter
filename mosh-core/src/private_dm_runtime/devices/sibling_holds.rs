@@ -5,7 +5,10 @@
 //!
 //! Every device tells each sibling the contacts its own chats hold back,
 //! and tells it again whenever that changes, until the sibling says it took
-//! them. A device keeps what each sibling told it, for its current link to
+//! them. Each set carries a counter its sender raises with every change; a
+//! device keeps only the highest a sibling sent, and a sibling counts a set
+//! as taken only when the counter it hears back is its newest, so a set
+//! arriving late never replaces a newer one. A device keeps what each sibling told it, for its current link to
 //! the roster: revoked and linked again, it asks anew. A newly linked
 //! device trusts no contact until every device linked before it has told
 //! it, and asks those every pump. A sibling that stays offline or never
@@ -18,8 +21,7 @@ use super::runtime::send_packet;
 use super::types::{DeviceMessage, Result};
 use crate::device_link::identity::DeviceIdentity;
 use crate::device_link::types::DeviceDescriptor;
-use crate::persistence::SiblingAnswers;
-use std::collections::BTreeSet;
+use crate::persistence::{HeldSet, SiblingAnswers};
 
 /// What `answers`, kept for this device's link `link`, say the siblings in
 /// `roster` hold back, and the siblings listed before `own` that have not
@@ -46,8 +48,7 @@ fn holds(
     }
     let known = (roster.iter())
         .filter_map(|device| held.get(&device.device_id))
-        .flatten()
-        .cloned()
+        .flat_map(|set| set.accounts.iter().cloned())
         .collect();
     (SiblingHolds::Known(known), awaited)
 }
@@ -85,23 +86,41 @@ impl PrivateDmRuntime {
         Some(holds(&roster, own, link, answers))
     }
 
+    /// The contacts this device's chats hold back, numbered: the stored
+    /// set while it still holds, else the new one under a higher counter,
+    /// stored before any sibling hears it. None while the store refuses.
+    fn own_held(&self) -> Option<HeldSet> {
+        let store = self.sessions.persistence()?;
+        let told = store.own_holds().ok()?;
+        let accounts = self.transport.contacts_held_back();
+        if told.accounts == accounts {
+            return Some(told);
+        }
+        let counter = (told.counter + 1).max(now_ms());
+        let held = HeldSet { counter, accounts };
+        store.note_own_holds(&held).ok()?;
+        Some(held)
+    }
+
     /// What this device tells its siblings this pump: it asks those it
     /// waits for, and tells each one that has not taken them yet the
     /// contacts its chats hold back.
     pub(super) fn sibling_packets(
         &self,
         identity: &DeviceIdentity,
-        told: &HashMap<AccountId, BTreeSet<AccountId>>,
+        told: &HashMap<AccountId, u64>,
     ) -> Vec<(AccountId, DeviceMessage)> {
         let awaited = self.follow_siblings(identity);
         let mut packets: Vec<_> = (awaited.iter())
             .map(|sibling| (sibling.account(), DeviceMessage::HeldContactsTaken(None)))
             .collect();
-        let held = self.transport.contacts_held_back();
+        let Some(held) = self.own_held() else {
+            return packets;
+        };
         let devices = identity.roster().devices().unwrap_or_default();
         for device in devices.iter().filter(|d| *d != identity.device()) {
             let account = device.account();
-            if told.get(&account) != Some(&held) {
+            if told.get(&account) != Some(&held.counter) {
                 packets.push((account, DeviceMessage::HeldContacts(held.clone())));
             }
         }
@@ -109,13 +128,13 @@ impl PrivateDmRuntime {
     }
 
     /// A sibling told this device the contacts it holds back: they are
-    /// held back here too from now on, and the sibling hears they were
-    /// taken.
+    /// held back here too from now on, unless a set it numbered higher
+    /// arrived first, and the sibling hears the counter kept.
     pub(super) fn receive_held_contacts(
         &self,
         identity: &DeviceIdentity,
         sender: &DeviceDescriptor,
-        held: BTreeSet<AccountId>,
+        held: HeldSet,
     ) -> Result<()> {
         sibling(identity, sender)?;
         let own = identity.device();
@@ -123,26 +142,26 @@ impl PrivateDmRuntime {
             .map_err(|_| invalid())?
             .ok_or_else(invalid)?;
         let store = self.sessions.persistence().ok_or_else(invalid)?;
-        store.note_sibling_answer(link, &sender.device_id, held.clone())?;
+        let kept = store.note_sibling_answer(link, &sender.device_id, held)?;
         self.follow_siblings(identity);
-        let taken = DeviceMessage::HeldContactsTaken(Some(held));
+        let taken = DeviceMessage::HeldContactsTaken(Some(kept));
         send_packet(&self.transport, identity, &sender.account(), taken)
     }
 
-    /// A sibling said what it took of the contacts this device holds back,
-    /// or asked for them. Unless it took what holds now, it is told again.
+    /// A sibling said which of this device's sets it keeps, or asked for
+    /// them. Unless it keeps the newest, it is told again.
     pub(super) fn receive_held_contacts_taken(
         &mut self,
         identity: &DeviceIdentity,
         sender: &DeviceDescriptor,
-        taken: Option<BTreeSet<AccountId>>,
+        taken: Option<u64>,
     ) -> Result<()> {
         sibling(identity, sender)?;
-        let held = self.transport.contacts_held_back();
+        let held = self.own_held().ok_or_else(invalid)?;
         let account = sender.account();
         let told = &mut self.device_link.as_mut().ok_or_else(invalid)?.told;
-        if taken.as_ref() == Some(&held) {
-            told.insert(account, held);
+        if taken == Some(held.counter) {
+            told.insert(account, held.counter);
             return Ok(());
         }
         told.remove(&account);
@@ -155,7 +174,7 @@ impl PrivateDmRuntime {
 mod tests {
     use super::*;
     use ed25519_dalek::SigningKey;
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, BTreeSet};
 
     fn device(seed: u8) -> DeviceDescriptor {
         DeviceDescriptor::new(
@@ -170,8 +189,8 @@ mod tests {
             held: BTreeMap::new(),
         };
         for (device, account) in held {
-            (answers.held.entry(device.device_id.clone()).or_default())
-                .insert(AccountId::new(*account));
+            let set = answers.held.entry(device.device_id.clone()).or_default();
+            set.accounts.insert(AccountId::new(*account));
         }
         answers
     }

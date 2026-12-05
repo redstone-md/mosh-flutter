@@ -294,12 +294,13 @@ pub(super) enum DeviceMessage {
         request_id: String,
         epoch: u64,
     },
-    /// The contacts the sender's own chats hold back, told to a sibling
-    /// until it says it took them (`sibling_holds.rs`).
-    HeldContacts(std::collections::BTreeSet<AccountId>),
-    /// What the sender took of the receiver's `HeldContacts`; `None` asks
-    /// for them.
-    HeldContactsTaken(Option<std::collections::BTreeSet<AccountId>>),
+    /// The contacts the sender's own chats hold back, numbered by the
+    /// sender and told to a sibling until it says it took them
+    /// (`sibling_holds.rs`).
+    HeldContacts(crate::persistence::HeldSet),
+    /// The counter of the sender's newest `HeldContacts` from the
+    /// receiver; `None` asks for them.
+    HeldContactsTaken(Option<u64>),
 }
 
 impl DeviceMembership {
