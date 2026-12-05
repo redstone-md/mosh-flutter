@@ -2,6 +2,7 @@
 //! asks of it (api/wake.rs).
 
 use super::*;
+use crate::conversation::wake::RoutedWake;
 
 impl PrivateGroupRuntime {
     /// This device's wake address, announced in every group, and the one
@@ -38,18 +39,21 @@ impl PrivateGroupRuntime {
         }
     }
 
-    /// The wakes asked for since the last call, for Dart to send.
-    pub(crate) fn take_wake_requests(&mut self) -> Vec<Wake> {
-        self.groups
+    /// The wakes asked for since the last call, for Dart to send, each
+    /// marked for Tor when its group needs it.
+    pub(crate) fn take_wake_requests(&mut self) -> Vec<RoutedWake> {
+        let due = self
+            .groups
             .values_mut()
             .flat_map(|session| std::mem::take(&mut session.wake.due))
-            .collect()
+            .collect();
+        RoutedWake::mark(due, |wake| self.through_tor(wake))
     }
 
     /// Whether `wake` must reach the wake service through Tor: when its
     /// group goes through Tor, as a stranger is in it. A group no longer
     /// here is not risked.
-    pub(crate) fn wake_through_tor(&self, wake: &crate::conversation::wake::Wake) -> bool {
+    fn through_tor(&self, wake: &Wake) -> bool {
         use crate::conversation::wake::WakePurpose;
         match &wake.purpose {
             WakePurpose::Request => true,

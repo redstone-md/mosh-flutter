@@ -14,7 +14,7 @@ use crate::contact_address::WakeRotation;
 use crate::conversation::wake::preview::PreviewChat;
 pub use crate::conversation::wake::WakeAddress;
 use crate::conversation::wake::WakeSetup;
-use crate::conversation::wake::{Wake, WakePurpose};
+use crate::conversation::wake::{RoutedWake, Wake, WakePurpose};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::private_dm_runtime::{DmTransport, TorPhase};
 
@@ -42,14 +42,17 @@ pub struct WakeRequest {
     pub anonymous: bool,
 }
 
-impl WakeRequest {
-    fn new(
-        Wake {
-            service,
-            handle,
-            purpose,
-        }: Wake,
-        anonymous: bool,
+impl From<RoutedWake> for WakeRequest {
+    fn from(
+        RoutedWake {
+            wake:
+                Wake {
+                    service,
+                    handle,
+                    purpose,
+                },
+            through_tor: anonymous,
+        }: RoutedWake,
     ) -> Self {
         let (kind, chat, call_id, preview) = match purpose {
             WakePurpose::Message { chat, preview } => {
@@ -124,20 +127,13 @@ pub fn note_wake_registration(problem: String) {
 
 /// The wakes asked for since the last call; Dart sends each to its service.
 pub fn take_wake_requests() -> Vec<WakeRequest> {
-    let mut wakes = super::private_dm::with_started(|runtime| {
-        requests(runtime.take_wake_requests(), |wake| {
-            runtime.wake_through_tor(wake)
-        })
-    })
-    .unwrap_or_default();
-    wakes.extend(
-        super::private_group::with_started(|runtime| {
-            requests(runtime.take_wake_requests(), |wake| {
-                runtime.wake_through_tor(wake)
-            })
-        })
-        .unwrap_or_default(),
+    let mut routed =
+        super::private_dm::with_started(|runtime| runtime.take_wake_requests()).unwrap_or_default();
+    routed.extend(
+        super::private_group::with_started(|runtime| runtime.take_wake_requests())
+            .unwrap_or_default(),
     );
+    let mut wakes: Vec<WakeRequest> = routed.into_iter().map(WakeRequest::from).collect();
     let mut held = HELD.lock().unwrap_or_else(|error| error.into_inner());
     if wakes.is_empty() && held.is_empty() {
         return wakes;
@@ -151,18 +147,6 @@ pub fn take_wake_requests() -> Vec<WakeRequest> {
         anonymity.tor.demand();
     }
     held.release(wakes, anonymity.tor.status().phase == TorPhase::Running)
-}
-
-/// A runtime's `wakes` for Dart, each marked anonymous when the runtime
-/// says it must reach the service `through_tor`.
-fn requests(wakes: Vec<Wake>, through_tor: impl Fn(&Wake) -> bool) -> Vec<WakeRequest> {
-    wakes
-        .into_iter()
-        .map(|wake| {
-            let anonymous = through_tor(&wake);
-            WakeRequest::new(wake, anonymous)
-        })
-        .collect()
 }
 
 /// A loopback port that carries one connection through Tor to the build's

@@ -26,6 +26,7 @@ fn request_wakes(opener: &mut Installation) -> Vec<Wake> {
         .runtime
         .take_wake_requests()
         .into_iter()
+        .map(|routed| routed.wake)
         .filter(|wake| wake.purpose == WakePurpose::Request)
         .collect()
 }

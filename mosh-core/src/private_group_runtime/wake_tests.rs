@@ -155,6 +155,7 @@ impl Group {
         self.runtime
             .take_wake_requests()
             .into_iter()
+            .map(|routed| routed.wake)
             .map(|wake| {
                 assert_eq!(wake.handle, HANDLE);
                 let WakePurpose::Message { chat, preview } = wake.purpose else {

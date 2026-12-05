@@ -7,7 +7,7 @@ use super::*;
 use crate::conversation::wake::preview::TextWakes;
 pub use crate::conversation::wake::WakeAddress;
 use crate::conversation::wake::{Devices, OwnWake, WakeAnnouncement, WakeSetup};
-use crate::conversation::wake::{Wake, WakePurpose};
+use crate::conversation::wake::{RoutedWake, Wake, WakePurpose};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A call wakes a device not heard for a keepalive and a little more: the
@@ -200,21 +200,21 @@ impl PrivateDmRuntime {
     }
 
     /// The wakes asked for since the last call, for Dart to send, message
-    /// requests' among them.
-    pub(crate) fn take_wake_requests(&mut self) -> Vec<Wake> {
+    /// requests' among them, each marked for Tor when it needs it.
+    pub(crate) fn take_wake_requests(&mut self) -> Vec<RoutedWake> {
         let mut due: Vec<Wake> = self
             .sessions
             .values_mut()
             .flat_map(|session| std::mem::take(&mut session.wake.due))
             .collect();
         due.extend(self.take_request_wakes());
-        due
+        RoutedWake::mark(due, |wake| self.through_tor(wake))
     }
 
     /// Whether `wake` must reach the wake service through Tor: a message
     /// request's always, as an opener is a stranger, and a chat's when the
     /// chat goes through Tor. A chat no longer here is not risked.
-    pub(crate) fn wake_through_tor(&self, wake: &Wake) -> bool {
+    pub(super) fn through_tor(&self, wake: &Wake) -> bool {
         match &wake.purpose {
             WakePurpose::Request => true,
             WakePurpose::Message { chat, .. } | WakePurpose::Call { chat, .. } => self

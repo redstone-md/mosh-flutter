@@ -4,7 +4,7 @@
 
 use super::super::state_tests::{state_of, ALICE_ID, BOB_ID};
 use super::super::wake::tests::{
-    after_silence, announced_pair, announcement, exchange, HANDLE, SERVICE,
+    after_silence, announced_pair, announcement, exchange, taken, HANDLE, SERVICE,
 };
 use super::*;
 use crate::conversation::wake::preview::{valid_key, PreviewKeys, MESSAGE_WAKE_GAP_MS, NONCE_LEN};
@@ -44,7 +44,7 @@ fn send(bob: &mut PrivateDmRuntime, session_id: &str, text: &str) {
 }
 
 fn previews(bob: &mut PrivateDmRuntime) -> Vec<Option<String>> {
-    bob.take_wake_requests()
+    taken(bob)
         .into_iter()
         .map(|wake| match wake.purpose {
             WakePurpose::Message { preview, .. } => preview,

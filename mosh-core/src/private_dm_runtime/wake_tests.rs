@@ -57,9 +57,17 @@ fn text_wake(session_id: &str) -> Wake {
     })
 }
 
+/// The wakes taken, whatever their route.
+pub(crate) fn taken(bob: &mut PrivateDmRuntime) -> Vec<Wake> {
+    bob.take_wake_requests()
+        .into_iter()
+        .map(|routed| routed.wake)
+        .collect()
+}
+
 /// The text wakes taken, without their sealed previews (wake_preview_tests).
 fn text_wakes(bob: &mut PrivateDmRuntime) -> Vec<Wake> {
-    bob.take_wake_requests()
+    taken(bob)
         .into_iter()
         .map(|wake| match wake.purpose {
             WakePurpose::Message { chat, .. } => Wake {
@@ -88,10 +96,7 @@ fn a_call_wakes_a_device_that_went_away_once() {
         .call_start(&session_id)
         .expect("Bob calls the absent Alice");
     bob.drain_inbound_at(later + CALL_RESEND_MS);
-    assert_eq!(
-        bob.take_wake_requests(),
-        vec![call_wake(&session_id, &call.call_id)]
-    );
+    assert_eq!(taken(&mut bob), vec![call_wake(&session_id, &call.call_id)]);
 
     bob.drain_inbound_at(later + 2 * CALL_RESEND_MS);
     assert!(bob.take_wake_requests().is_empty(), "one wake per call");
@@ -109,10 +114,7 @@ fn a_ringing_call_wakes_a_device_soon_after_it_goes_quiet() {
     bob.drain_inbound_at(start + KEEPALIVE_MS / 2);
     assert!(bob.take_wake_requests().is_empty(), "Alice was just heard");
     bob.drain_inbound_at(start + KEEPALIVE_MS + 2_000);
-    assert_eq!(
-        bob.take_wake_requests(),
-        vec![call_wake(&session_id, &call.call_id)]
-    );
+    assert_eq!(taken(&mut bob), vec![call_wake(&session_id, &call.call_id)]);
 }
 
 #[test]
@@ -304,10 +306,7 @@ fn the_address_survives_a_restart() {
         .expect("Bob calls after the restart");
     bob.drain_inbound_at(after_silence());
 
-    assert_eq!(
-        bob.take_wake_requests(),
-        vec![call_wake(&session_id, &call.call_id)]
-    );
+    assert_eq!(taken(&mut bob), vec![call_wake(&session_id, &call.call_id)]);
     drop(bob);
     let _ = std::fs::remove_file(&db);
 }

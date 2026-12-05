@@ -241,14 +241,14 @@ fn a_wake_goes_through_tor_exactly_when_its_chat_does() {
     };
     let mut pair = Pair::new();
     let session = pair.chat(false);
-    assert!(pair.alice.wake_through_tor(&text(&session)));
+    assert!(pair.alice.through_tor(&text(&session)));
 
     pair.alice.set_contact_trusted(&session, true).unwrap();
-    assert!(!pair.alice.wake_through_tor(&text(&session)));
-    assert!(pair.alice.wake_through_tor(&wake(WakePurpose::Request)));
+    assert!(!pair.alice.through_tor(&text(&session)));
+    assert!(pair.alice.through_tor(&wake(WakePurpose::Request)));
 
     pair.alice_settings.set_always_anonymous(true);
-    assert!(pair.alice.wake_through_tor(&text(&session)));
+    assert!(pair.alice.through_tor(&text(&session)));
 }
 
 // A settled chat comes back from a restart in its secret room only: the
