@@ -61,6 +61,23 @@ fn only_session_frames_reach_the_inbox() {
     assert_eq!(inbox[0].payload, b"text");
 }
 
+// A group with a stranger in it reaches each member over Tor, so its frames
+// go where a group room's frames from Moss go, not to the DM sessions.
+#[test]
+fn a_group_frame_is_filed_with_the_room_frames() {
+    let _lock = crate::moss_ffi::MOSS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    crate::inbox::drain_all();
+    let shared = Shared::new();
+    shared.file(&frame_for_channel("group-data/mesh-1", b"text").unwrap());
+    assert!(super::lock(&shared.inbox).is_empty());
+    let filed = crate::inbox::drain_all();
+    assert_eq!(filed.len(), 1);
+    assert_eq!(filed[0].channel, "group-data/mesh-1");
+    assert_eq!(filed[0].payload, b"text");
+}
+
 // A reset retires the old address generation: its route is left, and the
 // old .onion's keys go with it, so nothing can host that address again.
 #[test]

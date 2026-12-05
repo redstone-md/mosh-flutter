@@ -246,6 +246,9 @@ pub struct ChannelRuntime {
     // actively harmful.
     pub(super) shared_node: Arc<SharedMossNode>,
     pub(super) channels: ConversationRuntime<ChannelSession>,
+    /// "Always anonymous" keeps every channel's room off Moss: anyone can
+    /// be in a public channel (ADR 0059).
+    pub(super) rooms_hidden: bool,
 }
 
 impl From<crate::persistence::PersistenceError> for ChannelRuntimeError {

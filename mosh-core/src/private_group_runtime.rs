@@ -17,7 +17,7 @@ use crate::conversation::mesh::{self, MeshInfo, SnapshotEvent};
 use crate::conversation::message_log::{ConversationMessage, LogError, MessageLog};
 use crate::conversation::outbound::{OnSent, Outbox, Prepared};
 use crate::conversation::previews::{AttachmentInput, AttachmentOffer};
-use crate::conversation::runtime::{self, ConversationRuntime, ConversationSession};
+use crate::conversation::runtime::{ConversationRuntime, ConversationSession};
 use crate::conversation::transfer::{Transfer, TransferError};
 use crate::conversation::{decode, encode, now_ms};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
@@ -28,6 +28,7 @@ use crate::org_envelope::{self, OrgContext, OrgSigned};
 use crate::org_roster::{self, Roster};
 use crate::outbound_delivery::{MessageDeliveryMeta, MessageDeliveryStatus, OutboundAttemptRecord};
 use crate::persistence::{Persistence, GROUP_HISTORY};
+use crate::private_dm_runtime::{DmTransport, MossDmTransport, PublishError};
 use crate::shared_node::SharedMossNode;
 use ed25519_dalek::SigningKey;
 
@@ -44,13 +45,14 @@ use crate::conversation::typing::{self as typing_shared, TypingGate};
 /// The group's own inbound queue, claimed once for the process.
 fn group_inbox() -> &'static inbox::Inbox {
     static INBOX: std::sync::OnceLock<inbox::Inbox> = std::sync::OnceLock::new();
-    INBOX.get_or_init(|| {
-        inbox::register(|channel| {
-            channel.starts_with(CONTROL_CHANNEL_PREFIX)
-                || channel.starts_with(DATA_CHANNEL_PREFIX)
-                || channel.starts_with(BLOB_CHANNEL_PREFIX)
-        })
-    })
+    INBOX.get_or_init(|| inbox::register(is_group_channel))
+}
+
+/// Whether `channel` is one of a group's own, whatever path carried it.
+pub(crate) fn is_group_channel(channel: &str) -> bool {
+    channel.starts_with(CONTROL_CHANNEL_PREFIX)
+        || channel.starts_with(DATA_CHANNEL_PREFIX)
+        || channel.starts_with(BLOB_CHANNEL_PREFIX)
 }
 pub(crate) const INVITE_PREFIX: &str = "mosh://group";
 pub(crate) const MAX_LABEL_LEN: usize = 64;
@@ -268,37 +270,6 @@ pub(crate) const ROSTER_LAG_PER_SENDER: usize = 4;
 pub(crate) const ROSTER_LAG_HORIZON: u64 = 64;
 
 impl PrivateGroupRuntime {
-    /// Test/probe constructor shape kept for symmetry with the DM runtime's
-    /// `from_shared`; the api facade builds groups through `from_shared_node`.
-    #[allow(dead_code)]
-    pub fn from_shared(
-        moss: Arc<MossFfiRuntime>,
-        attachment_store: Arc<AttachmentStore>,
-        persistence: Option<Arc<Persistence>>,
-    ) -> Self {
-        Self::from_shared_node(SharedMossNode::new(moss), attachment_store, persistence)
-    }
-
-    /// The constructor a real client uses: every runtime in the process is
-    /// handed the SAME holder, so groups share their node with DMs, channels
-    /// and orgs. `from_shared` mints a private holder, which is what tests
-    /// running two peers in one process need.
-    pub fn from_shared_node(
-        shared_node: Arc<SharedMossNode>,
-        attachment_store: Arc<AttachmentStore>,
-        persistence: Option<Arc<Persistence>>,
-    ) -> Self {
-        // Claim the group channels before any node of ours can start; see
-        // `crate::inbox`.
-        group_inbox();
-        Self {
-            shared_node,
-            groups: ConversationRuntime::new(attachment_store, persistence, GROUP_HISTORY),
-            wake: Default::default(),
-            departures: Vec::new(),
-        }
-    }
-
     /// Reaching for one open group, the way every facade method starts.
     fn group_mut(&mut self, group_id: &str) -> Result<&mut GroupSession, PrivateGroupError> {
         self.groups
@@ -341,6 +312,7 @@ impl PrivateGroupRuntime {
 // The session's own machinery, split by concern: publishing, org authority,
 // commits, channels, snapshot. All `impl GroupSession` on the same struct.
 mod commits;
+mod construct;
 mod control;
 mod data;
 mod deletion;
@@ -355,6 +327,7 @@ mod plus;
 mod publish_retry;
 mod rehydrate;
 mod roster_lag;
+mod routes;
 mod snapshot;
 mod wires;
 
@@ -368,6 +341,10 @@ mod durability_tests;
 
 #[cfg(test)]
 pub(crate) mod test_store;
+
+#[cfg(test)]
+#[path = "private_group_runtime/anonymity_tests.rs"]
+mod anonymity_tests;
 
 use sequencing::{
     absorb_resync_commits, log_group_commit, sequence_commit, successor_of, SequenceOutcome,

@@ -1,6 +1,7 @@
 //! Group creation and admission.
 
 use super::*;
+use crate::private_dm_runtime::RoomMember;
 
 #[cfg(test)]
 #[path = "lifecycle_tests.rs"]
@@ -30,9 +31,17 @@ impl PrivateGroupRuntime {
         let mesh_id = crypto.random_token("groupmesh")?;
         let participant_id = crypto.random_token("participant")?;
         let creator_fingerprint = crypto.fingerprint();
-        let node = self.open_group_room(&mesh_id, &group_id, listen_port, static_peer.clone())?;
-        let device_fingerprint = node.account().into_string();
-        let invite_uri = build_invite_uri(&mesh_id, &group_id, &creator_fingerprint, &label);
+        let room = self.open_group_room(&mesh_id, &group_id, listen_port, static_peer.clone())?;
+        let device_fingerprint = room.node.account().into_string();
+        let inviter = RoomMember {
+            account: room.node.account(),
+            onion: self.rooms.local_onion(),
+        };
+        let invite_uri = naming_inviter(
+            &build_invite_uri(&mesh_id, &group_id, &creator_fingerprint, &label),
+            &inviter,
+            room.node.account_signer(),
+        );
 
         let record = PersistedGroupSession {
             group_id: group_id.clone(),
@@ -54,10 +63,11 @@ impl PrivateGroupRuntime {
             org_pubkey: request.org_pubkey,
             wake: Default::default(),
             forked_off: false,
+            routes: Default::default(),
         };
         let session = GroupSession::new(
             record,
-            node,
+            room,
             crypto,
             self.groups.persistence().cloned(),
             Arc::clone(self.groups.attachment_store()),
@@ -65,6 +75,8 @@ impl PrivateGroupRuntime {
         );
 
         self.persist_created_group(&session)?;
+        // The room stays off Moss until its members are known.
+        session.describe_members();
         self.groups.insert(group_id.clone(), session);
         self.groups.mark_record_final(&group_id);
         Ok(GroupCreated {
@@ -81,13 +93,7 @@ impl PrivateGroupRuntime {
             return Ok(());
         };
         if let Err(error) = session.write_extra(store) {
-            runtime::close_room(
-                &self.shared_node,
-                &session.node,
-                &session.mesh_id,
-                &group_channels(&session.group_id),
-                &format!("{KIND} {}", session.group_id),
-            );
+            self.close_group_room(&session.group_id, &session.mesh_id);
             return Err(error.into());
         }
         Ok(())

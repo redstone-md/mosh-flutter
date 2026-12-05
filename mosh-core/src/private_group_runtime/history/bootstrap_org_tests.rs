@@ -27,6 +27,7 @@ fn join(
         .add_members(&[session.pending_join_package.as_ref().unwrap()])
         .unwrap();
     let envelope = ControlEnvelope::Welcome {
+        member_routes: Vec::new(),
         group_id: fixture.id.clone(),
         for_participant_id: session.participant_id.clone(),
         from_fingerprint: admin.fingerprint(),

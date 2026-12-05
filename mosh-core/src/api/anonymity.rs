@@ -14,8 +14,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::api::conversation_bridge::ConversationBridgeError;
 use crate::private_dm_runtime::{
-    AnonymitySettings, DmTransport, SessionSnapshot, TorDirs, TorDmTransport, TorStatus,
+    AnonymitySettings, DmTransport, MossDmTransport, RoutedDmTransport, SessionSnapshot, TorDirs,
+    TorDmTransport, TorStatus,
 };
+use crate::shared_node::SharedMossNode;
 
 #[flutter_rust_bridge::frb(ignore)]
 pub(crate) struct Anonymity {
@@ -51,6 +53,22 @@ pub(crate) fn anonymity() -> &'static Anonymity {
             settings: AnonymitySettings::new(always_anonymous),
         }
     })
+}
+
+static ROUTES: OnceLock<Arc<RoutedDmTransport>> = OnceLock::new();
+
+/// The one route policy chats and groups share: a group is judged by the
+/// trust its members' chats carry, and moving the node leaves every room
+/// the route no longer allows on Moss first (ADR 0059).
+pub(crate) fn routes(shared_node: &Arc<SharedMossNode>) -> Arc<RoutedDmTransport> {
+    Arc::clone(ROUTES.get_or_init(|| {
+        let anonymity = anonymity();
+        RoutedDmTransport::new(
+            MossDmTransport::new(Arc::clone(shared_node)),
+            anonymity.tor.clone(),
+            anonymity.settings.clone(),
+        )
+    }))
 }
 
 /// Whether Tor is idle, starting, running, or failed to start. Asking
@@ -90,6 +108,10 @@ pub fn set_always_anonymous(enabled: bool) -> Result<(), String> {
     if enabled {
         anonymity.tor.demand();
     }
+    // Channels and orgs have no Tor path: their rooms leave Moss before
+    // the node moves, and come back when the setting goes off.
+    crate::api::channel::with_started(|runtime| runtime.follow_anonymity(enabled));
+    super::org::with_started(|runtime| runtime.follow_anonymity(enabled));
     if enabled && !was {
         move_node();
     }

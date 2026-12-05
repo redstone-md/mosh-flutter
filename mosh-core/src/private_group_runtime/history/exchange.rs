@@ -85,6 +85,17 @@ impl GroupSession {
         body: GroupBody,
         permit: transport::DispatchPermit,
     ) -> Result<(), PrivateGroupError> {
+        if recipient.is_some() && self.rooms.tor_only(&self.mesh_id) {
+            // A reply goes from node to node, and a group that hides the
+            // node has no other carrier for it yet (MOSH-178).
+            dlog::write_repeating(
+                LogLevel::Info,
+                kinds::FRAME,
+                &self.group_id,
+                "group history: no directed carrier while the group is anonymous",
+            );
+            return Ok(());
+        }
         let envelope = self.history_envelope(recipient.clone(), request_id, round, &body)?;
         if let Some(recipient) = recipient {
             let proof = self.sign_application(&envelope, &self.control_channel)?;

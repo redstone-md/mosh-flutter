@@ -116,7 +116,11 @@ fn assert_preview(snapshot: &Value) {
 fn open_chat(sender: &mut Peer, receiver: &mut Peer, kind: &str) -> String {
     let invite = match kind {
         "dm" => sender.ask(json!({"action":"dm_invite"})),
-        "group" => sender.ask(json!({"action":"chat_create"})),
+        "group" => {
+            // Strangers keep a group off Moss; this scenario runs without Tor.
+            sender.befriend(receiver);
+            sender.ask(json!({"action":"chat_create"}))
+        }
         _ => {
             let id = format!("preview-{}", rand::random::<u64>());
             for peer in [sender, receiver] {

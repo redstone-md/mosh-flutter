@@ -59,6 +59,23 @@ pub struct Counterpart {
     pub trusted: bool,
 }
 
+/// One other member of a room with many (a group, an org): its account and,
+/// once it said so, its onion address.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoomMember {
+    pub account: AccountId,
+    pub onion: Option<OnionAddress>,
+}
+
+/// Who else is in a room with many members, as far as its session knows.
+/// `complete` is false while some member is not known by account yet: such a
+/// room cannot be judged trusted.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RoomMembers {
+    pub members: Vec<RoomMember>,
+    pub complete: bool,
+}
+
 /// Why the transport did not take a frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PublishError {
@@ -111,6 +128,13 @@ pub trait DmTransport: Send + Sync {
     /// outbound frame of the room's session, so a route never lags the
     /// facts it is chosen from.
     fn note_counterpart(&self, _room: &str, _counterpart: &Counterpart) {}
+
+    /// Tell the transport who the other members of a room with many members
+    /// are (ADR 0059). Called before every outbound frame of the room, like
+    /// [`DmTransport::note_counterpart`] for a chat. A transport with a route
+    /// policy keeps such a room off the direct path unless it trusts every
+    /// member; the others ignore it.
+    fn note_members(&self, _room: &str, _members: &RoomMembers) {}
 
     /// Whether `room` goes through Tor only, so nothing else sent for its
     /// conversation, its wakes included, may show this installation's

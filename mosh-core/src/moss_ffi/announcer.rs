@@ -132,6 +132,15 @@ impl MossNode {
         }
     }
 
+    /// Whether the node is in `room` and tells it where the node runs.
+    #[cfg(test)]
+    pub(crate) fn announces_in(&self, room: &str) -> bool {
+        self.address_rooms()
+            .0
+            .iter()
+            .any(|announced| announced == room)
+    }
+
     /// The announced rooms, and those already listening for addresses.
     fn address_rooms(&self) -> (Vec<String>, Vec<String>) {
         let state = self

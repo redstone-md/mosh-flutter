@@ -68,20 +68,17 @@ impl PrivateDmSession {
 }
 
 impl PrivateDmRuntime {
-    /// The app's runtime: Moss for trusted contacts and own devices, `tor`
-    /// for everyone else, picked per conversation by the route policy.
-    /// `from_shared_node` has no anonymous path and serves the Moss loopback
-    /// suites.
+    /// The app's runtime: Moss for trusted contacts and own devices, Tor
+    /// for everyone else, picked per conversation by the route policy that
+    /// groups share (`routes`). `from_shared_node` has no anonymous path and
+    /// serves the Moss loopback suites.
     pub fn anonymous(
         shared_node: Arc<SharedMossNode>,
         attachment_store: Arc<AttachmentStore>,
         persistence: Option<Arc<Persistence>>,
-        tor: Arc<dyn DmTransport>,
-        settings: Arc<AnonymitySettings>,
+        routes: Arc<RoutedDmTransport>,
     ) -> Self {
-        let moss = MossDmTransport::new(shared_node.clone());
-        let transport = RoutedDmTransport::new(moss, tor, settings);
-        Self::on_node(shared_node, transport, attachment_store, persistence)
+        Self::on_node(shared_node, routes, attachment_store, persistence)
     }
 
     /// Trust a contact with the direct path, or take that back. Untrusting

@@ -296,6 +296,13 @@ pub fn close_room(
     channels: &[String],
     label: &str,
 ) {
+    leave_room(node, mesh_id, channels, label);
+    shared_node.release();
+}
+
+/// Takes the room off the node, which stays held for the conversation:
+/// a public room "always anonymous" keeps away from Moss (ADR 0059).
+pub fn leave_room(node: &MossNode, mesh_id: &str, channels: &[String], label: &str) {
     for channel in channels {
         if let Err(error) = node.unsubscribe_room(mesh_id, channel) {
             dlog::write(
@@ -314,10 +321,10 @@ pub fn close_room(
             &format!("could not leave its room: {error}"),
         );
     }
-    shared_node.release();
 }
 
-fn join_room(node: &MossNode, mesh_id: &str, channels: &[String]) -> Result<(), String> {
+/// Puts the room on a node already held and subscribes its channels.
+pub fn join_room(node: &MossNode, mesh_id: &str, channels: &[String]) -> Result<(), String> {
     node.join_room(mesh_id).map_err(|error| error.to_string())?;
     for channel in channels {
         node.subscribe_room(mesh_id, channel)

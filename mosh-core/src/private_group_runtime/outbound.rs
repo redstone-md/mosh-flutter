@@ -121,8 +121,7 @@ impl PrivateGroupRuntime {
                 .get(group_id)
                 .ok_or_else(|| PrivateGroupError::MissingGroup(group_id.to_string()))?;
             session
-                .node
-                .publish_room(&session.mesh_id, &session.data_channel, &prepared.payload)
+                .publish_room(&session.data_channel, &prepared.payload)
                 .map_err(|error| PrivateGroupError::Moss(error.to_string()))
         };
         let (group_id_owned, settled) = {
