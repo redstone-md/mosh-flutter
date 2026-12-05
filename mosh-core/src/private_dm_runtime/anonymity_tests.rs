@@ -270,6 +270,32 @@ fn a_wake_goes_through_tor_exactly_when_its_chat_does() {
     assert!(pair.alice.wake_through_tor(&text(&session)));
 }
 
+// A settled chat comes back from a restart in its secret room only: the
+// room its invitation names is neither joined nor announced in again, so
+// someone holding the invitation never sees the new node (ADR 0058).
+#[test]
+fn a_settled_chat_comes_back_from_a_restart_in_its_secret_room_only() {
+    let directory = crate::test_temp_directory::TempDirectory::new("mosh-settled-restart");
+    let stores = [ALICE_ID, BOB_ID].map(|peer| {
+        let path = directory.path().join(format!("{peer}.redb"));
+        super::tests::fresh_store(&path, [peer.as_bytes()[0]; 32])
+    });
+    let mut pair = Pair::on(Some(stores));
+    let session = pair.trusted_chat();
+    exchange(&mut pair, &session, "before the restart");
+    let before = pair.direct.rooms_opened(ALICE_ID).len();
+
+    pair.alice = pair.restart(ALICE_ID);
+    exchange(&mut pair, &session, "after the restart");
+
+    let joined = pair.direct.rooms_opened(ALICE_ID).split_off(before);
+    assert!(!joined.is_empty(), "the chat did not come back on Moss");
+    assert!(
+        joined.iter().all(|room| room.starts_with("dmroom-")),
+        "joined {joined:?}"
+    );
+}
+
 // A contact trusted in one chat and not in another is a stranger: the
 // trusted chat goes over Tor as well, exactly as its header says, and the
 // contact never hears where the node runs from then on (ADR 0058).

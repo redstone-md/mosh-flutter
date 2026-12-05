@@ -60,7 +60,11 @@ Welcome admits the joiner to, and hands it to linked devices with the chat
 in the invited room and already hears in the secret one; once connected it
 speaks only in the secret room and leaves the invited one after the 30 s
 grace, so a frame racing the move still lands. During the grace it only
-hears the invited room and no longer announces its node address there. A chat from a build before
+hears the invited room and no longer announces its node address there.
+The grace only keeps a room still open from before the move: the stored
+state says a chat settled, so after a restart (or a route that went
+anonymous and back) it opens its secret room alone and never joins the
+invited one, where its new node would be seen. A chat from a build before
 this one has no secret and keeps meeting in the invited room until it gets
 one over itself: once connected, the member with the lowest MLS signer key
 draws a secret, saves it and offers it MLS-encrypted with each Hello,

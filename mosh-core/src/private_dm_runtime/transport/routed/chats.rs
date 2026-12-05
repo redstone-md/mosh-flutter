@@ -156,7 +156,11 @@ impl RoutedDmTransport {
         if direct {
             wanted.extend(speak.clone());
             wanted.extend(described.hear().map(str::to_string));
-            if grace {
+            // The grace only keeps a room still open: one this process
+            // never joined or already left (a restart, a route that went
+            // anonymous and back) is not joined again, so the node never
+            // opens it announcing just to quiet it.
+            if grace && state.chat_rooms.contains(room) {
                 wanted.insert(room.to_string());
             }
         }
