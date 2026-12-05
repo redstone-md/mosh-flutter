@@ -21,6 +21,8 @@ mod onion;
 mod onion_fast;
 pub use onion::OnionRelayInfo;
 pub(crate) use onion_fast::unpaid;
+#[cfg(test)]
+mod onion_script;
 mod packets;
 mod runtime;
 mod streams;
@@ -46,6 +48,8 @@ pub use config::{
     set_bind_interface,
 };
 pub use info::library_version_once;
+#[cfg(test)]
+pub use onion_script::{onion_asked, OnionScript};
 pub use packets::PACKET_INBOX_CHANNEL_PREFIX;
 use symbols::*;
 #[cfg(test)]

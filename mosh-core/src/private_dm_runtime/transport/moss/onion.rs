@@ -185,3 +185,7 @@ impl CallOnion for MossCallOnion {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "onion_tests.rs"]
+mod tests;
