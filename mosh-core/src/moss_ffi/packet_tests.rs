@@ -94,3 +94,20 @@ fn a_group_frame_from_another_node_is_filed_with_the_room_frames() {
     assert_eq!(filed[0].channel, "group-control/group-1");
     assert_eq!(filed[0].payload, b"welcome");
 }
+
+// Over Moss a history frame must come from its signer's node, which a group
+// frame does not name; only Tor files one on the history channel.
+#[test]
+fn a_history_frame_from_another_node_is_never_filed_with_the_room_frames() {
+    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    drain_received_messages();
+    let frame =
+        crate::stream_transport::frame_for_channel("group-history/group-1", b"history").unwrap();
+    let peer = std::ffi::CString::new("ab".repeat(32)).unwrap();
+    // SAFETY: both buffers outlive this synchronous callback.
+    unsafe { on_stream_payload(peer.as_ptr(), frame.as_ptr(), frame.len() as u32) };
+    let filed = drain_received_messages();
+    assert!(filed
+        .iter()
+        .all(|message| !message.channel.starts_with("group-history/")));
+}

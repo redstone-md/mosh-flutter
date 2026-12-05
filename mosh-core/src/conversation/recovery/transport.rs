@@ -2,8 +2,9 @@
 pub(crate) const PREFIX: &[u8] = b"mosh-history-v1\0";
 
 pub(crate) struct Packet {
-    /// Callback-provided claim; only the kind's signature/membership checks authenticate it.
-    pub claimed_peer: String,
+    /// Callback-provided claim; only the kind's signature/membership checks
+    /// authenticate it. Tor names no sending node, so its frames claim none.
+    pub claimed_peer: Option<String>,
     pub payload: Vec<u8>,
 }
 
@@ -41,19 +42,37 @@ fn offer_into(inbound: &Mutex<Bounded<Packet>>, from_peer: &str, payload: &[u8])
         return false;
     };
     if payload.len() <= crate::conversation::MAX_PUBLISH_BYTES && from_peer.len() <= 128 {
-        let mut queue = inbound.lock().unwrap_or_else(|p| p.into_inner());
-        let bytes = payload.len() + from_peer.len();
-        if queue.has_room(bytes) {
-            queue.push(
-                Packet {
-                    claimed_peer: from_peer.into(),
-                    payload: body.into(),
-                },
-                bytes,
-            );
-        }
+        push(
+            inbound,
+            Some(from_peer),
+            body,
+            payload.len() + from_peer.len(),
+        );
     }
     true
+}
+
+/// A directed frame Tor carried, for the same reader as `offer`. Tor names
+/// no sending node, so only the frame's signed keys bind it (ADR 0059).
+pub(crate) fn offer_from_tor(payload: &[u8]) {
+    if payload.len() <= crate::conversation::MAX_PUBLISH_BYTES
+        && crate::api::background::history_execution_allowed()
+    {
+        push(&INBOUND, None, payload, payload.len());
+    }
+}
+
+fn push(inbound: &Mutex<Bounded<Packet>>, from_peer: Option<&str>, body: &[u8], bytes: usize) {
+    let mut queue = inbound.lock().unwrap_or_else(|p| p.into_inner());
+    if queue.has_room(bytes) {
+        queue.push(
+            Packet {
+                claimed_peer: from_peer.map(Into::into),
+                payload: body.into(),
+            },
+            bytes,
+        );
+    }
 }
 
 /// The group history owner is the only reader; callback claims remain untrusted.
@@ -75,7 +94,7 @@ mod tests {
 
     /// Offers each payload from `peer` to a queue of the test's own and says
     /// what each offer answered and what the queue then holds.
-    fn offered(peer: &str, payloads: &[Vec<u8>]) -> (Vec<bool>, Vec<(String, Vec<u8>)>) {
+    fn offered(peer: &str, payloads: &[Vec<u8>]) -> (Vec<bool>, Vec<(Option<String>, Vec<u8>)>) {
         let inbound = Mutex::new(Bounded::new());
         let answers = payloads
             .iter()
@@ -109,7 +128,7 @@ mod tests {
             .map(|packet| (packet.claimed_peer, packet.payload))
             .collect();
 
-        assert_eq!(held, vec![("peer".to_string(), b"signed-body".to_vec())]);
+        assert_eq!(held, vec![(Some("peer".into()), b"signed-body".to_vec())]);
     }
 
     mod offer_into {
@@ -127,7 +146,10 @@ mod tests {
         fn a_history_frame() {
             assert_eq!(
                 offered("peer", &[history(b"signed-body")]),
-                (vec![true], vec![("peer".into(), b"signed-body".to_vec())])
+                (
+                    vec![true],
+                    vec![(Some("peer".into()), b"signed-body".to_vec())]
+                )
             );
         }
 
@@ -136,7 +158,7 @@ mod tests {
             let body = vec![0; MAX_PUBLISH_BYTES - PREFIX.len()];
             assert_eq!(
                 offered("peer", &[history(&body)]),
-                (vec![true], vec![("peer".into(), body)])
+                (vec![true], vec![(Some("peer".into()), body)])
             );
         }
 
@@ -151,7 +173,7 @@ mod tests {
             let peer = "p".repeat(128);
             assert_eq!(
                 offered(&peer, &[history(b"body")]),
-                (vec![true], vec![(peer.clone(), b"body".to_vec())])
+                (vec![true], vec![(Some(peer.clone()), b"body".to_vec())])
             );
         }
 

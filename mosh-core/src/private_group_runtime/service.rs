@@ -11,14 +11,9 @@ impl PrivateGroupRuntime {
     }
 
     pub(super) fn drain_inbound(&mut self) -> Result<(), PrivateGroupError> {
+        let inbound = self.inbound();
         self.drain_directed_history();
-        for message in self.inbound() {
-            if message.channel.starts_with(HISTORY_CHANNEL_PREFIX) {
-                if crate::api::background::history_execution_allowed() {
-                    self.receive_directed_history(None, &message.payload);
-                }
-                continue;
-            }
+        for message in inbound {
             let group_id = match channel_group_id(&message.channel) {
                 Some(gid) => gid.to_string(),
                 None => continue,

@@ -161,7 +161,7 @@ impl GroupSession {
 impl PrivateGroupRuntime {
     pub(in crate::private_group_runtime) fn drain_directed_history(&mut self) {
         for packet in transport::drain() {
-            self.receive_directed_history(Some(&packet.claimed_peer), &packet.payload);
+            self.receive_directed_history(packet.claimed_peer.as_deref(), &packet.payload);
         }
     }
 

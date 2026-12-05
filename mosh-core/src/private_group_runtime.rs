@@ -55,7 +55,12 @@ pub(crate) fn is_group_channel(channel: &str) -> bool {
     channel.starts_with(CONTROL_CHANNEL_PREFIX)
         || channel.starts_with(DATA_CHANNEL_PREFIX)
         || channel.starts_with(BLOB_CHANNEL_PREFIX)
-        || channel.starts_with(HISTORY_CHANNEL_PREFIX)
+}
+
+/// Whether `channel` carries directed history over Tor. Moss never files
+/// it: there a history frame must come from its signer's node.
+pub(crate) fn is_history_channel(channel: &str) -> bool {
+    channel.starts_with(HISTORY_CHANNEL_PREFIX)
 }
 /// The channel directed history for one member of `group_id` takes over Tor.
 fn history_channel(group_id: &str) -> String {
