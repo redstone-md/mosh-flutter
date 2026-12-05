@@ -258,7 +258,9 @@ through `TorDmTransport` (embedded arti, one onion service per installation;
 [ADR 0058](ADR/0058-anonymous-dms-over-tor.md)). Groups share that transport
 and its policy: a group is on Moss only while every other member is a known,
 trusted contact. Otherwise each frame goes to every member's onion. Members
-prove their account and onion with claims signed at their MLS leaf.
+prove their account and onion with claims signed at their MLS leaf. A
+group's Moss room is named after a secret the Welcome hands to admitted
+members, so an invitation alone leads to no room.
 "Always anonymous" takes channel and org rooms off Moss, as they have no Tor
 carrier. The installation signs with
 an account key Moss never sees, and every Moss node gets a fresh node id.
