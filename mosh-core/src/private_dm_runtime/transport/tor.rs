@@ -17,6 +17,7 @@
 //! runtime, `reach` reports whether that stream is up right now, and a send
 //! only queues the frame on it.
 
+mod dialing;
 mod engine;
 mod framing;
 mod keys;
@@ -201,7 +202,7 @@ impl TorDmTransport {
                 .upgrade()
                 .and_then(|shared| shared.network())
                 .ok_or("tor is not running")?;
-            network.connect(host, port).await
+            dialing::connect(&*network, host, port).await
         }));
         Ok(local)
     }

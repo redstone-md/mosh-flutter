@@ -1,6 +1,7 @@
-//! An opener's stream to a contact route, through the transport's own
-//! dialer over an in-memory network: one stream per joined route, and a
-//! new one once the owner restarted and its stream died.
+//! An opener's stream to a contact route or a DM peer, through the
+//! transport's own dialer over an in-memory network: one stream per joined
+//! route or asked peer, and a new one once the owner restarted and its
+//! stream died, or a connect never answered.
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -11,7 +12,8 @@ use tor_hsservice::HsNickname;
 
 use super::framing::read_frame;
 use super::network::{Connection, Hosted, Network};
-use super::{lock, DmTransport as _, TorDirs, TorDmTransport};
+use super::{lock, Counterpart, DmTransport as _, TorDirs, TorDmTransport};
+use crate::account_id::AccountId;
 use crate::stream_transport::framed_message;
 use crate::test_temp_directory::TempDirectory;
 
@@ -32,6 +34,9 @@ struct MemoryOwner {
     arrivals: Mutex<mpsc::Sender<Arrival>>,
     streams: Mutex<Vec<AbortHandle>>,
     dials: AtomicUsize,
+    /// How many of the first connects never answer, as arti's sometimes
+    /// stay pending for minutes.
+    hung: AtomicUsize,
 }
 
 impl MemoryOwner {
@@ -41,6 +46,7 @@ impl MemoryOwner {
             arrivals: Mutex::new(arrivals),
             streams: Mutex::new(Vec::new()),
             dials: AtomicUsize::new(0),
+            hung: AtomicUsize::new(0),
         });
         (owner, received)
     }
@@ -70,6 +76,9 @@ impl MemoryOwner {
 impl Network for MemoryOwner {
     fn connect(&self, _host: String, _port: u16) -> BoxFuture<'static, Result<Connection, String>> {
         let stream = self.dials.fetch_add(1, Ordering::SeqCst) + 1;
+        if stream <= self.hung.load(Ordering::SeqCst) {
+            return Box::pin(futures::future::pending());
+        }
         let (near, mut far) = tokio::io::duplex(64 * 1024);
         let arrivals = lock(&self.arrivals).clone();
         let reader = tokio::spawn(async move {
@@ -177,4 +186,65 @@ fn an_opener_keeps_a_stream_to_every_installation_the_link_names() {
         }
     }
     assert_eq!(owner.dials(), 2, "one stream per installation");
+}
+
+fn peer() -> AccountId {
+    AccountId::new("cc".repeat(32))
+}
+
+/// A DM peer at the owner's onion, asked for while Tor runs.
+fn asked(tor: &TorDmTransport) {
+    let counterpart = Counterpart {
+        accounts: vec![peer()],
+        onion: Some(crate::onion_address::OnionAddress::from_bytes([9; 32])),
+        ..Default::default()
+    };
+    tor.note_counterpart("dm-room", &counterpart);
+    tor.demand();
+    tor.connect_peer(&peer()).unwrap();
+}
+
+/// Sends `body` to the DM peer until it reaches the owner, and returns the
+/// stream it came on.
+fn send(tor: &TorDmTransport, arrivals: &mpsc::Receiver<Arrival>, body: &[u8]) -> usize {
+    let deadline = Instant::now() + PATIENCE;
+    loop {
+        assert!(Instant::now() < deadline, "{body:?} never reached the peer");
+        let _ = tor.send_to_peer_stream(&peer(), body);
+        if let Ok((stream, frame)) = arrivals.recv_timeout(Duration::from_millis(100)) {
+            if frame == body {
+                return stream;
+            }
+        }
+    }
+}
+
+#[test]
+fn a_dm_link_redials_its_peer_after_the_stream_dies() {
+    let dir = TempDirectory::new("mosh-tor-link-redial");
+    let (owner, arrivals) = MemoryOwner::new();
+    let tor = owner.opener(&dir);
+    asked(&tor);
+
+    let before = send(&tor, &arrivals, b"before the restart");
+    owner.restart();
+    let after = send(&tor, &arrivals, b"after the restart");
+
+    assert_ne!(before, after, "a new stream reached the restarted peer");
+    assert_eq!(owner.dials(), 2, "one stream at a time");
+}
+
+// Regression: arti left a connect pending for minutes, and the dialer
+// waited on it instead of trying again.
+#[test]
+fn a_connect_that_never_answers_is_given_up_and_tried_again() {
+    let dir = TempDirectory::new("mosh-tor-link-hung");
+    let (owner, arrivals) = MemoryOwner::new();
+    owner.hung.store(1, Ordering::SeqCst);
+    let tor = owner.opener(&dir);
+    asked(&tor);
+
+    let stream = send(&tor, &arrivals, b"after a hung connect");
+
+    assert_eq!(stream, 2, "the second connect carried it");
 }

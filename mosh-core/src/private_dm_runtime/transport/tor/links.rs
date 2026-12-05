@@ -2,27 +2,23 @@
 //!
 //! A peer is reachable exactly while its stream is up. The far end never
 //! writes on a stream we opened, so a read that returns means it is gone,
-//! and the dialer opens a new one after a backoff. A peer once asked for is
-//! dialled again by every later start of the engine.
+//! and the dialer (`dialing.rs`) opens a new one after a backoff. A peer
+//! once asked for is dialled again by every later start of the engine.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, Weak};
-use std::time::Duration;
 
 use tokio::io::AsyncReadExt as _;
 use tokio::sync::mpsc;
 
 use super::framing::write_frame;
-use super::network::{Connection, PORT};
+use super::network::Connection;
 use super::{lock, Shared};
 use crate::account_id::AccountId;
-use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::onion_address::OnionAddress;
 
 /// Frames queued for a stream before a send is refused.
 const QUEUE: usize = 64;
-const FIRST_RETRY: Duration = Duration::from_secs(2);
-const LAST_RETRY: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 struct Link {
@@ -107,33 +103,19 @@ impl Links {
 
 /// Keeps a stream to `peer` open for as long as the transport lives.
 pub(super) async fn dial(shared: Weak<Shared>, peer: AccountId) {
-    let mut retry = FIRST_RETRY;
-    loop {
-        let Some(owner) = shared.upgrade() else {
-            return;
-        };
-        let Some(onion) = owner.links.onion_of(&peer) else {
+    let wanted = |owner: &Shared| match owner.links.onion_of(&peer) {
+        Some(onion) => Some((onion, ())),
+        None => {
             owner.links.end_dial(&peer);
-            return;
-        };
-        if let Some(network) = owner.network() {
-            match network.connect(onion.to_string(), PORT).await {
-                Ok(stream) => {
-                    retry = FIRST_RETRY;
-                    carry(&owner, &peer, stream).await;
-                }
-                Err(error) => dlog::write(
-                    LogLevel::Info,
-                    kinds::CONNECT,
-                    peer.as_str(),
-                    &format!("tor connect failed: {error}"),
-                ),
-            }
+            None
         }
-        drop(owner);
-        tokio::time::sleep(retry).await;
-        retry = (retry * 2).min(LAST_RETRY);
-    }
+    };
+    let carried = |owner: std::sync::Arc<Shared>, (), stream| {
+        let peer = peer.clone();
+        async move { carry(&owner, &peer, stream).await }
+    };
+    let label = peer.to_string();
+    super::dialing::keep_dialing(shared, label, wanted, carried).await;
 }
 
 /// Writes queued frames to `stream` until either side gives up on it.

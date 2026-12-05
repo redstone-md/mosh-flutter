@@ -11,7 +11,6 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
-use std::time::Duration;
 
 use futures::stream::BoxStream;
 use futures::StreamExt as _;
@@ -21,7 +20,7 @@ use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 
 use super::framing::{read_frame, write_frame};
-use super::network::{Connection, Hosting, PORT};
+use super::network::{Connection, Hosting};
 use super::{lock, Shared};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::moss_ffi::MossReceivedMessage;
@@ -36,8 +35,6 @@ const LISTEN: &str = "listen";
 const INBOX_CAP: usize = 128;
 /// Frames queued for one stream before a publish is refused.
 const QUEUE: usize = 32;
-const FIRST_RETRY: Duration = Duration::from_secs(2);
-const LAST_RETRY: Duration = Duration::from_secs(60);
 
 type Writer = mpsc::Sender<Vec<u8>>;
 
@@ -300,37 +297,18 @@ pub(super) fn keep_dialing(shared: &Arc<Shared>, runtime: &Handle, room: &str) {
 /// Keeps a stream to the host at `onion` of the joined `room` open while
 /// it stays joined and the engine runs.
 async fn dial(shared: Weak<Shared>, room: String, onion: OnionAddress) {
-    let mut retry = FIRST_RETRY;
-    loop {
-        let Some(owner) = shared.upgrade() else {
-            return;
-        };
-        let Some(channels) = lock(&owner.routes.0)
+    let wanted = |owner: &Shared| {
+        lock(&owner.routes.0)
             .guests
             .get(&room)
             .filter(|guest| guest.links.iter().any(|link| link.onion == onion))
-            .map(|guest| guest.channels.clone())
-        else {
-            return;
-        };
-        if let Some(network) = owner.network() {
-            match network.connect(onion.to_string(), PORT).await {
-                Ok(stream) => {
-                    retry = FIRST_RETRY;
-                    carry(&owner, &room, onion, channels, stream).await;
-                }
-                Err(error) => dlog::write(
-                    LogLevel::Info,
-                    kinds::CONNECT,
-                    &room,
-                    &format!("tor connect failed: {error}"),
-                ),
-            }
-        }
-        drop(owner);
-        tokio::time::sleep(retry).await;
-        retry = (retry * 2).min(LAST_RETRY);
-    }
+            .map(|guest| (onion, guest.channels.clone()))
+    };
+    let carried = |owner: Arc<Shared>, channels, stream| {
+        let room = room.clone();
+        async move { carry(&owner, &room, onion, channels, stream).await }
+    };
+    super::dialing::keep_dialing(shared, room.clone(), wanted, carried).await;
 }
 
 /// Carries one stream to the host at `onion`: the listen frame first, then
