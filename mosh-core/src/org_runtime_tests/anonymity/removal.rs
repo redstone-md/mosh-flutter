@@ -5,6 +5,7 @@
 //! before: Carol still holds it, so Dave must never meet anyone in its room.
 
 use super::*;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Alice, Carol and Dave trusting each other, the bundle, and the roster
 /// before (v1) and after (v2) Carol leaves.
@@ -224,4 +225,91 @@ fn a_record_without_a_removal_version_keeps_its_old_room_off_moss() {
     }
 
     assert!(!dave_is_in_the_old_room(&org));
+}
+
+impl Removal {
+    /// All three join on the roster with Carol; Alice draws her first
+    /// secret, sees Carol leave and draws the one Carol must never learn.
+    fn alice_draws_after_carol_left(&mut self) {
+        self.alice_joins();
+        for member in [&mut self.dave, &mut self.carol] {
+            member.join(&self.bundle);
+            member.runtime.ingest_for_test(&org_key_hex(), &self.v1);
+        }
+        self.alice.poll();
+        self.alice.runtime.ingest_for_test(&org_key_hex(), &self.v2);
+        self.alice.poll();
+    }
+
+    /// Dave and Carol take turns, then whether Carol ever opened the room
+    /// of the secret Alice drew after Carol left.
+    fn carol_met_in_the_new_room(&mut self) -> bool {
+        for _ in 0..4 {
+            self.dave.poll();
+            self.carol.poll();
+        }
+        let alice_rooms = self.nets.direct.rooms_opened(self.alice.name());
+        assert_eq!(alice_rooms.len(), 2, "Alice drew again after Carol left");
+        self.nets
+            .direct
+            .rooms_opened(self.carol.name())
+            .contains(&alice_rooms[1])
+    }
+}
+
+// Dave has not seen Carol leave when Alice's new secret reaches him. Were
+// he to take it, he would seal it to the roster he holds, Carol included.
+#[test]
+fn a_member_behind_the_sender_never_hands_its_new_secret_to_the_one_who_left() {
+    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let mut org = Removal::new(93);
+    org.alice_draws_after_carol_left();
+
+    assert!(!org.carol_met_in_the_new_room());
+}
+
+/// Whether `payload` is an org frame handing `to` the room secret.
+fn hands_secret_to(payload: &[u8], to: &AccountId) -> bool {
+    let Ok(OrgWire::Signed { payload_b64, .. }) = serde_json::from_slice(payload) else {
+        return false;
+    };
+    let message = decode(&payload_b64).ok();
+    let message = message.and_then(|bytes| serde_json::from_slice(&bytes).ok());
+    matches!(message, Some(OrgMessage::Room { sealed, .. }) if sealed.contains_key(to))
+}
+
+// A build that took any secret let Dave take Alice's new one while he
+// still held the roster with Carol. He never seals it to that roster:
+// Carol left, so what she does with a secret is no guard.
+#[test]
+fn a_secret_drawn_under_a_newer_roster_is_never_sealed_to_an_older_one() {
+    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let mut org = Removal::new(96);
+    org.alice_draws_after_carol_left();
+    let handed = Arc::new(AtomicBool::new(false));
+    for net in [&org.nets.direct, &org.nets.tor] {
+        let (handed, carol) = (handed.clone(), org.carol.account.clone());
+        net.drop_frames(org.dave.name(), org.carol.name(), move |_, payload| {
+            handed.fetch_or(hands_secret_to(payload, &carol), Ordering::SeqCst);
+            false
+        });
+    }
+    let record = |member: &Member| {
+        let stored = member.store.get_org_record(&org_key_hex());
+        serde_json::from_slice::<serde_json::Value>(&stored.unwrap().unwrap()).unwrap()
+    };
+    let mut dave = record(&org.dave);
+    dave["room"] = record(&org.alice)["room"].clone();
+    let store = org.dave.store.clone();
+    let roster = store.get_org_roster(&org_key_hex()).unwrap().unwrap();
+    store.delete_org(&org_key_hex()).unwrap();
+    store.put_org_roster(&org_key_hex(), &roster).unwrap();
+    let dave = serde_json::to_vec(&dave).unwrap();
+    store.put_org_record(&org_key_hex(), &dave).unwrap();
+    org.dave.restart(&org.nets);
+    for _ in 0..4 {
+        org.dave.poll();
+    }
+
+    assert!(!handed.load(Ordering::SeqCst));
 }

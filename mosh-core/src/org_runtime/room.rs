@@ -134,16 +134,19 @@ impl OrgSession {
     }
 
     /// The secret for every other roster member, each sealed to its
-    /// account key; None while the org is off Moss for this member.
+    /// account key; None while the org is off Moss for this member, or
+    /// while the secret was drawn under a roster newer than the one held,
+    /// which may still list an account that left.
     pub(super) fn room_message(&self) -> Option<OrgMessage> {
         if self.rooms.tor_only(&self.mesh_id) {
             return None;
         }
+        let roster = self.roster.as_ref().map_or(0, |roster| roster.version);
         let secret = self
             .room
             .secret
             .as_ref()
-            .filter(|secret| !secret.is_stale())?;
+            .filter(|secret| !secret.is_stale() && secret.since() <= roster)?;
         let shared = secret.shared();
         let sealed = self
             .roster
@@ -157,7 +160,6 @@ impl OrgSession {
                 Some((member.account_id.clone(), encode(&sealed)))
             })
             .collect::<BTreeMap<_, _>>();
-        let roster = self.roster.as_ref().map_or(0, |roster| roster.version);
         (!sealed.is_empty()).then_some(OrgMessage::Room { sealed, roster })
     }
 
@@ -189,7 +191,9 @@ impl OrgSession {
     /// Takes the secret a roster member sealed for us under its roster
     /// version `roster`, when it stands over the one held and was drawn
     /// after every removal this member may not have seen, or comes from a
-    /// sender that saw them too.
+    /// sender that saw them too. A secret from a roster newer than ours
+    /// waits: we would hand it on to our roster, which may still list the
+    /// account it was drawn to shut out. The sender hands it on again.
     pub(super) fn adopt_room(
         &mut self,
         sender: &AccountId,
@@ -200,12 +204,13 @@ impl OrgSession {
             return;
         }
         let removed_at = self.room.removed_at;
+        let version = self.roster.as_ref().map_or(0, |roster| roster.version);
         let Some(shared) = sealed
             .get(&self.own_account)
             .and_then(|sealed| decode(sealed).ok())
             .and_then(|sealed| crate::account_key::open_with(&self.signer, SEAL_INFO, &sealed).ok())
             .and_then(|plain| RoomSecret::from_shared(&plain, self.roster_accounts()))
-            .filter(|shared| shared.since().max(roster) >= removed_at)
+            .filter(|shared| (removed_at..=version).contains(&shared.since().max(roster)))
         else {
             return;
         };

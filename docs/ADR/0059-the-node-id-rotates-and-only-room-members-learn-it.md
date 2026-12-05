@@ -141,7 +141,12 @@ has not seen the removal yet. A removal it may not have seen is one it saw
 in a roster diff, a version it skipped, or anything before the first roster
 it saw, which covers a joiner whose first roster already lacks the removed
 account. Any of these also makes a secret it holds from before stale, so it
-never hands one on that a removed member may know. The sender
+never hands one on that a removed member may know. Nor does it take a
+secret drawn or sent under a roster newer than its own, since it would hand
+it on to its own roster, which may still list the account the secret was
+drawn to shut out; the sender hands it on again later. Whatever it holds, a
+member seals a secret only to a roster at least as new as the one it was
+drawn under, since the removed member's own build is no guard. The sender
 names its roster version beside the sealed secret. The removal version is
 stored with the room secret, and written before the roster that shows it,
 so a restart keeps it; a roster whose removal the store refused is not
