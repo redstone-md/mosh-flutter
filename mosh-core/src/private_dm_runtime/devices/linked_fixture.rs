@@ -87,6 +87,15 @@ impl Linked {
     /// sides and reach each other directly. Returns once Alice's linked
     /// device holds the chat too.
     pub fn chat(&mut self, trusted: bool) -> String {
+        let session = self.handshake(trusted);
+        self.step_until("Alice's linked device joins the chat", |linked| {
+            Self::members(&linked.alice2, &session) > 2
+        });
+        session
+    }
+
+    /// Alice and Bob connect a chat Alice's linked device does not hold yet.
+    pub fn handshake(&mut self, trusted: bool) -> String {
         if trusted {
             for (a, b) in [(&self.alice, &self.bob), (&self.alice2, &self.bob)] {
                 self.direct
@@ -101,7 +110,7 @@ impl Linked {
                 .set_contact_trusted(&session, true)
                 .unwrap();
         }
-        // Her service step brings Tor up for a chat she does not trust.
+        // Her service step brings Tor up for the handshake.
         self.alice.runtime.poll_session(&session).unwrap();
         self.bob
             .runtime
@@ -114,19 +123,27 @@ impl Linked {
             })
             .unwrap();
         connect(&mut self.alice.runtime, &mut self.bob.runtime, &session);
+        session
+    }
+
+    /// Steps every device until `done`, or fails naming `what` never came.
+    pub fn step_until(&mut self, what: &str, done: impl Fn(&Self) -> bool) {
         for _ in 0..40 {
-            let joined = self
-                .alice2
-                .runtime
-                .sessions
-                .get(session.as_str())
-                .is_some_and(|copy| copy.crypto.member_count() > 2);
-            if joined {
-                return session;
+            if done(self) {
+                return;
             }
             self.step(1);
         }
-        panic!("Alice's linked device never joined the chat");
+        panic!("never came: {what}");
+    }
+
+    /// How many MLS clients `device`'s copy of `session` holds.
+    pub fn members(device: &Device, session: &str) -> usize {
+        device
+            .runtime
+            .sessions
+            .get(session)
+            .map_or(0, |copy| copy.crypto.member_count())
     }
 
     /// The bodies `device` shows in `session`.

@@ -191,11 +191,18 @@ impl PrivateDmRuntime {
         {
             return self.send_admission_ack(identity, sender, &admission);
         }
+        let from_counterpart = sender_roster.user_id() != membership.topology.own_user_id;
         let (crypto, mut next) = stage_admission(session, &admission)?;
         if let Some(evidence) = evidence {
             next.retain_epoch(evidence)?;
         }
         self.install_device_transition(&session_id, crypto, next)?;
+        if from_counterpart {
+            // The counterpart wrote this epoch, so it holds it: its signed
+            // admission is the evidence a frame of the epoch would be, and
+            // its frames may have come first and failed to decrypt.
+            self.session_mut(&session_id)?.note_authenticated_frame("");
+        }
         self.send_admission_ack(identity, sender, &admission)
     }
 

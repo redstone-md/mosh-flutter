@@ -1,5 +1,8 @@
 //! One chat on two linked devices of Alice and on Bob's.
 use super::linked_fixture::Linked;
+use super::DEVICE_CHANNEL;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 #[test]
 fn a_trusted_chat_reaches_both_of_alices_devices() {
@@ -77,4 +80,30 @@ fn trust_taken_back_on_one_device_holds_on_the_other() {
     crate::contact_address::tests::sync_books(&linked.alice.store, &linked.alice2.store);
     linked.step(1);
     assert!(linked.alice.runtime.poll_session(&chat).unwrap().trusted);
+}
+
+// Alice links her laptop into the chat. Her admission of it reaches Bob
+// before any frame of the new epoch does: Alice wrote that epoch, so Bob can
+// call her at once.
+#[test]
+fn a_contact_who_links_a_device_can_be_called_at_once() {
+    let mut linked = Linked::new("mosh-linked-call");
+    let chat = linked.handshake(true);
+    let admitted = Arc::new(AtomicBool::new(false));
+    for alice in [&linked.alice.account, &linked.alice2.account] {
+        let admitted = admitted.clone();
+        linked
+            .direct
+            .drop_frames(alice, &linked.bob.account, move |channel, _| {
+                if channel == DEVICE_CHANNEL {
+                    admitted.store(true, Ordering::SeqCst);
+                }
+                admitted.load(Ordering::SeqCst) && channel != DEVICE_CHANNEL
+            });
+    }
+    linked.step_until("Bob takes in Alice's laptop", |linked| {
+        Linked::members(&linked.bob, &chat) > 2
+    });
+
+    assert!(linked.bob.runtime.call_start(&chat).is_ok());
 }

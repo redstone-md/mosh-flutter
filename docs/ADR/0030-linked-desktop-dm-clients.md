@@ -74,7 +74,11 @@ transaction before installing the transition or sending an acknowledgement.
 Retries use the same Commit and Welcome. A pending join keeps its own
 KeyPackage secrets across restart; it never restores another client's state.
 Pending device joins reject the old unauthenticated Welcome path. Their
-Welcome must pass the signed admission checks.
+Welcome must pass the signed admission checks. A new epoch holds the chat
+in its handshake until a frame of that epoch decrypts, except for the
+counterpart taking in an admission the other user's device signed: that
+device wrote the epoch, so the chat stays connected even when its frames of
+the epoch came first and failed to decrypt.
 
 ## Live text
 
