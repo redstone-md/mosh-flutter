@@ -38,6 +38,7 @@ pub mod plus;
 pub mod private_dm_runtime;
 pub mod private_group_runtime;
 pub mod read_receipts;
+mod room_routes;
 mod room_secret;
 pub mod secure_storage;
 pub mod shared_node;

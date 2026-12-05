@@ -20,6 +20,7 @@
 use super::*;
 use crate::onion_address::OnionAddress;
 use crate::private_dm_runtime::{RoomMember, RoomMembers};
+use crate::room_routes::{Retell, RouteClaim};
 use crate::sender_auth::SenderProof;
 use std::collections::BTreeMap;
 
@@ -29,10 +30,6 @@ const DOMAIN_V2: &str = "mosh-group-member-route-v2";
 /// Claims kept for leaves not in the tree yet (joiners waiting for a
 /// Welcome) are bounded, so strangers cannot grow the record.
 const MAX_ROUTES: usize = 256;
-/// A member that missed the claims once hears them again this often.
-const RETELL_EVERY_MS: u64 = 60_000;
-/// Claims nobody took are offered again this soon.
-const RETRY_AFTER_MS: u64 = 5_000;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct MemberRoute {
@@ -48,29 +45,33 @@ struct MemberRoute {
 }
 
 impl MemberRoute {
-    fn member(&self) -> RoomMember {
-        RoomMember {
+    fn claim(&self) -> RouteClaim {
+        RouteClaim {
+            onion: Some(self.onion),
             off_moss: self.off_moss,
-            ..RoomMember::new(self.account.clone(), Some(self.onion))
+            at_ms: self.at_ms,
         }
     }
 
-    /// Whether this claim replaces `held`, the one kept for the same leaf.
-    fn supersedes(&self, held: &MemberRoute) -> bool {
-        let differs = (&held.account, held.onion, held.off_moss)
-            != (&self.account, self.onion, self.off_moss);
-        self.at_ms > held.at_ms || (self.at_ms == held.at_ms && differs)
+    fn member(&self) -> RoomMember {
+        self.claim().member(self.account.clone())
     }
+}
+
+/// What the claims were last told with: the epoch, and whether this member
+/// was off Moss then.
+#[derive(Debug, Clone, PartialEq)]
+struct Telling {
+    epoch: Option<u64>,
+    off_moss: bool,
 }
 
 /// Each member's latest claim, by its MLS leaf key (hex).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(super) struct MemberRoutes {
     by_signer: BTreeMap<String, MemberRoute>,
-    /// The epoch the claims were last offered in, when they are due again,
-    /// and whether this member was off Moss then.
     #[serde(skip)]
-    told: Option<(Option<u64>, u64, bool)>,
+    told: Retell<Telling>,
     /// The next telling goes to each member on its own rather than to the
     /// room: members that drew a new room secret may sit in different rooms.
     #[serde(skip)]
@@ -88,7 +89,7 @@ impl MemberRoutes {
 
     /// Offers the claims again on the next turn, to each member on its own.
     pub(super) fn retell_to_each(&mut self) {
-        self.told = None;
+        self.told.now();
         self.to_each = true;
     }
 }
@@ -147,7 +148,7 @@ impl GroupSession {
                 .routes
                 .by_signer
                 .get(&signer)
-                .is_some_and(|held| !route.supersedes(held));
+                .is_some_and(|held| !route.claim().supersedes(&held.claim()));
             if signer == own || full || stale {
                 continue;
             }
@@ -158,13 +159,13 @@ impl GroupSession {
 
     fn verify_route(&self, proof: &SenderProof) -> Option<(String, MemberRoute)> {
         let sender = proof.verify(&self.route_context()).ok()?;
-        let (onion, off_moss, at_ms) = read_claim(&sender.payload)?;
+        let claim = read_claim(&sender.payload)?;
         let route = MemberRoute {
             account: sender.account,
-            onion,
+            onion: claim.onion?,
             proof: proof.clone(),
-            off_moss,
-            at_ms,
+            off_moss: claim.off_moss,
+            at_ms: claim.at_ms,
         };
         Some((hex::encode(sender.mls_signer), route))
     }
@@ -252,12 +253,11 @@ impl GroupSession {
         if !self.joined || !self.crypto.is_ready() {
             return;
         }
-        let epoch = self.crypto.epoch();
-        let off_moss = self.off_moss();
-        let due = self.routes.told.is_none_or(|(told_epoch, next, told_off)| {
-            told_epoch != epoch || now >= next || told_off != off_moss
-        });
-        if !due {
+        let telling = Telling {
+            epoch: self.crypto.epoch(),
+            off_moss: self.off_moss(),
+        };
+        if !self.routes.told.due(&telling, now) {
             return;
         }
         let routes = self.known_routes();
@@ -281,24 +281,30 @@ impl GroupSession {
             ),
             false => self.publish_room(&self.control_channel, &payload),
         };
-        let wait = match sent {
-            Ok(()) => RETELL_EVERY_MS,
-            Err(_) => RETRY_AFTER_MS,
-        };
         self.routes.to_each &= sent.is_err();
-        self.routes.told = Some((epoch, now + wait, off_moss));
+        self.routes.told.told(telling, now, sent.is_ok());
     }
 }
 
-/// The onion, whether the member is off Moss, and when it said so.
-fn read_claim(payload: &[u8]) -> Option<(OnionAddress, bool, u64)> {
+/// The claim a member signed; a v1 claim says only where it answers.
+fn read_claim(payload: &[u8]) -> Option<RouteClaim> {
     if let Ok((domain, onion, off_moss, at_ms)) =
         serde_json::from_slice::<(String, OnionAddress, bool, u64)>(payload)
     {
-        return (domain == DOMAIN_V2).then_some((onion, off_moss, at_ms));
+        let claim = RouteClaim {
+            onion: Some(onion),
+            off_moss,
+            at_ms,
+        };
+        return (domain == DOMAIN_V2).then_some(claim);
     }
     let (domain, onion): (String, OnionAddress) = serde_json::from_slice(payload).ok()?;
-    (domain == DOMAIN).then_some((onion, false, 0))
+    let claim = RouteClaim {
+        onion: Some(onion),
+        off_moss: false,
+        at_ms: 0,
+    };
+    (domain == DOMAIN).then_some(claim)
 }
 
 #[cfg(test)]

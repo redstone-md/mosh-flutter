@@ -10,12 +10,9 @@
 
 use super::*;
 use crate::private_dm_runtime::{PublishError, RoomMember, RoomMembers};
+use crate::room_routes::{Retell, RouteClaim};
 use std::collections::BTreeMap;
 
-/// A member that missed the Hellos once hears them again this often.
-const RETELL_EVERY_MS: u64 = 60_000;
-/// Hellos nobody took are offered again this soon.
-const RETRY_AFTER_MS: u64 = 5_000;
 /// Hellos kept are bounded, so strangers knocking cannot grow them.
 const MAX_HEARD: usize = 1024;
 
@@ -34,6 +31,16 @@ pub(super) struct HelloRoute {
     pub roster_version: Option<u64>,
 }
 
+impl HelloRoute {
+    fn claim(&self) -> RouteClaim {
+        RouteClaim {
+            onion: self.onion,
+            off_moss: self.off_moss,
+            at_ms: self.at_ms.unwrap_or_default(),
+        }
+    }
+}
+
 struct Heard {
     route: HelloRoute,
     /// The signed frame as it came, to pass on verbatim.
@@ -44,8 +51,15 @@ struct Heard {
 #[derive(Default)]
 pub(super) struct HeardHellos {
     by_account: BTreeMap<AccountId, Heard>,
-    /// When the Hellos are due again, and our route and roster version then.
-    told: Option<(u64, bool, Option<u64>)>,
+    told: Retell<Telling>,
+}
+
+/// What our Hellos were last told with: whether we kept the org off Moss,
+/// and the roster version we held.
+#[derive(PartialEq)]
+struct Telling {
+    off_moss: bool,
+    roster_version: Option<u64>,
 }
 
 impl OrgSession {
@@ -74,10 +88,9 @@ impl OrgSession {
     }
 
     pub(super) fn member(&self, account: &AccountId) -> RoomMember {
-        let route = self.heard.by_account.get(account).map(|heard| &heard.route);
-        RoomMember {
-            off_moss: route.is_some_and(|route| route.off_moss),
-            ..RoomMember::new(account.clone(), route.and_then(|route| route.onion))
+        match self.heard.by_account.get(account) {
+            Some(heard) => heard.route.claim().member(account.clone()),
+            None => RoomMember::new(account.clone(), None),
         }
     }
 
@@ -173,7 +186,7 @@ impl OrgSession {
         }
         let held = self.heard.by_account.get(sender);
         let first = held.is_none();
-        let newer = held.is_none_or(|held| route.at_ms > held.route.at_ms);
+        let newer = held.is_none_or(|held| route.claim().supersedes(&held.route.claim()));
         if relayed && !newer {
             return;
         }
@@ -237,18 +250,17 @@ impl OrgSession {
             self.share_room();
         }
         let route = self.own_route();
-        let due = self.heard.told.is_none_or(|(next, off_moss, version)| {
-            now >= next || off_moss != route.off_moss || version != route.roster_version
-        });
-        if !due {
+        let telling = Telling {
+            off_moss: route.off_moss,
+            roster_version: route.roster_version,
+        };
+        if !self.heard.told.due(&telling, now) {
             return;
         }
         let sent = self.hellos_frame().map(|hellos| self.publish(&hellos));
         self.share_room();
-        let wait = match sent {
-            Some(Ok(())) => RETELL_EVERY_MS,
-            _ => RETRY_AFTER_MS,
-        };
-        self.heard.told = Some((now + wait, route.off_moss, route.roster_version));
+        self.heard
+            .told
+            .told(telling, now, matches!(sent, Some(Ok(()))));
     }
 }
