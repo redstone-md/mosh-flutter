@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::{
-    CallPathControl, CallPaths, ContactRoutes, Counterpart, DmTransport, PeerTransport,
+    CallPathControl, CallPaths, ContactRoutes, Counterpart, DmTransport, FastTokens, PeerTransport,
     PublishError, RoomMembers,
 };
 use crate::account_id::AccountId;
@@ -91,8 +91,20 @@ impl RoutedDmTransport {
         settings: Arc<AnonymitySettings>,
         clock: Clock,
     ) -> Arc<Self> {
+        let tokens = Arc::new(crate::plus::global::DeviceFastTokens);
+        Self::with_tokens(direct, tor, settings, clock, tokens)
+    }
+
+    /// A transport whose calls pay fast relays with `tokens` (MOSH-180).
+    pub(crate) fn with_tokens(
+        direct: Arc<dyn DmTransport>,
+        tor: Arc<dyn DmTransport>,
+        settings: Arc<AnonymitySettings>,
+        clock: Clock,
+        tokens: Arc<dyn FastTokens>,
+    ) -> Arc<Self> {
         Arc::new(Self {
-            calls: CallPaths::new(direct.call_onion()),
+            calls: CallPaths::new(direct.call_onion(), tokens),
             direct,
             tor,
             settings,

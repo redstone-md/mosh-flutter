@@ -121,6 +121,22 @@ impl PlusRuntime {
             .collect()
     }
 
+    /// The issuer key id of the tokens held, when at least `count` are.
+    pub fn fast_token_issuer(&self, count: usize) -> Option<[u8; 32]> {
+        let wallet = self.load_wallet().ok()?;
+        let key_id = hex::decode(&wallet.key_id).ok()?.try_into().ok()?;
+        (count > 0 && wallet.tokens.len() >= count).then_some(key_id)
+    }
+
+    /// Puts back tokens taken for a route that never sent them, first in
+    /// line again.
+    pub fn restore_fast_tokens(&mut self, tokens: &[FastToken]) -> Result<(), String> {
+        let mut wallet = self.load_wallet()?;
+        let restored = tokens.iter().map(|t| hex::encode(t.as_bytes()));
+        wallet.tokens.splice(..0, restored);
+        self.save_wallet(&wallet)
+    }
+
     /// A held certificate whose paid period covers `now`; a renewal that
     /// starts later does not count yet.
     fn current_certificate(&self, now: u64) -> Option<Certificate> {

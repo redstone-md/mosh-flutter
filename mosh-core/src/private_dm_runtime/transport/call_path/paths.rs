@@ -6,17 +6,17 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use super::fast::FAST_PAYLOAD;
 use super::jobs::{lock, open_rendezvous, open_route, run, Job, JobContext, Side};
-use super::{CallOnion, CallRoute, CallRouteKind, OnionHop, PathSignal, RendezvousAddress};
+pub use super::path::Facts;
+use super::path::{Carrier, Leg, Path, ROUTE_ATTEMPTS};
+use super::{CallOnion, CallRoute, CallRouteKind, FastTokens, PathSignal};
 use crate::account_id::AccountId;
 use crate::node_addresses::NodeAddress;
 use crate::private_dm_runtime::transport::{DmTransport, PeerTransport};
 
 /// How often a side repeats what it told, since signalling may be lost.
 const ANNOUNCE_EVERY: Duration = Duration::from_secs(5);
-/// Route attempts before the anonymous path counts as failed: Moss draws
-/// new relays each time.
-const ROUTE_ATTEMPTS: u8 = 2;
 
 /// The largest packet a rendezvous route carries over two relays and over
 /// three, as Moss's `MaxOnionRendezvousPayload` counts it. A larger one is
@@ -26,137 +26,20 @@ const ONION_PAYLOAD: [usize; 2] = [1785, 1720];
 const NO_PATH_YET: &str = "the anonymous call path is not open yet";
 const NO_ANONYMOUS_PATH: &str = "this contact gets no direct path";
 
-/// What the route policy says about a call with one counterpart now.
-#[derive(Debug, Clone, Copy)]
-pub struct Facts {
-    /// This side must not show the counterpart its address.
-    pub anonymous: bool,
-    /// Three relays of distinct operators.
-    pub max: bool,
-    /// The user may be asked to go direct ("always anonymous" is off).
-    pub may_ask: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-enum Leg<T> {
-    #[default]
-    Idle,
-    Opening,
-    Ready(T),
-    Failed,
-}
-
-/// What carried the last packet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Carrier {
-    Direct,
-    Onion,
-}
-
-#[derive(Debug, Default)]
-pub(super) struct Path {
-    /// Bumped whenever the rendezvous or the route starts over; a job for
-    /// an older one is stale.
-    local_generation: u64,
-    route_generation: u64,
-    /// Either side wants it; then only the onion, or a direct path both
-    /// users agreed to, carries media.
-    anonymous: bool,
-    max: bool,
-    may_ask: bool,
-    local: Leg<RendezvousAddress>,
-    remote: Option<RendezvousAddress>,
-    /// The open route's relays, read once it opened.
-    route: Leg<Vec<OnionHop>>,
-    route_attempts: u8,
-    /// This side's user agreed to a direct call.
-    agreed: bool,
-    /// The other side agreed and told its node, which this side learns
-    /// only once its own user agreed too.
-    peer_node: Option<NodeAddress>,
-    carrier: Option<Carrier>,
-    announced: Option<Instant>,
-}
-
-impl Path {
-    fn failed(&self) -> bool {
-        self.local == Leg::Failed
-            || (self.route == Leg::Failed && self.route_attempts >= ROUTE_ATTEMPTS)
-    }
-
-    /// The user has to answer: the anonymous path failed, or the other
-    /// side agreed to go direct and this one has not.
-    fn asks(&self) -> bool {
-        self.anonymous
-            && self.may_ask
-            && !self.agreed
-            && (self.failed() || self.peer_node.is_some())
-    }
-
-    fn direct(&self) -> bool {
-        self.agreed && self.peer_node.is_some()
-    }
-
-    /// See [`CallRoute::waits`].
-    fn waits(&self) -> bool {
-        self.anonymous
-            && !self.direct()
-            && self.carrier.is_none()
-            && (self.may_ask || !self.failed())
-    }
-
-    /// The peer's node, once both users agreed to show theirs.
-    fn agreed_node(&self) -> Option<NodeAddress> {
-        self.peer_node.clone().filter(|_| self.agreed)
-    }
-
-    pub(super) fn generation(&self, side: Side) -> u64 {
-        match side {
-            Side::Local => self.local_generation,
-            Side::Route => self.route_generation,
-        }
-    }
-
-    /// What came of opening this side's rendezvous; it is told anew.
-    pub(super) fn rendezvous_opened(&mut self, opened: Option<RendezvousAddress>) {
-        self.local = opened.map_or(Leg::Failed, Leg::Ready);
-        self.announced = None;
-    }
-
-    pub(super) fn route_opened(&mut self, opened: Option<Vec<OnionHop>>) {
-        match opened {
-            Some(hops) => {
-                self.route_attempts = 0;
-                self.route = Leg::Ready(hops);
-            }
-            None => {
-                self.route_attempts += 1;
-                self.route = Leg::Failed;
-            }
-        }
-    }
-
-    /// Both sides chose one relay, which would then see both: the side
-    /// with the greater address moves.
-    fn yields_relay(&self) -> bool {
-        match (&self.local, &self.remote) {
-            (Leg::Ready(local), Some(remote)) => local.relay() == remote.relay() && local > remote,
-            _ => false,
-        }
-    }
-}
-
 pub(super) type Table = Arc<Mutex<HashMap<AccountId, Path>>>;
 
 pub struct CallPaths {
     onion: Option<Arc<dyn CallOnion>>,
+    /// What pays fast relays.
+    tokens: Arc<dyn FastTokens>,
     paths: Table,
 }
 
 impl CallPaths {
-    pub fn new(onion: Option<Arc<dyn CallOnion>>) -> Self {
+    pub fn new(onion: Option<Arc<dyn CallOnion>>, tokens: Arc<dyn FastTokens>) -> Self {
         Self {
             onion,
+            tokens,
             paths: Arc::default(),
         }
     }
@@ -227,6 +110,7 @@ impl CallPaths {
         JobContext {
             paths: Arc::clone(&self.paths),
             onion: Arc::clone(onion),
+            tokens: Arc::clone(&self.tokens),
             peer: peer.clone(),
             generation: path.generation(side),
             side,
@@ -245,6 +129,7 @@ impl CallPaths {
                 path.anonymous = true;
                 path.remote = Some(remote);
                 path.route = Leg::Idle;
+                path.fast = false;
                 path.route_attempts = 0;
                 path.route_generation += 1;
                 path.announced = None;
@@ -297,17 +182,17 @@ impl CallPaths {
         direct: &dyn DmTransport,
         direct_allowed: bool,
     ) -> Result<(), String> {
-        let (anonymous, both_agreed, onion_open, max) = {
+        let (anonymous, both_agreed, onion_open, largest) = {
             let paths = self.lock();
             let path = paths.get(peer);
             (
                 path.is_some_and(|path| path.anonymous),
                 path.is_some_and(Path::direct),
                 path.is_some_and(|path| matches!(path.route, Leg::Ready(_))),
-                path.is_some_and(|path| path.max),
+                path.map_or(ONION_PAYLOAD[0], largest_onion_packet),
             )
         };
-        if anonymous && !both_agreed && packet.len() > ONION_PAYLOAD[usize::from(max)] {
+        if anonymous && !both_agreed && packet.len() > largest {
             return Err("the packet is too large for the onion".into());
         }
         let (carrier, sent) = match (anonymous, both_agreed, onion_open) {
@@ -331,6 +216,7 @@ impl CallPaths {
         if sent.is_err() {
             if let Some(path) = self.lock().get_mut(peer) {
                 path.route = Leg::Failed;
+                path.fast = false;
                 path.route_attempts += 1;
                 path.route_generation += 1;
             }
@@ -340,7 +226,7 @@ impl CallPaths {
 
     /// The path as the header shows it, from what carried the last packet.
     pub fn route(&self, peer: &AccountId, direct: &dyn DmTransport) -> CallRoute {
-        let (carrier, failed, ask_direct, hops, waits) = {
+        let (carrier, failed, ask_direct, hops, waits, fast) = {
             let paths = self.lock();
             let Some(path) = paths.get(peer) else {
                 return CallRoute::default();
@@ -350,7 +236,8 @@ impl CallPaths {
                 Leg::Ready(hops) => hops.clone(),
                 _ => Vec::new(),
             };
-            (path.carrier, failed, path.asks(), hops, path.waits())
+            let fast = path.fast && path.carrier == Some(Carrier::Onion);
+            (path.carrier, failed, path.asks(), hops, path.waits(), fast)
         };
         let (kind, relays) = match carrier {
             Some(Carrier::Onion) => (
@@ -369,7 +256,16 @@ impl CallPaths {
             relays,
             ask_direct,
             waits,
+            fast,
         }
+    }
+}
+
+/// The largest packet the call's open route carries.
+fn largest_onion_packet(path: &Path) -> usize {
+    match path.fast {
+        true => FAST_PAYLOAD,
+        false => ONION_PAYLOAD[usize::from(path.max)],
     }
 }
 

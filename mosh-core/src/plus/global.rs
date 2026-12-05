@@ -1,5 +1,7 @@
 //! Lock order: conversation/device-link owner -> PLUS. PLUS never locks those owners.
+use super::fast_tokens::FastToken;
 use super::{PlusFrame, PlusRuntime, PlusSnapshot};
+use crate::private_dm_runtime::transport::FastTokens;
 use crate::{conversation::now_ms, persistence::Persistence};
 use std::sync::{Arc, Mutex};
 
@@ -91,6 +93,29 @@ pub(crate) fn with_owner<T>(
         )?;
     }
     action(owner)
+}
+
+/// The device's fast-relay tokens as the call path draws them: those of
+/// whichever account the PLUS runtime serves, none while it is closed.
+pub(crate) struct DeviceFastTokens;
+
+impl FastTokens for DeviceFastTokens {
+    fn issuer(&self, count: usize) -> Option<[u8; 32]> {
+        with_open(|owner| owner.fast_token_issuer(count)).flatten()
+    }
+
+    fn take(&self, count: usize) -> Option<Vec<FastToken>> {
+        with_open(|owner| owner.take_fast_tokens(count)).flatten()
+    }
+
+    fn restore(&self, tokens: &[FastToken]) {
+        with_open(|owner| owner.restore_fast_tokens(tokens));
+    }
+}
+
+fn with_open<T>(action: impl FnOnce(&mut PlusRuntime) -> T) -> Option<T> {
+    let mut guard = OWNER.lock().ok()?;
+    guard.as_mut().map(|(_, owner)| action(owner))
 }
 
 pub(crate) fn frame(

@@ -33,19 +33,22 @@ pub(super) enum Carrier {
     /// Moss onion relays (MOSH-179). Every packet is a fixed-size Sphinx
     /// packet on the wire, and each relay forwards both directions of a call
     /// within its owner's budget (256 KiB/s by default), so video is held to
-    /// a few packets a second next to audio. Plus fast nodes (MOSH-180) are
-    /// the seam for more.
+    /// a few packets a second next to audio.
     Onion,
+    /// Moss fast relays a Mosh+ device paid with tokens (MOSH-180): the same
+    /// Sphinx packets, on a budget each relay keeps for this route alone
+    /// (1 MiB/s by default), so video runs as on a direct call.
+    FastOnion,
 }
 
 /// The size of one Sphinx packet, whatever it carries.
-const ONION_PACKET_BYTES: usize = 2114;
+pub(super) const ONION_PACKET_BYTES: usize = 2114;
 
 impl Carrier {
     /// The bytes a packet costs the carrier's budget.
     fn cost(self, bytes: usize) -> usize {
         match self {
-            Carrier::Onion => ONION_PACKET_BYTES,
+            Carrier::Onion | Carrier::FastOnion => ONION_PACKET_BYTES,
             Carrier::Direct | Carrier::Relayed => bytes,
         }
     }
@@ -68,6 +71,11 @@ pub(super) fn capacity(carrier: Carrier) -> Capacity {
             total_bytes_per_second: 120_000,
             video_bytes_per_second: 30_000,
             encoder_bits_per_second: 96_000,
+        },
+        Carrier::FastOnion => Capacity {
+            total_bytes_per_second: 900_000,
+            video_bytes_per_second: 820_000,
+            encoder_bits_per_second: 3_000_000,
         },
     }
 }

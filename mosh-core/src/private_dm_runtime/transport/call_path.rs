@@ -10,7 +10,9 @@
 //! only once both users agreed, each side telling its node only after its
 //! own user did.
 
+mod fast;
 mod jobs;
+mod path;
 pub(super) mod paths;
 
 use flutter_rust_bridge::frb;
@@ -18,6 +20,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::account_id::AccountId;
 use crate::node_addresses::NodeAddress;
+use crate::plus::fast_tokens::FastToken;
 pub use paths::CallPaths;
 
 /// One side of a rendezvous as Moss names it: `<mailbox>.<relay>.<key>` in
@@ -88,12 +91,16 @@ pub struct OnionHop {
 /// a node (Moss, the test net); every call blocks, so it runs off any lock.
 pub trait CallOnion: Send + Sync {
     /// Registers a rendezvous for the call with `peer`, never at `avoid`'s
-    /// relay, nor with `max` at a relay of its operator.
+    /// relay, nor with `max` at a relay of its operator. With `fast_issuer`,
+    /// the key id of tokens this device holds, it waits at a relay that
+    /// redeems them when one is known; without, fast relays count for
+    /// nothing.
     fn open_rendezvous(
         &self,
         peer: &AccountId,
         avoid: Option<&RendezvousAddress>,
         max: bool,
+        fast_issuer: Option<[u8; 32]>,
     ) -> Result<RendezvousAddress, String>;
 
     /// Builds and confirms the route from the call's rendezvous to `peer`'s
@@ -106,6 +113,15 @@ pub trait CallOnion: Send + Sync {
         max: bool,
     ) -> Result<(), String>;
 
+    /// `open_route` with two relays that redeem `tokens`, paying each relay
+    /// one in order; such a route carries full video (MOSH-180).
+    fn open_fast_route(
+        &self,
+        peer: &AccountId,
+        remote: &RendezvousAddress,
+        tokens: &[FastToken],
+    ) -> Result<(), FastRouteError>;
+
     /// Sends one packet over the open route to `peer`.
     fn send(&self, peer: &AccountId, packet: &[u8]) -> Result<(), String>;
 
@@ -114,6 +130,26 @@ pub trait CallOnion: Send + Sync {
 
     /// Forgets the call's route and rendezvous.
     fn close(&self, peer: &AccountId);
+}
+
+/// Why a route paid with tokens did not open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FastRouteError {
+    /// No route through relays that redeem the tokens: none left this
+    /// device.
+    Unpaid,
+    /// The route broke once the tokens were sent; they count as spent.
+    Spent(String),
+}
+
+/// The fast-relay tokens a call path pays with (MOSH-180).
+pub trait FastTokens: Send + Sync {
+    /// The issuer key id of the tokens held, when at least `count` are.
+    fn issuer(&self, count: usize) -> Option<[u8; 32]>;
+    /// Takes `count` tokens, gone from the store before they are returned.
+    fn take(&self, count: usize) -> Option<Vec<FastToken>>;
+    /// Puts back tokens that never left this device.
+    fn restore(&self, tokens: &[FastToken]);
 }
 
 /// What carries a call's media right now, as the header names it.
@@ -165,6 +201,9 @@ pub struct CallRoute {
     /// a path: its route is opening, or its users may still agree to go
     /// direct. No connection is expected meanwhile.
     pub waits: bool,
+    /// This side's media goes through relays that each took one of its
+    /// Mosh+ tokens, at full video quality rather than the onion's cap.
+    pub fast: bool,
 }
 
 /// A transport that decides call paths: what the native call drives.

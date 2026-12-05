@@ -7,8 +7,11 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use crate::account_id::AccountId;
-use crate::moss_ffi::MossNode;
-use crate::private_dm_runtime::transport::{CallOnion, OnionHop, RendezvousAddress};
+use crate::moss_ffi::{unpaid, MossNode};
+use crate::plus::fast_tokens::FastToken;
+use crate::private_dm_runtime::transport::{
+    CallOnion, FastRouteError, OnionHop, RendezvousAddress,
+};
 use crate::shared_node::SharedMossNode;
 
 /// Registering a mailbox waits for the relay's answer.
@@ -57,6 +60,26 @@ impl MossCallOnion {
         let calls = self.lock();
         Some(calls.get(peer)?.remote.as_ref()?.mailbox().to_owned())
     }
+
+    fn local(&self, peer: &AccountId) -> Result<RendezvousAddress, String> {
+        let calls = self.lock();
+        let local = calls.get(peer).and_then(|call| call.local.clone());
+        local.ok_or_else(|| "no rendezvous for this call".into())
+    }
+
+    /// The route to `remote` opened: packets from its mailbox are `peer`'s,
+    /// and a route to an earlier mailbox of `peer` closes.
+    fn routed(&self, node: &MossNode, peer: &AccountId, remote: &RendezvousAddress) {
+        let replaced = self
+            .lock()
+            .entry(peer.clone())
+            .or_default()
+            .remote
+            .replace(remote.clone());
+        if let Some(old) = replaced.filter(|old| old.mailbox() != remote.mailbox()) {
+            let _ = node.close_onion_route(old.mailbox());
+        }
+    }
 }
 
 impl CallOnion for MossCallOnion {
@@ -65,11 +88,17 @@ impl CallOnion for MossCallOnion {
         peer: &AccountId,
         avoid: Option<&RendezvousAddress>,
         max: bool,
+        fast_issuer: Option<[u8; 32]>,
     ) -> Result<RendezvousAddress, String> {
         let node = self.node()?;
-        let opened = node
-            .open_onion_rendezvous(avoid.map(RendezvousAddress::as_str), max, OPEN_TIMEOUT)
-            .map_err(|error| error.to_string())?;
+        let avoid = avoid.map(RendezvousAddress::as_str);
+        let opened = match fast_issuer {
+            Some(issuer) => node
+                .open_onion_fast_rendezvous(avoid, max, &issuer, OPEN_TIMEOUT)
+                .or_else(|_| node.open_onion_rendezvous(avoid, max, OPEN_TIMEOUT)),
+            None => node.open_onion_rendezvous(avoid, max, OPEN_TIMEOUT),
+        }
+        .map_err(|error| error.to_string())?;
         let address = RendezvousAddress::try_from(opened)?;
         let replaced = self
             .lock()
@@ -90,11 +119,7 @@ impl CallOnion for MossCallOnion {
         max: bool,
     ) -> Result<(), String> {
         let node = self.node()?;
-        let local = self
-            .lock()
-            .get(peer)
-            .and_then(|call| call.local.clone())
-            .ok_or("no rendezvous for this call")?;
+        let local = self.local(peer)?;
         node.open_onion_rendezvous_route(
             local.as_str(),
             remote.as_str(),
@@ -103,15 +128,25 @@ impl CallOnion for MossCallOnion {
             ROUTE_TIMEOUT,
         )
         .map_err(|error| error.to_string())?;
-        let replaced = self
-            .lock()
-            .entry(peer.clone())
-            .or_default()
-            .remote
-            .replace(remote.clone());
-        if let Some(old) = replaced.filter(|old| old.mailbox() != remote.mailbox()) {
-            let _ = node.close_onion_route(old.mailbox());
-        }
+        self.routed(&node, peer, remote);
+        Ok(())
+    }
+
+    fn open_fast_route(
+        &self,
+        peer: &AccountId,
+        remote: &RendezvousAddress,
+        tokens: &[FastToken],
+    ) -> Result<(), FastRouteError> {
+        let node = self.node().map_err(|_| FastRouteError::Unpaid)?;
+        let local = self.local(peer).map_err(|_| FastRouteError::Unpaid)?;
+        let paid: Vec<&[u8]> = tokens.iter().map(FastToken::as_bytes).collect();
+        node.open_onion_paid_route(local.as_str(), remote.as_str(), &paid, ROUTE_TIMEOUT)
+            .map_err(|error| match unpaid(&error) {
+                true => FastRouteError::Unpaid,
+                false => FastRouteError::Spent(error.to_string()),
+            })?;
+        self.routed(&node, peer, remote);
         Ok(())
     }
 

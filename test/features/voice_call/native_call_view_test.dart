@@ -114,7 +114,8 @@ void main() {
             kind: CallRouteKind.onion,
             relays: relays,
             askDirect: false,
-            waits: false),
+            waits: false,
+            fast: false),
         'through Moss relays: op-a · bbbb2222'
       ),
       (
@@ -122,7 +123,8 @@ void main() {
             kind: CallRouteKind.direct,
             relays: [],
             askDirect: false,
-            waits: false),
+            waits: false,
+            fast: false),
         'direct, they see your IP'
       ),
       (
@@ -130,7 +132,8 @@ void main() {
             kind: CallRouteKind.relayed,
             relays: [],
             askDirect: false,
-            waits: false),
+            waits: false,
+            fast: false),
         'through a Moss relay'
       ),
     ]) {
@@ -148,7 +151,8 @@ void main() {
                         kind: CallRouteKind.connecting,
                         relays: [],
                         askDirect: false,
-                        waits: false)),
+                        waits: false,
+                        fast: false)),
                 onAction: (_) {})),
         settle: false);
     expect(find.textContaining('Moss'), findsNothing);

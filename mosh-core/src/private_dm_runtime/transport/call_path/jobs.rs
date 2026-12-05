@@ -6,9 +6,11 @@
 use std::collections::HashMap;
 use std::sync::{Arc, MutexGuard};
 
-use super::paths::{Path, Table};
+use super::fast::{open_paid, rendezvous_issuer};
+use super::path::Path;
+use super::paths::Table;
 use crate::account_id::AccountId;
-use crate::private_dm_runtime::transport::{CallOnion, RendezvousAddress};
+use crate::private_dm_runtime::transport::{CallOnion, FastTokens, RendezvousAddress};
 
 pub(super) type Job = Box<dyn FnOnce() + Send>;
 
@@ -23,6 +25,7 @@ pub(super) enum Side {
 pub(super) struct JobContext {
     pub paths: Table,
     pub onion: Arc<dyn CallOnion>,
+    pub tokens: Arc<dyn FastTokens>,
     pub peer: AccountId,
     pub side: Side,
     pub generation: u64,
@@ -46,9 +49,10 @@ impl JobContext {
 
 pub(super) fn open_rendezvous(job: JobContext, avoid: Option<RendezvousAddress>) -> Job {
     Box::new(move || {
+        let issuer = rendezvous_issuer(job.tokens.as_ref(), job.max);
         let opened = job
             .onion
-            .open_rendezvous(&job.peer, avoid.as_ref(), job.max);
+            .open_rendezvous(&job.peer, avoid.as_ref(), job.max, issuer);
         let ongoing = job.update(|path| {
             path.rendezvous_opened(opened.clone().ok());
         });
@@ -58,11 +62,18 @@ pub(super) fn open_rendezvous(job: JobContext, avoid: Option<RendezvousAddress>)
     })
 }
 
+/// Opens the route, paid with tokens when the call may be and the device
+/// holds them, else as any other.
 pub(super) fn open_route(job: JobContext, remote: RendezvousAddress) -> Job {
     Box::new(move || {
-        let opened = job.onion.open_route(&job.peer, &remote, job.max);
+        let paid =
+            !job.max && open_paid(job.onion.as_ref(), job.tokens.as_ref(), &job.peer, &remote);
+        let opened = match paid {
+            true => Ok(()),
+            false => job.onion.open_route(&job.peer, &remote, job.max),
+        };
         let hops = opened.map(|()| job.onion.route(&job.peer));
-        job.update(|path| path.route_opened(hops.ok()));
+        job.update(|path| path.route_opened(hops.ok(), paid));
     })
 }
 
