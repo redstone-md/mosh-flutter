@@ -18,7 +18,7 @@ class MaxCallsToggle extends ConsumerWidget {
     final bridge = ref.watch(bridgeFacadeProvider);
     return SettingsToggleCard(
       key: const PageStorageKey('privacy-max-calls-details'),
-      detailsTitle: l.settingsAlwaysAnonymousDetailsTitle,
+      detailsTitle: l.settingsMaxCallsDetailsTitle,
       details: l.settingsMaxCallsDetails,
       icon: MoshIcons.call,
       title: l.settingsMaxCallsTitle,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
 
@@ -15,12 +16,11 @@ class OnionRelayToggle extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final platform = Theme.of(context).platform;
-    if (platform == TargetPlatform.android || platform == TargetPlatform.iOS) {
+    if (MoshControl.touch(Theme.of(context).platform)) {
       return const SizedBox.shrink();
     }
     final l = AppLocalizations.of(context)!;
-    final bridge = ref.read(bridgeFacadeProvider);
+    final bridge = ref.watch(bridgeFacadeProvider);
     return Padding(
       padding: const EdgeInsets.only(top: SettingsSurface.gap),
       child: SettingsToggleCard(
