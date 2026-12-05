@@ -87,13 +87,77 @@ fn sides_that_pay_their_relays_send_full_video_and_unpaid_ones_stay_capped() {
 }
 
 #[test]
-fn tokens_no_relay_saw_go_back_when_the_other_side_waits_at_a_plain_relay() {
-    let alice = Wallet::holding(4);
+fn a_mosh_plus_side_gifts_its_peer_tokens_so_both_legs_carry_full_video() {
+    // Alice calls first in one call and is called in the other: the Plus
+    // side's leg is fast whichever side started.
+    for plus_is_alice in [true, false] {
+        let plus = Wallet::holding(6);
+        let (alice, bob) = match plus_is_alice {
+            true => (plus.clone(), Wallet::holding(0)),
+            false => (Wallet::holding(0), plus.clone()),
+        };
+        let call = paid_call(alice, bob);
+        for route in exchange(&call) {
+            assert_eq!(route.kind, CallRouteKind::Onion);
+            assert!(route.fast, "each leg went through relays it paid");
+        }
+        assert_eq!(plus.stock(), 2, "two for its own leg, two given away");
+    }
+}
+
+#[test]
+fn a_side_short_of_tokens_for_both_legs_gives_none_and_keeps_what_no_relay_saw() {
+    let alice = Wallet::holding(3);
     let call = paid_call(alice.clone(), Wallet::holding(0));
     let [alice_route, bob_route] = exchange(&call);
 
     assert!(!alice_route.fast && !bob_route.fast);
-    assert_eq!(alice.stock(), 4);
+    assert_eq!(alice.stock(), 3);
+}
+
+#[test]
+fn a_peer_that_keeps_asking_gets_the_same_gift_once_per_call() {
+    let alice = Wallet::holding(8);
+    let call = paid_call(alice.clone(), Wallet::holding(0));
+    let gifts = |told: Vec<PathSignal>| -> Vec<Vec<FastToken>> {
+        told.into_iter()
+            .filter_map(|signal| match signal {
+                PathSignal::Gift(tokens) => Some(tokens),
+                _ => None,
+            })
+            .collect()
+    };
+    let first = gifts(call.settle());
+    assert_eq!(first.len(), 1);
+    let [_, bob_route] = exchange(&call);
+
+    let paths = Call::paths(&call.alice);
+    for _ in 0..3 {
+        paths.receive_call(&call.alice.peer, PathSignal::NeedTokens);
+        assert_eq!(gifts(paths.step_call(&call.alice.peer)), first);
+    }
+    assert_eq!(alice.stock(), 4, "one gift and one paid leg");
+
+    let gift = PathSignal::Gift(first[0].clone());
+    Call::paths(&call.bob).receive_call(&call.bob.peer, gift);
+    assert_eq!(
+        exchange(&call)[1],
+        bob_route,
+        "a repeated gift changes nothing"
+    );
+}
+
+#[test]
+fn a_side_that_pays_its_own_leg_keeps_its_route_when_given_tokens() {
+    let bob = Wallet::holding(4);
+    let call = paid_call(Wallet::holding(4), bob.clone());
+    let [_, before] = exchange(&call);
+
+    let gift = PathSignal::Gift(vec![token(20), token(21)]);
+    Call::paths(&call.bob).receive_call(&call.bob.peer, gift);
+
+    assert_eq!(exchange(&call)[1], before);
+    assert_eq!(bob.stock(), 2);
 }
 
 #[test]
@@ -115,14 +179,16 @@ fn a_refused_token_leaves_the_call_on_an_unpaid_route() {
 }
 
 #[test]
-fn a_maximum_anonymity_call_pays_no_relay() {
-    let (alice, bob) = (Wallet::holding(4), Wallet::holding(4));
-    let call = paid_call(alice.clone(), bob.clone());
-    for side in [&call.alice, &call.bob] {
-        side.settings.set_max_calls(true);
+fn a_maximum_anonymity_call_pays_no_relay_and_gives_no_tokens() {
+    for bob in [Wallet::holding(4), Wallet::holding(0)] {
+        let alice = Wallet::holding(4);
+        let call = paid_call(alice.clone(), bob.clone());
+        for side in [&call.alice, &call.bob] {
+            side.settings.set_max_calls(true);
+        }
+        for route in exchange(&call) {
+            assert!(!route.fast);
+        }
+        assert_eq!(alice.stock(), 4);
     }
-    for route in exchange(&call) {
-        assert!(!route.fast);
-    }
-    assert_eq!((alice.stock(), bob.stock()), (4, 4));
 }

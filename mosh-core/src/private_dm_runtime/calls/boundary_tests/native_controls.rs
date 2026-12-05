@@ -233,3 +233,35 @@ fn a_path_signal_reaches_the_call_only_with_a_rendezvous_address() {
         Some(crate::native_call::types::Signal::Path(_))
     ));
 }
+
+#[test]
+fn a_gift_of_tokens_reaches_the_call_only_as_one_route_s_worth() {
+    let token = hex::encode([5; crate::plus::fast_tokens::TOKEN_SIZE]);
+    let path = |tokens: Vec<&str>| json!({"Path":{"Gift":tokens}});
+    let gift = |tokens: Vec<&str>| json!({ "Media": path(tokens) });
+    assert!(
+        serde_json::from_value::<crate::native_call::types::Signal>(path(vec![&token, "abcd"]))
+            .is_err(),
+        "a token of the wrong size is no token"
+    );
+    for (tokens, reaches) in [
+        (vec![token.as_str(), token.as_str()], true),
+        (vec![token.as_str(); 3], false),
+    ] {
+        let f = &mut Fixture::new();
+        selected_call(f);
+        let device = f.contact.device().device_id.clone();
+        let peer = f.contact.device().account_id.clone();
+        let control = remote_control(f, &device, &peer, "selected-call", 1, gift(tokens));
+        apply(f, control);
+        let queued = &f
+            .runtime
+            .session_ref(&f.session)
+            .unwrap()
+            .call
+            .as_ref()
+            .unwrap()
+            .native_controls;
+        assert_eq!(queued.len(), usize::from(reaches));
+    }
+}

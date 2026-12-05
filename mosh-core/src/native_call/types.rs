@@ -58,8 +58,7 @@ impl Signal {
                     && candidates.iter().all(|candidate| candidate.len() <= 2048)
             }
             Self::Camera { nonce, .. } => nonce.len() == 16,
-            Self::Path(PathSignal::Onion(_)) => true,
-            Self::Path(PathSignal::Direct(node)) => node.node.len() <= 128,
+            Self::Path(signal) => signal.bounded(),
         }
     }
 }

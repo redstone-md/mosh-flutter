@@ -1,11 +1,14 @@
 //! One call's path: its rendezvous, the route to the other side's, and
 //! whether both users agreed to go direct. `paths.rs` drives it.
 
+use std::sync::Arc;
 use std::time::Instant;
 
+use super::fast::Gift;
 use super::jobs::Side;
 use super::{OnionHop, RendezvousAddress};
 use crate::node_addresses::NodeAddress;
+use crate::plus::fast_tokens::FastToken;
 
 /// Route attempts before the anonymous path counts as failed: Moss draws
 /// new relays each time.
@@ -63,6 +66,14 @@ pub(super) struct Path {
     pub(super) peer_node: Option<NodeAddress>,
     pub(super) carrier: Option<Carrier>,
     pub(super) announced: Option<Instant>,
+    /// The other side holds no tokens for its leg and is due this side's
+    /// gift, if it can spare one (MOSH-180).
+    pub(super) asked: bool,
+    /// The tokens this side gave for the other side's leg: one gift a
+    /// call, told again whenever asked.
+    pub(super) given: Option<Vec<FastToken>>,
+    /// The tokens the other side gave for this side's leg.
+    pub(super) gifted: Option<Arc<Gift>>,
 }
 
 impl Path {
@@ -102,6 +113,23 @@ impl Path {
             Side::Local => self.local_generation,
             Side::Route => self.route_generation,
         }
+    }
+
+    /// Opens this side's rendezvous again, and with it the route.
+    pub(super) fn restart_local(&mut self) {
+        self.local = Leg::Idle;
+        self.local_generation += 1;
+        self.restart_route();
+    }
+
+    /// Opens the route again from the start.
+    pub(super) fn restart_route(&mut self) {
+        self.route = Leg::Idle;
+        self.fast = false;
+        self.route_attempts = 0;
+        self.route_generation += 1;
+        self.announced = None;
+        self.carrier = None;
     }
 
     /// What came of opening this side's rendezvous; it is told anew.

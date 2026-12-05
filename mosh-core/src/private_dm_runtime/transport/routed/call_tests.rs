@@ -171,9 +171,9 @@ fn nothing_one_side_is_told_names_the_other_node() {
     let told = call.settle();
 
     assert!(!told.is_empty());
-    assert!(told
+    assert!(!told
         .iter()
-        .all(|signal| matches!(signal, PathSignal::Onion(_))));
+        .any(|signal| matches!(signal, PathSignal::Direct(_))));
     let wire = serde_json::to_string(&told).unwrap();
     for node in [call.net.node_of(ALICE), call.net.node_of(BOB)] {
         assert!(!wire.contains(&node), "{node} was told in {wire}");

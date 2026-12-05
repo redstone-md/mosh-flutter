@@ -78,6 +78,21 @@ pub enum PathSignal {
     Onion(RendezvousAddress),
     /// My user agreed to a direct call, and my node runs here.
     Direct(NodeAddress),
+    /// I hold no Mosh+ tokens to pay my leg of the call (MOSH-180).
+    NeedTokens,
+    /// Mosh+ tokens for your leg of this call, one per relay.
+    Gift(Vec<FastToken>),
+}
+
+impl PathSignal {
+    /// Whether the signal is of a size a call carries.
+    pub fn bounded(&self) -> bool {
+        match self {
+            Self::Onion(_) | Self::NeedTokens => true,
+            Self::Direct(node) => node.node.len() <= 128,
+            Self::Gift(tokens) => tokens.len() == fast::FAST_RELAYS,
+        }
+    }
 }
 
 /// One relay of an onion route and who runs it, as its advert declares.

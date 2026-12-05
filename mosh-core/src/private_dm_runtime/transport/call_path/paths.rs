@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use super::fast::FAST_PAYLOAD;
+use super::fast::{accept_gift, hear_ask, payer, token_signals, FAST_PAYLOAD};
 use super::jobs::{lock, open_rendezvous, open_route, run, Job, JobContext, Side};
 pub use super::path::Facts;
 use super::path::{Carrier, Leg, Path, ROUTE_ATTEMPTS};
@@ -65,7 +65,7 @@ impl CallPaths {
             if path.anonymous && !path.direct() {
                 jobs.extend(self.open_missing(peer, path));
             }
-            announce(path, local_node)
+            announce(path, self.tokens.as_ref(), local_node)
         };
         jobs.into_iter().for_each(run);
         signals
@@ -110,7 +110,7 @@ impl CallPaths {
         JobContext {
             paths: Arc::clone(&self.paths),
             onion: Arc::clone(onion),
-            tokens: Arc::clone(&self.tokens),
+            tokens: payer(path, &self.tokens),
             peer: peer.clone(),
             generation: path.generation(side),
             side,
@@ -128,12 +128,7 @@ impl CallPaths {
             PathSignal::Onion(remote) if path.remote.as_ref() != Some(&remote) => {
                 path.anonymous = true;
                 path.remote = Some(remote);
-                path.route = Leg::Idle;
-                path.fast = false;
-                path.route_attempts = 0;
-                path.route_generation += 1;
-                path.announced = None;
-                path.carrier = None;
+                path.restart_route();
             }
             PathSignal::Direct(node) => {
                 if path.peer_node.is_none() {
@@ -145,6 +140,8 @@ impl CallPaths {
                 }
             }
             PathSignal::Onion(_) => {}
+            PathSignal::NeedTokens => hear_ask(path, self.tokens.as_ref()),
+            PathSignal::Gift(tokens) => accept_gift(path, tokens, self.tokens.as_ref()),
         }
     }
 
@@ -269,9 +266,14 @@ fn largest_onion_packet(path: &Path) -> usize {
     }
 }
 
-/// What to tell the other side now: this side's rendezvous while the call
-/// is anonymous, its node once its user agreed. Repeated now and then.
-fn announce(path: &mut Path, local_node: impl FnOnce() -> Option<NodeAddress>) -> Vec<PathSignal> {
+/// What to tell the other side now: this side's rendezvous and what it
+/// asks or gives in tokens while the call is anonymous, its node once its
+/// user agreed. Repeated now and then.
+fn announce(
+    path: &mut Path,
+    tokens: &dyn FastTokens,
+    local_node: impl FnOnce() -> Option<NodeAddress>,
+) -> Vec<PathSignal> {
     if path
         .announced
         .is_some_and(|at| at.elapsed() < ANNOUNCE_EVERY)
@@ -281,6 +283,9 @@ fn announce(path: &mut Path, local_node: impl FnOnce() -> Option<NodeAddress>) -
     let mut signals = Vec::new();
     if let (true, Leg::Ready(local)) = (path.anonymous, &path.local) {
         signals.push(PathSignal::Onion(local.clone()));
+    }
+    if path.anonymous {
+        signals.extend(token_signals(path, tokens));
     }
     if let Some(node) = path.agreed.then(local_node).flatten() {
         signals.push(PathSignal::Direct(node));

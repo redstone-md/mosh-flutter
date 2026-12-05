@@ -96,8 +96,10 @@ fn challenge_digest() -> [u8; 32] {
         .into()
 }
 
-/// One unredeemed token: what a fast relay takes.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// One unredeemed token: what a fast relay takes. Hex on the wire, where a
+/// Mosh+ side gives its peer tokens for a call.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct FastToken(Vec<u8>);
 
 impl FastToken {
@@ -107,6 +109,30 @@ impl FastToken {
 
     pub(crate) fn from_bytes(bytes: Vec<u8>) -> Option<Self> {
         (bytes.len() == TOKEN_SIZE).then_some(Self(bytes))
+    }
+
+    /// The key id of the issuer that signed it.
+    pub fn key_id(&self) -> [u8; 32] {
+        let mut id = [0; 32];
+        id.copy_from_slice(&self.0[INPUT_SIZE - 32..INPUT_SIZE]);
+        id
+    }
+}
+
+impl TryFrom<String> for FastToken {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        hex::decode(text)
+            .ok()
+            .and_then(Self::from_bytes)
+            .ok_or_else(|| "not a fast token".into())
+    }
+}
+
+impl From<FastToken> for String {
+    fn from(token: FastToken) -> Self {
+        hex::encode(token.0)
     }
 }
 
