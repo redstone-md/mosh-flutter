@@ -36,8 +36,8 @@ pub(super) struct RoomState {
     /// counterpart.
     pub members: Option<RoomMembers>,
     pub open: Option<OpenRoom>,
-    /// Whether the room is open on Moss right now.
-    pub on_moss: bool,
+    /// The name the room is open under on Moss right now, if it is.
+    pub on_moss: Option<String>,
     /// The route and counterpart the transports were last asked to reach.
     pub asked: Option<(Route, AccountId)>,
     /// When the room was first described.
@@ -75,17 +75,18 @@ impl Policy {
 
     pub fn room_route(&self, room: &str, always_anonymous: bool) -> Route {
         let state = self.rooms.get(room);
-        let trusted = match state.and_then(|state| state.members.as_ref()) {
-            Some(members) => self.trusts_all(members),
-            None => state
-                .and_then(|state| state.counterpart.as_ref())
-                .is_some_and(|counterpart| counterpart.trusted),
-        };
-        if trusted && !always_anonymous {
-            Route::Direct
-        } else {
-            Route::Tor
+        if let Some(members) = state.and_then(|state| state.members.as_ref()) {
+            return self.members_route(members, always_anonymous);
         }
+        let trusted = state
+            .and_then(|state| state.counterpart.as_ref())
+            .is_some_and(|counterpart| counterpart.trusted);
+        direct_if(trusted && !always_anonymous)
+    }
+
+    /// The route frames to `members` may take, whatever room they are in.
+    pub fn members_route(&self, members: &RoomMembers, always_anonymous: bool) -> Route {
+        direct_if(self.trusts_all(members) && !always_anonymous)
     }
 
     /// A room with many members is trusted only when every member is known
@@ -167,6 +168,14 @@ impl Policy {
     }
 }
 
+fn direct_if(allowed: bool) -> Route {
+    if allowed {
+        Route::Direct
+    } else {
+        Route::Tor
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,6 +227,7 @@ mod tests {
         let mut members = RoomMembers {
             members: vec![member("a"), member("b")],
             complete: true,
+            moss_room: None,
         };
         policy.room_mut("group").members = Some(members.clone());
         assert_eq!(policy.room_route("group", false), Route::Direct);

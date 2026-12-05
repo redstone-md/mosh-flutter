@@ -82,6 +82,10 @@ pub(super) unsafe extern "C" fn on_stream_payload(
         .to_string_lossy()
         .into_owned();
     let payload = unsafe { std::slice::from_raw_parts(data, len as usize) }.to_vec();
+    if let Some(message) = crate::stream_transport::group_message(&payload) {
+        crate::inbox::deliver(message);
+        return;
+    }
     let channel = if crate::device_link::wire::is_device_link_packet(&payload) {
         crate::device_link::transport::LINK_CHANNEL.to_string()
     } else {

@@ -85,17 +85,6 @@ impl GroupSession {
         body: GroupBody,
         permit: transport::DispatchPermit,
     ) -> Result<(), PrivateGroupError> {
-        if recipient.is_some() && self.rooms.tor_only(&self.mesh_id) {
-            // A reply goes from node to node, and a group that hides the
-            // node has no other carrier for it yet (MOSH-178).
-            dlog::write_repeating(
-                LogLevel::Info,
-                kinds::FRAME,
-                &self.group_id,
-                "group history: no directed carrier while the group is anonymous",
-            );
-            return Ok(());
-        }
         let envelope = self.history_envelope(recipient.clone(), request_id, round, &body)?;
         if let Some(recipient) = recipient {
             let proof = self.sign_application(&envelope, &self.control_channel)?;
@@ -104,11 +93,47 @@ impl GroupSession {
                 proof,
             })
             .map_err(|e| PrivateGroupError::Codec(e.to_string()))?;
+            if self.rooms.tor_only(&self.mesh_id) {
+                return self.send_history_over_tor(recipient.into(), &bytes, permit);
+            }
             transport::enqueue(self.node.clone(), recipient.into(), bytes, permit)
                 .map_err(PrivateGroupError::Codec)
         } else {
             self.publish_control(&envelope)
         }
+    }
+
+    /// A reply in a group that hides the node goes to the recipient's onion
+    /// only, even when the recipient is a trusted contact (ADR 0059).
+    fn send_history_over_tor(
+        &self,
+        recipient: AccountId,
+        bytes: &[u8],
+        permit: transport::DispatchPermit,
+    ) -> Result<(), PrivateGroupError> {
+        let Some(member) = self.member_with_account(&recipient) else {
+            return Ok(());
+        };
+        let members = crate::private_dm_runtime::RoomMembers {
+            members: vec![member],
+            complete: false,
+            moss_room: None,
+        };
+        let channel = super::super::history_channel(&self.group_id);
+        let sent = transport::hand_over(permit, || {
+            self.rooms
+                .send_to_members(&self.mesh_id, &members, &channel, bytes)
+                .map_err(|error| error.to_string())
+        });
+        if let Err(error) = sent {
+            dlog::write_repeating(
+                LogLevel::Info,
+                kinds::FRAME,
+                &self.group_id,
+                &format!("group history over tor deferred: {error}"),
+            );
+        }
+        Ok(())
     }
 
     /// One history body sealed by this device for `recipient`, or for the

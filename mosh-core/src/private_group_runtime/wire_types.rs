@@ -56,6 +56,9 @@ pub(super) enum ControlEnvelope {
         /// Every member's onion, so the joiner knows the members at once.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         member_routes: Vec<crate::sender_auth::SenderProof>,
+        /// The room secret, sealed for the epoch this Welcome starts.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        room: Option<String>,
     },
     Commit {
         group_id: String,
@@ -268,6 +271,10 @@ pub(super) struct PersistedGroupSession {
     pub(super) forked_off: bool,
     #[serde(default, skip_serializing_if = "super::routes::MemberRoutes::is_empty")]
     pub(super) routes: super::routes::MemberRoutes,
+    /// What the group's room on Moss is named after. A member the admin
+    /// would not take onto Moss never holds it (ADR 0059).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) room_secret: Option<super::room_secret::RoomSecret>,
 }
 
 pub struct PrivateGroupRuntime {

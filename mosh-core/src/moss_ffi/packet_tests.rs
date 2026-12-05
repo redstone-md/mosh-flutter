@@ -77,3 +77,20 @@ fn directed_callback_preserves_a_valid_empty_native_packet() {
     );
     assert!(messages[0].payload.is_empty());
 }
+
+// A group off Moss, or a joiner not in its room yet, is handed frames node
+// to node; they go where the group's room frames go (ADR 0059).
+#[test]
+fn a_group_frame_from_another_node_is_filed_with_the_room_frames() {
+    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    drain_received_messages();
+    let frame =
+        crate::stream_transport::frame_for_channel("group-control/group-1", b"welcome").unwrap();
+    let peer = std::ffi::CString::new("ab".repeat(32)).unwrap();
+    // SAFETY: both buffers outlive this synchronous callback.
+    unsafe { on_stream_payload(peer.as_ptr(), frame.as_ptr(), frame.len() as u32) };
+    let filed = drain_received_messages();
+    assert_eq!(filed.len(), 1);
+    assert_eq!(filed[0].channel, "group-control/group-1");
+    assert_eq!(filed[0].payload, b"welcome");
+}

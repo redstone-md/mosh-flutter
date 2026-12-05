@@ -87,6 +87,7 @@ fn a_group_joiner_record_without_snapshot_is_dropped_at_rehydrate() {
     // not joined, no MLS group, no snapshot behind the record.
     let record = PersistedGroupSession {
         routes: Default::default(),
+        room_secret: None,
         group_id: "group-orphan".to_string(),
         mesh_id: "mesh-orphan".to_string(),
         label: None,
@@ -140,6 +141,7 @@ fn a_real_group_record_without_snapshot_is_kept_and_reported() {
     // state a silently failed snapshot write leaves behind.
     let record = PersistedGroupSession {
         routes: Default::default(),
+        room_secret: None,
         group_id: "group-corrupt".to_string(),
         mesh_id: "mesh-corrupt".to_string(),
         label: None,

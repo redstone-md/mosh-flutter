@@ -114,6 +114,7 @@ impl Fixture {
         let outcome = admin.add_members(&[key_package.as_slice()]).unwrap();
         let welcome = ControlEnvelope::Welcome {
             member_routes: Vec::new(),
+            room: None,
             admission_binding: None,
             group_id: self.id.clone(),
             for_participant_id: session.participant_id.clone(),

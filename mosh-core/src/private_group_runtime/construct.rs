@@ -56,8 +56,9 @@ impl PrivateGroupRuntime {
         shared_node: Arc<SharedMossNode>,
         rooms: Arc<dyn DmTransport>,
         attachment_store: Arc<AttachmentStore>,
+        persistence: Option<Arc<Persistence>>,
     ) -> Self {
-        let mut runtime = Self::routed(shared_node, rooms, attachment_store, None);
+        let mut runtime = Self::routed(shared_node, rooms, attachment_store, persistence);
         runtime.inbound_from_rooms = true;
         runtime
     }

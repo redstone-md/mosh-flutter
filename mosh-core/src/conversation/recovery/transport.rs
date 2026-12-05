@@ -17,6 +17,19 @@ pub(crate) use worker::enqueue;
 
 static INBOUND: Mutex<Bounded<Packet>> = Mutex::new(Bounded::new());
 
+/// Hands a directed carrier to `send` at once, under the permit the queued
+/// Moss send would wait for. For a carrier that only queues the frame
+/// (Tor), so no worker has to keep the runtime from blocking.
+pub(crate) fn hand_over(
+    permit: DispatchPermit,
+    send: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    match permit.claim() {
+        Some(_active) => send(),
+        None => Ok(()),
+    }
+}
+
 /// True means this prefix is owned here, including frames dropped by its limits.
 pub(crate) fn offer(from_peer: &str, payload: &[u8]) -> bool {
     offer_into(&INBOUND, from_peer, payload)

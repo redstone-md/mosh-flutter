@@ -13,6 +13,12 @@ impl PrivateGroupRuntime {
     pub(super) fn drain_inbound(&mut self) -> Result<(), PrivateGroupError> {
         self.drain_directed_history();
         for message in self.inbound() {
+            if message.channel.starts_with(HISTORY_CHANNEL_PREFIX) {
+                if crate::api::background::history_execution_allowed() {
+                    self.receive_directed_history(None, &message.payload);
+                }
+                continue;
+            }
             let group_id = match channel_group_id(&message.channel) {
                 Some(gid) => gid.to_string(),
                 None => continue,
@@ -40,6 +46,11 @@ impl PrivateGroupRuntime {
             // A trust change elsewhere moves the room even when the group
             // has nothing to send.
             session.describe_members();
+            // An invitation may reach someone who hides from the admin, and
+            // only the admin's onion takes that KeyPackage.
+            if session.acting_admin() {
+                session.rooms.demand();
+            }
             session.tell_routes(now_ms());
             if let Err(error) = session.retry_pending_join() {
                 dlog::write_repeating(

@@ -24,10 +24,27 @@ struct Member {
     clock: Arc<Mutex<Instant>>,
     /// Holds the node, so its account stays the same for the whole test.
     _node: Arc<MossNode>,
-    _files: TempDirectory,
+    /// The member's own store, which also keeps its account key.
+    store: Option<Arc<Persistence>>,
+    shared: Arc<SharedMossNode>,
+    files: TempDirectory,
 }
 
 impl Member {
+    /// A new process on the same node, store and nets: the runtime comes
+    /// back from what it stored.
+    fn restart(&mut self) {
+        let _keys = keyed(&self.store);
+        let attachments = Arc::new(AttachmentStore::new(self.files.path()).unwrap());
+        self.runtime = PrivateGroupRuntime::on_net(
+            Arc::clone(&self.shared),
+            self.routes.clone(),
+            attachments,
+            self.store.clone(),
+        );
+        self.runtime.rehydrate();
+    }
+
     /// Lets `time` pass on this member's route policy.
     fn wait(&self, time: Duration) {
         *self.clock.lock().unwrap() += time;
@@ -67,6 +84,22 @@ impl Nets {
     }
 
     fn member(&self) -> Member {
+        self.member_storing(false)
+    }
+
+    /// A member with a store of its own, as history recovery needs.
+    fn stored_member(&self) -> Member {
+        self.member_storing(true)
+    }
+
+    fn member_storing(&self, stored: bool) -> Member {
+        let files = TempDirectory::new("mosh-anonymous-group");
+        let store = stored.then(|| {
+            Arc::new(super::test_store::open_test_store(
+                &files.path().join("store.redb"),
+            ))
+        });
+        let _keys = keyed(&store);
         let shared = SharedMossNode::new(Arc::clone(&self.moss));
         let node = shared.acquire(0, None).unwrap();
         let account = node.account().into_string();
@@ -78,16 +111,22 @@ impl Nets {
             AnonymitySettings::new(false),
             Arc::new(move || *now.lock().unwrap()),
         );
-        let files = TempDirectory::new("mosh-anonymous-group");
         let attachments = Arc::new(AttachmentStore::new(files.path()).unwrap());
-        let runtime = PrivateGroupRuntime::on_net(shared, routes.clone(), attachments);
+        let runtime = PrivateGroupRuntime::on_net(
+            Arc::clone(&shared),
+            routes.clone(),
+            attachments,
+            store.clone(),
+        );
         Member {
             account,
             routes,
             runtime,
             clock,
             _node: node,
-            _files: files,
+            store,
+            shared,
+            files,
         }
     }
 
@@ -97,9 +136,27 @@ impl Nets {
         self.tor
             .link_both(&a.account, &b.account, PeerTransport::Direct);
     }
+
+    /// Both users trust each other, and each knows the other's node, the
+    /// way their trusted chat would have told it.
+    fn befriend(&self, a: &Member, b: &Member) {
+        self.link(a, b);
+        a.trust(b, true);
+        b.trust(a, true);
+        self.direct.introduce(&a.account, &b.account);
+        self.direct.introduce(&b.account, &a.account);
+    }
+}
+
+/// A stored member signs with the account key its store keeps.
+fn keyed(store: &Option<Arc<Persistence>>) -> Option<crate::account_key::RestoreKeystore> {
+    store
+        .clone()
+        .map(|store| crate::account_key::replace_test_keystore(Some(store)))
 }
 
 fn create(member: &mut Member) -> GroupCreated {
+    let _keys = keyed(&member.store);
     member
         .runtime
         .create_group(CreateGroupRequest {
@@ -113,6 +170,7 @@ fn create(member: &mut Member) -> GroupCreated {
 }
 
 fn join(member: &mut Member, invite: &str) {
+    let _keys = keyed(&member.store);
     member
         .runtime
         .join_group(JoinGroupRequest {
@@ -224,9 +282,7 @@ fn a_group_of_trusted_contacts_stays_on_moss() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let nets = Nets::new();
     let (mut alice, mut bob) = (nets.member(), nets.member());
-    nets.link(&alice, &bob);
-    alice.trust(&bob, true);
-    bob.trust(&alice, true);
+    nets.befriend(&alice, &bob);
     let group = create(&mut alice);
     let alice_node = nets.direct.node_of(&alice.account);
 
@@ -235,8 +291,11 @@ fn a_group_of_trusted_contacts_stays_on_moss() {
     alice.runtime.send(&group.group_id, "hello".into()).unwrap();
     settle(&mut [&mut alice, &mut bob], &group.group_id, heard("hello"));
 
-    assert!(opened(&nets, &alice, &group.mesh_id));
-    assert!(opened(&nets, &bob, &group.mesh_id));
+    assert_eq!(nets.direct.open_rooms(&alice.account), 1);
+    assert_eq!(
+        nets.direct.rooms_opened(&alice.account),
+        nets.direct.rooms_opened(&bob.account)
+    );
     assert_eq!(nets.tor.stream_attempts(&alice.account), 0);
     assert_eq!(nets.tor.stream_attempts(&bob.account), 0);
     assert_eq!(nets.direct.node_of(&alice.account), alice_node);
@@ -247,9 +306,7 @@ fn taking_trust_back_takes_the_group_off_moss_and_moves_the_node() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let nets = Nets::new();
     let (mut alice, mut bob) = (nets.member(), nets.member());
-    nets.link(&alice, &bob);
-    alice.trust(&bob, true);
-    bob.trust(&alice, true);
+    nets.befriend(&alice, &bob);
     let group = create(&mut alice);
     join(&mut bob, &group.invite_uri);
     settle(&mut [&mut alice, &mut bob], &group.group_id, both_joined);
@@ -293,3 +350,9 @@ fn taking_trust_back_takes_the_group_off_moss_and_moves_the_node() {
         alice_published
     );
 }
+
+#[path = "anonymity_tests/hidden_room.rs"]
+mod hidden_room;
+
+#[path = "anonymity_tests/history.rs"]
+mod history;

@@ -82,6 +82,14 @@ pub(crate) fn directed_message(payload: &[u8]) -> Option<MossReceivedMessage> {
     })
 }
 
+/// A group's frame handed to this node alone: an admission or a frame of a
+/// group that is not on Moss (ADR 0059). It goes where a room frame of the
+/// group would.
+pub(crate) fn group_message(payload: &[u8]) -> Option<MossReceivedMessage> {
+    framed_message(payload)
+        .filter(|message| crate::private_group_runtime::is_group_channel(&message.channel))
+}
+
 /// Any frame within the size limits, whatever its channel. Its owner
 /// decides which channels it takes.
 pub(crate) fn framed_message(payload: &[u8]) -> Option<MossReceivedMessage> {

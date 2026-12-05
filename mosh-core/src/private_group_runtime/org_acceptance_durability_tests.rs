@@ -50,6 +50,7 @@ fn prepare_welcome(
     let outcome = admin.add_members(&[package.as_slice()]).unwrap();
     let envelope = ControlEnvelope::Welcome {
         member_routes: Vec::new(),
+        room: None,
         admission_binding: None,
         group_id: id.into(),
         for_participant_id: session.participant_id.clone(),
