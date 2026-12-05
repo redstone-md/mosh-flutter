@@ -1,6 +1,6 @@
 use super::super::*;
 use super::DeviceNode;
-use super::{invalid, proof::DevicePacket, types::*, DEVICE_CHANNEL, RETRY_MS};
+use super::{invalid, proof::DevicePacket, types::*, DEVICE_CHANNEL, NO_DEVICE_PEERS, RETRY_MS};
 use crate::device_link::identity::DeviceIdentity;
 use std::sync::Arc;
 
@@ -181,16 +181,17 @@ pub(super) fn send_packet(
     peer: &AccountId,
     message: DeviceMessage,
 ) -> Result<()> {
-    transport.connect_peer(peer).map_err(|_| invalid())?;
+    let unreachable = || PrivateDmRuntimeError::Moss(NO_DEVICE_PEERS.into());
+    transport.connect_peer(peer).map_err(|_| unreachable())?;
     if transport.reach(peer) == PeerTransport::None {
-        return Err(invalid());
+        return Err(unreachable());
     }
     let packet = DevicePacket::seal(identity, peer.as_str(), message)?;
     let framed =
         crate::stream_transport::frame_for_channel(DEVICE_CHANNEL, &packet).ok_or_else(invalid)?;
     transport
         .send_to_peer_frame(peer, &framed)
-        .map_err(|_| invalid())
+        .map_err(PrivateDmRuntimeError::Moss)
 }
 
 pub(super) fn device_error(session: &str, error: PrivateDmRuntimeError) {
