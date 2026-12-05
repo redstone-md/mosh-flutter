@@ -1,5 +1,6 @@
-//! Chats with one contact come back from a restart together: no chat takes
-//! a route before every chat told the policy whom it is with (ADR 0058).
+//! A restart and the route: chats with one contact come back together, so
+//! no chat takes a route before every chat told the policy whom it is with
+//! (ADR 0058), and a restarted side gives Moss its chance again.
 
 use super::super::state_tests::{ALICE_ID, BOB_ID};
 use super::super::tests::fresh_store;
@@ -7,8 +8,9 @@ use super::{exchange, Pair};
 use crate::persistence::Persistence;
 use crate::test_temp_directory::TempDirectory;
 use std::sync::Arc;
+use std::time::Duration;
 
-/// Alice and Bob on stores in `directory`, so Alice can restart, with
+/// Alice and Bob on stores in `directory`, so either can restart, with
 /// Alice's store.
 fn stored_pair(directory: &TempDirectory) -> (Pair, Arc<Persistence>) {
     let stores = [ALICE_ID, BOB_ID].map(|peer| {
@@ -45,6 +47,25 @@ fn a_trusted_chat_restored_before_its_untrusted_sibling_never_goes_on_moss() {
 
     assert_eq!(pair.direct_traffic(ALICE_ID, &trusted), before);
     assert!(pair.direct.announced_rooms(ALICE_ID).is_empty());
+}
+
+// Bob trusts Alice, and she is in their room on Moss but silent: back from
+// a restart he gives Moss its chance before he brings Tor up for her
+// (MOSH-177).
+#[test]
+fn a_trusted_contact_silent_on_moss_gets_tor_only_after_the_grace() {
+    let directory = TempDirectory::new("mosh-restart-silent-contact");
+    let (mut pair, _) = stored_pair(&directory);
+    let session = pair.trusted_chat();
+    exchange(&mut pair, &session, "both on moss");
+
+    pair.bob = pair.restart(BOB_ID);
+    pair.bob.poll_session(&session).unwrap();
+    assert!(!pair.tor.started(BOB_ID), "Bob gives Moss its chance first");
+
+    pair.wait(Duration::from_secs(60));
+    pair.bob.poll_session(&session).unwrap();
+    assert!(pair.tor.started(BOB_ID), "Alice is silent on Moss");
 }
 
 // A chat whose MLS state does not come back still holds its contact back:

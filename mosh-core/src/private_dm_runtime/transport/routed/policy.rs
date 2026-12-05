@@ -146,7 +146,12 @@ impl Policy {
     /// is every account the chats tie together (its linked devices), so a
     /// chat that does not trust one of them takes the direct path from all.
     /// Own devices are no contact: nothing beyond them has to be trusted.
+    /// A chat that names no account yet cannot be judged against the
+    /// contact's other chats, so it is not trusted until it does.
     fn contact_trusted(&self, accounts: &[AccountId]) -> bool {
+        if accounts.is_empty() {
+            return false;
+        }
         let mut contact: HashSet<&AccountId> = accounts
             .iter()
             .filter(|account| !self.own_devices.contains(*account))
@@ -282,6 +287,18 @@ mod tests {
         let own_device = AccountId::new("own");
         policy.own_devices.insert(own_device.clone());
         assert_eq!(policy.account_route(&own_device, true), Route::Direct);
+    }
+
+    // A chat trusted before it knows whom it is with cannot be judged
+    // against that contact's other chats: it stays on Tor (MOSH-173).
+    #[test]
+    fn a_trusted_chat_that_names_no_account_yet_is_reached_over_tor() {
+        let mut policy = Policy::default();
+        policy.room_mut("unnamed").counterpart = Some(Counterpart {
+            trusted: true,
+            ..Default::default()
+        });
+        assert_eq!(policy.room_route("unnamed", false), Route::Tor);
     }
 
     // An account nothing vouches for is a stranger: a frame to it never

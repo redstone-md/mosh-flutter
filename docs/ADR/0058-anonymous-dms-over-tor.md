@@ -146,7 +146,11 @@ the request; "Не совпадает", closing the QR dialog, ten minutes passi
 restart ends the secret, so it trusts nobody. A second request with the same
 secret before the user chose spoils the meeting: nobody is trusted from it.
 After a confirmation the secret is spent, and a later request with it is an
-ordinary one. Whichever owner device accepts the confirmed request, the
+ordinary one. The invitation Accept mints names the request's opener from
+the start, so the trusted chat is judged against every other chat with
+that contact before its handshake. A trusted chat that names no account
+yet (an invitation trusted before anyone redeemed it) is not direct: it
+stays on Tor until the handshake names its counterpart. Whichever owner device accepts the confirmed request, the
 trust follows as a route choice. A link that was typed, pasted, forwarded,
 imported from an image, or opened from a photo of a QR leaves the owner
 untrusted unless the user confirmed that very request's code, and so does a

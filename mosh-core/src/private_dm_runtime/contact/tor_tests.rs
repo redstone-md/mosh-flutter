@@ -5,6 +5,7 @@
 use super::super::tests::temp_store;
 use super::tests::{bodies, joined_chat, open, requests, service, Installation};
 use super::*;
+use crate::private_dm_runtime::state_tests::connect;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::test_temp_directory::TempDirectory;
 use ed25519_dalek::SigningKey;
@@ -90,4 +91,50 @@ fn a_stranger_s_request_and_the_chat_it_becomes_never_touch_the_direct_path() {
     }
     assert_eq!(nets.direct_traffic(&owner.peer), 0, "the owner hides");
     assert_eq!(nets.direct_traffic(&opener.peer), 0, "the opener hides");
+}
+
+// A chat the owner trusts once the meeting codes matched names its opener
+// from the start: without that it could not tell that the opener is the
+// contact another chat does not trust, and went on Moss (MOSH-173).
+#[test]
+fn a_chat_met_in_person_waits_on_tor_while_another_chat_distrusts_its_opener() {
+    let nets = Nets::new("mosh-contact-met-sibling");
+    let mut owner = nets.installation(1);
+    let mut opener = nets.installation(2);
+    nets.tor
+        .link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
+    let invite = owner
+        .runtime
+        .create_invite(StartSessionRequest {
+            display_name: "Аня".into(),
+            listen_port: 0,
+            static_peer: None,
+        })
+        .unwrap();
+    // Her service step brings Tor up for the untrusted invitation.
+    owner.runtime.poll_session(&invite.session_id).unwrap();
+    opener
+        .runtime
+        .accept_invite(AcceptInviteRequest {
+            invite_uri: invite.invite_uri.clone(),
+            display_name: "Боря".into(),
+            listen_port: 0,
+            static_peer: None,
+            in_person: false,
+        })
+        .unwrap();
+    connect(&mut owner.runtime, &mut opener.runtime, &invite.session_id);
+
+    let qr = owner.runtime.contact_address_qr("Аня").unwrap();
+    opener
+        .runtime
+        .open_contact_address(&qr, "Боря", true)
+        .unwrap();
+    service(&mut [&mut owner, &mut opener]);
+    let met = owner.runtime.confirm_contact_meeting(&qr).unwrap();
+    service(&mut [&mut owner, &mut opener]);
+
+    let chat = met.chat_session_id.expect("accepted into a chat");
+    assert!(owner.runtime.poll_session(&chat).unwrap().trusted);
+    assert_eq!(nets.direct_traffic(&owner.peer), 0, "the owner hides");
 }

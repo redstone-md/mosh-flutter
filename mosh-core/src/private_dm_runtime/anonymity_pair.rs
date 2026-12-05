@@ -60,8 +60,10 @@ impl Pair {
         }
     }
 
-    /// `peer`'s runtime again, as after a restart.
+    /// `peer`'s runtime again, as after a restart: a new process, with Tor
+    /// down until something needs it.
     pub(crate) fn restart(&self, peer: &str) -> PrivateDmRuntime {
+        self.tor.stop_on_demand(peer);
         let mut runtime = routed(
             &self.direct,
             &self.tor,

@@ -67,7 +67,6 @@ fn a_connected_trusted_chat_is_not_heard_in_the_room_its_invitation_names() {
     pair.alice.poll_session(&session).unwrap();
 
     assert!(watcher.drain().is_empty(), "the watcher heard the chat");
-    assert!(!pair.tor.started(ALICE_ID) && !pair.tor.started(BOB_ID));
     let secret_room = |peer| {
         let rooms = pair.direct.rooms_opened(peer);
         rooms.into_iter().find(|room| room.starts_with("dmroom-"))
@@ -92,11 +91,16 @@ fn a_chat_that_moved_announces_itself_only_in_its_secret_room() {
 }
 
 // Tor starts only when something needs it, so a pair who trust each other
-// and meet over Moss never bring it up (MOSH-177).
+// and meet over Moss never bring it up again once connected (MOSH-177).
+// Their handshake went over Tor: Alice trusted the invitation before it
+// named Bob, which is not trust in anyone yet (MOSH-173).
 #[test]
-fn contacts_who_trust_each_other_never_start_tor() {
+fn contacts_who_trust_each_other_need_no_tor_once_connected() {
     let mut pair = Pair::new();
     let session = pair.trusted_chat();
+    for peer in [ALICE_ID, BOB_ID] {
+        pair.tor.stop_on_demand(peer);
+    }
     exchange(&mut pair, &session, "straight over moss");
     pair.wait(Duration::from_secs(600));
     exchange(&mut pair, &session, "still over moss");
@@ -104,32 +108,6 @@ fn contacts_who_trust_each_other_never_start_tor() {
     assert_eq!(pair.path(ALICE_ID, &session), PeerTransport::Direct);
     assert!(!pair.tor.started(ALICE_ID));
     assert!(!pair.tor.started(BOB_ID));
-}
-
-// Bob trusts Alice, and she is in their room on Moss but silent: he gives
-// Moss its chance before he brings Tor up for her (MOSH-177).
-#[test]
-fn a_trusted_contact_silent_on_moss_gets_tor_only_after_the_grace() {
-    let mut pair = Pair::new();
-    let invite = invite(&mut pair.alice);
-    pair.alice
-        .set_contact_trusted(&invite.session_id, true)
-        .unwrap();
-    pair.bob
-        .accept_invite(AcceptInviteRequest {
-            invite_uri: invite.invite_uri.clone(),
-            display_name: "Bob".to_string(),
-            listen_port: 0,
-            static_peer: None,
-            in_person: true,
-        })
-        .unwrap();
-    pair.bob.poll_session(&invite.session_id).unwrap();
-    assert!(!pair.tor.started(BOB_ID), "Bob gives Moss its chance first");
-
-    pair.wait(Duration::from_secs(60));
-    pair.bob.poll_session(&invite.session_id).unwrap();
-    assert!(pair.tor.started(BOB_ID), "Alice is silent on Moss");
 }
 
 #[test]

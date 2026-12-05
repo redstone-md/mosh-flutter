@@ -98,6 +98,12 @@ impl PrivateDmRuntime {
                 false,
             )
             .map_err(failed)?;
+        // The request proved the opener's account, so the chat names it
+        // before any handshake: its route is judged against every other
+        // chat with the opener from the start (ADR 0058).
+        if let Ok(session) = self.session_mut(&invite.session_id) {
+            session.note_peer_account(Some(request.intro.opener.clone()));
+        }
         match self.authenticated_owned_invite(&invite.invite_uri, request.intro.opener.as_str()) {
             Ok(invite_uri) => Ok(Accepted {
                 session_id: invite.session_id,
