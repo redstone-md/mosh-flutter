@@ -3,6 +3,7 @@ use super::DeviceNode;
 use super::{invalid, proof::DevicePacket, types::*, DEVICE_CHANNEL, NO_DEVICE_PEERS, RETRY_MS};
 use crate::device_link::identity::DeviceIdentity;
 use crate::device_link::roster::DeviceRoster;
+use crate::device_link::types::DeviceDescriptor;
 use std::sync::Arc;
 
 pub(in crate::private_dm_runtime) struct DeviceDmLink {
@@ -121,66 +122,56 @@ impl PrivateDmRuntime {
         let identity = DeviceIdentity::open(store, own.as_str()).map_err(|_| invalid())?;
         let packet = DevicePacket::open(bytes, own.as_str())?;
         let sender = packet.device()?;
-        match packet.message {
-            DeviceMessage::Removal(evidence) => {
-                self.receive_removal(&identity, &sender, &packet.roster, evidence)
-            }
+        self.route_device_message(&identity, &sender, &packet.roster, packet.message)
+    }
+
+    /// Hands an opened packet's message from `from`, sent under `roster`,
+    /// to the step that takes it.
+    fn route_device_message(
+        &mut self,
+        id: &DeviceIdentity,
+        from: &DeviceDescriptor,
+        roster: &DeviceRoster,
+        message: DeviceMessage,
+    ) -> Result<()> {
+        match message {
+            DeviceMessage::Removal(evidence) => self.receive_removal(id, from, roster, evidence),
             DeviceMessage::RemovalAck {
                 session_id,
                 epoch,
                 evidence,
-            } => self.acknowledge_removal(&sender, &packet.roster, &session_id, epoch, &evidence),
+            } => self.acknowledge_removal(from, roster, &session_id, epoch, &evidence),
             DeviceMessage::Offer(offer) => {
-                same_roster(&identity, &packet.roster)?;
-                self.receive_device_offer(&identity, &sender, offer)
+                same_roster(id, roster)?;
+                self.receive_device_offer(id, from, offer)
             }
             DeviceMessage::OffersWanted => {
-                same_roster(&identity, &packet.roster)?;
-                self.answer_offers_wanted(&identity, &sender)
+                same_roster(id, roster)?;
+                self.answer_offers_wanted(id, from)
             }
             DeviceMessage::OffersDone { sessions } => {
-                same_roster(&identity, &packet.roster)?;
-                self.receive_offers_done(&identity, &sender, &sessions)
+                same_roster(id, roster)?;
+                self.receive_offers_done(id, from, &sessions)
             }
-            DeviceMessage::Join(request) => self.authorize_device_join(&identity, &sender, request),
+            DeviceMessage::Join(request) => self.authorize_device_join(id, from, request),
             DeviceMessage::Admission(admission) => {
-                self.apply_device_admission(&identity, &sender, &packet.roster, admission)
+                self.apply_device_admission(id, from, roster, admission)
             }
-            DeviceMessage::HistoryRequest(request) => {
-                self.receive_history_request(&identity, &sender, &packet.roster, request)
-            }
+            DeviceMessage::HistoryRequest(r) => self.receive_history_request(id, from, roster, r),
             DeviceMessage::HistoryBatch(batch) => {
-                self.receive_history_batch(&identity, &sender, &packet.roster, batch)
+                self.receive_history_batch(id, from, roster, batch)
             }
-            DeviceMessage::RecoveryProbe(probe) => {
-                self.receive_recovery_probe(&identity, &sender, &packet.roster, probe)
-            }
-            DeviceMessage::RecoveryOffer(offer) => {
-                self.receive_recovery_offer(&identity, &sender, &packet.roster, offer)
-            }
-            DeviceMessage::RecoveryPull(pull) => {
-                self.receive_recovery_pull(&identity, &sender, &packet.roster, pull)
-            }
-            DeviceMessage::RecoveryBatch(batch) => {
-                self.receive_recovery_batch(&identity, &sender, &packet.roster, batch)
-            }
-            DeviceMessage::RecoveryEpoch(epoch) => {
-                self.receive_recovery_epoch(&identity, &sender, &packet.roster, epoch)
-            }
-            DeviceMessage::RecoveryRemoval(removal) => {
-                self.receive_recovery_removal(&identity, &sender, &packet.roster, removal)
-            }
+            DeviceMessage::RecoveryProbe(p) => self.receive_recovery_probe(id, from, roster, p),
+            DeviceMessage::RecoveryOffer(o) => self.receive_recovery_offer(id, from, roster, o),
+            DeviceMessage::RecoveryPull(pull) => self.receive_recovery_pull(id, from, roster, pull),
+            DeviceMessage::RecoveryBatch(b) => self.receive_recovery_batch(id, from, roster, b),
+            DeviceMessage::RecoveryEpoch(e) => self.receive_recovery_epoch(id, from, roster, e),
+            DeviceMessage::RecoveryRemoval(r) => self.receive_recovery_removal(id, from, roster, r),
             DeviceMessage::Ack {
                 session_id,
                 request_id,
                 epoch,
-            } => self.acknowledge_device_admission(
-                &sender,
-                &packet.roster,
-                &session_id,
-                &request_id,
-                epoch,
-            ),
+            } => self.acknowledge_device_admission(from, roster, &session_id, &request_id, epoch),
         }
     }
 }
