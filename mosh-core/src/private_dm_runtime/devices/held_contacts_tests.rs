@@ -278,12 +278,14 @@ fn an_older_word_arriving_late_never_replaces_a_newer_one() {
     assert!(Linked::anonymous(&mut linked.alice2, &trusted));
 }
 
-// Alice is letting her laptop into a chat she keeps from Bob, and Bob never
-// confirms it, so her phone cannot hand the chat on; what the laptop hands
-// on is lost. That chat still holds Bob back on her phone, and a tablet
-// she links meanwhile meets Carol, whom she trusts, on Moss.
+// Liveness: no sibling has to hand a new device every chat before it meets
+// a trusted contact on Moss. Alice is letting her laptop into a chat she
+// keeps from Bob, and Bob never confirms it, so her phone cannot hand the
+// chat on; what the laptop hands on is lost. That chat still holds Bob
+// back on her phone, and a tablet she links meanwhile meets Carol, whom
+// she trusts, on Moss.
 #[test]
-fn a_chat_waiting_on_its_contact_keeps_no_other_contact_from_a_new_device() {
+fn liveness_a_new_device_meets_a_trusted_contact_while_no_sibling_can_hand_it_another_chat() {
     let mut linked = Linked::new("mosh-linked-waiting-ack");
     let untrusted = linked.handshake(false);
     let waiting = untrusted.clone();
