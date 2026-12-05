@@ -1,161 +1,49 @@
-//! The name a group's room goes by on Moss, and the secret it comes from
-//! (ADR 0059).
+//! How a group hands its room secret on (ADR 0059; the secret itself is
+//! [`crate::room_secret`]).
 //!
-//! An invitation names the group, never its room on Moss: anyone holding
-//! one could otherwise join that room before the admin admits them and see
-//! every member's node. The creator mints a secret; the room is named after
-//! its hash. A member hands it on sealed with a key exported from an MLS
-//! epoch, so only a member of that epoch can open it, and only while the
-//! group is on Moss for that member, which means it trusts everyone in it:
-//! an admin to a joiner in the Welcome, and every member to the others with
-//! its route claims, so a member admitted while the group was off Moss
-//! learns it once the group comes back.
-//!
-//! A member that leaves keeps the secret. So once a leaf goes, the secret is
-//! stale: its holder keeps the group off Moss, and as soon as the group is
-//! on Moss for it again, draws a new one and hands it on, sealed for an
-//! epoch the leaver is not in. Of two secrets the one drawn in the later
-//! epoch stands, so members that drew at once agree.
+//! The creator mints the secret. A member hands it on sealed with a key
+//! exported from an MLS epoch, so only a member of that epoch can open it,
+//! and only while the group is on Moss for that member, which means it
+//! trusts everyone in it: an admin to a joiner in the Welcome, and every
+//! member to the others with its route claims, so a member admitted while
+//! the group was off Moss learns it once the group comes back. Once a leaf
+//! leaves, the new secret is sealed for an epoch the leaver is not in.
 
 use std::collections::BTreeSet;
 
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use rand::RngCore;
-use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::mls_crypto::MlsSessionCrypto;
+use crate::room_secret::RoomKind;
+pub(super) use crate::room_secret::RoomSecret;
 
-const ROOM_DOMAIN: &[u8] = b"mosh-group-room-v1";
 const SEAL_LABEL: &str = "mosh-group-room-seal-v1";
 const NONCE_LEN: usize = 12;
-
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "Stored")]
-pub(super) struct RoomSecret {
-    secret: String,
-    /// The epoch the secret was drawn in.
-    since: u64,
-    /// The leaves (signature keys, hex) in the group when this member last
-    /// looked, so it notices one going.
-    signers: BTreeSet<String>,
-    /// A leaf went since the secret was drawn, and still knows it.
-    stale: bool,
-}
-
-/// Records from before rotation keep the bare secret.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Stored {
-    Held {
-        secret: String,
-        since: u64,
-        #[serde(default)]
-        signers: BTreeSet<String>,
-        #[serde(default)]
-        stale: bool,
-    },
-    Bare(String),
-}
-
-impl From<Stored> for RoomSecret {
-    fn from(stored: Stored) -> Self {
-        match stored {
-            Stored::Held {
-                secret,
-                since,
-                signers,
-                stale,
-            } => Self {
-                secret,
-                since,
-                signers,
-                stale,
-            },
-            Stored::Bare(secret) => Self::drawn(secret, 0),
-        }
-    }
-}
-
-impl std::fmt::Debug for RoomSecret {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("RoomSecret(..)")
-    }
-}
-
-impl RoomSecret {
-    fn drawn(secret: String, since: u64) -> Self {
-        Self {
-            secret,
-            since,
-            signers: BTreeSet::new(),
-            stale: false,
-        }
-    }
-
-    /// A new secret, drawn in `epoch`.
-    pub(super) fn mint(epoch: u64) -> Self {
-        let mut bytes = [0u8; 32];
-        rand::rngs::OsRng.fill_bytes(&mut bytes);
-        Self::drawn(hex::encode(bytes), epoch)
-    }
-
-    /// The room's name on Moss.
-    fn moss_room(&self) -> String {
-        let digest = Sha256::new()
-            .chain_update(ROOM_DOMAIN)
-            .chain_update(self.secret.as_bytes())
-            .finalize();
-        format!("grouproom-{}", hex::encode(&digest[..16]))
-    }
-
-    /// Whether this secret stands over `other`: drawn later, or, drawn in
-    /// the same epoch, the greater one.
-    fn newer_than(&self, other: &Self) -> bool {
-        (self.since, &self.secret) > (other.since, &other.secret)
-    }
-
-    /// The secret sealed for whoever is a member at `crypto`'s epoch, as a
-    /// Welcome carries it.
-    pub(super) fn seal(&self, crypto: &MlsSessionCrypto, group_id: &str) -> Option<String> {
-        seal(self.secret.as_bytes(), crypto, group_id)
-    }
-
-    /// Opens a secret a Welcome sealed for `crypto`'s epoch.
-    fn open(sealed: &str, crypto: &MlsSessionCrypto, group_id: &str) -> Option<Self> {
-        let secret = String::from_utf8(open(sealed, crypto, group_id)?).ok()?;
-        Some(Self::drawn(secret, 0))
-    }
-
-    /// The secret and the epoch it was drawn in, as members hand it on.
-    fn seal_shared(&self, crypto: &MlsSessionCrypto, group_id: &str) -> Option<String> {
-        let plain = serde_json::to_vec(&(&self.secret, self.since)).ok()?;
-        seal(&plain, crypto, group_id)
-    }
-
-    fn open_shared(sealed: &str, crypto: &MlsSessionCrypto, group_id: &str) -> Option<Self> {
-        let plain = open(sealed, crypto, group_id)?;
-        let (secret, since): (String, u64) = serde_json::from_slice(&plain).ok()?;
-        Some(Self::drawn(secret, since))
-    }
-}
 
 impl super::GroupSession {
     /// The room's name on Moss, while this member holds a secret no former
     /// member knows.
     pub(super) fn moss_room(&self) -> Option<String> {
-        self.fresh_room_secret().map(RoomSecret::moss_room)
+        self.fresh_room_secret()
+            .map(|secret| secret.moss_room(RoomKind::Group))
     }
 
     pub(super) fn fresh_room_secret(&self) -> Option<&RoomSecret> {
-        self.room_secret.as_ref().filter(|held| !held.stale)
+        self.room_secret.as_ref().filter(|held| !held.is_stale())
+    }
+
+    fn leaves(&self) -> BTreeSet<String> {
+        self.crypto.member_signers().into_iter().collect()
     }
 
     /// Keeps the room secret a Welcome sealed for this member's first epoch.
     pub(super) fn take_room(&mut self, sealed: Option<&str>) {
-        let opened =
-            sealed.and_then(|sealed| RoomSecret::open(sealed, &self.crypto, &self.group_id));
+        let opened = sealed
+            .and_then(|sealed| open(sealed, &self.crypto, &self.group_id))
+            .and_then(|secret| String::from_utf8(secret).ok())
+            .map(|secret| RoomSecret::drawn(secret, 0));
         if opened.is_some() && self.joined {
             self.room_secret = opened;
             self.record_dirty = true;
@@ -168,26 +56,23 @@ impl super::GroupSession {
     pub(super) fn keep_room_secret(&mut self) {
         let on_moss = !self.rooms.tor_only(&self.mesh_id);
         let epoch = self.crypto.epoch();
-        let current: BTreeSet<String> = self.crypto.member_signers().into_iter().collect();
+        let current = self.leaves();
         let Some(held) = self.room_secret.as_mut() else {
             return;
         };
         // The leaves are written with the record's next change; a leaf that
         // went is one at once.
-        if held.signers != current {
-            let left = held.signers.iter().any(|signer| !current.contains(signer));
-            held.stale |= left;
-            held.signers = current.clone();
-            self.record_dirty |= left;
-        }
-        if let (true, true, Some(epoch)) = (held.stale, on_moss, epoch) {
-            *held = RoomSecret {
-                signers: current,
-                ..RoomSecret::mint(epoch)
-            };
+        self.record_dirty |= held.notice(current.clone());
+        if let (true, true, Some(epoch)) = (held.is_stale(), on_moss, epoch) {
+            *held = RoomSecret::mint(epoch, current);
             self.record_dirty = true;
             self.routes.retell_to_each();
         }
+    }
+
+    /// The secret sealed for `epoch`'s members, as a Welcome carries it.
+    pub(super) fn seal_room_for(&self, epoch: &MlsSessionCrypto) -> Option<String> {
+        seal(self.fresh_room_secret()?.bare(), epoch, &self.group_id)
     }
 
     /// The secret sealed for the current epoch, to go with the route claims
@@ -196,15 +81,19 @@ impl super::GroupSession {
         if self.rooms.tor_only(&self.mesh_id) {
             return None;
         }
-        self.fresh_room_secret()?
-            .seal_shared(&self.crypto, &self.group_id)
+        seal(
+            &self.fresh_room_secret()?.shared(),
+            &self.crypto,
+            &self.group_id,
+        )
     }
 
     /// Takes a secret another member handed on, when it opens for this
     /// epoch and stands over the one held.
     pub(super) fn adopt_room(&mut self, sealed: Option<&str>) {
-        let Some(shared) =
-            sealed.and_then(|sealed| RoomSecret::open_shared(sealed, &self.crypto, &self.group_id))
+        let Some(shared) = sealed
+            .and_then(|sealed| open(sealed, &self.crypto, &self.group_id))
+            .and_then(|plain| RoomSecret::from_shared(&plain, self.leaves()))
         else {
             return;
         };
@@ -213,10 +102,7 @@ impl super::GroupSession {
             .as_ref()
             .is_none_or(|held| shared.newer_than(held))
         {
-            self.room_secret = Some(RoomSecret {
-                signers: self.crypto.member_signers().into_iter().collect(),
-                ..shared
-            });
+            self.room_secret = Some(shared);
             self.record_dirty = true;
         }
     }
@@ -245,20 +131,4 @@ fn open(sealed: &str, crypto: &MlsSessionCrypto, group_id: &str) -> Option<Vec<u
 fn cipher(crypto: &MlsSessionCrypto, group_id: &str) -> Option<Aes256Gcm> {
     let key = crypto.metadata_key(SEAL_LABEL, group_id.as_bytes()).ok()?;
     Aes256Gcm::new_from_slice(&key).ok()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    // A record written before rotation keeps working.
-    #[test]
-    fn a_stored_bare_secret_names_the_same_room() {
-        let stored: RoomSecret = serde_json::from_str("\"abc\"").unwrap();
-        let held = RoomSecret::drawn("abc".into(), 0);
-        assert_eq!(stored, held);
-        let again: RoomSecret =
-            serde_json::from_slice(&serde_json::to_vec(&held).unwrap()).unwrap();
-        assert_eq!(again.moss_room(), held.moss_room());
-    }
 }

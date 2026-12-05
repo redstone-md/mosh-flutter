@@ -130,13 +130,13 @@ impl GroupSession {
     /// group, joiner included, stays on Moss for this admin. Anyone else
     /// is never told where the room is (ADR 0059).
     pub(super) fn room_for_joiner(&self, candidate: &MlsSessionCrypto) -> Option<String> {
-        let secret = self.fresh_room_secret()?;
+        self.fresh_room_secret()?;
         self.rooms
             .note_members(&self.mesh_id, &self.members_at(candidate));
         if self.rooms.tor_only(&self.mesh_id) {
             return None;
         }
-        secret.seal(candidate, &self.group_id)
+        self.seal_room_for(candidate)
     }
 }
 

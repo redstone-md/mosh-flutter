@@ -108,6 +108,11 @@ pub(super) enum OrgMessage {
         group_label: Option<String>,
         group_invite_uri: String,
     },
+    /// The room secret, sealed to each roster member's account key
+    /// (`room.rs`). Old clients drop the unknown kind.
+    Room {
+        sealed: std::collections::BTreeMap<AccountId, String>,
+    },
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -128,6 +133,9 @@ pub(crate) struct PersistedOrgRecord {
     /// The onion the bundle's org key signed for newcomers to knock at.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) door: Option<OrgDoor>,
+    /// The secret the org's room on Moss is named after (`room.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) room: Option<crate::room_secret::RoomSecret>,
 }
 
 #[cfg(test)]

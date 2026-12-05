@@ -124,7 +124,13 @@ no member yet, so the bundle names a door: a member's account and onion,
 signed with the org key for this mesh (`org_runtime/bundle.rs`). The joiner
 sends its Hello there over Tor and the door answers with the roster; a door
 the org key did not sign is ignored. The member at the door keeps Tor
-running.
+running. The org's room on Moss is named after a secret only roster
+members hold (`org_runtime/room.rs`), never after the bundle's mesh id. An
+admin draws it, or any member that waited a minute in the roster without
+hearing one, and each member hands it to every other roster member, sealed
+to that member's account key, while the org is on Moss for it. A member
+taken off the roster keeps the secret, so those who stay draw a new one
+under the new roster version; the one drawn under the later version stands.
 
 **A channel never names the account** (`channel_runtime/pseudonym.rs`).
 Anyone may join a public channel, and Moss names the node beside every
@@ -200,5 +206,3 @@ user's IP.
   posting through onion relays, since a channel has no roster to carry it
   over Tor member by member. Until then "always anonymous" keeps channels
   silent.
-- The org's Moss room is still named after the bundle's mesh id, so a
-  leaked bundle finds the members of an org that is on Moss.

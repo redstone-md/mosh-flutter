@@ -1,0 +1,182 @@
+//! An org's room on Moss is named after a secret only roster members hold
+//! (ADR 0059, [`crate::room_secret`]), never after the bundle's mesh id: a
+//! leaked bundle would otherwise lead to the room and every member's node.
+//!
+//! An admin draws the first secret; any other member draws one only after
+//! waiting [`FIRST_SECRET_AFTER_MS`] in the roster without hearing one, so
+//! a joiner does not move everyone to a room of its own. A member hands the
+//! secret to every other roster member, each sealed to that member's
+//! account key, and only while the org is on Moss for it. A member that
+//! leaves the roster keeps its secret, so the members that stay draw a new
+//! one under the new roster version.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::*;
+use crate::private_dm_runtime::{RoomMember, RoomMembers};
+use crate::room_secret::{RoomKind, RoomSecret};
+
+const SEAL_INFO: &[u8] = b"mosh-org-room-seal-v1\0";
+/// How long a member that is not an admin waits for someone else's secret.
+pub(super) const FIRST_SECRET_AFTER_MS: u64 = 60_000;
+
+/// Where this member stands with the org's room secret.
+#[derive(Default)]
+pub(super) struct OrgRoom {
+    pub(super) secret: Option<RoomSecret>,
+    /// When a member without a secret may draw the first one.
+    first_after_ms: Option<u64>,
+    /// The secret changed and the record has to be written.
+    pub(super) dirty: bool,
+}
+
+impl OrgRoom {
+    pub(super) fn restored(secret: Option<RoomSecret>) -> Self {
+        Self {
+            secret,
+            ..Self::default()
+        }
+    }
+
+    /// Whether the record has to be written since the last ask.
+    pub(super) fn take_dirty(&mut self) -> bool {
+        std::mem::take(&mut self.dirty)
+    }
+}
+
+impl OrgSession {
+    /// The room's name on Moss, while this member holds a secret no former
+    /// member knows.
+    pub(super) fn moss_room(&self) -> Option<String> {
+        self.room
+            .secret
+            .as_ref()
+            .filter(|secret| !secret.is_stale())
+            .map(|secret| secret.moss_room(RoomKind::Org))
+    }
+
+    fn roster_accounts(&self) -> BTreeSet<String> {
+        self.roster
+            .iter()
+            .flat_map(|roster| &roster.members)
+            .map(|member| member.account_id.to_string())
+            .collect()
+    }
+
+    fn is_admin(&self) -> bool {
+        self.roster
+            .iter()
+            .flat_map(|roster| &roster.members)
+            .any(|member| member.account_id == self.own_account && member.role == "admin")
+    }
+
+    /// Each turn: notices a member that left, and draws a secret when none
+    /// is held, or when the held one is stale and the org may be on Moss.
+    /// Answers whether a new secret was drawn.
+    pub(super) fn keep_room(&mut self, now: u64) -> bool {
+        if !self.in_roster() {
+            return false;
+        }
+        let Some(version) = self.roster.as_ref().map(|roster| roster.version) else {
+            return false;
+        };
+        let current = self.roster_accounts();
+        let on_moss = !self.rooms.tor_only(&self.mesh_id);
+        let admin = self.is_admin();
+        let room = &mut self.room;
+        let draw = match room.secret.as_mut() {
+            Some(held) => {
+                room.dirty |= held.notice(current.clone());
+                held.is_stale() && on_moss
+            }
+            None => {
+                let after = *room
+                    .first_after_ms
+                    .get_or_insert(now + FIRST_SECRET_AFTER_MS);
+                admin || now >= after
+            }
+        };
+        if draw {
+            room.secret = Some(RoomSecret::mint(version, current));
+            room.dirty = true;
+        }
+        draw
+    }
+
+    /// The secret for every other roster member, each sealed to its
+    /// account key; None while the org is off Moss for this member.
+    pub(super) fn room_message(&self) -> Option<OrgMessage> {
+        if self.rooms.tor_only(&self.mesh_id) {
+            return None;
+        }
+        let secret = self
+            .room
+            .secret
+            .as_ref()
+            .filter(|secret| !secret.is_stale())?;
+        let shared = secret.shared();
+        let sealed = self
+            .roster
+            .iter()
+            .flat_map(|roster| &roster.members)
+            .filter(|member| member.account_id != self.own_account)
+            .filter_map(|member| {
+                let sealed =
+                    crate::account_key::seal_to(member.account_id.as_str(), SEAL_INFO, &shared)
+                        .ok()?;
+                Some((member.account_id.clone(), encode(&sealed)))
+            })
+            .collect::<BTreeMap<_, _>>();
+        (!sealed.is_empty()).then_some(OrgMessage::Room { sealed })
+    }
+
+    /// Hands the secret to each other member on its own, at its node or
+    /// its onion: before they share a secret they share no room.
+    pub(super) fn share_room(&self) {
+        let Some(bytes) = self
+            .room_message()
+            .and_then(|message| signed_bytes(self, &message))
+        else {
+            return;
+        };
+        let members = RoomMembers {
+            members: self
+                .roster_accounts()
+                .into_iter()
+                .map(AccountId::new)
+                .filter(|account| *account != self.own_account)
+                .map(|account| self.member(&account))
+                .collect::<Vec<RoomMember>>(),
+            complete: true,
+            moss_room: None,
+        };
+        let _ = self
+            .rooms
+            .send_to_members(&self.mesh_id, &members, &self.control_channel, &bytes);
+    }
+
+    /// Takes the secret a roster member sealed for us, when it stands over
+    /// the one held.
+    pub(super) fn adopt_room(&mut self, sender: &AccountId, sealed: &BTreeMap<AccountId, String>) {
+        if !self.sender_in_roster(sender) {
+            return;
+        }
+        let Some(shared) = sealed
+            .get(&self.own_account)
+            .and_then(|sealed| decode(sealed).ok())
+            .and_then(|sealed| crate::account_key::open_with(&self.signer, SEAL_INFO, &sealed).ok())
+            .and_then(|plain| RoomSecret::from_shared(&plain, self.roster_accounts()))
+        else {
+            return;
+        };
+        if self
+            .room
+            .secret
+            .as_ref()
+            .is_none_or(|held| shared.newer_than(held))
+        {
+            self.room.secret = Some(shared);
+            self.room.dirty = true;
+        }
+    }
+}

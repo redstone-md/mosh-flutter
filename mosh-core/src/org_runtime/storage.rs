@@ -60,6 +60,7 @@ impl OrgRuntime {
             rooms: Arc::clone(&self.rooms),
             door: record.door,
             heard: Default::default(),
+            room: room::OrgRoom::restored(record.room),
             signer,
             own_account,
             roster,

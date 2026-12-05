@@ -61,7 +61,7 @@ impl PrivateGroupRuntime {
             wake: Default::default(),
             forked_off: false,
             routes: Default::default(),
-            room_secret: Some(super::room_secret::RoomSecret::mint(0)),
+            room_secret: Some(super::room_secret::RoomSecret::mint(0, Default::default())),
         };
         let session = GroupSession::new(
             record,

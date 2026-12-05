@@ -69,11 +69,11 @@ impl OrgSession {
         RoomMembers {
             members,
             complete: true,
-            moss_room: Some(self.mesh_id.clone()),
+            moss_room: self.moss_room(),
         }
     }
 
-    fn member(&self, account: &AccountId) -> RoomMember {
+    pub(super) fn member(&self, account: &AccountId) -> RoomMember {
         let route = self.heard.by_account.get(account).map(|heard| &heard.route);
         RoomMember {
             off_moss: route.is_some_and(|route| route.off_moss),
@@ -233,6 +233,9 @@ impl OrgSession {
             self.publish_hello();
             return;
         }
+        if self.keep_room(now) {
+            self.share_room();
+        }
         let route = self.own_route();
         let due = self.heard.told.is_none_or(|(next, off_moss, version)| {
             now >= next || off_moss != route.off_moss || version != route.roster_version
@@ -241,6 +244,7 @@ impl OrgSession {
             return;
         }
         let sent = self.hellos_frame().map(|hellos| self.publish(&hellos));
+        self.share_room();
         let wait = match sent {
             Some(Ok(())) => RETELL_EVERY_MS,
             _ => RETRY_AFTER_MS,

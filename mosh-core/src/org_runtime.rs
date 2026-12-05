@@ -136,6 +136,7 @@ struct OrgSession {
     /// Where a newcomer knocks while the org is off Moss (`bundle.rs`).
     door: Option<OrgDoor>,
     heard: routes::HeardHellos,
+    room: room::OrgRoom,
     control_channel: String,
     signer: SigningKey,
     own_account: AccountId,
@@ -191,6 +192,7 @@ impl OrgRuntime {
             resolved_offer_ids: Default::default(),
             pending_acceptances: Default::default(),
             door: bundle.door,
+            room: None,
         };
         // Read AFTER node start: on a truly fresh install the keystore only
         // receives the identity when the first node comes up.
@@ -238,7 +240,24 @@ impl OrgRuntime {
             .get_mut(org_pubkey)
             .ok_or_else(|| OrgError::NotJoined(org_pubkey.to_string()))?;
         session.turn(crate::conversation::now_ms());
-        Ok(session.snapshot())
+        let snapshot = session.snapshot();
+        // The secret is written on its own; a refused write tries again on
+        // the next poll and does not fail this one.
+        if session.room.take_dirty() {
+            let record = session.to_record();
+            if let Err(error) = self.persist_record(record) {
+                dlog::write(
+                    LogLevel::Warn,
+                    kinds::PERSIST,
+                    org_pubkey,
+                    &error.to_string(),
+                );
+                if let Some(session) = self.orgs.get_mut(org_pubkey) {
+                    session.room.dirty = true;
+                }
+            }
+        }
+        Ok(snapshot)
     }
 
     pub fn list(&mut self) -> Vec<OrgSnapshot> {
@@ -272,6 +291,7 @@ use wire::*;
 mod acceptance;
 mod actions;
 mod bundle;
+mod room;
 mod rooms;
 mod routes;
 mod session;
