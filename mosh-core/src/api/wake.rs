@@ -125,26 +125,16 @@ pub fn note_wake_registration(problem: String) {
 /// The wakes asked for since the last call; Dart sends each to its service.
 pub fn take_wake_requests() -> Vec<WakeRequest> {
     let mut wakes = super::private_dm::with_started(|runtime| {
-        let wakes = runtime.take_wake_requests();
-        wakes
-            .into_iter()
-            .map(|wake| {
-                let anonymous = runtime.wake_through_tor(&wake);
-                WakeRequest::new(wake, anonymous)
-            })
-            .collect::<Vec<_>>()
+        requests(runtime.take_wake_requests(), |wake| {
+            runtime.wake_through_tor(wake)
+        })
     })
     .unwrap_or_default();
     wakes.extend(
         super::private_group::with_started(|runtime| {
-            let wakes = runtime.take_wake_requests();
-            wakes
-                .into_iter()
-                .map(|wake| {
-                    let anonymous = runtime.wake_through_tor(&wake);
-                    WakeRequest::new(wake, anonymous)
-                })
-                .collect::<Vec<_>>()
+            requests(runtime.take_wake_requests(), |wake| {
+                runtime.wake_through_tor(wake)
+            })
         })
         .unwrap_or_default(),
     );
@@ -161,6 +151,18 @@ pub fn take_wake_requests() -> Vec<WakeRequest> {
         anonymity.tor.demand();
     }
     held.release(wakes, anonymity.tor.status().phase == TorPhase::Running)
+}
+
+/// A runtime's `wakes` for Dart, each marked anonymous when the runtime
+/// says it must reach the service `through_tor`.
+fn requests(wakes: Vec<Wake>, through_tor: impl Fn(&Wake) -> bool) -> Vec<WakeRequest> {
+    wakes
+        .into_iter()
+        .map(|wake| {
+            let anonymous = through_tor(&wake);
+            WakeRequest::new(wake, anonymous)
+        })
+        .collect()
 }
 
 /// A loopback port that carries one connection through Tor to the build's

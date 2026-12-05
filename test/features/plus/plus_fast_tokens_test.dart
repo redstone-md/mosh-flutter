@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mosh/src/features/plus/plus_commands.dart';
 import 'package:mosh/src/features/plus/plus_fast_tokens.dart';
 
 /// mosh-core's wallet as a refill sees it.
-class _Wallet implements FastTokenCommands {
+class _Wallet extends PlusCommands {
   _Wallet(this.held);
 
   int held;
@@ -10,16 +11,16 @@ class _Wallet implements FastTokenCommands {
   final completed = <String>[];
 
   @override
-  Future<int> stock() async => held;
+  Future<int> fastTokenStock() async => held;
 
   @override
-  Future<String> prepare(String key, int count) async {
+  Future<String> prepareFastTokens(String key, int count) async {
     prepared.add((key, count));
     return 'request-${prepared.length}';
   }
 
   @override
-  Future<int> complete(String key, String answer) async {
+  Future<int> completeFastTokens(String key, String answer) async {
     completed.add(answer);
     return held += FastTokenRefill.batch;
   }

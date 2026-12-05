@@ -19,8 +19,3 @@ final torStatusProvider = FutureProvider.autoDispose<TorStatus>((ref) async {
   }
   return status;
 }, retry: (_, __) => null);
-
-/// The "always anonymous" switch as last saved; the switch invalidates it.
-final alwaysAnonymousProvider = FutureProvider.autoDispose<bool>(
-    (ref) => ref.watch(bridgeFacadeProvider).alwaysAnonymous(),
-    retry: (_, __) => null);

@@ -20,8 +20,6 @@ class AlwaysAnonymousToggle extends ConsumerWidget {
     final l = AppLocalizations.of(context)!;
     final bridge = ref.watch(bridgeFacadeProvider);
     final tor = ref.watch(torStatusProvider).value;
-    // The screen may be gone by the time the switch is saved.
-    final container = ProviderScope.containerOf(context, listen: false);
     return SettingsToggleCard(
       key: const PageStorageKey('privacy-always-anonymous-details'),
       detailsTitle: l.settingsAlwaysAnonymousDetailsTitle,
@@ -31,10 +29,7 @@ class AlwaysAnonymousToggle extends ConsumerWidget {
       subtitle: l.settingsAlwaysAnonymousSubtitle,
       notice: tor == null ? null : _torNotice(l, tor),
       read: bridge.alwaysAnonymous,
-      write: (enabled) async {
-        await bridge.setAlwaysAnonymous(enabled: enabled);
-        container.invalidate(alwaysAnonymousProvider);
-      },
+      write: (enabled) => bridge.setAlwaysAnonymous(enabled: enabled),
     );
   }
 }

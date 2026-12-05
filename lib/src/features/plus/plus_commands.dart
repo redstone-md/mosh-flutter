@@ -37,4 +37,12 @@ class PlusCommands {
       api.completeIssuance(blindSignatureB64: signature);
   Future<PlusSnapshot> visibility(bool visible) =>
       api.setVisible(visible: visible);
+
+  /// Fast-relay tokens (MOSH-180): the unspent stock, a refill request for
+  /// the issuer of [key], and its answer kept, which gives the new stock.
+  Future<int> fastTokenStock() => api.fastTokenStock();
+  Future<String> prepareFastTokens(String key, int count) =>
+      api.prepareFastTokens(issuerKeyB64: key, count: count);
+  Future<int> completeFastTokens(String key, String answer) =>
+      api.completeFastTokens(issuerKeyB64: key, responseJson: answer);
 }
