@@ -296,6 +296,29 @@ fn a_settled_chat_comes_back_from_a_restart_in_its_secret_room_only() {
     );
 }
 
+// A settled chat whose route goes anonymous and comes back within the grace
+// opens its secret room alone: the invited room it left is not joined again.
+#[test]
+fn a_settled_chat_back_from_tor_never_rejoins_its_invited_room() {
+    let mut pair = Pair::new();
+    let session = pair.chat(true);
+    pair.alice.set_contact_trusted(&session, true).unwrap();
+    exchange(&mut pair, &session, "settled on moss");
+    pair.alice_settings.set_always_anonymous(true);
+    exchange(&mut pair, &session, "over tor");
+    let before = pair.direct.rooms_opened(ALICE_ID).len();
+
+    pair.alice_settings.set_always_anonymous(false);
+    exchange(&mut pair, &session, "back on moss");
+
+    let joined = pair.direct.rooms_opened(ALICE_ID).split_off(before);
+    assert!(!joined.is_empty(), "the chat did not come back on Moss");
+    assert!(
+        joined.iter().all(|room| room.starts_with("dmroom-")),
+        "joined {joined:?}"
+    );
+}
+
 // A contact trusted in one chat and not in another is a stranger: the
 // trusted chat goes over Tor as well, exactly as its header says, and the
 // contact never hears where the node runs from then on (ADR 0058).
