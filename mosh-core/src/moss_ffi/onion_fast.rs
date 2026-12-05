@@ -5,6 +5,8 @@ use super::onion::{millis, MOSS_ERR_ONION_NO_ROUTE};
 use super::*;
 use std::time::Duration;
 
+const PAID_ROUTE: &str = "open_onion_paid_route";
+
 impl MossNode {
     fn fast_routes(&self) -> Result<FastRouteSymbols, MossFfiError> {
         self.onion_calls()?
@@ -59,7 +61,7 @@ impl MossNode {
         let paid = c_string(&paid.join(","))?;
         let handle = self.handle()?;
         // SAFETY: the strings live through the call, which copies them.
-        check_code("open_onion_paid_route", unsafe {
+        check_code(PAID_ROUTE, unsafe {
             open(
                 *handle,
                 local.as_ptr(),
@@ -73,14 +75,35 @@ impl MossNode {
     }
 }
 
-/// Moss found no route through relays that redeem the tokens, so none left
-/// this node.
+/// Whether no token left this node: the paid open never reached Moss
+/// (no symbol, no node, a bad string), or Moss found no route through
+/// relays that redeem the tokens. Any other failure came after the probe
+/// carried them.
 pub(crate) fn unpaid(error: &MossFfiError) -> bool {
-    matches!(
+    !matches!(
         error,
-        MossFfiError::Operation {
-            code: MOSS_ERR_ONION_NO_ROUTE,
-            ..
-        }
+        MossFfiError::Operation { name: PAID_ROUTE, code } if *code != MOSS_ERR_ONION_NO_ROUTE
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_failure_moss_returned_after_the_probe_spends_tokens() {
+        let moss = |code| MossFfiError::Operation {
+            name: PAID_ROUTE,
+            code,
+        };
+        assert!(!unpaid(&moss(-1)), "the probe carried the tokens");
+        assert!(unpaid(&moss(MOSS_ERR_ONION_NO_ROUTE)));
+        assert!(unpaid(&MossFfiError::Symbol(
+            "Moss_OpenOnionFastRendezvous".into()
+        )));
+        assert!(unpaid(&MossFfiError::Operation {
+            name: "moss_handle",
+            code: -1
+        }));
+    }
 }
