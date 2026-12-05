@@ -3,9 +3,13 @@
 //! listening on its channel.
 use std::sync::Arc;
 
+use tokio::io::AsyncWriteExt as _;
+
+use super::framing::read_frame;
 use super::{routes, Shared};
 use crate::moss_ffi::MossReceivedMessage;
 use crate::onion_address::OnionAddress;
+use crate::stream_transport::frame_for_channel;
 
 const ROOM: &str = "contact-0000";
 
@@ -88,5 +92,53 @@ fn a_request_reaches_the_host_and_each_answer_only_its_own_opener() {
                 until(|| Some(guest.routes.drain()).filter(|frames| !frames.is_empty())).await;
             assert_eq!(texts(heard), [(channel(reply), text.as_bytes().to_vec())]);
         }
+    });
+}
+
+// Regression: Tor delivers an answer in cells, and a frame the opener sent
+// between two cells of it dropped the half already read, so every later
+// answer on the stream was garbage.
+#[test]
+fn an_answer_split_around_an_opener_frame_still_arrives_whole() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let guest = Arc::new(Shared::new());
+        let listens = vec![channel("reply-aa")];
+        guest
+            .routes
+            .join(ROOM, OnionAddress::from_bytes([7; 32]), &listens);
+        let (near, mut host) = tokio::io::duplex(64 * 1024);
+        let carried = Arc::clone(&guest);
+        tokio::spawn(async move { routes::carry(&carried, ROOM, listens, near).await });
+        read_frame(&mut host)
+            .await
+            .unwrap()
+            .expect("the listen frame");
+
+        let answer = frame_for_channel(&channel("reply-aa"), b"accepted").unwrap();
+        let mut wire = (answer.len() as u32).to_be_bytes().to_vec();
+        wire.extend(answer);
+        host.write_all(&wire[..6]).await.unwrap();
+        // The opener reads the first cell before it has anything to send.
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
+        until(|| {
+            guest
+                .routes
+                .publish(ROOM, &channel("req"), b"text")
+                .then_some(())
+        })
+        .await;
+        read_frame(&mut host)
+            .await
+            .unwrap()
+            .expect("the opener's frame");
+        host.write_all(&wire[6..]).await.unwrap();
+
+        let heard = until(|| Some(guest.routes.drain()).filter(|frames| !frames.is_empty())).await;
+        assert_eq!(texts(heard), [(channel("reply-aa"), b"accepted".to_vec())]);
     });
 }

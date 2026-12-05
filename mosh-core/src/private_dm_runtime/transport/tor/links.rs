@@ -13,7 +13,8 @@ use tokio::io::AsyncReadExt as _;
 use tokio::sync::mpsc;
 
 use super::framing::write_frame;
-use super::{lock, service, Shared};
+use super::network::{Connection, PORT};
+use super::{lock, Shared};
 use crate::account_id::AccountId;
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::onion_address::OnionAddress;
@@ -115,8 +116,8 @@ pub(super) async fn dial(shared: Weak<Shared>, peer: AccountId) {
             owner.links.end_dial(&peer);
             return;
         };
-        if let Some(client) = owner.client() {
-            match client.connect((onion.to_string(), service::PORT)).await {
+        if let Some(network) = owner.network() {
+            match network.connect(onion.to_string(), PORT).await {
                 Ok(stream) => {
                     retry = FIRST_RETRY;
                     carry(&owner, &peer, stream).await;
@@ -136,7 +137,7 @@ pub(super) async fn dial(shared: Weak<Shared>, peer: AccountId) {
 }
 
 /// Writes queued frames to `stream` until either side gives up on it.
-async fn carry(shared: &Shared, peer: &AccountId, stream: arti_client::DataStream) {
+async fn carry(shared: &Shared, peer: &AccountId, stream: Connection) {
     let (mut reader, mut writer) = tokio::io::split(stream);
     let (sender, mut queued) = mpsc::channel::<Vec<u8>>(QUEUE);
     shared.links.attach(peer, sender);
