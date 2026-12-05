@@ -31,7 +31,10 @@ Tor or wait in the outbox. A trusted room falls back to Tor, since trust is
 one-sided. The account's own linked devices count as trusted in every room,
 groups included, and are reached directly (MOSH-178). Call media to an
 anonymous contact goes over Moss onion rendezvous instead (MOSH-179,
-[ADR 0044](0044-native-call-media-over-moss.md)).
+[ADR 0044](0044-native-call-media-over-moss.md)). Its signalling rides the
+same Tor channel, and with it the Mosh+ tokens a paying side gives a peer
+that holds none, so both legs of the call go through fast relays (MOSH-180,
+[ADR 0047](0047-plus-production-periods-and-wallet-recovery.md)).
 
 **Onion exchange.** The inviter's onion rides in the invite (an `onion=` query,
 or a flag and 32 bytes in a compact invite); each side's rides in the
@@ -99,3 +102,6 @@ IP".
   trust may wait for that side's next restart or failed publish.
 - Group wakes go through Tor only with "always anonymous" until groups get a
   route of their own (MOSH-178).
+- Each fast relay keeps its own spent set, so a fast-relay token can be spent
+  once at every fast relay rather than once overall. Accepted for now: all
+  fast relays are Mosh's, and a shared set would tie them to one store.

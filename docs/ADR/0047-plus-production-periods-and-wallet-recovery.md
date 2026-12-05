@@ -79,7 +79,14 @@ could recognise later. The service counts tokens per account and UTC day in
 memory. Billing is not involved.
 
 A fast relay pins the token key and names its key id in its signed onion
-advert. A call that may be paid opens its rendezvous at a relay advertising
+advert, with a certificate from the fast relay authority: an Ed25519 key the
+issuer holds apart from the token key, which signs any blinded message and so
+would sign anyone a certificate. The certificate covers the relay's node id,
+the token key id and an expiry; mosh-wake's `src/fast-relay-cert.ts` writes it
+for each relay Mosh runs. Builds pin the authority (`MOSH_FAST_RELAY_AUTHORITY`,
+handed to every Moss node before it starts), and Moss counts a relay as fast
+only with a valid certificate; a build without the pin trusts none. A call
+that may be paid opens its rendezvous at a relay advertising
 the key its tokens carry, and pays each relay of its route one token in the
 route's probe. The relay spends it once, refuses a replay, and carries the
 route on a budget of its own; Mosh then paces that side's video as on a direct
@@ -88,14 +95,22 @@ cannot be paid opens unpaid: tokens no relay saw go back to the device, tokens
 a relay saw are spent. Fast relays are one operator, so a maximum-anonymity
 call, which wants three operators, is never paid.
 
-Tokens lift only the holder's sending side, and only when the other side's
-rendezvous is at a fast relay too, which it is when it holds tokens itself. A
-relay's fast claim is its own word: one that claims the real issuer draws
-token holders' rendezvous, sees their routes and can spend their tokens
-elsewhere. Each fast relay keeps its own spent set, so a token can be spent
-once at each. A pass id in every packet ties one route's packets together at
-that relay, as their timing already does. An issuer-signed list of fast relays
-and a shared spent set would close these; neither exists yet.
+Tokens lift a side's sending leg only when the other side's rendezvous is at a
+fast relay too, and only a token holder waits at one. So a side without tokens
+says so in the call's signalling, and a side that holds enough for both legs
+gives it one route's worth, once per call, repeating the same tokens if asked
+again. The receiver keeps them for that call only, opens its rendezvous again
+at a fast relay and pays its own route with them; both legs then carry full
+video, whichever side called. Which relays count as fast stays Moss's check
+against the pinned authority, so a gift of other tokens leads the receiver to
+no relay of the giver's choosing. A gift that is never spent is lost with the
+call.
+
+Each fast relay keeps its own spent set, so a token can be spent once at each.
+This is accepted for now: all fast relays are Mosh's, and one set would tie
+them to a shared store. A pass id in every packet ties one route's packets
+together at that relay, as their timing already does. A certificate is
+revoked only by its expiry.
 
 ## Implementation limits
 
