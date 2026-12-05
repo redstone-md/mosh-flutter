@@ -157,3 +157,71 @@ fn a_joiner_past_a_removal_refuses_a_secret_drawn_before_it() {
 
     assert!(!org.dave_met_in_the_old_room());
 }
+
+/// Whether Dave is in the room of the secret Alice drew first now.
+fn dave_is_in_the_old_room(org: &Removal) -> bool {
+    let alice_rooms = org.nets.direct.rooms_opened(org.alice.name());
+    let old = alice_rooms.first().expect("Alice meets on Moss");
+    org.nets
+        .direct
+        .open_room_names(org.dave.name())
+        .contains(old)
+}
+
+// Dave's store refused to note Carol's removal. He does not take the roster
+// without it, so when it comes again after a restart he notes it then.
+#[test]
+fn a_removal_the_store_refused_is_noted_when_the_roster_comes_again() {
+    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let mut org = Removal::new(87);
+    org.alice_joins();
+    org.dave.join(&org.bundle);
+    org.dave.runtime.ingest_for_test(&org_key_hex(), &org.v1);
+    let refused = org.dave.store.refuse_org_record_writes();
+    org.dave.runtime.ingest_for_test(&org_key_hex(), &org.v2);
+    drop(refused);
+    org.dave.restart(&org.nets);
+    org.dave.runtime.ingest_for_test(&org_key_hex(), &org.v2);
+
+    assert!(!org.dave_met_in_the_old_room());
+}
+
+// Dave's record comes from a build that kept no removal version. He holds
+// the secret from before Carol was added and taken off again in versions he
+// skipped, so nothing he holds tells him she left. The secret counts as
+// drawn before a removal at the roster he holds, so he never opens its room
+// again.
+#[test]
+fn a_record_without_a_removal_version_keeps_its_old_room_off_moss() {
+    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let mut org = Removal::new(90);
+    let both = [
+        (org.alice.name(), "alice", "admin"),
+        (org.dave.name(), "dave", "member"),
+    ];
+    let v1 = roster_wire(&signed_roster(1, &both));
+    let signed_v3 = signed_roster(3, &both);
+    org.alice.join(&org.bundle);
+    org.alice.runtime.ingest_for_test(&org_key_hex(), &v1);
+    org.dave.join(&org.bundle);
+    org.dave.runtime.ingest_for_test(&org_key_hex(), &v1);
+    for _ in 0..3 {
+        org.alice.poll();
+        org.dave.poll();
+    }
+    assert!(dave_is_in_the_old_room(&org), "Dave meets Alice there");
+    let store = org.dave.store.clone();
+    let stored = store.get_org_record(&org_key_hex()).unwrap().unwrap();
+    let mut record: serde_json::Value = serde_json::from_slice(&stored).unwrap();
+    record.as_object_mut().unwrap().remove("removed_at");
+    store.delete_org(&org_key_hex()).unwrap();
+    store.put_org_roster(&org_key_hex(), &signed_v3).unwrap();
+    let record = serde_json::to_vec(&record).unwrap();
+    store.put_org_record(&org_key_hex(), &record).unwrap();
+    org.dave.restart(&org.nets);
+    for _ in 0..3 {
+        org.dave.poll();
+    }
+
+    assert!(!dave_is_in_the_old_room(&org));
+}

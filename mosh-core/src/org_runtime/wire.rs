@@ -140,14 +140,10 @@ pub(crate) struct PersistedOrgRecord {
     /// The secret the org's room on Moss is named after (`room.rs`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) room: Option<crate::room_secret::RoomSecret>,
-    /// The newest roster version an account was seen leaving at
-    /// (`room.rs`).
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub(crate) removed_at: u64,
-}
-
-fn is_zero(version: &u64) -> bool {
-    *version == 0
+    /// The newest roster version an account may have left at
+    /// (`room.rs`). None in a record from a build that kept none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) removed_at: Option<u64>,
 }
 
 #[cfg(test)]

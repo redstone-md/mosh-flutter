@@ -16,7 +16,7 @@ impl OrgSession {
             pending_acceptances: self.pending_acceptances.clone(),
             door: self.door.clone(),
             room: self.room.secret.clone(),
-            removed_at: self.room.removed_at,
+            removed_at: Some(self.room.removed_at),
         }
     }
 

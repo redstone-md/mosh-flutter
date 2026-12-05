@@ -38,12 +38,22 @@ pub(super) struct OrgRoom {
 }
 
 impl OrgRoom {
-    pub(super) fn restored(secret: Option<RoomSecret>, removed_at: u64) -> Self {
-        Self {
+    /// The room as stored. A record that kept no removal version counts
+    /// one at the roster it holds, so a secret from before it is stale.
+    pub(super) fn restored(
+        secret: Option<RoomSecret>,
+        removed_at: Option<u64>,
+        roster: Option<&Roster>,
+    ) -> Self {
+        let mut room = Self {
             secret,
-            removed_at,
+            removed_at: removed_at.unwrap_or_default(),
             ..Self::default()
+        };
+        if removed_at.is_none() {
+            room.removal_at(roster.map_or(0, |roster| roster.version));
         }
+        room
     }
 
     /// Whether the record has to be written since the last ask.

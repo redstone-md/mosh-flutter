@@ -144,7 +144,9 @@ account. Any of these also makes a secret it holds from before stale, so it
 never hands one on that a removed member may know. The sender
 names its roster version beside the sealed secret. The removal version is
 stored with the room secret, and written before the roster that shows it,
-so a restart keeps it.
+so a restart keeps it; a roster whose removal the store refused is not
+taken. A record from a build that kept no removal version counts one at
+the roster it holds, so the org draws a new room.
 
 **A channel never names the account** (`channel_runtime/pseudonym.rs`).
 Anyone may join a public channel, and Moss names the node beside every

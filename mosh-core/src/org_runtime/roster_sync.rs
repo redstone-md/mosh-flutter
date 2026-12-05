@@ -40,7 +40,9 @@ impl OrgSession {
         let stored_version = self.roster.as_ref().map(|r| r.version);
         match org_roster::verify(bytes, &self.org_pubkey, stored_version) {
             Ok(roster) => {
-                self.note_removal(persistence, &roster);
+                if !self.note_removal(persistence, &roster) {
+                    return;
+                }
                 // Revocation is NOT event-driven off this diff: the group
                 // runtime reconciles its trees against the persisted roster
                 // (survives restarts and absorbs from any drain path).
@@ -81,26 +83,33 @@ impl OrgSession {
     /// the roster before, anyone in versions this member skipped, or
     /// anyone before the first roster it sees. Written before the roster
     /// that shows it, so a restart in between does not forget it
-    /// (`room.rs`). A refused write is retried with the next poll.
-    fn note_removal(&mut self, persistence: Option<&Persistence>, roster: &Roster) {
+    /// (`room.rs`). False when the store refused it: the roster is not
+    /// taken then, and noted again when it comes again.
+    fn note_removal(&mut self, persistence: Option<&Persistence>, roster: &Roster) -> bool {
         let may_have_left = self.roster.as_ref().is_none_or(|before| {
             roster.version > before.version.saturating_add(1) || left(before, roster)
         });
         if !may_have_left {
-            return;
+            return true;
         }
         self.room.removal_at(roster.version);
         if !self.room.dirty {
-            return;
+            return true;
         }
         match storage::persist_org_record(persistence, self.to_record()) {
-            Ok(_) => self.room.dirty = false,
-            Err(error) => dlog::write(
-                LogLevel::Warn,
-                kinds::PERSIST,
-                &self.org_pubkey,
-                &format!("org removal persist failed: {error}"),
-            ),
+            Ok(_) => {
+                self.room.dirty = false;
+                true
+            }
+            Err(error) => {
+                dlog::write(
+                    LogLevel::Warn,
+                    kinds::PERSIST,
+                    &self.org_pubkey,
+                    &format!("org removal persist failed, roster not taken: {error}"),
+                );
+                false
+            }
         }
     }
 }
