@@ -104,7 +104,8 @@ at a fast relay and pays its own route with them; both legs then carry full
 video, whichever side called. Which relays count as fast stays Moss's check
 against the pinned authority, so a gift of other tokens leads the receiver to
 no relay of the giver's choosing. A gift that is never spent is lost with the
-call.
+call. A gift tells the receiver that the giver has Mosh+, even when the giver
+hid its badge: only a side with tokens can give any.
 
 Each fast relay keeps its own spent set, so a token can be spent once at each.
 This is accepted for now: all fast relays are Mosh's, and one set would tie

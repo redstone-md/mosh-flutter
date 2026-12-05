@@ -366,6 +366,7 @@ These are account limits; each device enforces them on what it stores:
 | New requests stored per device | a bucket of 5, refilled one per minute | The request is dropped; its repeats are served later. A withdrawal of a request the device does not hold takes a token too, since its tombstone is stored and synced; without one it goes unacknowledged and its repeats are served later. |
 | Withdrawal repeats | 30 days, the length of a Delete tombstone | The opener drops the withdrawal and leaves the route. An owner device that comes back later still lists the request until the owner deletes it. |
 | Frames opened per service step | 32 | The rest are dropped, so a flood cannot stall the step that serves the owner's chats. |
+| Installations a link names (`MAX_HOSTS`) | 16 | An account with more installations gets no link until it unlinks some, since the roster itself has no cap. An opener refuses a link naming more as unsupported. Each host is a 32-byte key, so a full link stays near 800 bytes before encoding, which one QR still holds. |
 
 Requests that arrive from a linked device pass the same storage checks: the
 pending cap, one request per opener and address, and the text limits. Two

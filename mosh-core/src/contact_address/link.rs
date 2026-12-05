@@ -11,7 +11,8 @@ const WAKE_FLAG: u8 = 1;
 /// Version, flags, the address and sealing keys and the host count.
 const FIXED_BYTES: usize = 2 + 32 * 2 + 1;
 const SIGNATURE_BYTES: usize = 64;
-/// The most installations one link names, as many as an account links.
+/// The most installations one link names (ADR 0056, "Limits"); the roster
+/// has no cap of its own, so a larger account gets no link.
 pub(crate) const MAX_HOSTS: usize = 16;
 pub(crate) const MAX_NAME_BYTES: usize = 128;
 

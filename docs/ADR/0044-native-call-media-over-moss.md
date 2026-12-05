@@ -49,7 +49,9 @@ and the node moves after such a call as it does when trust is taken back
 "Always anonymous" never asks. The header names the path from what carried the
 last packet. Every onion packet is a 2,114-byte Sphinx packet and each relay
 carries both directions of a call within its owner's budget (256 KiB/s by
-default), so onion calls pace by packet and hold video to a low rate. A side
+default), so onion calls pace by packet and hold video to a low rate. That
+budget is a limit shared by everyone the relay carries: calls that meet at
+one relay split its 256 KiB/s, and Mosh does not raise it. A side
 that paid every relay of its route with Mosh+ tokens paces video as a direct
 call does ([ADR 0047](0047-plus-production-periods-and-wallet-recovery.md)).
 
@@ -93,3 +95,10 @@ capture choices; device loss preserves other capabilities, and reconnect must
 not override a user's disabled camera or microphone. Call-window selectors reuse
 initial audio settings. The native owner enforces these rules independently of
 renderer lifetime and animation.
+
+Three departures from the MOSH-179 wording are accepted. A call goes direct
+only once both users agreed, where the spec asked for one side's consent,
+since a direct call shows each side the other's IP. With "always anonymous"
+the question is never asked, so such a call never goes direct. After a
+consented direct call the node moves, so the IP the other side saw no longer
+leads to it.
