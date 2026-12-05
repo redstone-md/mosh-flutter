@@ -21,6 +21,7 @@ pub(super) fn command(action: &str, command: &Value) -> Value {
         "contact_accept" => answer(contact::accept_contact_request(text("request"))),
         "contact_delete" => answer(contact::delete_contact_request(text("request"))),
         "contact_block" => answer(contact::block_contact_request(text("request"))),
+        "contact_block_chat" => answer(contact::block_contact_chat(text("chat"))),
         "contact_dismiss" => answer(contact::dismiss_joined_contact_request(text("request"))),
         _ => panic!("unknown bridge contact command"),
     }

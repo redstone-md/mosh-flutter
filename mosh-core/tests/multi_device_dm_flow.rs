@@ -302,6 +302,27 @@ fn trust_and_always_anonymous_chosen_on_one_desktop_hold_on_the_other() {
     );
 }
 
+/// Blocking a contact closes the chat on every desktop of the account.
+#[test]
+fn blocking_a_chat_on_one_desktop_closes_it_on_the_other() {
+    let _network = isolated_network_scenario();
+    let mut original = Peer::new_api();
+    let mut counterpart = Peer::new_api();
+    let mut linked = Peer::new_api();
+    let invite = existing_dm(&mut original, &mut counterpart);
+    let session = invite["session_id"].as_str().unwrap();
+    pair(&mut original, &mut linked);
+    wait_connected(&mut linked, &mut counterpart, session);
+
+    let blocked = original.ask(json!({"action":"contact_block_chat","chat":session}));
+    assert!(blocked.get("error").is_none(), "{blocked}");
+    linked.wait_reply(
+        "the chat closed on the linked desktop",
+        json!({"action":"dm_list"}),
+        |list| list["sessions"].as_array().unwrap().is_empty(),
+    );
+}
+
 #[test]
 #[ignore = "independent installation subprocess entry point"]
 fn independent_installation_process() {
