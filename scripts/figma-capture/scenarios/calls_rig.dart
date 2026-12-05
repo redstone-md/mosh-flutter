@@ -117,7 +117,7 @@ native.Snapshot callMedia(
             kind: CallRouteKind.connecting,
             relays: [],
             askDirect: false,
-            anonymous: false));
+            waits: false));
 
 ChatMessage _text(int minute, bool mine, String body) => TestMessages.dm(
     fromDevice: mine ? _me : _peer,

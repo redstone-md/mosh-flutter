@@ -97,6 +97,14 @@ impl Path {
         self.agreed && self.peer_node.is_some()
     }
 
+    /// See [`CallRoute::waits`].
+    fn waits(&self) -> bool {
+        self.anonymous
+            && !self.direct()
+            && self.carrier.is_none()
+            && (self.may_ask || !self.failed())
+    }
+
     /// The peer's node, once both users agreed to show theirs.
     fn agreed_node(&self) -> Option<NodeAddress> {
         self.peer_node.clone().filter(|_| self.agreed)
@@ -332,18 +340,17 @@ impl CallPaths {
 
     /// The path as the header shows it, from what carried the last packet.
     pub fn route(&self, peer: &AccountId, direct: &dyn DmTransport) -> CallRoute {
-        let (carrier, failed, ask_direct, hops, anonymous) = {
+        let (carrier, failed, ask_direct, hops, waits) = {
             let paths = self.lock();
             let Some(path) = paths.get(peer) else {
                 return CallRoute::default();
             };
             let failed = path.anonymous && path.failed() && !path.direct();
-            let anonymous = path.anonymous && !path.direct();
             let hops = match &path.route {
                 Leg::Ready(hops) => hops.clone(),
                 _ => Vec::new(),
             };
-            (path.carrier, failed, path.asks(), hops, anonymous)
+            (path.carrier, failed, path.asks(), hops, path.waits())
         };
         let (kind, relays) = match carrier {
             Some(Carrier::Onion) => (
@@ -361,7 +368,7 @@ impl CallPaths {
             kind,
             relays,
             ask_direct,
-            anonymous,
+            waits,
         }
     }
 }

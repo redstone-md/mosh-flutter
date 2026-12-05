@@ -23,7 +23,7 @@ native.Snapshot nativeCallSnapshot(
             kind: CallRouteKind.connecting,
             relays: [],
             askDirect: false,
-            anonymous: false)}) =>
+            waits: false)}) =>
     native.Snapshot(
         sessionId: sessionId,
         callId: callId,

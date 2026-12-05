@@ -167,6 +167,7 @@ fn a_failed_onion_asks_and_goes_direct_only_once_both_agree() {
         let route = Call::route(side);
         assert_eq!(route.kind, CallRouteKind::Failed);
         assert!(route.ask_direct);
+        assert!(route.waits);
         assert!(Call::send(side).is_err());
     }
     assert_eq!(call.direct_packets(), 0);
@@ -177,6 +178,10 @@ fn a_failed_onion_asks_and_goes_direct_only_once_both_agree() {
         .iter()
         .any(|signal| matches!(signal, PathSignal::Direct(_))));
     assert!(Call::send(&call.alice).is_err(), "bob has not agreed yet");
+    assert!(
+        Call::route(&call.alice).waits,
+        "alice's call holds while bob decides"
+    );
     assert_eq!(
         call.net.learned_node(BOB, ALICE),
         None,
@@ -193,6 +198,7 @@ fn a_failed_onion_asks_and_goes_direct_only_once_both_agree() {
     assert_eq!(Call::received(&call.bob), 1);
     assert_eq!(Call::route(&call.alice).kind, CallRouteKind::Direct);
     assert!(!Call::route(&call.alice).ask_direct);
+    assert!(!Call::route(&call.alice).waits);
 }
 
 #[test]
@@ -205,6 +211,7 @@ fn always_anonymous_never_asks_to_go_direct() {
     let route = Call::route(&call.alice);
     assert_eq!(route.kind, CallRouteKind::Failed);
     assert!(!route.ask_direct);
+    assert!(!route.waits, "nothing is left to wait for");
     Call::paths(&call.alice).call_directly(&call.alice.peer);
     Call::paths(&call.bob).call_directly(&call.bob.peer);
     call.settle();

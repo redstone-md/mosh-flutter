@@ -19,7 +19,7 @@ class CallMediaView {
           kind: CallRouteKind.connecting,
           relays: [],
           askDirect: false,
-          anonymous: false),
+          waits: false),
       this.input,
       this.output,
       this.cameraId,

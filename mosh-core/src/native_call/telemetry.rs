@@ -117,7 +117,7 @@ impl Reporter {
         self.connected_once |= connected;
         state.snapshot.reconnecting = self.connected_once && !state.snapshot.ready;
         let now = Instant::now();
-        let waiting = state.snapshot.route.waits();
+        let waiting = state.snapshot.route.waits;
         let held = super::recovery::held(&mut self.path_wait, waiting, now);
         state.snapshot.failed =
             super::recovery::expired(&mut self.disconnected, connected || held, now);

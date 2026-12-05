@@ -5988,12 +5988,12 @@ impl SseDecode for crate::private_dm_runtime::transport::call_path::CallRoute {
                 deserializer,
             );
         let mut var_askDirect = <bool>::sse_decode(deserializer);
-        let mut var_anonymous = <bool>::sse_decode(deserializer);
+        let mut var_waits = <bool>::sse_decode(deserializer);
         return crate::private_dm_runtime::transport::call_path::CallRoute {
             kind: var_kind,
             relays: var_relays,
             ask_direct: var_askDirect,
-            anonymous: var_anonymous,
+            waits: var_waits,
         };
     }
 }
@@ -10111,7 +10111,7 @@ impl flutter_rust_bridge::IntoDart for crate::private_dm_runtime::transport::cal
             self.kind.into_into_dart().into_dart(),
             self.relays.into_into_dart().into_dart(),
             self.ask_direct.into_into_dart().into_dart(),
-            self.anonymous.into_into_dart().into_dart(),
+            self.waits.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -13011,7 +13011,7 @@ impl SseEncode for crate::private_dm_runtime::transport::call_path::CallRoute {
             serializer,
         );
         <bool>::sse_encode(self.ask_direct, serializer);
-        <bool>::sse_encode(self.anonymous, serializer);
+        <bool>::sse_encode(self.waits, serializer);
     }
 }
 
