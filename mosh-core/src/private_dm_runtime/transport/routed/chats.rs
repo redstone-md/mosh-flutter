@@ -112,7 +112,13 @@ impl RoutedDmTransport {
     /// contact heard it there and must not find it again (ADR 0059).
     pub(super) fn follow_contact(&self, room: &str) {
         let chats = self.policy().other_chats(room);
-        let left = chats.iter().fold(false, |left, chat| {
+        self.follow_trust(&chats);
+    }
+
+    /// `rooms` follow a change of who is trusted. One that had to leave
+    /// Moss moves the node.
+    pub(super) fn follow_trust(&self, rooms: &[String]) {
+        let left = rooms.iter().fold(false, |left, chat| {
             let was = self.on_moss(chat);
             self.reconcile(chat);
             left || (was && !self.on_moss(chat))

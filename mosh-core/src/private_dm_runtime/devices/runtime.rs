@@ -1,8 +1,8 @@
 use super::super::*;
-use super::pump_order::{self, ChatPackets};
 use super::DeviceNode;
 use super::{invalid, proof::DevicePacket, types::*, DEVICE_CHANNEL, NO_DEVICE_PEERS, RETRY_MS};
 use crate::device_link::identity::DeviceIdentity;
+use crate::device_link::roster::DeviceRoster;
 use std::sync::Arc;
 
 pub(in crate::private_dm_runtime) struct DeviceDmLink {
@@ -11,7 +11,7 @@ pub(in crate::private_dm_runtime) struct DeviceDmLink {
 }
 
 impl DeviceDmLink {
-    fn identity(&mut self, store: Arc<Persistence>) -> Result<DeviceIdentity> {
+    pub(super) fn identity(&mut self, store: Arc<Persistence>) -> Result<DeviceIdentity> {
         let account = self.node.account(&store)?;
         DeviceIdentity::open(store, account.as_str()).map_err(|_| invalid())
     }
@@ -34,6 +34,23 @@ impl PrivateDmRuntime {
         runtime
     }
 
+    /// Holds contacts back before any stored chat is described, so none
+    /// opens on Moss after a restart mid-sync (`sibling_offers.rs`).
+    pub(in crate::private_dm_runtime) fn hold_contacts_on_start(&mut self) {
+        let Some(store) = self.sessions.persistence().cloned() else {
+            return;
+        };
+        let Some(link) = self.device_link.as_mut() else {
+            return;
+        };
+        match link.identity(store) {
+            Ok(identity) => {
+                self.hold_contacts_until_offered(&identity);
+            }
+            Err(_) => self.transport.hold_back_contacts(true),
+        }
+    }
+
     pub(in crate::private_dm_runtime) fn prepare_devices(&mut self) {
         for session in self.sessions.values_mut() {
             session.device_signer = None;
@@ -47,6 +64,7 @@ impl PrivateDmRuntime {
         let Ok(identity) = link.identity(store.clone()) else {
             return;
         };
+        self.hold_contacts_until_offered(&identity);
         if let Err(error) = self.reconcile_revocations(&identity) {
             device_error("revocation", error);
         }
@@ -72,22 +90,21 @@ impl PrivateDmRuntime {
             return;
         };
         note_own_devices(&self.transport, &identity);
-        let mut chats = Vec::new();
+        let mut packets: Vec<_> = (self.hold_contacts_until_offered(&identity).iter())
+            .map(|sibling| (sibling.account(), DeviceMessage::OffersWanted))
+            .collect();
         for session in self.sessions.values_mut() {
             if session.device_signer.is_none() {
                 continue;
             }
-            let mut packets = session.recovery_packets(&store, now).unwrap_or_default();
+            if let Ok(recovery) = session.recovery_packets(&store, now) {
+                packets.extend(recovery);
+            }
             packets.extend(session.device_packets(&identity));
             packets.extend(session.removal_packets());
             session.publish_identity_claim(&identity, now);
-            chats.push(ChatPackets::new(session, packets));
         }
-        let own_devices: Vec<_> = (identity.roster().devices().unwrap_or_default())
-            .into_iter()
-            .map(|device| device.account())
-            .collect();
-        for (peer, message) in pump_order::ordered(&chats, &own_devices) {
+        for (peer, message) in packets {
             let _ = send_packet(&self.transport, &identity, &peer, message);
         }
     }
@@ -114,12 +131,16 @@ impl PrivateDmRuntime {
                 evidence,
             } => self.acknowledge_removal(&sender, &packet.roster, &session_id, epoch, &evidence),
             DeviceMessage::Offer(offer) => {
-                if packet.roster.digest().map_err(|_| invalid())?
-                    != identity.roster().digest().map_err(|_| invalid())?
-                {
-                    return Err(invalid());
-                }
+                same_roster(&identity, &packet.roster)?;
                 self.receive_device_offer(&identity, &sender, offer)
+            }
+            DeviceMessage::OffersWanted => {
+                same_roster(&identity, &packet.roster)?;
+                self.answer_offers_wanted(&identity, &sender)
+            }
+            DeviceMessage::OffersDone { sessions } => {
+                same_roster(&identity, &packet.roster)?;
+                self.receive_offers_done(&identity, &sender, &sessions)
             }
             DeviceMessage::Join(request) => self.authorize_device_join(&identity, &sender, request),
             DeviceMessage::Admission(admission) => {
@@ -162,6 +183,16 @@ impl PrivateDmRuntime {
             ),
         }
     }
+}
+
+/// Own-device packets that hand chats over are taken only from a sibling
+/// on the same roster.
+fn same_roster(identity: &DeviceIdentity, roster: &DeviceRoster) -> Result<()> {
+    let digest = |roster: &DeviceRoster| roster.digest().map_err(|_| invalid());
+    if digest(roster)? != digest(identity.roster())? {
+        return Err(invalid());
+    }
+    Ok(())
 }
 
 /// Tells the transport which installations are this user's other devices

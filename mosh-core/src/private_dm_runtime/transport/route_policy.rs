@@ -24,6 +24,11 @@ pub trait RoutePolicy {
     /// roster loses that, and the node moves.
     fn note_own_devices(&self, devices: &[AccountId]);
 
+    /// Whether this device, newly linked, still waits to hear of every
+    /// chat its siblings hold. Until it has, no contact is trusted, since
+    /// one of those chats may hold the contact back (ADR 0059).
+    fn hold_back_contacts(&self, held: bool);
+
     /// Where the other devices in a chat's room answer over Tor, from their
     /// signed claims: the counterpart's linked devices and our own. Each
     /// device is its own onion service (MOSH-178).
@@ -70,6 +75,12 @@ impl dyn DmTransport + '_ {
     pub fn note_own_devices(&self, devices: &[AccountId]) {
         if let Some(policy) = self.route_policy() {
             policy.note_own_devices(devices);
+        }
+    }
+
+    pub fn hold_back_contacts(&self, held: bool) {
+        if let Some(policy) = self.route_policy() {
+            policy.hold_back_contacts(held);
         }
     }
 

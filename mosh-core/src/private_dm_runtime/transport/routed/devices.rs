@@ -25,6 +25,16 @@ impl RoutedDmTransport {
         }
     }
 
+    /// While a newly linked device has not heard of every chat its
+    /// siblings hold, it trusts no contact (ADR 0059).
+    pub(super) fn follow_held_contacts(&self, held: bool) {
+        if !self.policy().hold_contacts(held) {
+            return;
+        }
+        let rooms = self.policy().room_ids();
+        self.follow_trust(&rooms);
+    }
+
     /// Tor learns each device's onion on its own, so a frame of the room
     /// reaches every device that named one.
     pub(super) fn learn_device_onions(&self, room: &str, devices: &[RoomMember]) {

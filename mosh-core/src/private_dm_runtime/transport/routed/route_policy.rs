@@ -25,6 +25,10 @@ impl RoutePolicy for RoutedDmTransport {
         self.follow_own_devices(devices);
     }
 
+    fn hold_back_contacts(&self, held: bool) {
+        self.follow_held_contacts(held);
+    }
+
     fn send_to_members(
         &self,
         room: &str,

@@ -60,6 +60,9 @@ pub(super) struct Policy {
     /// This user's other installations, from the device roster. They are
     /// trusted everywhere, as the user's own.
     own_devices: HashSet<AccountId>,
+    /// No contact is trusted: this device was linked and has not heard of
+    /// every chat its siblings hold, one of which may hold a contact back.
+    contacts_held: bool,
 }
 
 impl Policy {
@@ -75,6 +78,12 @@ impl Policy {
             .any(|device| !devices.contains(device));
         self.own_devices = devices;
         Some(lost)
+    }
+
+    /// Holds every contact back, or lets them be trusted again. Answers
+    /// whether that changed.
+    pub fn hold_contacts(&mut self, held: bool) -> bool {
+        std::mem::replace(&mut self.contacts_held, held) != held
     }
 
     pub fn room_mut(&mut self, room: &str) -> &mut RoomState {
@@ -156,6 +165,9 @@ impl Policy {
             .iter()
             .filter(|account| !self.own_devices.contains(*account))
             .collect();
+        if self.contacts_held && !contact.is_empty() {
+            return false;
+        }
         let mut named = contact.is_empty();
         loop {
             let before = contact.len();

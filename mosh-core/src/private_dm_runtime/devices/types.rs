@@ -167,15 +167,6 @@ impl DeviceMembership {
             .collect()
     }
 
-    /// The accounts of our own devices that hold the chat.
-    pub(super) fn own_accounts(&self) -> Vec<AccountId> {
-        (self.topology.clients.iter())
-            .filter(|client| self.topology.own(&client.mls_signer))
-            .filter_map(|client| client.device().ok())
-            .map(|device| device.account())
-            .collect()
-    }
-
     pub(crate) fn is_joining(&self) -> bool {
         self.joining.is_some()
     }
@@ -302,6 +293,14 @@ pub(super) enum DeviceMessage {
         session_id: String,
         request_id: String,
         epoch: u64,
+    },
+    /// A newly linked device asks a sibling linked before it which chats
+    /// it is offered (`sibling_offers.rs`).
+    OffersWanted,
+    /// The chats a sibling is offering the device that asked, sent once
+    /// none it cannot offer yet holds a contact back.
+    OffersDone {
+        sessions: Vec<String>,
     },
 }
 

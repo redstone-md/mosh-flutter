@@ -20,6 +20,7 @@ pub(in crate::private_dm_runtime) struct Device {
 
 pub(in crate::private_dm_runtime) struct Linked {
     pub direct: Arc<MemoryNet>,
+    tor: Arc<MemoryNet>,
     pub alice: Device,
     pub alice2: Device,
     pub bob: Device,
@@ -28,19 +29,29 @@ pub(in crate::private_dm_runtime) struct Linked {
 }
 
 fn device(direct: &Arc<MemoryNet>, tor: &Arc<MemoryNet>, dir: &TempDirectory, seed: u8) -> Device {
-    let key = SigningKey::from_bytes(&[seed; 32]);
-    let node = direct.authenticated_endpoint(&key);
-    let account = node.local_account().unwrap().into_string();
-    let settings = AnonymitySettings::new(false);
-    let routed = RoutedDmTransport::new(node.clone(), tor.endpoint(&account), settings);
     let path = dir.path().join(format!("store-{seed}"));
     let store = Arc::new(Persistence::open_with_dek(&path, [seed; 32]).unwrap());
-    let runtime = PrivateDmRuntime::with_device_node(routed, temp_store(), store.clone(), node);
+    let (runtime, account) = runtime(direct, tor, seed, store.clone());
     Device {
         runtime,
         account,
         store,
     }
+}
+
+/// The runtime of the device `seed` on `store`, and its account.
+fn runtime(
+    direct: &Arc<MemoryNet>,
+    tor: &Arc<MemoryNet>,
+    seed: u8,
+    store: Arc<Persistence>,
+) -> (PrivateDmRuntime, String) {
+    let node = direct.authenticated_endpoint(&SigningKey::from_bytes(&[seed; 32]));
+    let account = node.local_account().unwrap().into_string();
+    let settings = AnonymitySettings::new(false);
+    let routed = RoutedDmTransport::new(node.clone(), tor.endpoint(&account), settings);
+    let runtime = PrivateDmRuntime::with_device_node(routed, temp_store(), store, node);
+    (runtime, account)
 }
 
 impl Linked {
@@ -60,12 +71,21 @@ impl Linked {
         }
         Self {
             direct,
+            tor,
             alice,
             alice2,
             bob,
             now: now_ms(),
             _dir: dir,
         }
+    }
+
+    /// Alice's linked device starts again from its store.
+    pub fn restart_alice2(&mut self) {
+        let store = self.alice2.store.clone();
+        let (mut runtime, _) = runtime(&self.direct, &self.tor, 2, store);
+        runtime.rehydrate();
+        self.alice2.runtime = runtime;
     }
 
     pub fn devices(&mut self) -> [&mut Device; 3] {
