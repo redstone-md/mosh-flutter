@@ -28,11 +28,10 @@ pub(super) struct OrgRoom {
     first_after_ms: Option<u64>,
     /// The secret changed and the record has to be written.
     pub(super) dirty: bool,
-    /// The roster this member last saw, and the newest version it saw an
-    /// account leave at: a secret drawn before then may be known to that
-    /// account, so it is never taken. Not stored: a restarted member knows
-    /// only removals it sees from then on.
-    seen: Option<(u64, BTreeSet<String>)>,
+    /// The newest roster version this member saw an account leave at: a
+    /// secret drawn before then may be known to that account, so it is
+    /// never taken. Not stored: a restarted member knows only removals it
+    /// sees from then on.
     removed_at: u64,
 }
 
@@ -49,16 +48,9 @@ impl OrgRoom {
         std::mem::take(&mut self.dirty)
     }
 
-    /// Notes the roster at `version`, and when an account left it.
-    fn see(&mut self, version: u64, accounts: &BTreeSet<String>) {
-        if let Some((seen, before)) = &self.seen {
-            if version > *seen && !before.is_subset(accounts) {
-                self.removed_at = self.removed_at.max(version);
-            }
-        }
-        if self.seen.as_ref().is_none_or(|(seen, _)| version >= *seen) {
-            self.seen = Some((version, accounts.clone()));
-        }
+    /// An account left the roster at `version`.
+    pub(super) fn removal_at(&mut self, version: u64) {
+        self.removed_at = self.removed_at.max(version);
     }
 }
 
@@ -102,7 +94,6 @@ impl OrgSession {
         let on_moss = !self.rooms.tor_only(&self.mesh_id);
         let admin = self.is_admin();
         let room = &mut self.room;
-        room.see(version, &current);
         let draw = match room.secret.as_mut() {
             Some(held) => {
                 room.dirty |= held.notice(current.clone());

@@ -289,12 +289,14 @@ fn a_member_never_takes_a_secret_drawn_before_a_removal_it_saw() {
         member.runtime.ingest_for_test(&org_key_hex(), &v1);
     }
     dave.poll();
+    // Alice's secret reaches Dave in the same step as the roster without
+    // Carol, before any turn of his.
+    alice.poll();
     dave.runtime.ingest_for_test(&org_key_hex(), &v2);
-    dave.poll();
 
     for _ in 0..5 {
-        alice.poll();
         dave.poll();
+        alice.poll();
     }
     let before_removal = nets.direct.rooms_opened(alice.name());
     let before_removal = before_removal.first().expect("Alice meets on Moss");

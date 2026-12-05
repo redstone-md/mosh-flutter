@@ -53,6 +53,17 @@ impl OrgSession {
                         );
                     }
                 }
+                let left = self.roster.as_ref().is_some_and(|before| {
+                    before.members.iter().any(|member| {
+                        !roster
+                            .members
+                            .iter()
+                            .any(|now| now.account_id == member.account_id)
+                    })
+                });
+                if left {
+                    self.room.removal_at(roster.version);
+                }
                 self.roster = Some(roster);
                 self.roster_bytes = Some(bytes.to_vec());
             }
