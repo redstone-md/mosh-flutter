@@ -66,6 +66,7 @@ fn the_owner_opens_a_proven_request_and_the_opener_opens_its_reply() {
     let reply = OwnerFrame::Ack {
         request_id: intro.request_id,
         frame_id: REQUEST_FRAME_ID.into(),
+        met: Some([7; 16]),
     };
     let bytes = seal_owner(&reply, &address, &opener.reply_key).unwrap();
     assert_eq!(

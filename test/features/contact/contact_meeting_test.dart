@@ -2,6 +2,7 @@
 // whoever scanned it and the code their screen shows, and only a confirmed
 // match trusts them. Closing the dialog or a mismatch ends the QR's secret.
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
@@ -10,6 +11,7 @@ import 'package:mosh/src/features/device_link/device_link_qr.dart';
 import 'package:mosh/src/features/onboarding/chat_create_step.dart';
 import 'package:mosh/src/rust/api/contact_address.dart';
 import 'package:mosh/src/rust/contact_address/snapshot.dart';
+import 'package:mosh/src/state/contact_requests_provider.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
 import '../../support/pump.dart';
 import '../../support/scriptable_bridge.dart';
@@ -77,6 +79,23 @@ void main() {
     expect(
         bridge.contactRequests['r1']!.status, ContactRequestStatus.accepting);
     expect(find.text(l.contactAddressQrTitle), findsNothing);
+  });
+
+  testWidgets('a scan while the QR is shown brings up the scanner and code',
+      (tester) async {
+    final l = await openQr(tester);
+    expect(find.byType(DeviceLinkQr), findsOneWidget);
+
+    // The request arrives; the next poll of the requests shows it.
+    scanned();
+    await ProviderScope.containerOf(tester.element(find.byType(ChatCreateStep)))
+        .read(contactRequestsProvider.notifier)
+        .refresh(background: true);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DeviceLinkQr), findsNothing);
+    expect(find.text(l.contactMeetingScanned('Боря')), findsOneWidget);
+    expect(find.text('123 456'), findsOneWidget);
   });
 
   testWidgets('a code that does not match trusts nobody and ends the QR',

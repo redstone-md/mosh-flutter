@@ -48,6 +48,7 @@ impl PrivateDmRuntime {
                 OwnerFrame::Ack {
                     request_id: intro.request_id,
                     frame_id: WITHDRAW_FRAME_ID.to_string(),
+                    met: None,
                 },
             );
         }

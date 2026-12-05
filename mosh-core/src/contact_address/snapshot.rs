@@ -103,9 +103,18 @@ impl OutgoingRequest {
             messages: messages(&self.texts, true),
             created_ms: self.created_ms,
             chat_session_id: self.chat.clone(),
-            meeting_code: self.intro.met.map(|secret| {
-                super::meeting::code(&secret, &self.intro.request_id, &self.intro.request_key)
-            }),
+            meeting_code: self
+                .intro
+                .met
+                .zip(self.meeting_nonce)
+                .map(|(secret, nonce)| {
+                    super::meeting::code(
+                        &secret,
+                        &nonce,
+                        &self.intro.request_id,
+                        &self.intro.request_key,
+                    )
+                }),
         }
     }
 }

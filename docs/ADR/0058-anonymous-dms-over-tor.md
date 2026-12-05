@@ -134,8 +134,10 @@ carries the contact link and a one-time secret the device drew when it
 showed it (`contact_address/meeting.rs`); Copy never carries it. The secret
 rides, signed, in the request. The request that brings it back first names
 its opener on the owner's QR screen with a six-digit code made from the
-secret and that request's id and key; the opener's request screen shows the
-same code. Only "Код совпадает" makes the owner trust the chat and accepts
+secret, that request's id and key, and a value the owner's device draws on
+receiving it and returns in its acknowledgement. The opener's request
+screen shows the same code once that acknowledgement arrives, and nobody
+can pick a request id whose code matches one they saw. Only "Код совпадает" makes the owner trust the chat and accepts
 the request; "Не совпадает", closing the QR dialog, ten minutes passing or a
 restart ends the secret, so it trusts nobody. A second request with the same
 secret before the user chose spoils the meeting: nobody is trusted from it.

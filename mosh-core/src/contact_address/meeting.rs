@@ -39,17 +39,20 @@ pub(crate) fn split(raw: &str) -> (&str, Option<MeetingSecret>) {
 }
 
 /// The code both screens show for the request `request_id`, signed with
-/// `request_key`, that brought `secret` back: six digits, "123 456". Someone
-/// with a photo of the QR makes a request of their own, so their code is not
-/// the one on the real scanner's screen.
+/// `request_key`, that brought `secret` back: six digits, "123 456". The
+/// owner's device draws `nonce` once the request arrived and hands it back
+/// in its acknowledgement, so someone with a photo of the QR who saw the
+/// scanner's code cannot pick a request id that makes the same one.
 pub(crate) fn code(
     secret: &MeetingSecret,
+    nonce: &[u8; 16],
     request_id: &[u8; 16],
     request_key: &[u8; 32],
 ) -> String {
     let digest = Sha256::new()
         .chain_update(CODE_DOMAIN)
         .chain_update(secret)
+        .chain_update(nonce)
         .chain_update(request_id)
         .chain_update(request_key)
         .finalize();
@@ -57,12 +60,21 @@ pub(crate) fn code(
     format!("{:03} {:03}", number / 1000, number % 1000)
 }
 
-/// Who brought a secret back, as the owner's screen shows them.
+/// Who brought a secret back, as the owner's screen shows them, and the
+/// nonce the code was drawn with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Scanner {
     pub request_id: [u8; 16],
     pub name: String,
     pub code: String,
+    pub nonce: [u8; 16],
+}
+
+/// The request that brought a secret back, as the owner received it.
+pub(crate) struct Redemption<'a> {
+    pub request_id: [u8; 16],
+    pub request_key: &'a [u8; 32],
+    pub name: &'a str,
 }
 
 /// Where a QR this screen showed stands.
@@ -101,19 +113,36 @@ impl Meetings {
         secret
     }
 
-    /// A request brought `secret` back. The first names the scanner; a
-    /// repeat of it changes nothing, and any other request spoils the
-    /// meeting.
-    pub fn redeem(&mut self, secret: &MeetingSecret, scanner: Scanner, now: u64) {
+    /// A request brought `secret` back. The first names the scanner, with
+    /// a code drawn now; a repeat of it changes nothing, and any other
+    /// request spoils the meeting.
+    pub fn redeem(&mut self, secret: &MeetingSecret, by: Redemption, now: u64) {
         self.forget_expired(now);
         let Some(shown) = self.0.iter_mut().find(|shown| shown.secret == *secret) else {
             return;
         };
         shown.meeting = match &shown.meeting {
-            Meeting::Waiting => Meeting::Scanned(scanner),
-            Meeting::Scanned(first) if first.request_id == scanner.request_id => return,
+            Meeting::Waiting => {
+                let nonce = rand::random();
+                Meeting::Scanned(Scanner {
+                    request_id: by.request_id,
+                    name: by.name.to_string(),
+                    code: code(secret, &nonce, &by.request_id, by.request_key),
+                    nonce,
+                })
+            }
+            Meeting::Scanned(first) if first.request_id == by.request_id => return,
             _ => Meeting::Spoiled,
         };
+    }
+
+    /// The nonce to hand back to the request `request_id` while it is the
+    /// one scanner of a meeting.
+    pub fn nonce_for(&self, request_id: &[u8; 16]) -> Option<[u8; 16]> {
+        self.0.iter().find_map(|shown| match &shown.meeting {
+            Meeting::Scanned(scanner) if scanner.request_id == *request_id => Some(scanner.nonce),
+            _ => None,
+        })
     }
 
     pub fn view(&mut self, secret: &MeetingSecret, now: u64) -> Meeting {
@@ -149,11 +178,20 @@ impl Meetings {
 mod tests {
     use super::*;
 
-    fn scanner(id: u8) -> Scanner {
-        Scanner {
+    const KEY: [u8; 32] = [9; 32];
+
+    fn by(id: u8) -> Redemption<'static> {
+        Redemption {
             request_id: [id; 16],
-            name: format!("scanner {id}"),
-            code: code(&[0; 16], &[id; 16], &[id; 32]),
+            request_key: &KEY,
+            name: "scanner",
+        }
+    }
+
+    fn scanner_of(meeting: Meeting) -> Option<[u8; 16]> {
+        match meeting {
+            Meeting::Scanned(scanner) => Some(scanner.request_id),
+            _ => None,
         }
     }
 
@@ -162,12 +200,16 @@ mod tests {
         let mut meetings = Meetings::default();
         let secret = meetings.issue(0);
         assert_eq!(meetings.view(&secret, 1), Meeting::Waiting);
-        meetings.redeem(&secret, scanner(1), 1);
-        meetings.redeem(&secret, scanner(1), 2);
-        assert_eq!(meetings.view(&secret, 3), Meeting::Scanned(scanner(1)));
+        meetings.redeem(&secret, by(1), 1);
+        let first = meetings.view(&secret, 2);
+        meetings.redeem(&secret, by(1), 2);
+        assert_eq!(meetings.view(&secret, 3), first, "a repeat changes nothing");
+        assert_eq!(scanner_of(first), Some([1; 16]));
+        assert!(meetings.nonce_for(&[1; 16]).is_some());
 
-        meetings.redeem(&secret, scanner(2), 4);
+        meetings.redeem(&secret, by(2), 4);
         assert_eq!(meetings.view(&secret, 5), Meeting::Spoiled);
+        assert_eq!(meetings.nonce_for(&[1; 16]), None);
         assert_eq!(meetings.confirm(&secret, 6), None);
     }
 
@@ -175,27 +217,28 @@ mod tests {
     fn a_secret_counts_once_and_only_while_its_qr_is_shown() {
         let mut meetings = Meetings::default();
         let confirmed = meetings.issue(0);
-        meetings.redeem(&confirmed, scanner(1), 1);
+        meetings.redeem(&confirmed, by(1), 1);
         assert_eq!(meetings.confirm(&confirmed, 2), Some([1; 16]));
-        meetings.redeem(&confirmed, scanner(2), 3);
+        meetings.redeem(&confirmed, by(2), 3);
         assert_eq!(meetings.confirm(&confirmed, 4), None);
 
         let closed = meetings.issue(0);
         meetings.end(&closed);
-        meetings.redeem(&closed, scanner(3), 1);
+        meetings.redeem(&closed, by(3), 1);
         assert_eq!(meetings.view(&closed, 2), Meeting::Ended);
 
         let stale = meetings.issue(0);
-        meetings.redeem(&stale, scanner(4), LIFETIME_MS);
+        meetings.redeem(&stale, by(4), LIFETIME_MS);
         assert_eq!(meetings.confirm(&stale, LIFETIME_MS), None);
     }
 
     #[test]
-    fn each_request_gets_its_own_six_digit_code() {
-        let first = code(&[1; 16], &[2; 16], &[3; 32]);
-        assert_eq!(first, code(&[1; 16], &[2; 16], &[3; 32]));
-        assert_ne!(first, code(&[1; 16], &[4; 16], &[3; 32]));
-        assert_ne!(first, code(&[1; 16], &[2; 16], &[5; 32]));
+    fn each_request_and_owner_draw_gets_its_own_six_digit_code() {
+        let first = code(&[1; 16], &[6; 16], &[2; 16], &[3; 32]);
+        assert_eq!(first, code(&[1; 16], &[6; 16], &[2; 16], &[3; 32]));
+        assert_ne!(first, code(&[1; 16], &[7; 16], &[2; 16], &[3; 32]));
+        assert_ne!(first, code(&[1; 16], &[6; 16], &[4; 16], &[3; 32]));
+        assert_ne!(first, code(&[1; 16], &[6; 16], &[2; 16], &[5; 32]));
         assert_eq!(first.len(), 7);
         assert!(first.chars().all(|c| c.is_ascii_digit() || c == ' '));
     }

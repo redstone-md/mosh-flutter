@@ -41,8 +41,11 @@ fn a_contact_address_read_in_person_makes_a_chat_both_sides_trust() {
     }
 }
 
-// Both screens show one code, made from the QR's secret and the request
-// that brought it back, so the user compares the person, not a name.
+// Both screens show one code, made from the QR's secret, the request that
+// brought it back and a value the owner's device drew once it arrived. The
+// scanner learns that value only from the owner's answer, so its screen
+// shows no code before then, and a photo holder who saw the code cannot
+// make a request with the same one.
 #[test]
 fn the_owner_s_screen_names_the_scanner_with_the_code_on_the_scanner_s_screen() {
     let dir = TempDirectory::new("mosh-contact-meeting-code");
@@ -57,12 +60,16 @@ fn the_owner_s_screen_names_the_scanner_with_the_code_on_the_scanner_s_screen() 
         .runtime
         .open_contact_address(&qr, "Боря", true)
         .unwrap();
-    service(&mut [&mut owner, &mut opener]);
-
     let ContactOpened::Request(sent) = sent else {
         panic!("a new request")
     };
-    let code = sent.meeting_code.expect("the scanner shows a code");
+    assert_eq!(sent.meeting_code, None, "a code before the owner answered");
+    service(&mut [&mut owner, &mut opener]);
+
+    let code = requests(&mut opener)[0]
+        .meeting_code
+        .clone()
+        .expect("the scanner shows a code");
     let Meeting::Scanned(scanner) = owner.runtime.contact_meeting(&qr) else {
         panic!("the owner sees the scan")
     };

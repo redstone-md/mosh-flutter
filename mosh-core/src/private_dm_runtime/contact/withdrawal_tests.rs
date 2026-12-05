@@ -302,6 +302,7 @@ fn a_reply_naming_another_request_leaves_the_withdrawal_owed() {
         let ack = OwnerFrame::Ack {
             request_id,
             frame_id: WITHDRAW_FRAME_ID.into(),
+            met: None,
         };
         let sealed = seal_owner(&ack, &keys, &request.intro.reply_key).unwrap();
         relay

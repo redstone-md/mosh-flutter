@@ -134,6 +134,7 @@ impl PrivateDmRuntime {
             chat: None,
             owner_wakes: Default::default(),
             in_person,
+            meeting_nonce: None,
         })
     }
 
@@ -249,8 +250,11 @@ impl PrivateDmRuntime {
             guest.answered = true;
         }
         match frame {
-            OwnerFrame::Ack { frame_id, .. } => {
-                if request.acked.insert(frame_id) {
+            OwnerFrame::Ack { frame_id, met, .. } => {
+                let nonce = met.filter(|_| request.intro.met.is_some());
+                let new_nonce = nonce.is_some() && nonce != request.meeting_nonce;
+                request.meeting_nonce = nonce.or(request.meeting_nonce);
+                if request.acked.insert(frame_id) || new_nonce {
                     // An owner device is online: its phones need no wake.
                     request.owner_wakes = Default::default();
                     self.contact_book()

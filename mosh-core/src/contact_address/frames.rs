@@ -56,6 +56,11 @@ pub(crate) enum OwnerFrame {
     Ack {
         request_id: [u8; 16],
         frame_id: String,
+        /// For a request that brought back the secret of a QR this device
+        /// shows: the value the code both screens show is drawn with
+        /// (`meeting.rs`), so nobody can pick a request whose code matches.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        met: Option<[u8; 16]>,
     },
     /// The owner accepted; the invitation admits only the opener.
     Invite {

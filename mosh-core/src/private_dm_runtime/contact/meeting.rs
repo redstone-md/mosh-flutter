@@ -6,8 +6,7 @@
 //! devices follow it once some owner device accepted.
 use super::*;
 use crate::contact_address::{
-    meeting_code, split_meeting, ContactRequestSnapshot, Meeting, MeetingSecret, RequestIntro,
-    Scanner,
+    split_meeting, ContactRequestSnapshot, Meeting, MeetingSecret, Redemption, RequestIntro,
 };
 
 impl PrivateDmRuntime {
@@ -16,12 +15,12 @@ impl PrivateDmRuntime {
         let Some(secret) = intro.met else {
             return;
         };
-        let scanner = Scanner {
+        let by = Redemption {
             request_id: intro.request_id,
-            name: intro.name.clone(),
-            code: meeting_code(&secret, &intro.request_id, &intro.request_key),
+            request_key: &intro.request_key,
+            name: &intro.name,
         };
-        self.contact.meetings.redeem(&secret, scanner, now);
+        self.contact.meetings.redeem(&secret, by, now);
     }
 
     /// Where the meeting of the QR `qr` this device shows stands.

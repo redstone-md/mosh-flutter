@@ -76,6 +76,10 @@ pub(crate) struct OutgoingRequest {
     /// it becomes starts trusted with the direct path (MOSH-175).
     #[serde(default)]
     pub in_person: bool,
+    /// What the owner's QR device drew for this request's meeting code,
+    /// from its acknowledgement; the code is shown once it is known.
+    #[serde(default)]
+    pub meeting_nonce: Option<[u8; 16]>,
 }
 
 /// When something repeated until the other side answers is due next: at

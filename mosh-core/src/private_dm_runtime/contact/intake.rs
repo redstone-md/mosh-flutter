@@ -127,6 +127,7 @@ impl PrivateDmRuntime {
             OwnerFrame::Ack {
                 request_id: request.intro.request_id,
                 frame_id: frame_id.to_string(),
+                met: self.contact.meetings.nonce_for(&request.intro.request_id),
             },
         );
         self.answer(&request, now);
