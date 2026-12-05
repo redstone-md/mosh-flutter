@@ -198,3 +198,38 @@ fn reordered_camera_state_cannot_reenable_a_stopped_remote_track() {
         Some(crate::native_call::types::Signal::Camera { enabled: false, .. })
     ));
 }
+
+#[test]
+fn a_path_signal_reaches_the_call_only_with_a_rendezvous_address() {
+    let f = &mut Fixture::new();
+    selected_call(f);
+    let device = f.contact.device().device_id.clone();
+    let peer = f.contact.device().account_id.clone();
+    let signal = |onion: &str| json!({"Path":{"Onion":onion}});
+    assert!(
+        serde_json::from_value::<crate::native_call::types::Signal>(signal("node-2")).is_err(),
+        "a node id is no rendezvous"
+    );
+    let address = format!(
+        "{}.{}.{}",
+        "ab".repeat(32),
+        "cd".repeat(32),
+        "ef".repeat(33)
+    );
+    let media = json!({ "Media": signal(&address) });
+    let control = remote_control(f, &device, &peer, "selected-call", 1, media);
+    apply(f, control);
+    let queued = &f
+        .runtime
+        .session_ref(&f.session)
+        .unwrap()
+        .call
+        .as_ref()
+        .unwrap()
+        .native_controls;
+    assert_eq!(queued.len(), 1);
+    assert!(matches!(
+        queued.front(),
+        Some(crate::native_call::types::Signal::Path(_))
+    ));
+}

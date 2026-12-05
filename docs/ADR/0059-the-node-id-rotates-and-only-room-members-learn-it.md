@@ -114,4 +114,6 @@ off. While a channel or org is off Moss, it is silent.
   acknowledged the notice, so none is cut off. Until then the revoked device
   can still read the old room. Two devices revoking at the same time may end
   on different secrets; that case is not reconciled yet.
-- Calls to an untrusted contact still need a node id (MOSH-179).
+- A call to an untrusted contact meets at Moss onion rendezvous and needs no
+  node id (MOSH-179); one that goes direct with both users' consent tells the
+  node and moves it afterwards.

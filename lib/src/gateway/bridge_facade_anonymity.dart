@@ -15,6 +15,12 @@ mixin AnonymityBridge {
   Future<void> setAlwaysAnonymous({required bool enabled}) =>
       anonymity_api.setAlwaysAnonymous(enabled: enabled);
 
+  /// Anonymous calls over three relays of distinct operators (MOSH-179).
+  Future<bool> maxAnonymousCalls() => anonymity_api.maxAnonymousCalls();
+
+  Future<void> setMaxAnonymousCalls({required bool enabled}) =>
+      anonymity_api.setMaxAnonymousCalls(enabled: enabled);
+
   Future<SessionSnapshot> setContactTrusted(
           {required String sessionId, required bool trusted}) =>
       anonymity_api.setContactTrusted(sessionId: sessionId, trusted: trusted);

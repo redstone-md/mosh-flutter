@@ -20,6 +20,32 @@ CPAL playback) are deleted; the boundary and frame IPC below are unchanged.
 presentation into the main window and feeds video to a native texture from Rust.
 MOSH-101 removed the child-window process and frame IPC described below.
 
+2026-12-04 (MOSH-179): a call with a contact that gets no direct path
+([ADR 0058](0058-anonymous-dms-over-tor.md)) carries its media over the Moss
+onion, meeting at rendezvous the way a Tor onion service does. Each side
+registers a mailbox at a consenting relay it keeps a session with, under a fresh
+id and onion key, and tells the other its address
+(`<mailbox>.<relay>.<key>`) in the call's MLS-authenticated signalling, which
+for such a contact already goes over Tor. Each side then builds a route through
+its own relay to the other's relay, which hands the packet down the session the
+mailbox was registered on; Moss never dials a mailbox and no address names a
+node, so neither side learns where the other runs. The two sides never wait at
+one relay, and the side with the greater address moves when they chose the
+same one. Routes are two relays, or three of distinct self-declared operators in
+the maximum mode. DTLS-SRTP stays end to end ([ADR 0051](0051-dtls-srtp-with-mls-authenticated-fingerprints.md)).
+
+A call is anonymous when either side wants it, and then never goes direct by
+itself: when the onion path cannot be built the user is asked to call directly,
+which shows the other side the IP. Declining ends the call. A side tells its
+node only once its own user agreed, the call goes direct only once both did,
+and the node moves after such a call as it does when trust is taken back
+([ADR 0059](0059-the-node-id-rotates-and-only-room-members-learn-it.md)).
+"Always anonymous" never asks. The header names the path from what carried the
+last packet. Every onion packet is a 2,114-byte Sphinx packet and each relay
+carries both directions of a call within its owner's budget (256 KiB/s by
+default), so onion calls pace by packet and hold video to a low rate; faster
+relays for Plus (MOSH-180) are the seam for more.
+
 For [issue 46](https://github.com/redstone-md/mosh-flutter/issues/46), use one
 established native engine for audio and video, with all network media carried
 by Moss. The main process retains the media owner and its capture, codec,

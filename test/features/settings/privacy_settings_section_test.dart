@@ -310,6 +310,17 @@ void main() {
         isTrue);
   });
 
+  testWidgets('the maximum call mode saves its own switch', (tester) async {
+    final fixture = PrivacyFixture();
+    await _pump(tester, fixture);
+    await _toggle(tester, _l.settingsMaxCallsTitle);
+    expect(
+        fixture.bridge
+            .argValues<bool>(BridgeMethod.setMaxAnonymousCalls, 'enabled'),
+        [true]);
+    expect(fixture.bridge.countOf(BridgeMethod.setAlwaysAnonymous), 0);
+  });
+
   testWidgets('a Tor that failed to start says why under the switch',
       (tester) async {
     final fixture = PrivacyFixture();

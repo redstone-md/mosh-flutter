@@ -27,6 +27,14 @@ impl MemoryNet {
             .is_some_and(|endpoint| endpoint.started)
     }
 
+    /// How many call packets `from` tried to send to a node.
+    pub fn direct_call_packets(&self, from: &str) -> usize {
+        self.lock()
+            .endpoints
+            .get(from)
+            .map_or(0, |endpoint| endpoint.direct_call_packets)
+    }
+
     /// How many publishes `from` tried on any channel.
     pub fn all_publish_attempts(&self, from: &str) -> usize {
         self.lock()

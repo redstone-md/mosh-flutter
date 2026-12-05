@@ -109,6 +109,7 @@ enum BridgeMethod {
   nativeCallPrepare,
   nativeCallChoices,
   nativeCallSnapshot,
+  nativeCallDirectly,
   nativeCallShowVideoAt,
   nativeCallShowVideoIn,
   callAccept,
@@ -118,6 +119,8 @@ enum BridgeMethod {
   setTorAllowed,
   alwaysAnonymous,
   setAlwaysAnonymous,
+  maxAnonymousCalls,
+  setMaxAnonymousCalls,
   setContactTrusted,
 }
 

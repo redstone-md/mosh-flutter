@@ -39,6 +39,7 @@ class CallWindow extends StatefulWidget {
     required this.status,
     required this.controls,
     this.statusFontFeatures,
+    this.path,
     this.failed = false,
     this.muted = false,
     this.notice,
@@ -54,6 +55,9 @@ class CallWindow extends StatefulWidget {
   final String peer;
   final String status;
   final List<FontFeature>? statusFontFeatures;
+
+  /// Which way the media goes, under the status (MOSH-179).
+  final String? path;
 
   /// The call's buttons, drawn larger on a phone held upright.
   final List<CallControl> controls;
@@ -233,7 +237,10 @@ class _CallWindowState extends State<CallWindow> {
           who: staged
               ? CallWhoPlate(
                   peer: widget.peer,
-                  status: widget.status,
+                  status: [
+                    widget.status,
+                    if (widget.path case final path?) path
+                  ].join(' · '),
                   statusFontFeatures: widget.statusFontFeatures,
                   onTap: widget.onOpenConversation)
               : null,
@@ -251,6 +258,7 @@ class _CallWindowState extends State<CallWindow> {
                       peer: widget.peer,
                       status: widget.status,
                       statusFontFeatures: widget.statusFontFeatures,
+                      path: widget.path,
                       failed: widget.failed,
                       onTap: widget.onOpenConversation))),
       faded(

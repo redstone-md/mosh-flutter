@@ -13,6 +13,7 @@ import 'package:mosh/src/features/voice_call/call_view_state.dart';
 import 'call_video_textures.dart';
 import 'call_window.dart';
 import 'call_devices_dialog.dart';
+import 'call_direct_ask.dart';
 import 'floating_call_view.dart';
 
 /// Shared call presentation. It never creates an audio or signaling owner.
@@ -79,11 +80,12 @@ class _CallViewState extends State<CallView> {
     if (widget.form != CallForm.open) {
       return _minimized(l, label, figures, openConversation);
     }
-    return CallWindow(
+    final window = CallWindow(
         label: label,
         peer: call.peer,
         status: callStatus(call, l, widget.now()),
         statusFontFeatures: figures,
+        path: callPath(call, l),
         failed: call.audioFailed || call.error != null,
         muted: call.muted,
         notice: callNotice(call, l),
@@ -97,6 +99,13 @@ class _CallViewState extends State<CallView> {
                     ? null
                     : () => unawaited(_devices()))
             .dock);
+    if (!asksToGoDirect(call)) return window;
+    return Stack(fit: StackFit.expand, children: [
+      window,
+      CallDirectAsk(
+          onDirect: () => widget.onAction(CallViewAction.callDirectly),
+          onEnd: () => widget.onAction(CallViewAction.end)),
+    ]);
   }
 
   /// The call beside the chats, in the shape of [CallView.form].

@@ -9,6 +9,10 @@
 //! service keyed from a seed, and the other sends a request frame to it and
 //! hears the answer on the same stream.
 //!
+//! A second test restarts an owner whose contact address holds a pending
+//! request: the opener reaches the address's .onion again and its next text
+//! arrives.
+//!
 //! Run it explicitly: `cargo test --test tor_dm -- --ignored --nocapture`.
 
 use std::path::PathBuf;
@@ -17,7 +21,10 @@ use std::time::{Duration, Instant};
 
 use mosh_core::account_id::AccountId;
 use mosh_core::attachment_store::AttachmentStore;
+use mosh_core::contact_address::ContactOpened;
 use mosh_core::moss_ffi::MossReceivedMessage;
+use mosh_core::org_envelope::{self, OrgContext, OrgSigned};
+use mosh_core::persistence::Persistence;
 use mosh_core::private_dm_runtime::{
     AcceptInviteRequest, AnonymitySettings, DmTransport, MeshInfo, PeerTransport, PrivateDmRuntime,
     PublishError, RoutedDmTransport, StartSessionRequest, TorDirs, TorDmTransport, TorPhase,
@@ -27,8 +34,9 @@ use mosh_core::private_dm_runtime::{
 /// minutes; past this the network, not the code, is the problem.
 const DEADLINE: Duration = Duration::from_secs(600);
 
-/// The direct path with nobody on it.
-struct NoMoss(AccountId);
+/// The direct path with nobody on it, for an installation that signs as
+/// its account key.
+struct NoMoss(ed25519_dalek::SigningKey);
 
 impl DmTransport for NoMoss {
     fn open_room(&self, _: &str, _: &[String], _: u16, _: Option<String>) -> Result<(), String> {
@@ -48,7 +56,14 @@ impl DmTransport for NoMoss {
         PeerTransport::None
     }
     fn local_account(&self) -> Option<AccountId> {
-        Some(self.0.clone())
+        Some(AccountId::of_signer(&self.0))
+    }
+    fn sign_as_installation(
+        &self,
+        context: &OrgContext,
+        payload: &[u8],
+    ) -> Result<OrgSigned, String> {
+        Ok(org_envelope::sign(&self.0, context, payload))
     }
     fn mesh_info(&self) -> Option<MeshInfo> {
         Some(MeshInfo::default())
@@ -58,37 +73,52 @@ impl DmTransport for NoMoss {
     }
 }
 
+/// Where an installation keeps its store and its Tor state across restarts.
+struct Home {
+    dir: PathBuf,
+    seed: u8,
+}
+
+impl Home {
+    fn new(seed: u8) -> Self {
+        let dir = std::env::temp_dir().join(format!("mosh-tor-{}-{seed}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        Self { dir, seed }
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// One process's life of an installation. Dropping it stops its Tor.
 struct Installation {
     runtime: PrivateDmRuntime,
     tor: Arc<TorDmTransport>,
-    dir: PathBuf,
 }
 
 impl Installation {
-    fn start(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("mosh-tor-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let tor = TorDmTransport::new(TorDirs::under(&dir));
+    fn start(home: &Home) -> Self {
+        let tor = TorDmTransport::new(TorDirs::under(&home.dir));
         assert!(tor.local_onion().is_some(), "known before Tor runs");
         assert_eq!(tor.status().phase, TorPhase::Idle, "nothing needs it yet");
-        let account = AccountId::new(name.repeat(64 / name.len()));
+        let account = ed25519_dalek::SigningKey::from_bytes(&[home.seed; 32]);
         let transport = RoutedDmTransport::new(
             Arc::new(NoMoss(account)),
             tor.clone(),
             AnonymitySettings::new(false),
         );
-        let attachments = Arc::new(AttachmentStore::new(dir.join("attachments")).unwrap());
-        Self {
-            runtime: PrivateDmRuntime::with_transport(transport, attachments, None),
-            tor,
-            dir,
-        }
-    }
-}
-
-impl Drop for Installation {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
+        let attachments = Arc::new(AttachmentStore::new(home.dir.join("attachments")).unwrap());
+        let store = Persistence::open_with_dek(&home.dir.join("history.redb"), [home.seed; 32]);
+        let mut runtime = PrivateDmRuntime::with_transport(
+            transport,
+            attachments,
+            Some(Arc::new(store.unwrap())),
+        );
+        runtime.rehydrate();
+        Self { runtime, tor }
     }
 }
 
@@ -109,8 +139,9 @@ fn wait_for<T>(what: &str, started: Instant, mut ready: impl FnMut() -> Option<T
 #[ignore = "network: reaches the live Tor network"]
 fn two_installations_talk_through_their_onions() {
     let started = Instant::now();
-    let mut alice = Installation::start("a");
-    let mut bob = Installation::start("b");
+    let homes = [Home::new(1), Home::new(2)];
+    let mut alice = Installation::start(&homes[0]);
+    let mut bob = Installation::start(&homes[1]);
 
     let invite = alice
         .runtime
@@ -224,4 +255,63 @@ fn contact_route_answers_on_its_own_stream(
         "tor_dm: contact route answered {:.1}s after it was hosted",
         started.elapsed().as_secs_f64()
     );
+}
+
+/// An owner restarts while a request to its contact address waits for a
+/// decision. The restarted owner hosts the same .onion from its keys, the
+/// opener's route dials it again, and a text written after the restart
+/// arrives in the same request.
+#[test]
+// test-policy: skip MOSH-177 -- reaches the live Tor network; run with --ignored
+#[ignore = "network: reaches the live Tor network"]
+fn an_owner_restart_keeps_a_pending_request_reachable() {
+    let homes = [Home::new(3), Home::new(4)];
+    let mut owner = Installation::start(&homes[0]);
+    let mut opener = Installation::start(&homes[1]);
+    let link = owner.runtime.ensure_contact_address("Аня").unwrap();
+    let request = match opener
+        .runtime
+        .open_contact_address(&link, "Боря", false)
+        .unwrap()
+    {
+        ContactOpened::Request(request) => request.request_id,
+        ContactOpened::Chat(chat) => panic!("expected a request, got chat {chat}"),
+    };
+    write(&mut opener, &request, "До перезапуска");
+    let started = Instant::now();
+    wait_for("the request at the owner", started, || {
+        texts_at(&mut owner, &mut opener).filter(|texts| *texts == 1)
+    });
+    eprintln!(
+        "tor_dm: contact request arrived {:.1}s after it was sent",
+        started.elapsed().as_secs_f64()
+    );
+
+    drop(owner);
+    let mut owner = Installation::start(&homes[0]);
+    write(&mut opener, &request, "После перезапуска");
+    let restarted = Instant::now();
+    wait_for("the text written after the restart", restarted, || {
+        texts_at(&mut owner, &mut opener).filter(|texts| *texts == 2)
+    });
+    eprintln!(
+        "tor_dm: the restarted owner took the next text {:.1}s after it came back",
+        restarted.elapsed().as_secs_f64()
+    );
+    assert_eq!(owner.runtime.ensure_contact_address("Аня").unwrap(), link);
+}
+
+fn write(opener: &mut Installation, request: &str, body: &str) {
+    opener
+        .runtime
+        .send_contact_request_text(request, body.into())
+        .unwrap();
+}
+
+/// Services both sides once and counts the texts of the owner's request.
+fn texts_at(owner: &mut Installation, opener: &mut Installation) -> Option<usize> {
+    owner.runtime.service();
+    opener.runtime.service();
+    let incoming = owner.runtime.list_contact_requests().ok()?;
+    Some(incoming.first()?.messages.len())
 }

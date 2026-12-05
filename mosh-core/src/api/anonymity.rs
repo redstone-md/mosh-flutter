@@ -42,16 +42,15 @@ pub(crate) fn anonymity() -> &'static Anonymity {
         .unwrap_or_else(|error| error.into_inner());
     ANONYMITY.get_or_init(|| {
         let data_dir = crate::api::shared_runtime::resolved_data_dir();
-        let always_anonymous = load(&data_dir);
+        let stored = load(&data_dir);
         let tor = TorDmTransport::new(TorDirs::under(&data_dir));
         tor.set_allowed(*allowed);
-        if always_anonymous {
+        if stored.enabled {
             tor.demand();
         }
-        Anonymity {
-            tor,
-            settings: AnonymitySettings::new(always_anonymous),
-        }
+        let settings = AnonymitySettings::new(stored.enabled);
+        settings.set_max_calls(stored.max_calls);
+        Anonymity { tor, settings }
     })
 }
 
@@ -93,7 +92,7 @@ pub fn set_tor_allowed(allowed: bool) {
 /// Whether every contact, trusted or not, is reached only through Tor.
 /// A file read: the settings screen may ask before any chat exists.
 pub fn always_anonymous() -> bool {
-    load(&crate::api::shared_runtime::resolved_data_dir())
+    load(&crate::api::shared_runtime::resolved_data_dir()).enabled
 }
 
 /// Turns "always anonymous" on or off on every linked device (MOSH-178).
@@ -143,8 +142,7 @@ fn account_book() -> Result<crate::contact_address::SharedBook, String> {
 /// frame. Turning it on also moves the node, so no trusted contact still
 /// knows where it runs (ADR 0059).
 fn follow(enabled: bool) -> Result<(), String> {
-    save(&crate::api::shared_runtime::resolved_data_dir(), enabled)
-        .map_err(|error| error.to_string())?;
+    store(|stored| stored.enabled = enabled)?;
     let anonymity = anonymity();
     let was = anonymity.settings.always_anonymous();
     anonymity.settings.set_always_anonymous(enabled);
@@ -159,6 +157,27 @@ fn follow(enabled: bool) -> Result<(), String> {
         move_node();
     }
     Ok(())
+}
+
+/// Whether anonymous calls run over three relays of distinct operators
+/// instead of two. A file read like [`always_anonymous`].
+pub fn max_anonymous_calls() -> bool {
+    load(&crate::api::shared_runtime::resolved_data_dir()).max_calls
+}
+
+/// Turns the maximum mode for anonymous calls on or off, from the next call.
+pub fn set_max_anonymous_calls(enabled: bool) -> Result<(), String> {
+    store(|stored| stored.max_calls = enabled)?;
+    anonymity().settings.set_max_calls(enabled);
+    Ok(())
+}
+
+/// Changes the stored settings and writes them back.
+fn store(change: impl FnOnce(&mut AlwaysAnonymous)) -> Result<(), String> {
+    let data_dir = crate::api::shared_runtime::resolved_data_dir();
+    let mut stored = load(&data_dir);
+    change(&mut stored);
+    save(&data_dir, &stored).map_err(|error| error.to_string())
 }
 
 /// Moves the node once every chat left the direct path. Without a chat
@@ -189,9 +208,13 @@ pub fn set_contact_trusted(
 
 /// Stored as a plain JSON file like the read-receipts answer: it is not a
 /// secret, and it must be readable before the encrypted store opens.
-#[derive(Serialize, Deserialize)]
+#[flutter_rust_bridge::frb(ignore)]
+#[derive(Default, Serialize, Deserialize)]
 struct AlwaysAnonymous {
     enabled: bool,
+    /// The maximum mode for anonymous calls (MOSH-179).
+    #[serde(default)]
+    max_calls: bool,
 }
 
 fn setting_path(data_dir: &Path) -> PathBuf {
@@ -199,16 +222,16 @@ fn setting_path(data_dir: &Path) -> PathBuf {
 }
 
 /// Off unless the user turned it on; an unreadable file reads as off.
-fn load(data_dir: &Path) -> bool {
+fn load(data_dir: &Path) -> AlwaysAnonymous {
     std::fs::read(setting_path(data_dir))
         .ok()
-        .and_then(|raw| serde_json::from_slice::<AlwaysAnonymous>(&raw).ok())
-        .is_some_and(|setting| setting.enabled)
+        .and_then(|raw| serde_json::from_slice(&raw).ok())
+        .unwrap_or_default()
 }
 
-fn save(data_dir: &Path, enabled: bool) -> std::io::Result<()> {
+fn save(data_dir: &Path, stored: &AlwaysAnonymous) -> std::io::Result<()> {
     std::fs::create_dir_all(data_dir)?;
-    let body = serde_json::to_vec(&AlwaysAnonymous { enabled })
+    let body = serde_json::to_vec(stored)
         .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
     std::fs::write(setting_path(data_dir), body)
 }
