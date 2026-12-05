@@ -185,7 +185,8 @@ struct AlwaysAnonymous {
 const FILE_NAME: &str = "always-anonymous.json";
 
 /// Off until the user turned it on. A file that is there but cannot be read
-/// reads as on: a damaged switch must not show the node to anyone.
+/// reads as on, with the maximum call mode: a damaged switch must not show
+/// the node to anyone.
 fn load(data_dir: &Path) -> AlwaysAnonymous {
     json_setting::read(data_dir, FILE_NAME)
         .unwrap_or_else(|error| {
@@ -197,7 +198,7 @@ fn load(data_dir: &Path) -> AlwaysAnonymous {
             );
             Some(AlwaysAnonymous {
                 enabled: true,
-                max_calls: false,
+                max_calls: true,
             })
         })
         .unwrap_or_default()
@@ -220,7 +221,8 @@ mod tests {
         assert!(!load(directory.path()).enabled);
 
         std::fs::write(directory.path().join(FILE_NAME), b"{\"enabled\": tr").unwrap();
-        assert!(load(directory.path()).enabled);
+        let damaged = load(directory.path());
+        assert!(damaged.enabled && damaged.max_calls);
 
         save(directory.path(), &AlwaysAnonymous::default()).unwrap();
         assert!(!load(directory.path()).enabled);

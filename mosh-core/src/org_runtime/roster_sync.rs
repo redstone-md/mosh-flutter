@@ -53,15 +53,11 @@ impl OrgSession {
                         );
                     }
                 }
-                let left = self.roster.as_ref().is_some_and(|before| {
-                    before.members.iter().any(|member| {
-                        !roster
-                            .members
-                            .iter()
-                            .any(|now| now.account_id == member.account_id)
-                    })
-                });
-                if left {
+                if self
+                    .roster
+                    .as_ref()
+                    .is_some_and(|before| left(before, &roster))
+                {
                     self.room.removal_at(roster.version);
                 }
                 self.roster = Some(roster);
@@ -84,4 +80,14 @@ impl OrgSession {
             }
         }
     }
+}
+
+/// Whether some member of `before` is no longer on `after`.
+fn left(before: &Roster, after: &Roster) -> bool {
+    before.members.iter().any(|member| {
+        after
+            .members
+            .iter()
+            .all(|now| now.account_id != member.account_id)
+    })
 }
