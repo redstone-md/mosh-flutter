@@ -257,8 +257,11 @@ sends a trusted contact through `MossDmTransport` and every other contact only
 through `TorDmTransport` (embedded arti, one onion service per installation;
 [ADR 0058](ADR/0058-anonymous-dms-over-tor.md)). Groups share that transport
 and its policy: a group is on Moss only while every other member is a known,
-trusted contact. Otherwise each frame goes to every member's onion. Members
-prove their account and onion with claims signed at their MLS leaf.
+trusted contact or one of our own linked devices. Otherwise each frame goes to
+every member's onion. Members prove their account and onion with claims signed
+at their MLS leaf; in a chat each linked device names its own onion in its
+signed device claim, so an anonymous chat reaches every device of both users.
+Trust and "always anonymous" are account choices that linked devices share.
 "Always anonymous" takes channel and org rooms off Moss, as they have no Tor
 carrier. The installation signs with
 an account key Moss never sees, and every Moss node gets a fresh node id.
@@ -317,8 +320,8 @@ retain both ownership signatures and legacy imports. See
 
 A contact address (контактный адрес) is the account's permanent
 `mosh://contact/` link (proposed). Its secret, generation and name sync over
-roster-authenticated device metadata. The link names an onion service
-every owner installation hosts, and openers reach it over Tor, so neither
+roster-authenticated device metadata. The link names one onion service per
+owner installation, and openers reach every one of them over Tor, so neither
 side learns the other's Moss id or IP before Accept (ADR 0056, "Routes over
 Tor"). The opener's
 request and texts are sealed to the address and stored as a message request
@@ -328,8 +331,8 @@ request's texts move into the new chat. Delete leaves a 30-day tombstone and
 Block also lists the opener's Moss id; the owner drops their later frames
 without an acknowledgement, so the opener is told nothing. Requests, decisions
 and the blocklist live in the `contact_address` table and sync across linked
-devices. Reset draws a new secret and a new .onion; the old one stays hosted only
-while requests it received wait for a decision, then its keys are deleted. A new request alerts "Новый запрос
+devices. Reset draws a new secret and new .onions; the old ones stay hosted only
+while requests they received wait for a decision, then their keys are deleted. A new request alerts "Новый запрос
 на переписку" with no name or text. While Android Mosh is off screen, the
 request's first row queues that alert in the background delivery ledger in
 the same transaction, and deleting the row takes the alert with it.

@@ -102,11 +102,16 @@ off. While a channel or org is off Moss, it is silent.
   node to its other members while we are in it. Carrying them over Tor needs
   a carrier with a roster of onions, which they do not have. This is an open
   question for MOSH-173.
-- A linked device of our own in a group counts as a stranger until trust is
-  synced across own devices.
+- Our own linked devices count as trusted members of every room (MOSH-178):
+  a group of trusted contacts and our devices stays on Moss. When a device
+  leaves the roster, every room is judged again and the node moves.
 - Groups that are off Moss do not recover history from other members.
 - Moss keeps retrying connect targets the node registered, including node
   ids of accounts that moved; there is no export to drop one.
-- A revoked own device keeps the own-devices room secret until a new one is
-  issued; revocation does not rotate it yet.
+- Revoking a device rotates the own-devices room (MOSH-178): the revoker
+  draws a new room secret and sends it, inside the signed roster notice, only
+  to the devices that remain. It keeps the old room until each of them
+  acknowledged the notice, so none is cut off. Until then the revoked device
+  can still read the old room. Two devices revoking at the same time may end
+  on different secrets; that case is not reconciled yet.
 - Calls to an untrusted contact still need a node id (MOSH-179).

@@ -61,13 +61,15 @@ already linked):
 - the address signing key, Ed25519, info `mosh-contact-sign-v1`;
 - the sealing key pair, HPKE DHKEM-X25519/HKDF-SHA256/AES-128-GCM (the DM
   ciphersuite's HPKE), info `mosh-contact-seal-v1`;
-- the host key, Ed25519, info `mosh-contact-host-v1`, the identity key of
-  the address's onion service ("Routes over Tor");
+- one host key per installation, Ed25519: HKDF-Expand of the root that
+  info `mosh-contact-host-v2` yields, with the installation's account id as
+  info. It is the identity key of that installation's onion service for the
+  address ("Routes over Tor");
 - the route: room `contact-<hex of SHA-256("mosh-contact-route-v1" || address
   public key)[0..16]>`, request channel `contact-<route>-req`.
 
 Ed25519 signatures are deterministic, so every device holding the same state
-renders byte-identical links.
+and roster renders byte-identical links.
 
 The state travels to linked devices through the roster-authenticated device
 metadata channel used by Mosh+ sync (ADR 0047): new `NameMessage` variants with
@@ -88,8 +90,8 @@ How the sync works (MOSH-165):
   share one address book per store, behind its own lock. Each takes it while
   holding its own lock; the book calls neither.
 - **Pages.** A page carries keyed rows in this order: admitted facts, the
-  blocklist, past addresses, requests with their texts, tombstones, retired
-  secrets and the state. A request's texts are split into chunks of about 8 KiB, and a page
+  blocklist, route choices, past addresses, requests with their texts,
+  tombstones, retired secrets and the state. A request's texts are split into chunks of about 8 KiB, and a page
   stays below 16 KiB. Equal digests mean equal rows: texts are kept in send
   order, a request keeps its earliest receive time, expired tombstones are
   left out, and the account binding is not sent.
@@ -113,6 +115,13 @@ How the sync works (MOSH-165):
 - **The name.** Only a change of this installation's own display name
   re-signs the link, so linked devices with different local names show the
   same link.
+- **Route choices** (MOSH-178). Which chats are trusted with the direct path
+  and the "always anonymous" switch ([ADR 0058](0058-anonymous-dms-over-tor.md))
+  are rows of the book, so every device of the account follows a choice made
+  on one. The later choice wins; at the same millisecond the anonymous one
+  does, so a race never opens the direct path. The DM runtime takes a trust
+  choice in its service step, and the device-link service loop takes the
+  switch after each step, outside its lock.
 - **Old builds.** They fail to read the new variants and drop the packet.
 
 ### Link format
@@ -122,11 +131,12 @@ How the sync works (MOSH-165):
 
 | Bytes | Field |
 | --- | --- |
-| 1 | version `1` |
+| 1 | version `2` |
 | 1 | flags: bit 0 marks the request wake handle; the other bits are reserved and must be `0` |
 | 32 | address public key (Ed25519) |
 | 32 | sealing public key (X25519) |
-| 32 | host public key (Ed25519) |
+| 1 | host count `h`, 1 to 16 |
+| 32·h | host public keys (Ed25519), one per installation, ordered by account id |
 | 32 | request wake handle, only with flag bit 0 ("Waking an owner phone") |
 | 1 | name length `n`, 1 to 128 |
 | n | owner name, UTF-8 |
@@ -143,18 +153,26 @@ proof. Parsing rejects:
 - noncanonical encoding, a URL query or a fragment;
 - a bad signature.
 
-A link is at most 323 bytes (446 characters). Links rendered before request
-wakes carry no flag and no handle, 291 bytes at most; they still open.
+A link of one installation is at most 324 bytes (447 characters); each more
+installation adds 32 bytes, so an account of 16 is at most 804 bytes. A link
+without the wake flag still opens. Version 1 links, which named one .onion
+every device shared, are refused: no build hosts that .onion any more, and
+nobody used them yet (owner decision, MOSH-178).
 
 - **The name.** It is truncated to 128 bytes at a character boundary, so 64
   Cyrillic characters fit. A rename re-signs the link with the same secret: the
   shown link changes, while older links keep routing and only show the old name.
 - **What is left out.** The generation is not in the link, because every key
   changes with it. The route is derived from the address key rather than
-  carried, so the two cannot disagree. The host key is separate from the
+  carried, so the two cannot disagree. The host keys are separate from the
   address key, so Tor's keystore never holds a key that signs links.
+- **The roster.** The link names the .onion of every installation the roster
+  lists, so it changes when a device is linked or revoked. A link shown
+  before reaches only the devices it names; an installation never linked
+  names only its own.
 - **What the link does not contain:** an installation Moss id, an MLS key, a
-  device's wake address or an account id. Its request wake handle belongs to
+  device's wake address or an account id. The host keys reveal how many
+  installations the account has, not which. Its request wake handle belongs to
   the address, not to a device.
 
 ### Before Accept: a request, not a chat
@@ -162,8 +180,13 @@ wakes carry no flag and no handle, 291 bytes at most; they still open.
 Nothing outside the contact route happens before the owner accepts: no
 invitation, no DM, no MLS group.
 
-- **Owner installations.** Every installation of the account hosts the route,
-  the onion service of the host seed, and takes its request channel.
+- **Owner installations.** Every installation of the account hosts the route
+  as an onion service of its own, under its host key, and takes its request
+  channel there. The opener dials every .onion the link names, so a request
+  reaches each owner device that is online, and the book sync carries it to
+  the others. Any of them can Accept, one that never held the opener's
+  stream included: the opener keeps every stream open and takes the
+  invitation from whichever device answers.
 - **Opening a link.** The opener checks the link and refuses its own account's
   address locally. It returns the existing chat or request when one already
   came from the same address key.
@@ -374,8 +397,8 @@ any wake.
 
 - **To the owner.** The owner's devices learn the opener's Moss id, which the
   opener proves.
-- **To link holders.** Link holders see whether the address's onion service
-  answers, and so when some owner device is online. They see neither the
+- **To link holders.** Link holders see whether each of the address's onion
+  services answers, and so when each owner device is online. They see neither the
   devices' Moss ids nor their IPs.
 - **Acknowledgements.** An acknowledgement reveals only that some owner device
   is online.
@@ -437,13 +460,16 @@ MOSH-177, owner decision of 2026-12-04. Requests no longer travel through
 Moss anonymous rooms on pinned cores; that path and the pinned MossSpore core
 are gone, with no compatibility, as nobody used them yet.
 
-- **The link names the owner's .onion.** The host key is the identity key of
-  an onion service, so its public half in the link is the address's .onion.
-  Every device of the account derives the same key and hosts the same
-  service, named after the route in arti's keystore. Tor's keystore never
-  holds the address key, which signs links.
-- **Opening.** The opener dials the .onion on port 443 and keeps one stream
-  per route. Its first frame names the reply channels it listens on, which
+- **The link names one .onion per installation** (MOSH-178). Each host key
+  is the identity key of an onion service, so its public half in the link is
+  that installation's .onion for the address. Two devices publishing one
+  onion service would replace each other's descriptor, so only one of them
+  could be reached; each installation is therefore its own service, as in
+  chats ([ADR 0058](0058-anonymous-dms-over-tor.md)). The service is named
+  after the route in arti's keystore, which never holds the address key that
+  signs links.
+- **Opening.** The opener dials every .onion on port 443 and keeps one
+  stream per installation of the route. Its first frame names the reply channels it listens on, which
   must be the route's; then it writes its sealed frames. The owner takes only
   frames on the request channel and answers on the same stream, only on a
   channel that stream listens on, so openers never see each other's frames.
