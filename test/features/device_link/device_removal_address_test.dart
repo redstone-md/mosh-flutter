@@ -43,7 +43,7 @@ void main() {
 
     expect(devices.argValues<String>(DeviceLinkMethod.revoke, 'deviceId'),
         ['device-1']);
-    expect(find.text('Reset your contact address?'), findsOneWidget);
+    expect(find.text('Reset your address?'), findsOneWidget);
     await tester.tap(find.text('Reset'));
     await tester.pumpAndSettle();
     expect(bridge.countOf(BridgeMethod.resetContactAddress), 1);
@@ -54,7 +54,7 @@ void main() {
 
     await tester.tap(find.text('Not now'));
     await tester.pumpAndSettle();
-    expect(find.text('Reset your contact address?'), findsNothing);
+    expect(find.text('Reset your address?'), findsNothing);
     expect(bridge.countOf(BridgeMethod.resetContactAddress), 0);
   });
 
@@ -63,14 +63,14 @@ void main() {
     await removeTheOtherDevice(tester);
 
     expect(devices.countOf(DeviceLinkMethod.revoke), 1);
-    expect(find.text('Reset your contact address?'), findsNothing);
+    expect(find.text('Reset your address?'), findsNothing);
   });
 
   testWidgets('a removal that failed offers nothing', (tester) async {
     devices.actionError = StateError('roster write failed');
     await removeTheOtherDevice(tester);
 
-    expect(find.text('Reset your contact address?'), findsNothing);
+    expect(find.text('Reset your address?'), findsNothing);
     expect(bridge.countOf(BridgeMethod.hasContactAddress), 0);
   });
 }

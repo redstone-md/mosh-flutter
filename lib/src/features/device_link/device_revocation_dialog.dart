@@ -32,7 +32,7 @@ Future<void> offerAddressReset(BuildContext context, WidgetRef ref) async {
     }
     final reset = await showConfirmDialog(
       context: context,
-      title: l.deviceLinkResetAddressTitle,
+      title: l.contactAddressResetTitle,
       body: l.deviceLinkResetAddressBody,
       cancelLabel: l.deviceLinkResetAddressLater,
       confirmLabel: l.contactAddressReset,
