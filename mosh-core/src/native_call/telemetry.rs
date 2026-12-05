@@ -82,6 +82,13 @@ impl Reporter {
         std::mem::take(&mut self.ice_failure_pending)
     }
 
+    /// A failure is told once when ICE turns Failed, not while it stays so.
+    fn note_ice(&mut self, connection: &Value) {
+        let ice_failed = connection == "Failed";
+        self.ice_failure_pending |= ice_failed && !self.ice_failed_last;
+        self.ice_failed_last = ice_failed;
+    }
+
     pub fn update(
         &mut self,
         engine: &mut Engine,
@@ -107,9 +114,7 @@ impl Reporter {
         let mut snapshot = engine.ask(json!({"action":"snapshot"}))?;
         snapshot["audio_route"] = self.audio_route.clone();
         state.snapshot.packets_dropped = sender.dropped();
-        let ice_failed = snapshot["connection"] == "Failed";
-        self.ice_failure_pending |= ice_failed && !self.ice_failed_last;
-        self.ice_failed_last = ice_failed;
+        self.note_ice(&snapshot["connection"]);
         let connected = matches!(
             snapshot["connection"].as_str(),
             Some("Connected" | "Completed")
