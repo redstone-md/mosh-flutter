@@ -9,7 +9,7 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use super::super::{Counterpart, RoomMembers};
+use super::super::{ChatRoom, Counterpart, RoomMembers};
 use crate::account_id::AccountId;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,6 +38,13 @@ pub(super) struct RoomState {
     pub open: Option<OpenRoom>,
     /// The name the room is open under on Moss right now, if it is.
     pub on_moss: Option<String>,
+    /// Every name a chat is open under on Moss: the one it speaks in, and
+    /// while it moves the one it only hears in.
+    pub chat_rooms: std::collections::BTreeSet<String>,
+    /// The chat's Moss room as last applied, and when it left the invited
+    /// room for the secret one in this process.
+    pub chat_room: ChatRoom,
+    pub moved_at: Option<Instant>,
     /// The route and counterpart the transports were last asked to reach.
     pub asked: Option<(Route, AccountId)>,
     /// When the room was first described.
@@ -213,6 +220,7 @@ mod tests {
             accounts: vec![AccountId::new(account)],
             onion: None,
             trusted,
+            ..Default::default()
         }
     }
 

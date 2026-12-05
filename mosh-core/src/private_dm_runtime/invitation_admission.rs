@@ -158,6 +158,7 @@ impl PrivateDmSession {
             ratchet_tree_b64: encode(&tree),
             account: self.transport.local_account(),
             onion: self.transport.local_onion(),
+            room: self.sealed_room(),
         };
         let payload = serde_json::to_vec(&envelope)
             .map_err(|error| PrivateDmRuntimeError::Codec(error.to_string()))?;

@@ -27,6 +27,7 @@ fn group() -> Group {
         accounts: vec![AccountId::new(FRIEND)],
         onion: None,
         trusted: true,
+        ..Default::default()
     };
     routes.note_counterpart("chat-with-friend", &friend);
     routes

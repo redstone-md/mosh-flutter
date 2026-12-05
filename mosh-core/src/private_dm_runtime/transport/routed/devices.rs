@@ -36,6 +36,7 @@ impl RoutedDmTransport {
                 accounts: vec![device.account.clone()],
                 onion: Some(onion),
                 trusted: false,
+                ..Default::default()
             };
             self.tor.note_counterpart(room, &counterpart);
         }

@@ -99,6 +99,7 @@ impl PrivateDmSession {
             // Only the change into Connected is news. Written on every frame,
             // the line read like a reconnect every few seconds.
             if before != DmSessionState::Connected {
+                self.settle_room();
                 self.wake.own.resend();
                 self.resume_exhausted_sends();
                 dlog::write(

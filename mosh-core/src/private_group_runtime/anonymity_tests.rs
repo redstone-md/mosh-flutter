@@ -60,6 +60,7 @@ impl Member {
                 accounts: vec![AccountId::new(other.account.as_str())],
                 onion: Some(onion_of(&other.account)),
                 trusted,
+                ..Default::default()
             },
         );
     }

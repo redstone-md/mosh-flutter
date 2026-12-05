@@ -5,6 +5,7 @@
 
 use super::policy::{OpenRoom, Route};
 use super::{RoutedDmTransport, NO_TOR_STREAM, TRUSTED_GRACE};
+use crate::private_dm_runtime::transport::ChatRoom;
 use crate::private_dm_runtime::transport::{PeerTransport, PublishError};
 
 impl RoutedDmTransport {
@@ -44,7 +45,7 @@ impl RoutedDmTransport {
         {
             self.tor.demand();
         }
-        let (open, on_moss, peer) = {
+        let (open, peer) = {
             let mut policy = self.policy();
             let peer = policy.counterpart_account(room);
             let Some(state) = policy.room_mut_existing(room) else {
@@ -55,11 +56,7 @@ impl RoutedDmTransport {
             if ask {
                 state.asked = request;
             }
-            (
-                state.open.clone(),
-                state.on_moss.clone(),
-                peer.filter(|_| ask),
-            )
+            (state.open.clone(), peer.filter(|_| ask))
         };
         if let Some(peer) = &peer {
             if route == Route::Direct {
@@ -70,17 +67,87 @@ impl RoutedDmTransport {
                 self.policy().room_mut(room).asked = None;
             }
         }
-        match (route, open, on_moss) {
-            (Route::Direct, Some(open), None) => {
-                if self.open_on_moss(room, &open).is_ok() {
-                    self.policy().room_mut(room).on_moss = Some(room.to_string());
+        if let Some(open) = open {
+            self.sync_chat_rooms(room, route == Route::Direct, &open);
+        }
+    }
+
+    /// Opens and closes the chat's Moss rooms to match what its session
+    /// described: none off the direct path. A chat that just moved keeps
+    /// hearing the invited room for the grace, since its counterpart may
+    /// still speak there until it heard the move.
+    fn sync_chat_rooms(&self, room: &str, direct: bool, open: &OpenRoom) {
+        let now = (self.clock)();
+        let (wanted, speak, current) = {
+            let mut policy = self.policy();
+            let state = policy.room_mut(room);
+            let described = state
+                .counterpart
+                .as_ref()
+                .map(|counterpart| counterpart.moss.clone())
+                .unwrap_or_default();
+            if matches!(
+                (&state.chat_room, &described),
+                (ChatRoom::Moving(_), ChatRoom::Secret(_))
+            ) {
+                state.moved_at = Some(now);
+            }
+            state.chat_room = described.clone();
+            let grace = state
+                .moved_at
+                .is_some_and(|moved| now.duration_since(moved) < TRUSTED_GRACE);
+            let mut wanted = std::collections::BTreeSet::new();
+            let speak = described.speak(room).map(str::to_string);
+            if direct {
+                wanted.extend(speak.clone());
+                wanted.extend(described.hear().map(str::to_string));
+                if grace {
+                    wanted.insert(room.to_string());
                 }
             }
-            (Route::Tor, Some(open), Some(name)) => {
-                self.direct.close_room(&name, &open.channels, "anonymous");
-                self.policy().room_mut(room).on_moss = None;
+            (wanted, speak, state.chat_rooms.clone())
+        };
+        for gone in current.difference(&wanted) {
+            self.direct.close_room(gone, &open.channels, "moved");
+        }
+        let mut opened: std::collections::BTreeSet<String> =
+            current.intersection(&wanted).cloned().collect();
+        for name in wanted.difference(&current) {
+            if self.open_on_moss(name, open).is_ok() {
+                opened.insert(name.clone());
             }
-            _ => {}
+        }
+        let mut policy = self.policy();
+        let state = policy.room_mut(room);
+        state.on_moss = speak.filter(|name| opened.contains(name));
+        state.chat_rooms = opened;
+    }
+
+    /// A chat's frame on Moss, in the room it speaks in there. A chat off
+    /// Moss has no peers on it, so a trusted chat falls back to Tor.
+    pub(super) fn publish_chat_on_moss(
+        &self,
+        room: &str,
+        channel: &str,
+        payload: &[u8],
+    ) -> Result<(), PublishError> {
+        let name = self
+            .policy()
+            .room_mut_existing(room)
+            .and_then(|state| state.on_moss.clone())
+            .ok_or_else(|| PublishError::NoPeers("the chat is off Moss".to_string()))?;
+        self.direct.publish(&name, channel, payload)
+    }
+
+    /// Closes every room the chat is open under on Moss.
+    pub(super) fn close_chat(&self, room: &str, channels: &[String], label: &str) {
+        let state = self.policy().remove_room(room);
+        let names = state
+            .into_iter()
+            .flat_map(|state| state.chat_rooms.into_iter().chain(state.on_moss))
+            .collect::<std::collections::BTreeSet<_>>();
+        for name in names {
+            self.direct.close_room(&name, channels, label);
         }
     }
 

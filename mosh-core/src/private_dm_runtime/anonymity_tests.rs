@@ -151,6 +151,39 @@ fn an_untrusted_contact_never_gets_the_direct_path() {
     assert_eq!(pair.direct_traffic(BOB_ID, &session), 0);
 }
 
+// The invitation names the handshake's room, so anyone holding it could
+// wait there; a connected chat meets only in the room its handshake's
+// secret names (ADR 0058).
+#[test]
+fn a_connected_trusted_chat_is_not_heard_in_the_room_its_invitation_names() {
+    let mut pair = Pair::new();
+    let session = pair.trusted_chat();
+    let rooms = pair.direct.rooms_opened(ALICE_ID);
+    let invited = rooms.iter().find(|room| room.starts_with("mesh-")).unwrap();
+    // Past the grace in which a frame racing the move may still land there.
+    pair.wait(Duration::from_secs(60));
+    let watcher = pair.direct.endpoint("watcher");
+    pair.direct
+        .link_both("watcher", ALICE_ID, PeerTransport::Direct);
+    pair.direct
+        .link_both("watcher", BOB_ID, PeerTransport::Direct);
+    let channels = super::session_channels(&session);
+    watcher.open_room(invited, &channels, 0, None).unwrap();
+
+    exchange(&mut pair, &session, "only for bob");
+    pair.bob.send_message(&session, "and back".into()).unwrap();
+    pair.alice.poll_session(&session).unwrap();
+
+    assert!(watcher.drain().is_empty(), "the watcher heard the chat");
+    assert!(!pair.tor.started(ALICE_ID) && !pair.tor.started(BOB_ID));
+    let secret_room = |peer| {
+        let rooms = pair.direct.rooms_opened(peer);
+        rooms.into_iter().find(|room| room.starts_with("dmroom-"))
+    };
+    assert!(secret_room(ALICE_ID).is_some());
+    assert_eq!(secret_room(ALICE_ID), secret_room(BOB_ID));
+}
+
 // Tor starts only when something needs it, so a pair who trust each other
 // and meet over Moss never bring it up (MOSH-177).
 #[test]

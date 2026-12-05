@@ -84,6 +84,7 @@ impl Call {
                     accounts: vec![peer.clone()],
                     onion: None,
                     trusted: trusts,
+                    ..Default::default()
                 },
             );
             if known {

@@ -98,6 +98,10 @@ pub enum ControlEnvelope {
         /// over Tor (MOSH-175).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         onion: Option<OnionAddress>,
+        /// The secret the chat's Moss room is named after, sealed for the
+        /// epoch this Welcome admits the joiner to (ADR 0058).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        room: Option<String>,
     },
     /// Carries an AttachmentManifest encrypted as an MLS application message,
     /// so the per-attachment AES key never crosses the wire in the clear.

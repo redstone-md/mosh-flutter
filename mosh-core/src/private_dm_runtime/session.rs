@@ -52,7 +52,10 @@ impl PrivateDmSession {
             mesh_id,
             fingerprint,
             peer_account: None,
-            route: Default::default(),
+            route: match role {
+                SessionRole::Alice => route::ContactRoute::drawn(),
+                SessionRole::Bob => Default::default(),
+            },
             address: Default::default(),
             connect_requested_for: None,
             last_connect_outcome: None,
@@ -156,6 +159,8 @@ impl PrivateDmSession {
             peer_account: self.peer_account.clone(),
             peer_onion: self.route.peer_onion,
             trusted: self.route.trusted,
+            moss_room: self.route.room,
+            moss_room_settled: self.route.settled,
             // Only ids of our own messages the peer read survive a restart:
             // the ids of the messages WE receipted are re-derivable from the
             // rehydrated history (the counterpart re-asks only when its

@@ -77,12 +77,13 @@ impl PrivateDmSession {
                 ratchet_tree_b64,
                 account,
                 onion,
+                room,
             } if self.is_bob_session(&session_id, &participant_id) => self.accept_welcome(
                 &welcome_b64,
                 &ratchet_tree_b64,
                 &from_device,
                 account,
-                onion,
+                (onion, room.as_deref()),
             ),
             ControlEnvelope::Hello {
                 session_id,
@@ -198,7 +199,7 @@ impl PrivateDmSession {
         ratchet_tree_b64: &str,
         _from_device: &str,
         account: Option<AccountId>,
-        onion: Option<OnionAddress>,
+        (onion, room): (Option<OnionAddress>, Option<&str>),
     ) -> Result<(), PrivateDmRuntimeError> {
         // A linked client accepts only its authorized private admission.
         if self
@@ -231,6 +232,7 @@ impl PrivateDmSession {
         self.note_peer_name(&name);
         self.note_peer_account(owner.map(|owner| owner.account).or(account));
         self.pin_peer_onion(onion);
+        self.take_room(room);
         self.note_handshake_frame();
         // Joined: stop retransmitting the KeyPackage.
         self.pending_key_package = None;

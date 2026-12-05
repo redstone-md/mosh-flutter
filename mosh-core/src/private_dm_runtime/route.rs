@@ -7,7 +7,7 @@
 
 use super::*;
 use serde::{Deserialize, Serialize};
-use transport::Counterpart;
+use transport::{ChatRoom, Counterpart};
 
 /// The facts the route depends on, kept with the session record.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,6 +17,26 @@ pub(super) struct ContactRoute {
     /// The user lets this counterpart have the direct path. Only a contact
     /// added in person starts trusted.
     pub trusted: bool,
+    /// The secret the chat's Moss room is named after: drawn by the inviter,
+    /// sealed into the Welcome, handed to linked devices with the chat.
+    pub room: Option<[u8; 32]>,
+    /// The chat connected: it meets only in the secret's room since.
+    pub settled: bool,
+}
+
+/// The exporter label the Welcome seals the room secret under.
+const ROOM_SEAL: &str = "mosh-dm-room-seal-v1";
+
+impl ContactRoute {
+    /// An inviter's chat: no onion or trust yet, and a fresh room secret.
+    pub(super) fn drawn() -> Self {
+        let mut room = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut room);
+        Self {
+            room: Some(room),
+            ..Self::default()
+        }
+    }
 }
 
 impl PrivateDmSession {
@@ -33,6 +53,60 @@ impl PrivateDmSession {
             accounts,
             onion: self.route.peer_onion,
             trusted: self.route.trusted,
+            moss: self.chat_room(),
+        }
+    }
+
+    /// A device still joining the chat hears it from its sibling, so it
+    /// waits off Moss; a chat without a secret leaves Moss once connected.
+    fn chat_room(&self) -> ChatRoom {
+        if self.membership.as_ref().is_some_and(|m| m.is_joining()) {
+            return ChatRoom::Off;
+        }
+        let secret = self.route.room.map(|secret| {
+            crate::room_secret::RoomSecret::drawn(hex::encode(secret), 0)
+                .moss_room(crate::room_secret::RoomKind::Dm)
+        });
+        match (secret, self.route.settled) {
+            (Some(name), true) => ChatRoom::Secret(name),
+            (Some(name), false) => ChatRoom::Moving(name),
+            (None, true) => ChatRoom::Off,
+            (None, false) => ChatRoom::Invited,
+        }
+    }
+
+    /// The room secret sealed for the epoch the Welcome admits the joiner
+    /// to, as the Welcome carries it.
+    pub(super) fn sealed_room(&self) -> Option<String> {
+        let secret = self.route.room?;
+        crate::room_secret::seal(&secret, &self.crypto, ROOM_SEAL, self.session_id.as_bytes())
+    }
+
+    /// Keeps the room secret a Welcome carried, when it opens for the epoch
+    /// it admitted this device to.
+    pub(super) fn take_room(&mut self, sealed: Option<&str>) {
+        let opened = sealed
+            .and_then(|sealed| {
+                crate::room_secret::open(
+                    sealed,
+                    &self.crypto,
+                    ROOM_SEAL,
+                    self.session_id.as_bytes(),
+                )
+            })
+            .and_then(|secret| <[u8; 32]>::try_from(secret).ok());
+        if self.route.room.is_none() && opened.is_some() {
+            self.route.room = opened;
+            self.record_dirty = true;
+        }
+    }
+
+    /// The chat connected: from now on it meets in the secret's room only.
+    pub(super) fn settle_room(&mut self) {
+        if !self.route.settled {
+            self.route.settled = true;
+            self.record_dirty = true;
+            self.describe_counterpart();
         }
     }
 

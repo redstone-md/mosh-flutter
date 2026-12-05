@@ -154,21 +154,13 @@ impl DmTransport for RoutedDmTransport {
             listen_port,
             static_peer,
         };
-        self.policy().room_mut(room).open = Some(open.clone());
-        if self.has_members(room) {
-            self.reconcile_members(room);
-        } else if self.room_route(room) == Route::Direct {
-            self.open_on_moss(room, &open)?;
-            self.policy().room_mut(room).on_moss = Some(room.to_string());
-        }
+        self.policy().room_mut(room).open = Some(open);
+        self.reconcile(room);
         Ok(())
     }
 
     fn close_room(&self, room: &str, channels: &[String], label: &str) {
-        let state = self.policy().remove_room(room);
-        if let Some(name) = state.and_then(|state| state.on_moss) {
-            self.direct.close_room(&name, channels, label);
-        }
+        self.close_chat(room, channels, label);
     }
 
     fn publish(&self, room: &str, channel: &str, payload: &[u8]) -> Result<(), PublishError> {
@@ -181,7 +173,7 @@ impl DmTransport for RoutedDmTransport {
         if self.room_route(room) == Route::Tor {
             return self.publish_over_tor(room, channel, payload);
         }
-        match self.direct.publish(room, channel, payload) {
+        match self.publish_chat_on_moss(room, channel, payload) {
             Err(PublishError::NoPeers(error)) => {
                 self.tor.demand();
                 self.publish_over_tor(room, channel, payload)
@@ -203,7 +195,13 @@ impl DmTransport for RoutedDmTransport {
 
     fn set_room_known_peers(&self, room: &str, peers: &[AccountId]) -> Result<(), String> {
         match self.room_route(room) {
-            Route::Direct => self.direct.set_room_known_peers(room, peers),
+            Route::Direct => {
+                let name =
+                    (self.policy().room_mut_existing(room)).and_then(|state| state.on_moss.clone());
+                name.map_or(Ok(()), |name| {
+                    self.direct.set_room_known_peers(&name, peers)
+                })
+            }
             Route::Tor => Ok(()),
         }
     }

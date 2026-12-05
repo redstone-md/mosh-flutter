@@ -47,6 +47,7 @@ impl RoutedDmTransport {
                     accounts: vec![member.account.clone()],
                     onion: Some(onion),
                     trusted: false,
+                    ..Default::default()
                 };
                 self.tor.note_counterpart(room, &counterpart);
             }

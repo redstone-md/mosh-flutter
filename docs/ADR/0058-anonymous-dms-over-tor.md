@@ -39,6 +39,20 @@ same Tor channel, and with it the Mosh+ tokens a paying side gives a peer
 that holds none, so both legs of the call go through fast relays (MOSH-180,
 [ADR 0047](0047-plus-production-periods-and-wallet-recovery.md)).
 
+**The trusted room on Moss.** The invitation names the handshake's room
+(its mesh id), and an in-person QR shows it to anyone who sees the screen.
+So a connected chat meets elsewhere: the inviter draws a room secret with
+the chat, seals it into the Welcome with a key exported from the epoch the
+Welcome admits the joiner to, and hands it to linked devices with the chat
+(`route.rs`, `transport/routed/chats.rs`). Until it connects, a side speaks
+in the invited room and already hears in the secret one; once connected it
+speaks only in the secret room and leaves the invited one after the 30 s
+grace, so a frame racing the move still lands. A chat that connected
+without a secret, with a build before this one, stays off Moss. What stays
+observable: someone holding the invitation or a photo of the QR can wait in
+the invited room and see both nodes there until the chat connects and the
+grace ends, and a linked device that was revoked keeps the secret.
+
 **Onion exchange.** The inviter's onion rides in the invite (an `onion=` query,
 or a flag and 32 bytes in a compact invite); each side's rides in the
 KeyPackage and Welcome envelopes. The first one a session learns is pinned.
@@ -122,6 +136,10 @@ IP".
   untrusted until the user trusts it in the chat menu.
 - Group wakes go through Tor only with "always anonymous" until groups get a
   route of their own (MOSH-178).
+- Accepted departures from the MOSH-179 call wording (both users agree
+  before a direct call, "always anonymous" never asks, the node moves after
+  a consented direct call) are recorded in
+  [ADR 0044](0044-native-call-media-over-moss.md).
 - Each fast relay keeps its own spent set, so a fast-relay token can be spent
   once at every fast relay rather than once overall. Accepted for now: all
   fast relays are Mosh's, and a shared set would tie them to one store.

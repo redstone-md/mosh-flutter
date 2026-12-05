@@ -49,6 +49,7 @@ impl Member {
                 accounts: vec![other.account.clone()],
                 onion: Some(onion_of(other.name())),
                 trusted: true,
+                ..Default::default()
             },
         );
     }

@@ -62,6 +62,45 @@ pub struct Counterpart {
     pub accounts: Vec<AccountId>,
     pub onion: Option<OnionAddress>,
     pub trusted: bool,
+    /// Where the chat meets on Moss while its route is direct.
+    pub moss: ChatRoom,
+}
+
+/// The Moss room of a chat with one counterpart. The invitation names the
+/// handshake's room, so anyone holding it could watch that room; once the
+/// chat connected it meets only in a room named after a secret the
+/// handshake handed on (ADR 0058).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum ChatRoom {
+    /// The room the invitation names, for the handshake.
+    #[default]
+    Invited,
+    /// Speaking in the invited room while already hearing in the secret
+    /// one, so the side that moves first is heard.
+    Moving(String),
+    /// Only the room the secret names.
+    Secret(String),
+    /// Connected without a secret: never on Moss.
+    Off,
+}
+
+impl ChatRoom {
+    /// The room frames go to; `invited` is the room the invitation names.
+    pub fn speak<'a>(&'a self, invited: &'a str) -> Option<&'a str> {
+        match self {
+            Self::Invited | Self::Moving(_) => Some(invited),
+            Self::Secret(name) => Some(name),
+            Self::Off => None,
+        }
+    }
+
+    /// A second room only heard in, while the chat moves.
+    pub fn hear(&self) -> Option<&str> {
+        match self {
+            Self::Moving(name) => Some(name),
+            _ => None,
+        }
+    }
 }
 
 /// One other member of a room with many (a group, an org): its account and,

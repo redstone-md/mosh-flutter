@@ -36,6 +36,12 @@ pub struct PersistedSession {
     /// in-person contact starts trusted.
     #[serde(default)]
     pub(crate) trusted: bool,
+    /// The secret the chat's Moss room is named after (ADR 0058).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) moss_room: Option<[u8; 32]>,
+    /// The chat connected and meets only in that room.
+    #[serde(default)]
+    pub(crate) moss_room_settled: bool,
     /// Message ids the counterpart has authenticated a read of, persisted so
     /// a restart does not re-ask (a re-asked receipt is a frame the peer has
     /// to answer again for something it already told us). Defaulted so

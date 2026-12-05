@@ -20,6 +20,7 @@ fn endpoint(net: &Arc<MemoryNet>, me: &str, peer: &str) -> Arc<RoutedDmTransport
             accounts: vec![AccountId::new(peer)],
             onion: None,
             trusted: false,
+            ..Default::default()
         },
     );
     transport

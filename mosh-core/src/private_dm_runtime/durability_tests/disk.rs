@@ -113,18 +113,26 @@ fn the_ratchet_that_sealed_a_receipt_is_on_disk_once_the_receipt_has_left() {
 #[test]
 fn a_frame_that_seals_nothing_after_a_save_writes_nothing() {
     let mut pair = Pair::new("quiet-frame");
-    // The tick opened frames, so the first announcement saves their ratchet.
     pair.alice.service();
     let announce = |pair: &Pair| {
         pair.alice.sessions[pair.session_id.as_str()]
             .publish_peer_announce()
             .unwrap();
     };
+    // The first announcement saves whatever the tick left open; when the
+    // chat settled its room on connect that was saved already.
+    announce(&pair);
     let before = pair.store.syncs();
-    announce(&pair);
-    assert_eq!(pair.store.syncs(), before + 1);
 
     announce(&pair);
+    assert_eq!(
+        pair.store.syncs(),
+        before,
+        "a frame that seals nothing wrote"
+    );
 
-    assert_eq!(pair.store.syncs(), before + 1);
+    pair.alice
+        .send_message(&pair.session_id, "sealed".into())
+        .unwrap();
+    assert!(pair.store.syncs() > before, "a sealed frame is saved");
 }

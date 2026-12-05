@@ -10,6 +10,7 @@ fn welcome(id: &str, outcome: &crate::mls_crypto::AddOutcome, name: &str) -> Vec
         ratchet_tree_b64: encode(&outcome.tree_bytes),
         account: Some("c".repeat(64).into()),
         onion: None,
+        room: None,
     })
     .unwrap()
 }

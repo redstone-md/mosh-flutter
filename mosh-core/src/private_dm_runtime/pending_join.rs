@@ -138,6 +138,7 @@ impl PrivateDmRuntime {
         session.route = route::ContactRoute {
             peer_onion: invite.onion,
             trusted: in_person,
+            ..Default::default()
         };
         Ok(session)
     }

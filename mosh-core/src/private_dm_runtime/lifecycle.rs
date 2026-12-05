@@ -141,6 +141,8 @@ impl PrivateDmRuntime {
         session.route = route::ContactRoute {
             peer_onion: rec.peer_onion,
             trusted: rec.trusted,
+            room: rec.moss_room,
+            settled: rec.moss_room_settled,
         };
         session.membership = rec.membership.clone();
         session.invitation = rec.invitation.clone();

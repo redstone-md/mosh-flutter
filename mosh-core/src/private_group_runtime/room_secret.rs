@@ -11,16 +11,11 @@
 
 use std::collections::BTreeSet;
 
-use aes_gcm::aead::{Aead, KeyInit};
-use aes_gcm::{Aes256Gcm, Nonce};
-use rand::RngCore;
-
 use crate::mls_crypto::MlsSessionCrypto;
 use crate::room_secret::RoomKind;
 pub(super) use crate::room_secret::RoomSecret;
 
 const SEAL_LABEL: &str = "mosh-group-room-seal-v1";
-const NONCE_LEN: usize = 12;
 
 impl super::GroupSession {
     /// The room's name on Moss, while this member holds a secret no former
@@ -109,26 +104,10 @@ impl super::GroupSession {
 }
 
 fn seal(plain: &[u8], crypto: &MlsSessionCrypto, group_id: &str) -> Option<String> {
-    let cipher = cipher(crypto, group_id)?;
-    let mut nonce = [0u8; NONCE_LEN];
-    rand::rngs::OsRng.fill_bytes(&mut nonce);
-    let sealed = cipher.encrypt(Nonce::from_slice(&nonce), plain).ok()?;
-    Some(crate::conversation::encode(&[&nonce[..], &sealed].concat()))
+    crate::room_secret::seal(plain, crypto, SEAL_LABEL, group_id.as_bytes())
 }
 
 /// Opens bytes sealed for `crypto`'s epoch; None if they were not.
 fn open(sealed: &str, crypto: &MlsSessionCrypto, group_id: &str) -> Option<Vec<u8>> {
-    let bytes = crate::conversation::decode(sealed).ok()?;
-    if bytes.len() <= NONCE_LEN {
-        return None;
-    }
-    let (nonce, sealed) = bytes.split_at(NONCE_LEN);
-    cipher(crypto, group_id)?
-        .decrypt(Nonce::from_slice(nonce), sealed)
-        .ok()
-}
-
-fn cipher(crypto: &MlsSessionCrypto, group_id: &str) -> Option<Aes256Gcm> {
-    let key = crypto.metadata_key(SEAL_LABEL, group_id.as_bytes()).ok()?;
-    Aes256Gcm::new_from_slice(&key).ok()
+    crate::room_secret::open(sealed, crypto, SEAL_LABEL, group_id.as_bytes())
 }
