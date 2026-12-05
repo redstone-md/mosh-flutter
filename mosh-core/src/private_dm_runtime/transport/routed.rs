@@ -238,6 +238,9 @@ impl DmTransport for RoutedDmTransport {
             self.tor.note_counterpart(room, counterpart);
         }
         self.reconcile(room);
+        if changed {
+            self.follow_contact(room);
+        }
     }
 
     fn local_onion(&self) -> Option<OnionAddress> {

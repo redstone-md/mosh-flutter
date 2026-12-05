@@ -6,6 +6,7 @@
 use super::policy::{OpenRoom, Route};
 use super::{RoutedDmTransport, NO_TOR_STREAM, TRUSTED_GRACE};
 use crate::private_dm_runtime::transport::ChatRoom;
+use crate::private_dm_runtime::transport::NodeAddressing;
 use crate::private_dm_runtime::transport::{PeerTransport, PublishError};
 use std::collections::BTreeSet;
 
@@ -80,6 +81,27 @@ impl RoutedDmTransport {
         }
         if let Some(open) = open {
             self.sync_chat_rooms(room, route == Route::Direct, &open);
+        }
+    }
+
+    /// The other chats follow at once what `room`'s counterpart changed of
+    /// its contact's trust. One that had to leave Moss moves the node: the
+    /// contact heard it there and must not find it again (ADR 0059).
+    pub(super) fn follow_contact(&self, room: &str) {
+        let chats = self.policy().other_chats(room);
+        let left = chats.iter().fold(false, |left, chat| {
+            let on_moss = |transport: &Self| {
+                transport
+                    .policy()
+                    .room_mut_existing(chat)
+                    .is_some_and(|state| state.on_moss.is_some())
+            };
+            let was = on_moss(self);
+            self.reconcile(chat);
+            left || (was && !on_moss(self))
+        });
+        if left {
+            self.rotate_address();
         }
     }
 

@@ -2,7 +2,8 @@
 //! (MOSH-178, ADR 0059).
 //!
 //! The node id is a fresh network key per node, so nobody finds the node by
-//! account. A trusted session tells the whole MLS group, the contact's devices
+//! account. A session on the direct route (trusted, and its contact trusted in
+//! every chat) tells the whole MLS group, the contact's devices
 //! and its own, its current node in an encrypted control frame, the way a
 //! call tells ICE candidates over its signalling channel. A new node goes at
 //! once, and again when the group changed so a device that joined since
@@ -30,7 +31,7 @@ pub(super) struct AddressAdvertisement {
 
 impl PrivateDmSession {
     pub(super) fn pump_node_address(&mut self) {
-        if !self.route.trusted {
+        if !self.route.trusted || self.transport.tor_only(&self.mesh_id) {
             self.address = AddressAdvertisement::default();
             return;
         }

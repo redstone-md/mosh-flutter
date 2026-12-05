@@ -269,3 +269,29 @@ fn a_wake_goes_through_tor_exactly_when_its_chat_does() {
     pair.alice_settings.set_always_anonymous(true);
     assert!(pair.alice.wake_through_tor(&text(&session)));
 }
+
+// A contact trusted in one chat and not in another is a stranger: the
+// trusted chat goes over Tor as well, exactly as its header says, and the
+// contact never hears where the node runs from then on (ADR 0058).
+#[test]
+fn a_chat_with_a_contact_untrusted_in_another_chat_goes_over_tor_as_its_header_says() {
+    let mut pair = Pair::new();
+    let trusted = pair.trusted_chat();
+    exchange(&mut pair, &trusted, "straight over moss");
+    assert_eq!(pair.path(ALICE_ID, &trusted), PeerTransport::Direct);
+
+    let other = pair.chat(false);
+    exchange(&mut pair, &other, "a second chat");
+    let before = pair.direct_traffic(ALICE_ID, &trusted);
+    exchange(&mut pair, &trusted, "now over tor");
+
+    assert!(pair.anonymous(ALICE_ID, &trusted));
+    assert_eq!(pair.path(ALICE_ID, &trusted), PeerTransport::Tor);
+    assert_eq!(pair.direct_traffic(ALICE_ID, &trusted), before);
+    assert!(pair.direct.announced_rooms(ALICE_ID).is_empty());
+    assert_ne!(
+        pair.direct.learned_node(BOB_ID, ALICE_ID),
+        Some(pair.direct.node_of(ALICE_ID)),
+        "Bob still knows where Alice's node runs"
+    );
+}

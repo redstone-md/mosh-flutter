@@ -85,3 +85,30 @@ fn a_member_admitted_off_moss_gets_the_room_once_the_group_is_back_on_moss() {
     assert_eq!(nets.direct.open_rooms(&bob.account), 1);
     assert_eq!(last_room(&nets, &bob), last_room(&nets, &alice));
 }
+
+// A group of trusted contacts with no room name yet reaches each member's
+// node one by one, so its header must not say the members cannot see the
+// address (MOSH-173).
+#[test]
+fn a_trusted_group_without_a_room_name_says_its_members_see_the_address() {
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let nets = Nets::new();
+    let (mut alice, mut bob) = (nets.member(), nets.member());
+    nets.link(&alice, &bob);
+    let group = create(&mut alice);
+    alice.wait(Duration::from_secs(31));
+    alice.runtime.poll(&group.group_id).unwrap();
+    join(&mut bob, &group.invite_uri);
+    settle(&mut [&mut alice, &mut bob], &group.group_id, both_joined);
+    nets.befriend(&alice, &bob);
+    let streamed = nets.direct.stream_attempts(&bob.account);
+
+    bob.runtime
+        .send(&group.group_id, "straight".into())
+        .unwrap();
+    let snapshot = bob.runtime.poll(&group.group_id).unwrap();
+
+    assert!(nets.direct.rooms_opened(&bob.account).is_empty());
+    assert!(nets.direct.stream_attempts(&bob.account) > streamed);
+    assert!(!snapshot.anonymous, "the header hides a direct frame");
+}

@@ -97,15 +97,21 @@ impl Policy {
         self.rooms.get(room)?.members.as_ref()
     }
 
+    /// The one route a room takes: its frames, its Moss room, the node
+    /// address its session shares and the path its header shows all follow
+    /// it. A chat is direct only while its counterpart is trusted there and
+    /// in every other chat with the same contact (ADR 0058).
     pub fn room_route(&self, room: &str, always_anonymous: bool) -> Route {
         let state = self.rooms.get(room);
         if let Some(members) = state.and_then(|state| state.members.as_ref()) {
             return self.members_route(members, always_anonymous);
         }
-        let trusted = state
+        let direct = state
             .and_then(|state| state.counterpart.as_ref())
-            .is_some_and(|counterpart| counterpart.trusted);
-        direct_if(trusted && !always_anonymous)
+            .is_some_and(|counterpart| {
+                counterpart.trusted && self.contact_trusted(&counterpart.accounts)
+            });
+        direct_if(direct && !always_anonymous)
     }
 
     /// The route frames to `members` may take, whatever room they are in.
@@ -118,47 +124,73 @@ impl Policy {
     /// names is a stranger.
     fn trusts_all(&self, members: &RoomMembers) -> bool {
         members.complete
-            && members.members.iter().all(|member| {
-                if self.own_devices.contains(&member.account) {
-                    return true;
-                }
-                let mut named = self.counterparts_naming(&member.account).peekable();
-                named.peek().is_some() && named.all(|counterpart| counterpart.trusted)
-            })
-    }
-
-    fn counterparts_naming<'a>(
-        &'a self,
-        account: &'a AccountId,
-    ) -> impl Iterator<Item = &'a Counterpart> + 'a {
-        self.rooms
-            .values()
-            .filter_map(|state| state.counterpart.as_ref())
-            .filter(move |counterpart| counterpart.accounts.contains(account))
+            && members
+                .members
+                .iter()
+                .all(|member| self.account_route(&member.account, false) == Route::Direct)
     }
 
     /// An own device always syncs directly. Any other account takes the
-    /// route of the conversations that name it as a counterpart, and the
-    /// strictest one wins; one no conversation names is a stranger and goes
-    /// over Tor. Rooms with many members never count here, so a contact
-    /// sharing an anonymous group keeps its own route.
+    /// route of its contact, and one no conversation names is a stranger
+    /// and goes over Tor. Rooms with many members never count here, so a
+    /// contact sharing an anonymous group keeps its own route.
     pub fn account_route(&self, account: &AccountId, always_anonymous: bool) -> Route {
         if self.own_devices.contains(account) {
             return Route::Direct;
         }
-        let mut named = self.counterparts_naming(account).peekable();
-        let trusted = named.peek().is_some() && named.all(|counterpart| counterpart.trusted);
-        direct_if(trusted && !always_anonymous)
+        direct_if(self.contact_trusted(std::slice::from_ref(account)) && !always_anonymous)
+    }
+
+    /// Whether the contact behind `accounts` is trusted: some chat names
+    /// it, and every chat naming any of its accounts trusts it. A contact
+    /// is every account the chats tie together (its linked devices), so a
+    /// chat that does not trust one of them takes the direct path from all.
+    /// Own devices are no contact: nothing beyond them has to be trusted.
+    fn contact_trusted(&self, accounts: &[AccountId]) -> bool {
+        let mut contact: HashSet<&AccountId> = accounts
+            .iter()
+            .filter(|account| !self.own_devices.contains(*account))
+            .collect();
+        let mut named = contact.is_empty();
+        loop {
+            let before = contact.len();
+            for counterpart in self.counterparts() {
+                if !counterpart.accounts.iter().any(|a| contact.contains(a)) {
+                    continue;
+                }
+                if !counterpart.trusted {
+                    return false;
+                }
+                named = true;
+                contact.extend(
+                    (counterpart.accounts.iter()).filter(|a| !self.own_devices.contains(*a)),
+                );
+            }
+            if contact.len() == before {
+                return named;
+            }
+        }
+    }
+
+    fn counterparts(&self) -> impl Iterator<Item = &Counterpart> + '_ {
+        self.rooms
+            .values()
+            .filter_map(|state| state.counterpart.as_ref())
     }
 
     /// Whether nothing sent for `room`'s conversation, its wakes included,
-    /// may show this installation's address: the room's route is Tor, or
-    /// its counterpart's account route is.
+    /// may show this installation's address.
     pub fn tor_only(&self, room: &str, always_anonymous: bool) -> bool {
         self.room_route(room, always_anonymous) == Route::Tor
-            || self
-                .counterpart_account(room)
-                .is_some_and(|account| self.account_route(&account, always_anonymous) == Route::Tor)
+    }
+
+    /// The chats other than `room`: their route may change with `room`'s.
+    pub fn other_chats(&self, room: &str) -> Vec<String> {
+        self.rooms
+            .iter()
+            .filter(|(name, state)| name.as_str() != room && state.counterpart.is_some())
+            .map(|(name, _)| name.clone())
+            .collect()
     }
 
     /// Whether `room` needs Tor running now. An anonymous room always does.
@@ -273,6 +305,23 @@ mod tests {
         assert!(policy.tor_only("trusted", true));
         policy.room_mut("other").counterpart = Some(counterpart("a", false));
         assert!(policy.tor_only("trusted", false));
+        assert_eq!(policy.room_route("trusted", false), Route::Tor);
+    }
+
+    // A contact's linked device is the contact: a chat that does not trust
+    // the contact's first device takes the direct path from its second too.
+    #[test]
+    fn a_linked_device_of_a_contact_untrusted_elsewhere_is_reached_over_tor() {
+        let mut policy = Policy::default();
+        let mut both = counterpart("a", true);
+        both.accounts.push(AccountId::new("a2"));
+        policy.room_mut("trusted").counterpart = Some(both);
+        let second = AccountId::new("a2");
+        assert_eq!(policy.account_route(&second, false), Route::Direct);
+
+        policy.room_mut("other").counterpart = Some(counterpart("a", false));
+        assert_eq!(policy.account_route(&second, false), Route::Tor);
+        assert_eq!(policy.room_route("trusted", false), Route::Tor);
     }
 
     #[test]

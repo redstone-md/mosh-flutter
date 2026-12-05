@@ -25,7 +25,12 @@ from it. It owns its tokio runtime and never blocks the runtime lock.
 **Route policy.** `RoutedDmTransport` wraps Moss and Tor. Sessions describe
 their counterpart before every outbound frame: the accounts behind it, its
 onion, and whether it is trusted. A room is direct only if the contact is
-trusted and "always anonymous" is off. Anything else is Tor, all or nothing:
+trusted in it and in every other chat that names its accounts, and "always
+anonymous" is off. That one decision (`Policy::room_route`) drives the room's
+frames, whether it is open on Moss, the node address its session shares and
+the path its header shows. A chat that has to leave Moss because its contact
+is untrusted in another chat moves the node, as untrusting it would.
+Anything else is Tor, all or nothing:
 the room is never opened on Moss, and text, files and handshakes go through
 Tor or wait in the outbox. A trusted room falls back to Tor, since trust is
 one-sided. The account's own linked devices count as trusted in every room,
@@ -131,7 +136,10 @@ header shows the real path: "через Tor (бета)" or "напрямую, с
 IP". The path comes from the route policy (`anonymous` in the session,
 group, org and channel snapshots), never from the screen's own guess: a
 trusted contact named untrusted in another chat, or "always anonymous",
-keeps the chat on Tor. A group's header line ends with its path, and on a
+keeps the chat on Tor. A group's path is the route its sends take: a
+group of trusted contacts that has no room name yet still reaches each
+member's node one by one, so it says the members see the IP. A group's
+header line ends with its path, and on a
 phone too narrow for the line "напрямую, участники видят IP" stands alone
 unless a rename note has to.
 

@@ -229,7 +229,8 @@ pub struct GroupSnapshot {
     pub events: Vec<SnapshotEvent>,
     /// A commit gap could not be bridged by resync; the member must rejoin.
     pub needs_rejoin: bool,
-    /// The group is off Moss for this member, so no member sees its IP.
+    /// Every frame of the group goes over Tor, the route its sends take,
+    /// so no member sees its IP.
     #[frb(default = false)]
     pub anonymous: bool,
     /// Some = org-bound group (ADR 0008).

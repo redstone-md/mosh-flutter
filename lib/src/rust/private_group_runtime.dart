@@ -236,7 +236,8 @@ class GroupSnapshot {
   /// A commit gap could not be bridged by resync; the member must rejoin.
   final bool needsRejoin;
 
-  /// The group is off Moss for this member, so no member sees its IP.
+  /// Every frame of the group goes over Tor, the route its sends take,
+  /// so no member sees its IP.
   final bool anonymous;
 
   /// Some = org-bound group (ADR 0008).
