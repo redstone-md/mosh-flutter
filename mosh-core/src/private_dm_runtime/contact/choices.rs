@@ -1,4 +1,4 @@
-//! Trust follows the account (MOSH-178): a chat trusted or untrusted on one
+//! Trust follows the account (ADR 0058): a chat trusted or untrusted on one
 //! linked device is the same on the others. The choice is a row in the
 //! address table, which linked devices already sync.
 use super::*;
