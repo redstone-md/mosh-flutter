@@ -64,8 +64,14 @@ impl Keys {
 
     /// This installation's DM onion, created on first use.
     pub(super) fn dm_onion(&self) -> Result<OnionAddress, String> {
+        self.onion_or_new(&nickname(DM_SERVICE)?)
+    }
+
+    /// The .onion of the service `name`, whose key is created here unless
+    /// it exists, as arti does when it launches the service.
+    pub(super) fn onion_or_new(&self, name: &HsNickname) -> Result<OnionAddress, String> {
         let service = OnionServiceConfigBuilder::default()
-            .nickname(nickname(DM_SERVICE)?)
+            .nickname(name.clone())
             .build()
             .map_err(text)?;
         let service = TorClient::<tor_rtcompat::tokio::TokioRustlsRuntime>::create_onion_service(

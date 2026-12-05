@@ -21,6 +21,8 @@ mod engine;
 mod framing;
 mod keys;
 mod links;
+#[cfg(debug_assertions)]
+mod loopback;
 mod network;
 mod routes;
 mod service;
@@ -142,7 +144,12 @@ pub struct TorDmTransport {
 
 impl TorDmTransport {
     /// A transport that starts Tor the first time something needs it.
+    /// Debug test runs may ask for the loopback stand-in instead.
     pub fn new(dirs: TorDirs) -> Arc<Self> {
+        #[cfg(debug_assertions)]
+        if let Some(launch) = loopback::requested() {
+            return Self::with_launch(dirs, launch);
+        }
         Self::with_launch(dirs, Arc::new(service::start))
     }
 
