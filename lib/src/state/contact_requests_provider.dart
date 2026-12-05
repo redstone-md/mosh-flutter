@@ -127,6 +127,11 @@ class ContactAddressNotifier extends AsyncNotifier<String> {
         .ensureContactAddress(displayName: name);
   }
 
+  /// The text of this device's QR: the link and a one-time secret, so the
+  /// person whose camera reads it is trusted here too (MOSH-175).
+  Future<String> qr() => ref.read(bridgeFacadeProvider).contactAddressQr(
+      displayName: ref.read(inviteFlowProvider).senderDisplayName);
+
   /// Replaces the address with a new one. A failure is thrown to the caller
   /// and leaves the shown link as it was.
   Future<void> reset() async {

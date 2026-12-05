@@ -22,8 +22,9 @@ import 'package:mosh/src/state/session_providers.dart';
 /// ends after the step is gone still refreshes the lists.
 /// A link the camera read off the other person's screen. The contact was met
 /// in person, so a chat or a request it opens starts trusted with the direct
-/// path (MOSH-175). A link typed, pasted, deep-linked or read from an image
-/// travels as a plain string and is not trusted.
+/// path (MOSH-175); a contact QR's one-time secret then makes the owner trust
+/// it too. A link typed, pasted, deep-linked or read from an image travels as
+/// a plain string and is not trusted on either side.
 final class InPersonLink {
   const InPersonLink(this.uri);
 

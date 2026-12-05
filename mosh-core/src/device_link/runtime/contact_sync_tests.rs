@@ -22,6 +22,7 @@ fn request(id: u8, address: &str) -> IncomingRequest {
             reply_key: [1; 32],
             request_key: [2; 32],
             proof: Vec::new(),
+            met: None,
         },
         texts: Vec::new(),
         received_ms: 1,

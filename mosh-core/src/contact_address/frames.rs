@@ -43,6 +43,9 @@ pub(crate) struct RequestIntro {
     /// The opener's Moss identity signature over the fields above and the
     /// address key, so the owner learns an account the opener holds.
     pub proof: Vec<u8>,
+    /// The secret of the QR the opener's camera read (`meeting.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub met: Option<super::MeetingSecret>,
 }
 
 /// What an owner sends on a request's reply channel.

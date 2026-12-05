@@ -5,9 +5,10 @@ import 'package:mosh/src/features/device_link/device_link_qr.dart';
 import 'package:mosh/src/features/shared/mosh_dialog.dart';
 import 'package:mosh/src/features/shared/mosh_dialog_route.dart';
 
-/// Shows the contact [link] as a QR for another phone's camera. The QR
-/// encodes exactly the string the Copy button copies.
-Future<void> showContactAddressQr(BuildContext context, String link) {
+/// Shows [qr], the contact link with a one-time secret, for another phone's
+/// camera. Copy gives the link alone, so only a scan of this screen makes
+/// the chat trusted on both sides (MOSH-175).
+Future<void> showContactAddressQr(BuildContext context, String qr) {
   final l = AppLocalizations.of(context)!;
   return showMoshDialog<void>(
     context: context,
@@ -15,7 +16,7 @@ Future<void> showContactAddressQr(BuildContext context, String link) {
     builder: (_) => MoshDialog(
       title: l.contactAddressQrTitle,
       closeLabel: l.dialogClose,
-      content: DeviceLinkQr(uri: link, label: l.contactAddressQrTitle),
+      content: DeviceLinkQr(uri: qr, label: l.contactAddressQrTitle),
     ),
   );
 }

@@ -6,6 +6,11 @@ mixin ContactAddressBridge {
   Future<String> ensureContactAddress({required String displayName}) =>
       contact_api.ensureContactAddress(displayName: displayName);
 
+  /// The text of this device's QR: the link and a one-time secret only the
+  /// screen shows, so the owner trusts whoever's camera reads it.
+  Future<String> contactAddressQr({required String displayName}) =>
+      contact_api.contactAddressQr(displayName: displayName);
+
   /// [inPerson]: the link was read off the other person's screen with the
   /// camera, so the contact starts trusted with the direct path (MOSH-175).
   Future<ContactOpenResult> openContactAddress(

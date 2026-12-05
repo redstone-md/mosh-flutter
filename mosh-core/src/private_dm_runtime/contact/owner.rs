@@ -25,6 +25,15 @@ impl PrivateDmRuntime {
         Ok(link)
     }
 
+    /// The text of the QR this device shows: the contact link and a fresh
+    /// one-time secret, so whoever's camera reads it is met in person
+    /// (`contact_address/meeting.rs`). Copying the link never carries one.
+    pub fn contact_address_qr(&mut self, name: &str) -> Result<String, ContactAddressError> {
+        let link = self.ensure_contact_address(name)?;
+        let secret = self.contact.meetings.issue(now_ms());
+        Ok(crate::contact_address::meeting_qr(&link, &secret))
+    }
+
     /// Replaces the address with a new one under the same name and hosts it
     /// at once. The old route stays only while its requests wait for a
     /// decision. A hosting failure after the switch is retried by the

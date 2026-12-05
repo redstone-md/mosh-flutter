@@ -16,6 +16,12 @@ Future<String> ensureContactAddress({required String displayName}) =>
     RustLib.instance.api
         .crateApiContactAddressEnsureContactAddress(displayName: displayName);
 
+/// The text of this device's contact QR: the link and a one-time secret,
+/// so the person whose camera reads it is met in person on both sides.
+Future<String> contactAddressQr({required String displayName}) =>
+    RustLib.instance.api
+        .crateApiContactAddressContactAddressQr(displayName: displayName);
+
 /// Opens a `mosh://contact/` link: the chat or request that already came
 /// from it, or a new request introduced as `display_name`. `in_person`
 /// says the link was scanned from the owner's screen, which trusts the chat

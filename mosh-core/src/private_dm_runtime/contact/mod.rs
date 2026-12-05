@@ -6,6 +6,7 @@ mod choices;
 mod decisions;
 mod intake;
 mod joining;
+mod meeting;
 mod opener;
 mod opener_withdrawal;
 mod owner;
@@ -73,6 +74,11 @@ pub(super) struct ContactDesk {
     frames_opened_this_step: usize,
     /// Request wakes for Dart to send.
     request_wakes: Vec<crate::conversation::wake::Wake>,
+    /// The secrets this device's screen showed in a QR.
+    meetings: crate::contact_address::Meetings,
+    /// Requests that brought one back, by request id, until their chat is
+    /// trusted.
+    met: std::collections::BTreeSet<[u8; 16]>,
 }
 
 impl ContactDesk {
@@ -171,6 +177,7 @@ impl PrivateDmRuntime {
         self.repeat_invitations(now);
         self.finish_admitted_requests();
         self.settle_contact_requests(now);
+        self.trust_met_chats(now);
         self.follow_trust_choices();
     }
 }

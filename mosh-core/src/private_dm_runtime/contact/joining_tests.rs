@@ -156,32 +156,77 @@ fn a_join_a_restart_lost_before_its_welcome_asks_again() {
 }
 
 // The QR people show each other is the contact address: read with the
-// camera, the chat it becomes is trusted with the direct path (MOSH-175).
-// The owner trusted nobody, and a link opened any other way stays untrusted.
+// camera, the chat it becomes is trusted with the direct path on both sides
+// (MOSH-175). The owner trusts only the one-time secret its screen showed, so
+// a link opened any other way stays untrusted on its side, and so does a
+// second scan of the same QR (a photo of it). The opener trusts what its own
+// camera read.
 #[test]
-fn a_contact_address_read_in_person_makes_a_trusted_chat() {
-    for in_person in [true, false] {
+fn a_contact_address_read_in_person_makes_a_chat_both_sides_trust() {
+    // (what the opener holds, whether its camera read it, owner trusts)
+    let cases = [
+        (true, true, true),
+        (true, false, false),
+        (false, true, false),
+    ];
+    for (from_screen, in_person, owner_trusts) in cases {
         let dir = TempDirectory::new("mosh-contact-in-person");
         let net = MemoryNet::new();
         let mut owner = installation(&net, &dir, 1);
         let mut opener = installation(&net, &dir, 2);
         net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
-        let link = owner.runtime.ensure_contact_address("Аня").unwrap();
-        opener
-            .runtime
-            .open_contact_address(&link, "Боря", in_person)
-            .unwrap();
-        service(&mut [&mut owner, &mut opener]);
-        let incoming = requests(&mut owner)[0].request_id.clone();
-        let accepted = owner.runtime.accept_contact_request(&incoming).unwrap();
-        service(&mut [&mut owner, &mut opener]);
+        let link = if from_screen {
+            owner.runtime.contact_address_qr("Аня").unwrap()
+        } else {
+            owner.runtime.ensure_contact_address("Аня").unwrap()
+        };
+        let (opener_chat, owner_chat) = met(&mut owner, &mut opener, &link, in_person);
 
-        let chat = joined_chat(&mut opener);
-        assert_eq!(
-            opener.runtime.poll_session(&chat).unwrap().trusted,
-            in_person
-        );
-        let owner_chat = accepted.chat_session_id.expect("accepted into a chat");
-        assert!(!owner.runtime.poll_session(&owner_chat).unwrap().trusted);
+        assert_eq!(opener_chat, in_person, "{from_screen} {in_person}");
+        assert_eq!(owner_chat, owner_trusts, "{from_screen} {in_person}");
     }
+}
+
+#[test]
+fn a_photo_of_a_scanned_qr_does_not_make_the_owner_trust_its_holder() {
+    let dir = TempDirectory::new("mosh-contact-replayed-qr");
+    let net = MemoryNet::new();
+    let mut owner = installation(&net, &dir, 1);
+    let mut opener = installation(&net, &dir, 2);
+    let mut photographer = installation(&net, &dir, 3);
+    net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
+    net.link_both(&owner.peer, &photographer.peer, PeerTransport::Direct);
+    let qr = owner.runtime.contact_address_qr("Аня").unwrap();
+
+    assert_eq!(met(&mut owner, &mut opener, &qr, true), (true, true));
+    assert_eq!(met(&mut owner, &mut photographer, &qr, true), (true, false));
+}
+
+/// The opener opens `link`, the owner accepts its request, and both hold the
+/// chat: whether each side trusts it, opener first.
+fn met(
+    owner: &mut Installation,
+    opener: &mut Installation,
+    link: &str,
+    in_person: bool,
+) -> (bool, bool) {
+    let name = opener.peer.clone();
+    opener
+        .runtime
+        .open_contact_address(link, &name, in_person)
+        .unwrap();
+    service(&mut [&mut *owner, &mut *opener]);
+    let incoming = requests(owner)
+        .into_iter()
+        .find(|request| request.name == name)
+        .expect("the request arrived")
+        .request_id;
+    let accepted = owner.runtime.accept_contact_request(&incoming).unwrap();
+    service(&mut [&mut *owner, &mut *opener]);
+    let chat = joined_chat(opener);
+    let owner_chat = accepted.chat_session_id.expect("accepted into a chat");
+    (
+        opener.runtime.poll_session(&chat).unwrap().trusted,
+        owner.runtime.poll_session(&owner_chat).unwrap().trusted,
+    )
 }

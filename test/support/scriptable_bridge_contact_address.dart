@@ -20,6 +20,12 @@ mixin _BridgeContactAddress on _ScriptableBridgeState {
           {'displayName': displayName}, () => contactLink);
 
   @override
+  Future<String> contactAddressQr({required String displayName}) => runScripted(
+      BridgeMethod.contactAddressQr,
+      {'displayName': displayName},
+      () => '$contactLink#met=AAAA');
+
+  @override
   Future<ContactOpenResult> openContactAddress(
           {required String link,
           required String displayName,

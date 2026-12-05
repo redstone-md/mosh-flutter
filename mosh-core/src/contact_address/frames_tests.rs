@@ -37,6 +37,7 @@ fn intro(opener: &Opener, address: &AddressKeys) -> RequestIntro {
         reply_key: opener.reply_key,
         request_key,
         proof: org_envelope::sign(&opener.moss, &proof_context(&room), &payload).sig,
+        met: None,
     }
 }
 

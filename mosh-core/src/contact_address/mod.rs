@@ -11,6 +11,7 @@ mod keyring;
 mod keys;
 mod limits;
 mod link;
+mod meeting;
 mod records;
 mod sent;
 mod shared;
@@ -27,6 +28,8 @@ pub(crate) use frames::{
 pub(crate) use keys::{open as hpke_open, reply_key_pair, seal as hpke_seal, AddressKeys};
 pub(crate) use limits::{admits_text, RequestBucket, FRAMES_PER_STEP, FRAME_BYTES_MAX};
 pub(crate) use link::{truncate_name, ContactLink};
+pub(crate) use meeting::{on_screen as meeting_qr, split as split_meeting};
+pub(crate) use meeting::{MeetingSecret, Meetings};
 pub(crate) use records::{Accepted, Backoff, IncomingRequest, OutgoingRequest, OwnerWakes};
 pub(crate) use shared::{lock, shared_book, SharedBook};
 pub use snapshot::{

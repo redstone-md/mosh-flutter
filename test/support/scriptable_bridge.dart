@@ -50,6 +50,7 @@ part 'scriptable_bridge_anonymity.dart';
 /// a typo is a compile error instead of a call that is never scripted.
 enum BridgeMethod {
   ensureContactAddress,
+  contactAddressQr,
   openContactAddress,
   sendContactRequestText,
   listContactRequests,

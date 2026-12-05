@@ -83,9 +83,17 @@ with "always anonymous" every wake does (ADR 0056, "Waking an owner phone").
 
 **Trust.** Stored per session, and shared by the account's linked devices as
 a route choice in the address book (ADR 0056, "How the sync works"), as is
-"always anonymous". A contact whose link was read with the camera
-starts trusted; one from a typed, pasted or image link, a message request, an
-inviter's side or an org starts untrusted. The chat menu changes it, and the
+"always anonymous". A meeting in person trusts both sides: the opener whose
+camera read the owner's QR starts trusted, and so does the owner, but only
+on proof that the camera read its screen. The QR carries the contact link
+and a one-time secret the device drew when it showed it
+(`contact_address/meeting.rs`); Copy never carries it. The secret rides,
+signed, in the request, and counts once and for ten minutes, in this
+process only. A request that brings it back makes its chat trusted on
+whichever owner device accepts it. A link that was typed, pasted, forwarded,
+imported from an image, or opened from a photo of a QR someone already
+scanned leaves the owner untrusted, and so does a message request, an
+inviter's side or an org. The chat menu changes it, and the
 header shows the real path: "через Tor (бета)" or "напрямую, собеседник видит
 IP".
 
@@ -103,6 +111,10 @@ IP".
 - Once a trusted side heard its counterpart over Moss, it starts Tor for that
   room only after a failed Moss publish, so a counterpart that withdrew its
   trust may wait for that side's next restart or failed publish.
+- A photo of the QR taken before the person in front of the owner scans it
+  is as good as the scan for ten minutes. The device that showed the QR has
+  to be running when some owner device accepts, or the owner's side stays
+  untrusted until the user trusts it in the chat menu.
 - Group wakes go through Tor only with "always anonymous" until groups get a
   route of their own (MOSH-178).
 - Each fast relay keeps its own spent set, so a fast-relay token can be spent

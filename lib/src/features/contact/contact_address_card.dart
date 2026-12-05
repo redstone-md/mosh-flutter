@@ -61,6 +61,18 @@ class _ContactAddressCardState extends ConsumerState<ContactAddressCard> {
     }
   }
 
+  Future<void> _showQr() async {
+    final l = AppLocalizations.of(context)!;
+    final toaster = context.toaster;
+    try {
+      final qr = await ref.read(contactAddressProvider.notifier).qr();
+      if (mounted) await showContactAddressQr(context, qr);
+    } catch (error) {
+      toaster.show(ConversationActionError.of(error).describe(l),
+          kind: ToastKind.error);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -104,8 +116,7 @@ class _ContactAddressCardState extends ConsumerState<ContactAddressCard> {
             style: secondary,
           ),
           OutlinedButton.icon(
-            onPressed:
-                _resetting ? null : () => showContactAddressQr(context, link),
+            onPressed: _resetting ? null : _showQr,
             icon: const Icon(MoshIcons.qr, size: 18),
             label: Text(l.contactAddressQr),
             style: secondary,

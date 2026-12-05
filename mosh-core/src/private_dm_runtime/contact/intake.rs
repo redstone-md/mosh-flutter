@@ -59,6 +59,7 @@ impl PrivateDmRuntime {
         }
         if new {
             self.take_over_undecided(&mut request, now)?;
+            self.note_meeting(&request.intro, now);
         }
         if let OpenerFrame::Text { text, .. } = &frame {
             if !take_text(&mut request, text) {

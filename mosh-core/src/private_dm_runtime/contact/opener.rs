@@ -4,8 +4,8 @@
 use super::*;
 use crate::contact_address::{
     admits_text, open_owner, proof_context, proof_payload, reply_key_pair, seal_opener,
-    truncate_name, ContactLink, ContactOpened, OpenerFrame, OutgoingRequest, OwnerFrame,
-    RequestIntro, FRAME_BYTES_MAX,
+    split_meeting, truncate_name, ContactLink, ContactOpened, MeetingSecret, OpenerFrame,
+    OutgoingRequest, OwnerFrame, RequestIntro, FRAME_BYTES_MAX,
 };
 use ed25519_dalek::SigningKey;
 
@@ -18,7 +18,7 @@ impl PrivateDmRuntime {
         name: &str,
         in_person: bool,
     ) -> Result<ContactOpened, ContactAddressError> {
-        let link = link.trim();
+        let (link, met) = split_meeting(link.trim());
         let address = ContactLink::parse(link).map_err(|_| ContactAddressError::InvalidLink)?;
         let (outgoing, chat) = {
             let book = self.contact_book()?;
@@ -39,7 +39,9 @@ impl PrivateDmRuntime {
         if let Some(request) = outgoing {
             return Ok(ContactOpened::Request(request.snapshot()));
         }
-        let request = self.new_request(link, &address, name, in_person)?;
+        // Only a camera that read the owner's screen hands its secret back.
+        let met = met.filter(|_| in_person);
+        let request = self.new_request(link, &address, name, (in_person, met))?;
         self.contact_book()?.sent.save_outgoing(request.clone())?;
         self.join_route(&address)?;
         self.repeat_outgoing(now_ms());
@@ -95,7 +97,7 @@ impl PrivateDmRuntime {
         link: &str,
         address: &ContactLink,
         name: &str,
-        in_person: bool,
+        (in_person, met): (bool, Option<MeetingSecret>),
     ) -> Result<OutgoingRequest, ContactAddressError> {
         if self.transport.contact_routes().is_none() {
             return Err(ContactAddressError::Unavailable);
@@ -118,6 +120,7 @@ impl PrivateDmRuntime {
             reply_key,
             request_key,
             proof: Vec::new(),
+            met,
         };
         intro.proof = prove(self.transport.as_ref(), address, &intro)?;
         Ok(OutgoingRequest {

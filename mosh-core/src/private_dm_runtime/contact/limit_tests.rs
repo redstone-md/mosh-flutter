@@ -121,6 +121,7 @@ impl Forged {
             reply_key,
             request_key,
             proof,
+            met: None,
         };
         Self {
             endpoint,
