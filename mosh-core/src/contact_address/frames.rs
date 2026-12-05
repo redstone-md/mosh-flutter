@@ -40,7 +40,7 @@ pub(crate) struct RequestIntro {
     pub name: String,
     pub reply_key: [u8; 32],
     pub request_key: [u8; 32],
-    /// The opener's Moss identity signature over the fields above and the
+    /// The opener's account signature over the fields above and the
     /// address key, so the owner learns an account the opener holds.
     pub proof: Vec<u8>,
     /// The secret of the QR the opener's camera read (`meeting.rs`).
@@ -137,7 +137,7 @@ const FRAME: &str = "contact-frame-v1";
 const REPLY: &str = "contact-reply-v1";
 const REQUEST: &str = "contact-request-v1";
 
-/// The bytes an opener's Moss identity signs for its request.
+/// The bytes an opener's account signs for its request.
 pub(crate) fn proof_payload(
     address_key: &[u8; 32],
     request_id: &[u8; 16],
@@ -154,7 +154,7 @@ pub(crate) fn proof_payload(
     payload
 }
 
-/// The context the opener's Moss identity signs its request in.
+/// The context the opener's account signs its request in.
 pub(crate) fn proof_context(room: &str) -> OrgContext<'_> {
     context(room, REQUEST)
 }
@@ -190,7 +190,7 @@ pub(crate) fn open_opener(
 }
 
 /// Checks an opener frame's signature by `request_key`, and for a request
-/// or a withdrawal also the Moss identity proof of its opener.
+/// or a withdrawal also the account proof of its opener.
 pub(crate) fn verify_opener(
     frame: &OpenerFrame,
     signed: OrgSigned,
@@ -206,7 +206,7 @@ pub(crate) fn verify_opener(
 }
 
 /// Checks the signature by `request_key` of a frame carrying `intro`, and
-/// the Moss identity proof `intro` holds.
+/// the account proof `intro` holds.
 pub(crate) fn verify_intro(
     intro: &RequestIntro,
     signed: OrgSigned,

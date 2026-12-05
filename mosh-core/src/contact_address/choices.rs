@@ -1,4 +1,4 @@
-//! The account's route choices in the `contact_address` table (MOSH-178):
+//! The account's route choices in the `contact_address` table (ADR 0058):
 //! which chats are trusted with the direct path and whether every contact
 //! is reached only through Tor. Linked devices carry them with the rest of
 //! the table, so a choice made on one device holds on all of them.

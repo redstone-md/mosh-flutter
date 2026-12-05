@@ -41,7 +41,7 @@ impl PrivateDmRuntime {
         }
         // Only a camera that read the owner's screen hands its secret back.
         let met = met.filter(|_| in_person);
-        let request = self.new_request(link, &address, name, (in_person, met))?;
+        let request = self.new_request(link, &address, name, in_person, met)?;
         self.contact_book()?.sent.save_outgoing(request.clone())?;
         self.join_route(&address)?;
         self.repeat_outgoing(now_ms());
@@ -97,7 +97,8 @@ impl PrivateDmRuntime {
         link: &str,
         address: &ContactLink,
         name: &str,
-        (in_person, met): (bool, Option<MeetingSecret>),
+        in_person: bool,
+        met: Option<MeetingSecret>,
     ) -> Result<OutgoingRequest, ContactAddressError> {
         if self.transport.contact_routes().is_none() {
             return Err(ContactAddressError::Unavailable);

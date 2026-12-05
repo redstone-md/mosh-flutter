@@ -30,12 +30,12 @@ fn signature_reuse_binds_all_claim_fields_and_preserves_wire_bytes() {
     ] {
         let before = claim_signature_count();
         let claim = cached
-            .claim(&identity, identity.roster(), session, &signer, name)
+            .claim(&identity, identity.roster(), session, &signer, name, None)
             .unwrap();
         assert_eq!(claim_signature_count(), before + 1);
         claim.verify(session).unwrap();
         let again = cached
-            .claim(&identity, identity.roster(), session, &signer, name)
+            .claim(&identity, identity.roster(), session, &signer, name, None)
             .unwrap();
         assert_eq!(claim_signature_count(), before + 1);
         let fresh = IdentityClaim::create(&identity, session, &signer, name).unwrap();
@@ -52,7 +52,7 @@ fn a_changed_roster_or_device_requires_a_new_signature() {
     let signer = owner.key().verifying_key().to_bytes();
     let mut cached = LocalClaimSigner::default();
     cached
-        .claim(&owner, owner.roster(), "session", &signer, "Alice")
+        .claim(&owner, owner.roster(), "session", &signer, "Alice", None)
         .unwrap();
     let next = owner
         .roster()
@@ -61,12 +61,12 @@ fn a_changed_roster_or_device_requires_a_new_signature() {
     owner.adopt_roster(next).unwrap();
     let before = claim_signature_count();
     let claim = cached
-        .claim(&owner, owner.roster(), "session", &signer, "Alice")
+        .claim(&owner, owner.roster(), "session", &signer, "Alice", None)
         .unwrap();
     assert_eq!(claim_signature_count(), before + 1);
     claim.verify("session").unwrap();
     let claim = cached
-        .claim(&other, other.roster(), "session", &signer, "Alice")
+        .claim(&other, other.roster(), "session", &signer, "Alice", None)
         .unwrap();
     assert_eq!(claim_signature_count(), before + 2);
     claim.verify("session").unwrap();
@@ -86,7 +86,7 @@ fn a_warmed_signature_cannot_bypass_current_device_revocation() {
     let signer = linked.key().verifying_key().to_bytes();
     let mut cached = LocalClaimSigner::default();
     cached
-        .claim(&linked, &roster, "session", &signer, "Alice")
+        .claim(&linked, &roster, "session", &signer, "Alice", None)
         .unwrap();
     let removed = roster
         .revoke(&linked.device().device_id, &root.key())
@@ -94,10 +94,10 @@ fn a_warmed_signature_cannot_bypass_current_device_revocation() {
     linked.adopt_roster(removed).unwrap();
     let signed = claim_signature_count();
     assert!(cached
-        .claim(&linked, &roster, "session", &signer, "Alice")
+        .claim(&linked, &roster, "session", &signer, "Alice", None)
         .is_err());
     assert_eq!(claim_signature_count(), signed);
     assert!(cached
-        .claim(&linked, root.roster(), "session", &signer, "Alice")
+        .claim(&linked, root.roster(), "session", &signer, "Alice", None)
         .is_err());
 }

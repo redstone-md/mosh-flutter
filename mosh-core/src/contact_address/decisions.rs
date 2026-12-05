@@ -63,7 +63,7 @@ impl Tombstone {
     }
 }
 
-/// A blocked opener, by the Moss id it proved. Block on an accepted chat
+/// A blocked opener, by the account it proved. Block on an accepted chat
 /// also lists the counterpart's MLS signer in that chat, one per chat.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Blocked {
@@ -99,11 +99,11 @@ impl IncomingRequest {
 }
 
 /// The owner's decisions: tombstones by request id and the blocklist by
-/// Moss id.
+/// account.
 pub(crate) struct Decisions {
     store: Arc<Persistence>,
     tombstones: BTreeMap<String, Tombstone>,
-    blocked: BTreeMap<String, Blocked>,
+    blocked: BTreeMap<AccountId, Blocked>,
 }
 
 impl Decisions {
@@ -125,10 +125,10 @@ impl Decisions {
     pub fn load(&mut self, key: &str, row: &[u8]) -> Result<bool, PersistenceError> {
         if let Some(id) = key.strip_prefix(TOMBSTONE) {
             self.tombstones.insert(id.to_string(), decode(row)?);
-        } else if let Some(moss_id) = key.strip_prefix(BLOCKED) {
+        } else if let Some(opener) = key.strip_prefix(BLOCKED) {
             let blocked: Blocked = decode(row)?;
             let blocked = Blocked::new(blocked.blocked_ms, blocked.signers());
-            self.blocked.insert(moss_id.to_string(), blocked);
+            self.blocked.insert(AccountId::new(opener), blocked);
         } else {
             return Ok(false);
         }
@@ -153,7 +153,7 @@ impl Decisions {
 
     /// Whether requests from this account are dropped.
     pub fn blocks(&self, opener: &AccountId) -> bool {
-        self.blocked.contains_key(opener.as_str())
+        self.blocked.contains_key(opener)
     }
 
     /// The MLS signers of counterparts blocked on an accepted chat. A
@@ -235,11 +235,11 @@ impl Decisions {
         mls_signer: Option<String>,
         now: u64,
     ) -> Result<(), PersistenceError> {
-        self.merge_blocked(opener.as_str(), Blocked::new(now, mls_signer))
+        self.merge_blocked(opener, Blocked::new(now, mls_signer))
     }
 
     /// The blocklist, by account id.
-    pub(super) fn blocked(&self) -> impl Iterator<Item = (&String, &Blocked)> {
+    pub(super) fn blocked(&self) -> impl Iterator<Item = (&AccountId, &Blocked)> {
         self.blocked.iter()
     }
 
@@ -247,10 +247,10 @@ impl Decisions {
     /// MLS signer are kept, and the list keeps its newest 1000 entries.
     pub(super) fn merge_blocked(
         &mut self,
-        moss_id: &str,
+        opener: &AccountId,
         blocked: Blocked,
     ) -> Result<(), PersistenceError> {
-        let known = self.blocked.get(moss_id);
+        let known = self.blocked.get(opener);
         let blocked = Blocked::new(
             known.map_or(blocked.blocked_ms, |known| {
                 known.blocked_ms.min(blocked.blocked_ms)
@@ -264,14 +264,14 @@ impl Decisions {
             return Ok(());
         }
         self.store
-            .put_contact_address_row(&format!("{BLOCKED}{moss_id}"), &encode(&blocked)?)?;
-        self.blocked.insert(moss_id.to_string(), blocked);
+            .put_contact_address_row(&format!("{BLOCKED}{opener}"), &encode(&blocked)?)?;
+        self.blocked.insert(opener.clone(), blocked);
         while self.blocked.len() > BLOCKLIST_MAX {
             let oldest = self
                 .blocked
                 .iter()
                 .min_by_key(|(_, blocked)| blocked.blocked_ms)
-                .map(|(moss_id, _)| moss_id.clone())
+                .map(|(opener, _)| opener.clone())
                 .expect("the list is not empty");
             self.store
                 .delete_contact_address_row(&format!("{BLOCKED}{oldest}"))?;

@@ -4,7 +4,7 @@ use crate::org_envelope::{self, OrgContext, OrgSigned};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 
 pub(crate) const PREFIX: &str = "mosh://contact/";
-/// Version 2 names one onion per installation (MOSH-178).
+/// Version 2 names one onion per installation (ADR 0056).
 const VERSION: u8 = 2;
 /// The link carries a request wake handle after the host keys.
 const WAKE_FLAG: u8 = 1;

@@ -73,7 +73,7 @@ pub(crate) struct OutgoingRequest {
     #[serde(default)]
     pub owner_wakes: OwnerWakes,
     /// The link was scanned from the owner's screen in person, so the chat
-    /// it becomes starts trusted with the direct path (MOSH-175).
+    /// it becomes starts trusted with the direct path (ADR 0058).
     #[serde(default)]
     pub in_person: bool,
     /// What the owner's QR device drew for this request's meeting code,

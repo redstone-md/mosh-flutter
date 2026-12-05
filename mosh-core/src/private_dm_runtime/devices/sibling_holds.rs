@@ -8,8 +8,9 @@
 //! them. Each set carries a counter its sender raises with every change; a
 //! device keeps only the highest a sibling sent, and a sibling counts a set
 //! as taken only when the counter it hears back is its newest, so a set
-//! arriving late never replaces a newer one. A device keeps what each sibling told it, for its current link to
-//! the roster: revoked and linked again, it asks anew. A newly linked
+//! arriving late never replaces a newer one. A device keeps what each
+//! sibling told it, for its current link to the roster: revoked and linked
+//! again, it asks anew. A newly linked
 //! device trusts no contact until every device linked before it has told
 //! it, and asks those every pump. A sibling that stays offline or never
 //! answers, as an older build does, keeps the device on Tor: it costs

@@ -1,5 +1,5 @@
 //! The owner's Delete and Block (ADR 0056, "Request states"). Both remove
-//! the request and leave a tombstone; Block also lists the opener's Moss id.
+//! the request and leave a tombstone; Block also lists the opener's account.
 //! The opener is told nothing: its later frames go unanswered.
 use super::*;
 use crate::contact_address::IncomingRequest;
@@ -23,7 +23,7 @@ impl PrivateDmRuntime {
         self.withdraw_outgoing(&id)
     }
 
-    /// Block: Delete, and requests from the opener's Moss id are dropped
+    /// Block: Delete, and requests from the opener's account are dropped
     /// from now on.
     pub fn block_contact_request(&mut self, request_id: &str) -> Result<(), ContactAddressError> {
         self.drain_inbound();

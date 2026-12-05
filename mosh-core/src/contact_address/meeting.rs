@@ -1,4 +1,4 @@
-//! In-person meetings (MOSH-175): the QR on the owner's screen carries a
+//! In-person meetings (ADR 0058): the QR on the owner's screen carries a
 //! one-time secret the shareable link never does. A request that brings it
 //! back names who read the screen, and both screens show a short code made
 //! from the secret and that request. The owner trusts the chat only once

@@ -86,7 +86,7 @@ impl AddressKeys {
 
     /// The onion service key `installation` hosts the address under: its
     /// public half is that installation's .onion for the address. Each
-    /// installation is its own service (MOSH-178), and a reset changes
+    /// installation is its own service (ADR 0058), and a reset changes
     /// them all.
     pub fn host_of(&self, installation: &str) -> SigningKey {
         let key = RustCrypto::default()

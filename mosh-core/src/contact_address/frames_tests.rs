@@ -76,7 +76,7 @@ fn the_owner_opens_a_proven_request_and_the_opener_opens_its_reply() {
 }
 
 #[test]
-fn a_request_with_a_borrowed_moss_id_or_another_request_key_is_refused() {
+fn a_request_with_a_borrowed_account_or_another_request_key_is_refused() {
     let address = AddressKeys::derive(&[1; 32]);
     let opener = opener(20);
     let mut borrowed = intro(&opener, &address);

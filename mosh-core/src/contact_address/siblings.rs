@@ -24,7 +24,6 @@ pub(crate) struct Siblings {
     installation: String,
     /// Every installation of the account, as the roster last named them.
     roster: Vec<String>,
-    count: usize,
     heard: bool,
     first_ask_ms: Option<u64>,
     first_rotation_ask_ms: Option<u64>,
@@ -42,7 +41,7 @@ impl Siblings {
     /// Whether a linked device may still answer: the account has others
     /// and none answered since this start.
     fn unheard(&self) -> bool {
-        self.count > 0 && !self.heard
+        self.roster.len() > 1 && !self.heard
     }
 }
 
@@ -69,7 +68,6 @@ impl AddressBook {
                 ..Default::default()
             };
         }
-        self.siblings.count = installations.len().saturating_sub(1);
         self.siblings.roster = installations.to_vec();
         self.name_hosts();
         if !self.address.bind(account)? {
