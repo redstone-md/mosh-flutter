@@ -148,10 +148,10 @@ fn channel_history_survives_restart_without_duplicate_tail() {
     let _ = std::fs::remove_file(&db_path);
 }
 
-// A channel speaks as the account, never as the node (ADR 0059): the
-// fingerprint it shows outlives every node of this installation.
+// A channel speaks under a key of its own, never as the account or the node
+// (ADR 0059): a member holding the account id cannot pick the user out.
 #[test]
-fn a_channel_speaks_as_the_account_not_the_node() {
+fn a_channel_speaks_under_its_own_key_not_the_account_or_the_node() {
     let _guard = MOSS_TEST_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -172,7 +172,7 @@ fn a_channel_speaks_as_the_account_not_the_node() {
         .shared_node
         .current()
         .expect("the join holds the node");
-    assert_eq!(snapshot.device_fingerprint, node.account().as_str());
+    assert_ne!(snapshot.device_fingerprint, node.account().as_str());
     let network_id = node
         .public_key_hex()
         .expect("a running node has a network id");
@@ -242,7 +242,7 @@ fn a_malformed_frame_does_not_discard_the_valid_frames_behind_it() {
 }
 
 // Anyone can be in a public channel, so "always anonymous" keeps its room off
-// Moss: none of its members hears where the node runs (ADR 0059).
+// Moss: none of its members sees the node (ADR 0059).
 #[test]
 fn always_anonymous_keeps_a_channel_room_off_moss() {
     let _guard = MOSS_TEST_LOCK
@@ -264,10 +264,10 @@ fn always_anonymous_keeps_a_channel_room_off_moss() {
         let session = channels.channels.get("hidden").expect("joined channel");
         (Arc::clone(&session.node), session.mesh_id.clone())
     };
-    assert!(!node.announces_in(&mesh));
+    assert!(!node.in_room(&mesh));
 
     channels.follow_anonymity(false);
-    assert!(node.announces_in(&mesh));
+    assert!(node.in_room(&mesh));
     channels.follow_anonymity(true);
-    assert!(!node.announces_in(&mesh));
+    assert!(!node.in_room(&mesh));
 }

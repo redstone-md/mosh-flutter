@@ -27,8 +27,6 @@ impl ChannelRuntime {
             } else if let Err(error) = runtime::join_room(&session.node, &session.mesh_id, &topics)
             {
                 dlog::write(LogLevel::Warn, kinds::ROOM, &label, &error);
-            } else {
-                session.node.announce_in(&session.mesh_id);
             }
         }
     }
@@ -54,9 +52,9 @@ impl ChannelRuntime {
                     continue;
                 }
             };
+            let identity = pseudonym::derive(node.account_signer(), &rec.name);
             let mut session = ChannelSession {
                 recovery: Default::default(),
-                plus_schedule: Default::default(),
                 deletions: crate::message_deletion::DeletionBook::new(
                     format!("channel:{}", rec.name),
                     CHANNEL_HISTORY,
@@ -67,7 +65,8 @@ impl ChannelRuntime {
                 blob_topic: rec.blob_topic.clone(),
                 mesh_id: rec.mesh_id.clone(),
                 display_name: rec.display_name.clone(),
-                device_fingerprint: node.account().into_string(),
+                device_fingerprint: hex::encode(identity.verifying_key().as_bytes()),
+                identity,
                 listen_port: rec.listen_port,
                 static_peer: rec.static_peer.clone(),
                 node,
@@ -111,11 +110,11 @@ impl ChannelRuntime {
             listen_port,
             static_peer.clone(),
         )?;
-        let device_fingerprint = node.account().into_string();
+        let identity = pseudonym::derive(node.account_signer(), &normalized);
+        let device_fingerprint = hex::encode(identity.verifying_key().as_bytes());
 
         let session = ChannelSession {
             recovery: Default::default(),
-            plus_schedule: Default::default(),
             deletions: crate::message_deletion::DeletionBook::new(
                 format!("channel:{normalized}"),
                 CHANNEL_HISTORY,
@@ -127,6 +126,7 @@ impl ChannelRuntime {
             mesh_id,
             display_name: request.display_name,
             device_fingerprint,
+            identity,
             listen_port,
             static_peer,
             node,

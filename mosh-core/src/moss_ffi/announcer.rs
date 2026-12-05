@@ -1,8 +1,10 @@
 //! The rooms a node announces itself in hear where it runs (ADR 0059).
 //!
 //! The node's network id is new with every node, so the members of its rooms
-//! (channel and group peers, an org, own devices, a trusted chat) cannot know
-//! it. A room's owner opts in with [`MossNode::announce_in`]; a DM room is on
+//! (group peers, an org, own devices, a trusted chat) cannot know it. A
+//! public channel never opts in: the claim names the account (see
+//! `channel_runtime::pseudonym`). A room's owner opts in with
+//! [`MossNode::announce_in`]; a DM room is on
 //! Moss only while its contact is trusted. While a node
 //! lives, a thread signs its current address with the account key and
 //! publishes it on [`ADDRESS_CHANNEL`] in each such room:

@@ -110,6 +110,8 @@ impl PrivateDmRuntime {
                     .as_ref()
                     .map(AccountId::as_str)
                     != Some(&target)
+                    // An offer made in a channel names our key there.
+                    && !crate::channel_runtime::pseudonym::is_own(&target)
             })
         {
             self.transport

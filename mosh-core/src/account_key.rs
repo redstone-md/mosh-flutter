@@ -105,6 +105,25 @@ pub fn encode(key: &SigningKey) -> Vec<u8> {
     blob
 }
 
+/// Seals `plaintext` so only the holder of the Ed25519 key `public_hex` (an
+/// account or channel key) opens it, with HPKE on the key's X25519 twin.
+pub(crate) fn seal_to(public_hex: &str, info: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, String> {
+    let bytes: [u8; 32] = hex::decode(public_hex)
+        .ok()
+        .and_then(|bytes| bytes.try_into().ok())
+        .ok_or("key is not 32 hex bytes")?;
+    let public = ed25519_dalek::VerifyingKey::from_bytes(&bytes)
+        .map_err(|error| error.to_string())?
+        .to_montgomery()
+        .to_bytes();
+    crate::contact_address::hpke_seal(&public, info, plaintext)
+}
+
+/// Opens what [`seal_to`] sealed to `key`'s public half.
+pub(crate) fn open_with(key: &SigningKey, info: &[u8], sealed: &[u8]) -> Result<Vec<u8>, String> {
+    crate::contact_address::hpke_open(&key.to_scalar_bytes(), info, sealed)
+}
+
 #[cfg(test)]
 pub(crate) struct RestoreKeystore(Option<Arc<dyn AccountKeyStore>>);
 

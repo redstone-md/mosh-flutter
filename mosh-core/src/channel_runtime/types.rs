@@ -112,9 +112,6 @@ pub(super) enum ChannelBlobEnvelope {
     History {
         frame: crate::conversation::recovery::wire::HistoryFrame,
     },
-    PlusMetadata {
-        frame: crate::plus::PlusFrame,
-    },
     MessageDeletion {
         frame: crate::message_deletion::protocol::DeletionFrame,
     },
@@ -131,11 +128,11 @@ pub(super) enum ChannelBlobEnvelope {
         from_fingerprint: String,
         frame: ChunkFrame,
     },
-    /// A private-DM invitation aimed at one channel member.
+    /// A private-DM invitation aimed at one channel member: a signed
+    /// offer, sealed to that member's channel key, in base64.
     DmOffer {
-        offer: DmOffer,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        origin: Option<crate::message_deletion::MessageOrigin>,
+        target_fingerprint: String,
+        sealed: String,
     },
 }
 

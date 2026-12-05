@@ -141,8 +141,8 @@ impl ChannelSession {
             &format!("channel:{}", self.name),
             message.message_id.as_deref().unwrap_or_default(),
             message.body.as_bytes(),
-            self.node.account_signer(),
-            self.deletions.store.as_ref(),
+            &self.identity,
+            None,
         )
         .map_err(ChannelRuntimeError::Codec)?;
         message.metadata = Some(crate::message_deletion::MessageMetadata {

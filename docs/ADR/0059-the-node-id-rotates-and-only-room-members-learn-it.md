@@ -43,7 +43,7 @@ recovery, diagnostics) asks it; an account it does not know is not dialled.
   candidates over a call's signalling channel. The receiver takes it only for
   the account the MLS sender speaks for. Untrusted sessions and "always
   anonymous" send nothing.
-- Members of a channel, group, org, own-devices or trusted DM room: while a node lives,
+- Members of a group, org, own-devices or trusted DM room: while a node lives,
   it signs its address with the account key and publishes it on the
   `mosh-node-address` channel of each such room, at once after joining or
   moving, when a member moved or appeared, and every 20 seconds; a room
@@ -125,6 +125,25 @@ signed with the org key for this mesh (`org_runtime/bundle.rs`). The joiner
 sends its Hello there over Tor and the door answers with the roster; a door
 the org key did not sign is ignored. The member at the door keeps Tor
 running.
+
+**A channel never names the account** (`channel_runtime/pseudonym.rs`).
+Anyone may join a public channel, and Moss names the node beside every
+frame published there, so a member who holds a user's account id would map
+it to the node if any frame named it. Each installation therefore speaks in
+a channel under a key derived from its account key and the channel's name:
+it signs texts, files, deletions and history, and it is the member's id
+there. Nothing else does: a channel publishes no node address (Moss names
+the node anyway, and nothing in a channel dials one) and no Mosh+ badge,
+and its deletions carry a proof the channel key makes for itself instead of
+the account certificate, which would name the account. Own devices are strangers to
+each other in a channel, so one device cannot delete another's channel
+message. A DM offer has to name the offerer's account, so it is
+sealed (HPKE) to the target's channel key, and an invitation aimed at a
+channel key counts as aimed at this installation. The member who takes the
+offer learns which account spoke under that key, and so where its node
+runs while it stays in the channel; the offerer learns the same of the
+member once the DM starts. That is the price of starting a DM from a
+public channel.
 
 **Channels** have no Tor carrier: a public channel has no roster. With
 "always anonymous" on, their rooms leave Moss before the node moves, and they

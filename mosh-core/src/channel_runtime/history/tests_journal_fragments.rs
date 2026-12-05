@@ -11,6 +11,14 @@ fn a_journal_fragment_resumes_after_restart_before_any_old_content_is_visible() 
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut author = Fixture::new();
     author.join("journal-fragments");
+    // The longest name a deletion carries keeps a full page over the size
+    // a source sends in fragments.
+    author
+        .runtime
+        .channels
+        .get_mut("journal-fragments")
+        .unwrap()
+        .display_name = "😀".repeat(64);
     let mut original = None;
     for index in 0..16 {
         let sent = author

@@ -45,6 +45,17 @@ impl MossNode {
         check_code("start", unsafe { (self.runtime.start)(*handle) })
     }
 
+    /// Whether the node is in `room` on Moss.
+    #[cfg(test)]
+    pub(crate) fn in_room(&self, room: &str) -> bool {
+        self.native
+            .read()
+            .unwrap_or_else(|error| error.into_inner())
+            .registrations
+            .rooms
+            .contains(room)
+    }
+
     pub fn join_room(&self, mesh_id: &str) -> Result<(), MossFfiError> {
         let room = c_string(mesh_id)?;
         self.register(
@@ -65,6 +76,8 @@ impl MossNode {
         channel: &str,
         payload: &[u8],
     ) -> Result<(), MossFfiError> {
+        #[cfg(test)]
+        record_room_publish(mesh_id, channel, payload);
         #[cfg(test)]
         if let Some(outcome) = take_test_publish_outcome(channel) {
             return outcome;

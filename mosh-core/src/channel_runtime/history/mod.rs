@@ -96,9 +96,10 @@ impl ChannelSession {
                 return Ok(false);
             }
         }
+        // The import cap is this installation's, across all its channel keys.
         if self.recovery.checkpoint.source.is_some() && self.recovery.permit.is_none() {
             self.recovery.permit = crate::conversation::recovery::slots::ImportPermit::acquire(
-                &self.device_fingerprint,
+                self.node.account().as_str(),
                 &self.deletions.context,
             );
             if self.recovery.permit.is_none() {
@@ -180,7 +181,7 @@ impl ChannelSession {
         round: u64,
         message: HistoryMessage<ChannelRecord>,
     ) -> Result<(), ChannelRuntimeError> {
-        let key = self.node.account_signer();
+        let key = &self.identity;
         let mut frame = HistoryFrame {
             version: 1,
             conversation: self.deletions.context.clone(),

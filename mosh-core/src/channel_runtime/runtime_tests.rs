@@ -39,6 +39,9 @@ mod deletion;
 #[path = "runtime_tests/plus_offers.rs"]
 mod plus_offers;
 
+#[path = "runtime_tests/anonymity.rs"]
+mod anonymity;
+
 #[test]
 fn identical_files_are_distinct_message_occurrences() {
     let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());

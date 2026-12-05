@@ -45,7 +45,6 @@ pub(crate) mod types;
 pub use types::*;
 struct ChannelSession {
     recovery: history::Recovery,
-    plus_schedule: crate::plus::PlusSchedule,
     pub(super) deletions: crate::message_deletion::DeletionBook,
     pub(super) name: String,
     pub(super) topic: String,
@@ -56,6 +55,8 @@ struct ChannelSession {
     pub(super) listen_port: u16,
     pub(super) static_peer: Option<String>,
     pub(super) node: Arc<MossNode>,
+    /// This installation's key in this channel; see [`pseudonym`].
+    pub(super) identity: ed25519_dalek::SigningKey,
     pub(super) messages: MessageLog<ChannelMessage>,
     pub(super) seen: SeenFrames,
     pub(super) transfer: Transfer,
@@ -128,16 +129,14 @@ impl ChannelRuntime {
                 .acquire(listen_port, static_peer)
                 .map_err(|error| ChannelRuntimeError::Moss(error.to_string()));
         }
-        let node = runtime::open_room(
+        runtime::open_room(
             &self.shared_node,
             mesh_id,
             &[topic.to_string(), blob_topic.to_string()],
             listen_port,
             static_peer,
         )
-        .map_err(ChannelRuntimeError::Moss)?;
-        node.announce_in(mesh_id);
-        Ok(node)
+        .map_err(ChannelRuntimeError::Moss)
     }
 
     /// Encrypts a file, stores the sender's copy, and broadcasts the manifest
@@ -274,7 +273,6 @@ impl ChannelRuntime {
         for session in self.channels.values_mut() {
             session.apply_deletions()?;
             let _ = session.sync_deletions(crate::conversation::now_ms());
-            let _ = session.sync_plus(crate::conversation::now_ms());
             session.pump_attachment_requests();
         }
         if self.channels.persist_tail().is_err() {
@@ -311,7 +309,7 @@ mod deletion;
 mod history;
 mod lifecycle;
 mod offers;
-mod plus;
+pub(crate) mod pseudonym;
 mod session;
 
 pub fn normalize_name(raw: &str) -> Result<String, ChannelRuntimeError> {

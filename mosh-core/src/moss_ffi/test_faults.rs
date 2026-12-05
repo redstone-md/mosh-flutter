@@ -49,6 +49,48 @@ pub(super) fn tolerate_unmeshed_test_node(
     }
 }
 
+/// Every room frame published while a [`RoomPublishes`] is alive.
+static ROOM_PUBLISHES: Mutex<Option<Vec<(String, String, Vec<u8>)>>> = Mutex::new(None);
+
+/// Records each room frame this process publishes, as an observer in the
+/// room would receive it beside the publishing node's id.
+pub struct RoomPublishes;
+
+pub fn record_room_publishes() -> RoomPublishes {
+    *ROOM_PUBLISHES.lock().unwrap_or_else(|e| e.into_inner()) = Some(Vec::new());
+    RoomPublishes
+}
+
+impl RoomPublishes {
+    /// The frames published so far in `room`, as (channel, payload).
+    pub fn in_room(&self, room: &str) -> Vec<(String, Vec<u8>)> {
+        ROOM_PUBLISHES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .flatten()
+            .filter(|(published, _, _)| published == room)
+            .map(|(_, channel, payload)| (channel.clone(), payload.clone()))
+            .collect()
+    }
+}
+
+impl Drop for RoomPublishes {
+    fn drop(&mut self) {
+        *ROOM_PUBLISHES.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
+pub(super) fn record_room_publish(room: &str, channel: &str, payload: &[u8]) {
+    if let Some(log) = ROOM_PUBLISHES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_mut()
+    {
+        log.push((room.to_string(), channel.to_string(), payload.to_vec()));
+    }
+}
+
 /// The armed outcome for one publish, already turned into what the publish
 /// should return. `None` means nothing was armed and the call goes to Moss.
 pub(super) fn take_test_publish_outcome(channel: &str) -> Option<Result<(), MossFfiError>> {
