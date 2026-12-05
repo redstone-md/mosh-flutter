@@ -47,7 +47,8 @@ mod recovery_exports;
 mod recovery_occurrences;
 mod recovery_pages;
 mod schema;
-mod sibling_offers;
+mod sibling_holds;
+pub(crate) use sibling_holds::SiblingAnswers;
 mod steps;
 pub(crate) use steps::Step;
 #[cfg(test)]

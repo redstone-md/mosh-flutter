@@ -6,10 +6,10 @@
 //! yet is anonymous, so a frame that leaves before its session told the
 //! policy who the counterpart is cannot leak.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use super::super::{ChatRoom, Counterpart, RoomMembers};
+use super::super::{ChatRoom, Counterpart, RoomMembers, SiblingHolds};
 use crate::account_id::AccountId;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,9 +60,8 @@ pub(super) struct Policy {
     /// This user's other installations, from the device roster. They are
     /// trusted everywhere, as the user's own.
     own_devices: HashSet<AccountId>,
-    /// No contact is trusted: this device was linked and has not heard of
-    /// every chat its siblings hold, one of which may hold a contact back.
-    contacts_held: bool,
+    /// The contacts the user's other devices hold back.
+    siblings: SiblingHolds,
 }
 
 impl Policy {
@@ -80,10 +79,9 @@ impl Policy {
         Some(lost)
     }
 
-    /// Holds every contact back, or lets them be trusted again. Answers
-    /// whether that changed.
-    pub fn hold_contacts(&mut self, held: bool) -> bool {
-        std::mem::replace(&mut self.contacts_held, held) != held
+    /// Replaces what the siblings hold back. Answers whether that changed.
+    pub fn set_sibling_holds(&mut self, holds: SiblingHolds) -> bool {
+        std::mem::replace(&mut self.siblings, holds.clone()) != holds
     }
 
     pub fn room_mut(&mut self, room: &str) -> &mut RoomState {
@@ -150,24 +148,29 @@ impl Policy {
         direct_if(self.contact_trusted(std::slice::from_ref(account)) && !always_anonymous)
     }
 
-    /// Whether the contact behind `accounts` is trusted: some chat names
-    /// it, and every chat naming any of its accounts trusts it. A contact
-    /// is every account the chats tie together (its linked devices), so a
-    /// chat that does not trust one of them takes the direct path from all.
-    /// Own devices are no contact: nothing beyond them has to be trusted.
-    /// A chat that names no account yet cannot be judged against the
-    /// contact's other chats, so it is not trusted until it does.
+    /// Whether the contact behind `accounts` is trusted: the chats here
+    /// trust it and no sibling holds back any of its accounts.
     fn contact_trusted(&self, accounts: &[AccountId]) -> bool {
+        (self.chats_contact(accounts))
+            .is_some_and(|contact| self.siblings.let_through(contact.into_iter()))
+    }
+
+    /// The contact behind `accounts` as the chats here tie it together,
+    /// when some chat names it and every chat naming any of its accounts
+    /// trusts it. A contact is every account the chats tie together (its
+    /// linked devices), so a chat that does not trust one of them takes
+    /// the direct path from all. Own devices are no contact: nothing beyond
+    /// them has to be trusted. A chat that names no account yet cannot be
+    /// judged against the contact's other chats, so it is not trusted
+    /// until it does.
+    fn chats_contact<'a>(&'a self, accounts: &'a [AccountId]) -> Option<HashSet<&'a AccountId>> {
         if accounts.is_empty() {
-            return false;
+            return None;
         }
         let mut contact: HashSet<&AccountId> = accounts
             .iter()
             .filter(|account| !self.own_devices.contains(*account))
             .collect();
-        if self.contacts_held && !contact.is_empty() {
-            return false;
-        }
         let mut named = contact.is_empty();
         loop {
             let before = contact.len();
@@ -176,7 +179,7 @@ impl Policy {
                     continue;
                 }
                 if !counterpart.trusted {
-                    return false;
+                    return None;
                 }
                 named = true;
                 contact.extend(
@@ -184,9 +187,19 @@ impl Policy {
                 );
             }
             if contact.len() == before {
-                return named;
+                return named.then_some(contact);
             }
         }
+    }
+
+    /// Every account a chat here names that the chats here do not trust.
+    pub fn held_back(&self) -> BTreeSet<AccountId> {
+        (self.counterparts())
+            .flat_map(|counterpart| &counterpart.accounts)
+            .filter(|account| !self.own_devices.contains(*account))
+            .filter(|account| self.chats_contact(std::slice::from_ref(account)).is_none())
+            .cloned()
+            .collect()
     }
 
     fn counterparts(&self) -> impl Iterator<Item = &Counterpart> + '_ {

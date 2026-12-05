@@ -4,11 +4,15 @@ use super::{invalid, proof::DevicePacket, types::*, DEVICE_CHANNEL, NO_DEVICE_PE
 use crate::device_link::identity::DeviceIdentity;
 use crate::device_link::roster::DeviceRoster;
 use crate::device_link::types::DeviceDescriptor;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 pub(in crate::private_dm_runtime) struct DeviceDmLink {
     node: Box<dyn DeviceNode>,
     last_pump: u64,
+    /// What each sibling said it took of the contacts this device holds
+    /// back (`sibling_holds.rs`).
+    pub(super) told: HashMap<AccountId, BTreeSet<AccountId>>,
 }
 
 impl DeviceDmLink {
@@ -31,13 +35,15 @@ impl PrivateDmRuntime {
         runtime.device_link = Some(DeviceDmLink {
             node: Box::new(node),
             last_pump: 0,
+            told: HashMap::new(),
         });
         runtime
     }
 
-    /// Holds contacts back before any stored chat is described, so none
-    /// opens on Moss after a restart mid-sync (`sibling_offers.rs`).
-    pub(in crate::private_dm_runtime) fn hold_contacts_on_start(&mut self) {
+    /// Holds back what the siblings do before any stored chat is
+    /// described, so none opens on Moss after a restart
+    /// (`sibling_holds.rs`).
+    pub(in crate::private_dm_runtime) fn follow_siblings_on_start(&mut self) {
         let Some(store) = self.sessions.persistence().cloned() else {
             return;
         };
@@ -46,9 +52,9 @@ impl PrivateDmRuntime {
         };
         match link.identity(store) {
             Ok(identity) => {
-                self.hold_contacts_until_offered(&identity);
+                self.follow_siblings(&identity);
             }
-            Err(_) => self.transport.hold_back_contacts(true),
+            Err(_) => self.transport.follow_siblings(SiblingHolds::Unknown),
         }
     }
 
@@ -65,7 +71,7 @@ impl PrivateDmRuntime {
         let Ok(identity) = link.identity(store.clone()) else {
             return;
         };
-        self.hold_contacts_until_offered(&identity);
+        self.follow_siblings(&identity);
         if let Err(error) = self.reconcile_revocations(&identity) {
             device_error("revocation", error);
         }
@@ -90,10 +96,9 @@ impl PrivateDmRuntime {
         let Ok(identity) = link.identity(store.clone()) else {
             return;
         };
+        let told = link.told.clone();
         note_own_devices(&self.transport, &identity);
-        let mut packets: Vec<_> = (self.hold_contacts_until_offered(&identity).iter())
-            .map(|sibling| (sibling.account(), DeviceMessage::OffersWanted))
-            .collect();
+        let mut packets = self.sibling_packets(&identity, &told);
         for session in self.sessions.values_mut() {
             if session.device_signer.is_none() {
                 continue;
@@ -145,13 +150,9 @@ impl PrivateDmRuntime {
                 same_roster(id, roster)?;
                 self.receive_device_offer(id, from, offer)
             }
-            DeviceMessage::OffersWanted => {
-                same_roster(id, roster)?;
-                self.answer_offers_wanted(id, from)
-            }
-            DeviceMessage::OffersDone { sessions } => {
-                same_roster(id, roster)?;
-                self.receive_offers_done(id, from, &sessions)
+            DeviceMessage::HeldContacts(held) => self.receive_held_contacts(id, from, held),
+            DeviceMessage::HeldContactsTaken(taken) => {
+                self.receive_held_contacts_taken(id, from, taken)
             }
             DeviceMessage::Join(request) => self.authorize_device_join(id, from, request),
             DeviceMessage::Admission(admission) => {

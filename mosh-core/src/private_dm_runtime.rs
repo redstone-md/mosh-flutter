@@ -44,6 +44,7 @@ pub use contracts::{
 };
 use invite::{build_invite_uri, listen_address, ParsedInvite};
 pub use transport::PublishError;
+use transport::SiblingHolds;
 pub use transport::{
     AnonymitySettings, Counterpart, DmTransport, MossDmTransport, PeerTransport, RoomMember,
     RoomMembers, RoutedDmTransport, TorDirs, TorDmTransport, TorPhase, TorStatus,

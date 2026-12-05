@@ -5,8 +5,9 @@ use super::RoutedDmTransport;
 use crate::account_id::AccountId;
 use crate::node_addresses::NodeAddress;
 use crate::private_dm_runtime::transport::{
-    Counterpart, NodeAddressing, PublishError, RoomMember, RoomMembers, RoutePolicy,
+    Counterpart, NodeAddressing, PublishError, RoomMember, RoomMembers, RoutePolicy, SiblingHolds,
 };
+use std::collections::BTreeSet;
 
 impl RoutePolicy for RoutedDmTransport {
     fn note_counterparts(&self, chats: &[(String, Counterpart)]) {
@@ -25,8 +26,12 @@ impl RoutePolicy for RoutedDmTransport {
         self.follow_own_devices(devices);
     }
 
-    fn hold_back_contacts(&self, held: bool) {
-        self.follow_held_contacts(held);
+    fn follow_siblings(&self, holds: SiblingHolds) {
+        self.follow_sibling_holds(holds);
+    }
+
+    fn contacts_held_back(&self) -> BTreeSet<AccountId> {
+        self.policy().held_back()
     }
 
     fn send_to_members(

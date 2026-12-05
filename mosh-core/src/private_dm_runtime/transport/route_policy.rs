@@ -4,6 +4,35 @@
 //! the methods on `dyn DmTransport` below answer for a transport without one.
 use super::{Counterpart, DmTransport, PublishError, RoomMember, RoomMembers};
 use crate::account_id::AccountId;
+use std::collections::BTreeSet;
+
+/// The contacts this device's siblings keep off Moss: each of the user's
+/// devices trusts a contact only while none of them holds it back
+/// (ADR 0059).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SiblingHolds {
+    /// A sibling linked before this device has not said yet, so every
+    /// contact is held back.
+    Unknown,
+    /// The accounts some sibling holds back.
+    Known(BTreeSet<AccountId>),
+}
+
+impl Default for SiblingHolds {
+    fn default() -> Self {
+        Self::Known(BTreeSet::new())
+    }
+}
+
+impl SiblingHolds {
+    /// Whether no sibling holds back any of `contact`'s accounts.
+    pub fn let_through<'a>(&self, mut contact: impl Iterator<Item = &'a AccountId>) -> bool {
+        match self {
+            Self::Unknown => contact.next().is_none(),
+            Self::Known(held) => contact.all(|account| !held.contains(account)),
+        }
+    }
+}
 
 pub trait RoutePolicy {
     /// Who the counterparts of many chats are, told at once: no chat takes
@@ -24,10 +53,14 @@ pub trait RoutePolicy {
     /// roster loses that, and the node moves.
     fn note_own_devices(&self, devices: &[AccountId]);
 
-    /// Whether this device, newly linked, still waits to hear of every
-    /// chat its siblings hold. Until it has, no contact is trusted, since
-    /// one of those chats may hold the contact back (ADR 0059).
-    fn hold_back_contacts(&self, held: bool);
+    /// Which contacts this device's siblings hold back. None of them is
+    /// trusted here either, as if a chat here held it back (ADR 0059).
+    fn follow_siblings(&self, holds: SiblingHolds);
+
+    /// The contacts this device's own chats hold back: some chat names
+    /// them and does not trust them. What siblings hold back is not part
+    /// of it, so a contact trusted again is let through on every device.
+    fn contacts_held_back(&self) -> BTreeSet<AccountId>;
 
     /// Where the other devices in a chat's room answer over Tor, from their
     /// signed claims: the counterpart's linked devices and our own. Each
@@ -52,8 +85,8 @@ pub trait RoutePolicy {
 }
 
 /// The route policy's answers, with what a transport without one does: it
-/// ignores what it is told, publishes a directed frame in the room and is
-/// never Tor only.
+/// ignores what it is told, holds no contact back, publishes a directed
+/// frame in the room and is never Tor only.
 impl dyn DmTransport + '_ {
     pub fn note_counterparts(&self, chats: &[(String, Counterpart)]) {
         match self.route_policy() {
@@ -78,10 +111,14 @@ impl dyn DmTransport + '_ {
         }
     }
 
-    pub fn hold_back_contacts(&self, held: bool) {
+    pub fn follow_siblings(&self, holds: SiblingHolds) {
         if let Some(policy) = self.route_policy() {
-            policy.hold_back_contacts(held);
+            policy.follow_siblings(holds);
         }
+    }
+
+    pub fn contacts_held_back(&self) -> BTreeSet<AccountId> {
+        (self.route_policy()).map_or_else(BTreeSet::new, |policy| policy.contacts_held_back())
     }
 
     pub fn note_device_onions(&self, room: &str, devices: &[RoomMember]) {

@@ -284,6 +284,13 @@ impl DeviceRoster {
         Ok(next)
     }
 
+    /// The last entry that added or removed `device_id`: a device revoked
+    /// and linked again stands at a later one.
+    pub(crate) fn link_of(&self, device_id: &str) -> Result<Option<usize>> {
+        self.devices()?;
+        Ok((self.entries.iter()).rposition(|e| e.device.device_id == device_id))
+    }
+
     pub(crate) fn removal_author(&self, target: &str) -> Result<Option<String>> {
         self.devices()?;
         Ok(self

@@ -5,6 +5,8 @@ mod authorization_tests;
 mod discovery;
 #[cfg(test)]
 mod discovery_tests;
+#[cfg(test)]
+mod held_contacts_tests;
 mod history;
 mod live;
 mod node;
@@ -15,7 +17,7 @@ mod recovery;
 mod rejoin;
 mod revocation;
 mod runtime;
-mod sibling_offers;
+mod sibling_holds;
 mod types;
 
 pub(super) use identity_session::Advertisement;

@@ -22,7 +22,7 @@ impl PrivateDmRuntime {
         let Some(p) = self.sessions.persistence().cloned() else {
             return;
         };
-        self.hold_contacts_on_start();
+        self.follow_siblings_on_start();
         let mut restored = Vec::new();
         let mut chats = Vec::new();
         for rec in self

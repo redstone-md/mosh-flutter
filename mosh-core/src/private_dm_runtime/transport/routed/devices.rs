@@ -1,7 +1,7 @@
 //! Linked devices on the routed transport (MOSH-178): the account's own
 //! devices count as trusted members everywhere, and every device in a chat
 //! is reached over Tor at its own onion.
-use super::super::{Counterpart, NodeAddressing, RoomMember};
+use super::super::{Counterpart, NodeAddressing, RoomMember, SiblingHolds};
 use super::RoutedDmTransport;
 use crate::account_id::AccountId;
 
@@ -25,10 +25,10 @@ impl RoutedDmTransport {
         }
     }
 
-    /// While a newly linked device has not heard of every chat its
-    /// siblings hold, it trusts no contact (ADR 0059).
-    pub(super) fn follow_held_contacts(&self, held: bool) {
-        if !self.policy().hold_contacts(held) {
+    /// Every room follows what the user's other devices hold back
+    /// (ADR 0059).
+    pub(super) fn follow_sibling_holds(&self, holds: SiblingHolds) {
+        if !self.policy().set_sibling_holds(holds) {
             return;
         }
         let rooms = self.policy().room_ids();

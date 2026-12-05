@@ -1,5 +1,4 @@
 //! One chat on two linked devices of Alice and on Bob's.
-use super::super::state_tests::{accept, invite};
 use super::linked_fixture::Linked;
 use super::DEVICE_CHANNEL;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -107,89 +106,4 @@ fn a_contact_who_links_a_device_can_be_called_at_once() {
     });
 
     assert!(linked.bob.runtime.call_start(&chat).is_ok());
-}
-
-// Alice holds a chat she trusts Bob in and one she keeps from him, which
-// cannot be offered to her new laptop until its claims are exchanged. The
-// laptop joins the trusted chat first, and still never meets Bob on Moss.
-#[test]
-fn a_new_device_never_meets_a_contact_on_moss_another_chat_holds_back() {
-    let mut linked = Linked::new("mosh-linked-held-back");
-    let trusted = linked.handshake(true);
-    linked.handshake(false);
-    linked.step_until("Alice's laptop joins the trusted chat", |linked| {
-        Linked::members(&linked.alice2, &trusted) > 2
-    });
-    linked.step(4);
-
-    assert!(linked
-        .direct
-        .rooms_opened(&linked.alice2.account)
-        .is_empty());
-}
-
-/// Whether `payload` is a device packet offering `session`.
-fn offers(payload: &[u8], session: &str) -> bool {
-    let packet: serde_json::Value = serde_json::from_slice(payload).unwrap_or_default();
-    packet["message"]["Offer"]["session_id"] == session
-}
-
-/// Alice holds a chat she keeps from Bob, whose offers never reach her
-/// laptop, and one she trusts him in, which does.
-fn untrusted_chat_lost_on_the_way(name: &str) -> Linked {
-    let mut linked = Linked::new(name);
-    let untrusted = linked.handshake(false);
-    linked.direct.drop_frames(
-        &linked.alice.account,
-        &linked.alice2.account,
-        move |channel, payload| channel == DEVICE_CHANNEL && offers(payload, &untrusted),
-    );
-    linked.chat(true);
-    linked
-}
-
-// Until the laptop holds every chat Alice offered it, it meets no contact
-// on Moss.
-#[test]
-fn a_new_device_meets_no_contact_on_moss_before_it_holds_every_chat_offered() {
-    let mut linked = untrusted_chat_lost_on_the_way("mosh-linked-unoffered");
-    linked.step(4);
-
-    assert!(linked
-        .direct
-        .rooms_opened(&linked.alice2.account)
-        .is_empty());
-}
-
-// Alice asked Bob for a chat he never answers, and keeps it from him. The
-// chat she trusts him in still reaches her laptop.
-#[test]
-fn a_chat_its_contact_never_answers_keeps_no_other_chat_from_a_new_device() {
-    let mut linked = Linked::new("mosh-linked-unanswered");
-    let trusted = linked.handshake(true);
-    let unanswered = invite(&mut linked.bob.runtime);
-    assert!(linked.bob.runtime.tear_down_session(&unanswered.session_id));
-    accept(&mut linked.alice.runtime, &unanswered);
-
-    linked.step_until("Alice's laptop joins the trusted chat", |linked| {
-        Linked::members(&linked.alice2, &trusted) > 2
-    });
-    assert!(linked
-        .direct
-        .rooms_opened(&linked.alice2.account)
-        .is_empty());
-}
-
-// The laptop restarts while it still waits for the chat Alice keeps from
-// Bob. The trusted chat it holds comes back off Moss.
-#[test]
-fn a_new_device_restarted_before_every_chat_was_offered_meets_no_contact_on_moss() {
-    let mut linked = untrusted_chat_lost_on_the_way("mosh-linked-unoffered-restart");
-    linked.restart_alice2();
-    linked.step(2);
-
-    assert!(linked
-        .direct
-        .rooms_opened(&linked.alice2.account)
-        .is_empty());
 }

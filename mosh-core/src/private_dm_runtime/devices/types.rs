@@ -294,14 +294,12 @@ pub(super) enum DeviceMessage {
         request_id: String,
         epoch: u64,
     },
-    /// A newly linked device asks a sibling linked before it which chats
-    /// it is offered (`sibling_offers.rs`).
-    OffersWanted,
-    /// The chats a sibling is offering the device that asked, sent once
-    /// none it cannot offer yet holds a contact back.
-    OffersDone {
-        sessions: Vec<String>,
-    },
+    /// The contacts the sender's own chats hold back, told to a sibling
+    /// until it says it took them (`sibling_holds.rs`).
+    HeldContacts(std::collections::BTreeSet<AccountId>),
+    /// What the sender took of the receiver's `HeldContacts`; `None` asks
+    /// for them.
+    HeldContactsTaken(Option<std::collections::BTreeSet<AccountId>>),
 }
 
 impl DeviceMembership {

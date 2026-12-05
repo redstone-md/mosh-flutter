@@ -38,7 +38,7 @@ pub use call_path::{
 pub use contact_routes::ContactRoutes;
 pub use moss::MossDmTransport;
 pub use node_addressing::NodeAddressing;
-pub use route_policy::RoutePolicy;
+pub use route_policy::{RoutePolicy, SiblingHolds};
 pub use routed::{AnonymitySettings, RoutedDmTransport};
 pub use tor::{TorDirs, TorDmTransport, TorPhase, TorStatus};
 
