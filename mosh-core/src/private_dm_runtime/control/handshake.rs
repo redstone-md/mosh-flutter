@@ -22,9 +22,9 @@ impl PrivateDmSession {
         &mut self,
         welcome_b64: &str,
         ratchet_tree_b64: &str,
-        _from_device: &str,
         account: Option<AccountId>,
-        (onion, room): (Option<OnionAddress>, Option<&str>),
+        onion: Option<OnionAddress>,
+        room: Option<&str>,
     ) -> Result<(), PrivateDmRuntimeError> {
         // A linked client accepts only its authorized private admission.
         if self

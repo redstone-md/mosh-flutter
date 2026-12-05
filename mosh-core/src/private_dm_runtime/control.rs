@@ -20,28 +20,6 @@ impl PrivateDmSession {
                 Ok(())
             };
         }
-        if let ControlEnvelope::NodeAddress {
-            session_id,
-            participant_id,
-            ciphertext_b64,
-        } = envelope
-        {
-            return match self.is_from_counterpart(&session_id, &participant_id) {
-                true => self.accept_node_address(&ciphertext_b64),
-                false => Ok(()),
-            };
-        }
-        if let ControlEnvelope::RoomOffer {
-            session_id,
-            participant_id,
-            ciphertext_b64,
-        } = envelope
-        {
-            return match self.is_from_counterpart(&session_id, &participant_id) {
-                true => self.receive_room_offer(&ciphertext_b64),
-                false => Ok(()),
-            };
-        }
         if let ControlEnvelope::MessageDeletion { session_id, frame } = envelope {
             return if session_id == self.session_id {
                 self.receive_deletion_frame(frame)
@@ -77,25 +55,26 @@ impl PrivateDmSession {
             ControlEnvelope::Welcome {
                 session_id,
                 participant_id,
-                from_device,
                 welcome_b64,
                 ratchet_tree_b64,
                 account,
                 onion,
                 room,
+                ..
             } if self.is_bob_session(&session_id, &participant_id) => self.accept_welcome(
                 &welcome_b64,
                 &ratchet_tree_b64,
-                &from_device,
                 account,
-                (onion, room.as_deref()),
+                onion,
+                room.as_deref(),
             ),
             other => self.handle_presence_control(other),
         }
     }
 
-    /// The counterpart's device claim and its Hello, once the handshake
-    /// has made it a counterpart.
+    /// What the counterpart says about itself once the handshake has made
+    /// it a counterpart: its device claim, its Hello, where its node runs
+    /// and the room it offers to meet in.
     fn handle_presence_control(
         &mut self,
         envelope: ControlEnvelope,
@@ -115,6 +94,20 @@ impl PrivateDmSession {
                 hello_ciphertext_b64,
             } if self.is_from_counterpart(&session_id, &participant_id) => {
                 self.accept_hello(&hello_ciphertext_b64, &from_device)
+            }
+            ControlEnvelope::NodeAddress {
+                session_id,
+                participant_id,
+                ciphertext_b64,
+            } if self.is_from_counterpart(&session_id, &participant_id) => {
+                self.accept_node_address(&ciphertext_b64)
+            }
+            ControlEnvelope::RoomOffer {
+                session_id,
+                participant_id,
+                ciphertext_b64,
+            } if self.is_from_counterpart(&session_id, &participant_id) => {
+                self.receive_room_offer(&ciphertext_b64)
             }
             other => self.handle_feedback_control(other),
         }
