@@ -30,7 +30,7 @@ impl PrivateDmRuntime {
         {
             match restore_crypto(&p, &rec) {
                 Restored::Crypto(crypto) => {
-                    let session = self.restore_session(&rec, crypto);
+                    let session = self.restore_session(&rec, *crypto);
                     chats.push((rec.mesh_id.clone(), session.counterpart()));
                     restored.push((rec, session));
                 }
@@ -245,7 +245,7 @@ impl PrivateDmRuntime {
 
 /// What a stored session's MLS state came back as.
 enum Restored {
-    Crypto(MlsSessionCrypto),
+    Crypto(Box<MlsSessionCrypto>),
     /// The row is kept but its session cannot come back.
     Broken,
     /// A dead row, deleted.
@@ -292,7 +292,7 @@ fn restore_crypto(p: &Persistence, rec: &contracts::PersistedSession) -> Restore
         )
     };
     match restored {
-        Ok(crypto) => Restored::Crypto(crypto),
+        Ok(crypto) => Restored::Crypto(Box::new(crypto)),
         Err(e) => {
             let message = format!("crypto restore failed: {e}");
             dlog::write(LogLevel::Error, kinds::REHYDRATE, &rec.session_id, &message);
