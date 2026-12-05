@@ -3,8 +3,8 @@
 //! An anonymous chat's room is never opened on Moss: its frames go to the
 //! counterpart's onion. A trusted one is on Moss and falls back to Tor.
 
-use super::policy::{OpenRoom, Route};
-use super::{RoutedDmTransport, NO_TOR_STREAM, TRUSTED_GRACE};
+use super::policy::{OpenRoom, Party, Route};
+use super::{framed, RoutedDmTransport, NO_TOR_STREAM, TRUSTED_GRACE};
 use crate::private_dm_runtime::transport::NodeAddressing;
 use crate::private_dm_runtime::transport::{ChatRoom, Counterpart};
 use crate::private_dm_runtime::transport::{PeerTransport, PublishError};
@@ -36,10 +36,8 @@ impl RoutedDmTransport {
         if self.tor_reach(&peer) == PeerTransport::None {
             return Err(no_stream());
         }
-        let frame = crate::stream_transport::frame_for_channel(channel, payload)
-            .ok_or_else(|| PublishError::Other("could not frame the payload".to_string()))?;
         self.tor
-            .send_to_peer_frame(&peer, &frame)
+            .send_to_peer_frame(&peer, &framed(channel, payload)?)
             .map_err(PublishError::NoPeers)
     }
 
@@ -92,19 +90,14 @@ impl RoutedDmTransport {
         {
             let mut policy = self.policy();
             for (room, counterpart) in chats {
-                policy.room_mut(room).counterpart = Some(counterpart.clone());
+                policy.room_mut(room).party = Some(Party::Counterpart(counterpart.clone()));
             }
         }
-        let mut left = false;
         for (room, counterpart) in chats {
             self.tor.note_counterpart(room, counterpart);
-            let was = self.on_moss(room);
-            self.reconcile(room);
-            left |= was && !self.on_moss(room);
         }
-        if left {
-            self.rotate_address();
-        }
+        let rooms: Vec<String> = chats.iter().map(|(room, _)| room.clone()).collect();
+        self.follow_trust(&rooms);
     }
 
     /// The other chats follow at once what `room`'s counterpart changed of
@@ -166,8 +159,7 @@ impl RoutedDmTransport {
         let mut policy = self.policy();
         let state = policy.room_mut(room);
         let described = state
-            .counterpart
-            .as_ref()
+            .counterpart()
             .map(|counterpart| counterpart.moss.clone())
             .unwrap_or_default();
         if matches!(
