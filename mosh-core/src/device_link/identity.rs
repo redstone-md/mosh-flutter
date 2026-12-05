@@ -90,6 +90,10 @@ pub(crate) struct LocalIdentity {
     /// or approved one (ADR 0059).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub devices_room: Option<[u8; 32]>,
+    /// The own-devices room key a revocation replaced, kept while a device
+    /// still in the roster has not acknowledged the new one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retired_devices_room: Option<[u8; 32]>,
 }
 
 impl LocalIdentity {
@@ -145,6 +149,7 @@ impl DeviceIdentity {
                     consumed: Vec::new(),
                     roster_delivery: Vec::new(),
                     devices_room: None,
+                    retired_devices_room: None,
                 };
                 let bytes = serde_json::to_vec(&candidate).map_err(storage_error)?;
                 store

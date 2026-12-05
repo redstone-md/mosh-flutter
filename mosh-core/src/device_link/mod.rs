@@ -17,6 +17,8 @@ mod identity_tests;
 mod identity_verification_tests;
 #[cfg(test)]
 mod protocol_tests;
+#[cfg(test)]
+mod rooms_tests;
 
 pub(crate) mod account_certificate;
 #[cfg(test)]
