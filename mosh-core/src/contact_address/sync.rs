@@ -195,18 +195,7 @@ fn sync_items(book: &AddressBook, now: u64) -> Vec<Keyed> {
         };
         keyed(format!("b:{moss_id}"), item)
     }));
-    items.extend(book.choices.trust_rows().map(|(session_id, choice)| {
-        let item = SyncItem::Trust {
-            session_id: session_id.clone(),
-            choice: *choice,
-        };
-        keyed(format!("c:{session_id}"), item)
-    }));
-    items.extend(
-        book.choices
-            .always_row()
-            .map(|choice| keyed("o".into(), SyncItem::AlwaysAnonymous(choice))),
-    );
+    items.extend(choice_items(book));
     items.extend(book.address.generations.past().map(|address| {
         let item = SyncItem::Past {
             address: address.clone(),
@@ -239,6 +228,22 @@ fn sync_items(book: &AddressBook, now: u64) -> Vec<Keyed> {
         keyed("z".into(), SyncItem::State(shared))
     }));
     items
+}
+
+/// The route choices, keyed `c:` per chat and `o` for the switch.
+fn choice_items(book: &AddressBook) -> impl Iterator<Item = Keyed> + '_ {
+    let trust = book.choices.trust_rows().map(|(session_id, choice)| {
+        let item = SyncItem::Trust {
+            session_id: session_id.clone(),
+            choice: *choice,
+        };
+        keyed(format!("c:{session_id}"), item)
+    });
+    let always = book
+        .choices
+        .always_row()
+        .map(|choice| keyed("o".into(), SyncItem::AlwaysAnonymous(choice)));
+    trust.chain(always)
 }
 
 fn request_id_of(hex_id: &str) -> Option<[u8; 16]> {

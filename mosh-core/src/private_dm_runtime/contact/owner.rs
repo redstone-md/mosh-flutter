@@ -135,18 +135,7 @@ impl PrivateDmRuntime {
     }
 
     fn host_routes(&mut self) -> Result<(), ContactAddressError> {
-        let (installation, wanted) = {
-            let mut book = self.contact_book()?;
-            let wanted: BTreeMap<String, AddressKeys> = book
-                .hosted_generations()?
-                .into_iter()
-                .map(|keys| (keys.route().room(), keys))
-                .collect();
-            (book.installation().to_string(), wanted)
-        };
-        if installation.is_empty() && !wanted.is_empty() {
-            return Err(failed("this installation has no account yet"));
-        }
+        let (installation, wanted) = self.wanted_routes()?;
         let stale: Vec<(String, String)> = self
             .contact
             .hosted
@@ -186,6 +175,23 @@ impl PrivateDmRuntime {
                 .insert(route.room(), route.request_channel());
         }
         Ok(())
+    }
+
+    /// This installation and the generations it hosts, by route room.
+    fn wanted_routes(
+        &mut self,
+    ) -> Result<(String, BTreeMap<String, AddressKeys>), ContactAddressError> {
+        let mut book = self.contact_book()?;
+        let wanted: BTreeMap<String, AddressKeys> = book
+            .hosted_generations()?
+            .into_iter()
+            .map(|keys| (keys.route().room(), keys))
+            .collect();
+        let installation = book.installation().to_string();
+        if installation.is_empty() && !wanted.is_empty() {
+            return Err(failed("this installation has no account yet"));
+        }
+        Ok((installation, wanted))
     }
 
     /// Repeats the invitation of every accepted request until its opener is
