@@ -87,6 +87,18 @@ impl PrivateDmRuntime {
         self.sessions.forget(id);
     }
 
+    /// Whether the invitation names an installation other than this one.
+    fn targets_another(&self, invite_uri: &str) -> Result<bool, PrivateDmRuntimeError> {
+        let target = invite_ownership::target_peer(invite_uri)
+            .map_err(PrivateDmRuntimeError::InvalidInvite)?;
+        let own = self.transport.local_account();
+        Ok(target.is_some_and(|target| {
+            own.as_ref().map(AccountId::as_str) != Some(&target)
+                // An offer made in a channel names our key there.
+                && !crate::channel_runtime::pseudonym::is_own(&target)
+        }))
+    }
+
     fn prepare_invitee(
         &mut self,
         request: AcceptInviteRequest,
@@ -102,18 +114,7 @@ impl PrivateDmRuntime {
             request.listen_port,
             static_peer.clone(),
         )?;
-        if invite_ownership::target_peer(&request.invite_uri)
-            .map_err(PrivateDmRuntimeError::InvalidInvite)?
-            .is_some_and(|target| {
-                self.transport
-                    .local_account()
-                    .as_ref()
-                    .map(AccountId::as_str)
-                    != Some(&target)
-                    // An offer made in a channel names our key there.
-                    && !crate::channel_runtime::pseudonym::is_own(&target)
-            })
-        {
+        if self.targets_another(&request.invite_uri)? {
             self.transport
                 .close_room(&invite.mesh_id, &session_channels(&invite.session_id), KIND);
             return Err(PrivateDmRuntimeError::InvalidInvite(

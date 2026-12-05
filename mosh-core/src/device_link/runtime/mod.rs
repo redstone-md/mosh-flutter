@@ -1,4 +1,5 @@
 mod actions;
+mod approval;
 mod contact;
 mod deletion;
 mod exchange;

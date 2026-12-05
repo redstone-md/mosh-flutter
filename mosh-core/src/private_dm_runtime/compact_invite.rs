@@ -76,14 +76,26 @@ pub(super) fn sign(
     if let Some(onion) = invite.onion {
         bytes.extend(onion.to_bytes());
     }
-    let input = org_envelope::signing_input(&context(&invite.mesh_id), &bytes);
+    let signed = append_signatures(bytes, &invite.mesh_id, identity, crypto)?;
+    Ok(Some(format!("{PREFIX}{}", URL_SAFE_NO_PAD.encode(signed))))
+}
+
+/// The invitation's bytes followed by the installation's and the MLS
+/// leaf's signatures over them.
+fn append_signatures(
+    mut bytes: Vec<u8>,
+    mesh_id: &str,
+    identity: &SigningKey,
+    crypto: &MlsSessionCrypto,
+) -> Result<Vec<u8>, String> {
+    let input = org_envelope::signing_input(&context(mesh_id), &bytes);
     let mls_signature = crypto
         .sign_sender_proof(&input)
         .map_err(|error| error.to_string())?;
-    let identity_signature = org_envelope::sign(identity, &context(&invite.mesh_id), &bytes).sig;
+    let identity_signature = org_envelope::sign(identity, &context(mesh_id), &bytes).sig;
     bytes.extend(identity_signature);
     bytes.extend(mls_signature);
-    Ok(Some(format!("{PREFIX}{}", URL_SAFE_NO_PAD.encode(bytes))))
+    Ok(bytes)
 }
 
 pub(super) fn parse(raw: &str) -> Result<ParsedInvite, String> {
