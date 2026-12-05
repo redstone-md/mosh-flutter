@@ -94,7 +94,10 @@ mod tests {
 
     /// Offers each payload from `peer` to a queue of the test's own and says
     /// what each offer answered and what the queue then holds.
-    fn offered(peer: &str, payloads: &[Vec<u8>]) -> (Vec<bool>, Vec<(Option<String>, Vec<u8>)>) {
+    /// What a queue holds: each frame's claimed node and its body.
+    type Held = Vec<(Option<String>, Vec<u8>)>;
+
+    fn offered(peer: &str, payloads: &[Vec<u8>]) -> (Vec<bool>, Held) {
         let inbound = Mutex::new(Bounded::new());
         let answers = payloads
             .iter()
