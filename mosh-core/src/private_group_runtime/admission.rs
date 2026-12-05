@@ -3,17 +3,21 @@
 use super::*;
 
 impl GroupSession {
+    /// The joiner's route claim comes with its KeyPackage, so an admin that
+    /// reaches it only over Tor can answer.
     pub(super) fn accept_key_package(
         &mut self,
         participant_id: String,
         key_package_b64: &str,
         joiner_binding: Option<&crate::sender_auth::SenderProof>,
+        joiner_route: Option<&crate::sender_auth::SenderProof>,
         sender: Option<&AccountId>,
         own_fp: String,
     ) -> Result<(), PrivateGroupError> {
         if !self.acting_admin() {
             return Ok(());
         }
+        self.accept_routes(joiner_route.map(std::slice::from_ref).unwrap_or_default());
         let key_package = decode(key_package_b64)?;
         if let Some(proof) = joiner_binding {
             let verified = self.verify_joiner_binding(proof, &key_package)?;
