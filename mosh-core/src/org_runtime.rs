@@ -242,27 +242,22 @@ impl OrgRuntime {
     pub fn poll(&mut self, org_pubkey: &str) -> Result<OrgSnapshot, OrgError> {
         self.drain_inbound();
         self.refresh_acceptances();
+        let persistence = self.persistence.clone();
         let session = self
             .orgs
             .get_mut(org_pubkey)
             .ok_or_else(|| OrgError::NotJoined(org_pubkey.to_string()))?;
         session.turn(crate::conversation::now_ms());
         let snapshot = session.snapshot();
-        // The secret is written on its own; a refused write tries again on
-        // the next poll and does not fail this one.
-        if session.room.take_dirty() {
-            let record = session.to_record();
-            if let Err(error) = self.persist_record(record) {
-                dlog::write(
-                    LogLevel::Warn,
-                    kinds::PERSIST,
-                    org_pubkey,
-                    &error.to_string(),
-                );
-                if let Some(session) = self.orgs.get_mut(org_pubkey) {
-                    session.room.dirty = true;
-                }
-            }
+        // A refused write of the secret tries again on the next poll and
+        // does not fail this one.
+        if let Err(error) = session.save_room(persistence.as_deref()) {
+            dlog::write(
+                LogLevel::Warn,
+                kinds::PERSIST,
+                org_pubkey,
+                &error.to_string(),
+            );
         }
         Ok(snapshot)
     }

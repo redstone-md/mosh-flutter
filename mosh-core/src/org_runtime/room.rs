@@ -26,8 +26,9 @@ pub(super) struct OrgRoom {
     pub(super) secret: Option<RoomSecret>,
     /// When a member without a secret may draw the first one.
     first_after_ms: Option<u64>,
-    /// The secret changed and the record has to be written.
-    pub(super) dirty: bool,
+    /// The secret changed and the record has to be written
+    /// ([`OrgSession::save_room`]).
+    dirty: bool,
     /// The newest roster version at which an account may have left as far
     /// as this member knows: one it saw leave at, or the first roster it
     /// saw, since it knows nothing of who left before. A secret drawn
@@ -56,11 +57,6 @@ impl OrgRoom {
         room
     }
 
-    /// Whether the record has to be written since the last ask.
-    pub(super) fn take_dirty(&mut self) -> bool {
-        std::mem::take(&mut self.dirty)
-    }
-
     /// An account may have left the roster at `version`, so a secret held
     /// from before is stale. The record has to be written.
     pub(super) fn removal_at(&mut self, version: u64) {
@@ -75,6 +71,19 @@ impl OrgRoom {
 }
 
 impl OrgSession {
+    /// Writes the record when the room changed since the last write. A
+    /// refused write keeps the change pending, so the next try writes it.
+    pub(super) fn save_room(&mut self, persistence: Option<&Persistence>) -> Result<(), OrgError> {
+        if !self.room.dirty {
+            return Ok(());
+        }
+        let record = storage::persist_org_record(persistence, self.to_record())?;
+        self.room.dirty = false;
+        self.resolved_offer_ids.extend(record.resolved_offer_ids);
+        self.prune_resolved_acceptances();
+        Ok(())
+    }
+
     /// The room's name on Moss, while this member holds a secret no former
     /// member knows.
     pub(super) fn moss_room(&self) -> Option<String> {
