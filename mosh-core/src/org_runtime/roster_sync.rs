@@ -40,6 +40,7 @@ impl OrgSession {
         let stored_version = self.roster.as_ref().map(|r| r.version);
         match org_roster::verify(bytes, &self.org_pubkey, stored_version) {
             Ok(roster) => {
+                self.note_removal(persistence, &roster);
                 // Revocation is NOT event-driven off this diff: the group
                 // runtime reconciles its trees against the persisted roster
                 // (survives restarts and absorbs from any drain path).
@@ -52,13 +53,6 @@ impl OrgSession {
                             &format!("org roster persist failed: {error}"),
                         );
                     }
-                }
-                if self
-                    .roster
-                    .as_ref()
-                    .is_some_and(|before| left(before, &roster))
-                {
-                    self.room.removal_at(roster.version);
                 }
                 self.roster = Some(roster);
                 self.roster_bytes = Some(bytes.to_vec());
@@ -78,6 +72,32 @@ impl OrgSession {
                     &format!("org roster rejected: {error}"),
                 );
             }
+        }
+    }
+}
+
+impl OrgSession {
+    /// Notes an account that may have left by `roster`: one missing from
+    /// the roster before, or anyone before the first roster this member
+    /// sees. Written before the roster that shows it, so a restart in
+    /// between does not forget it (`room.rs`). A refused write is retried
+    /// with the next poll.
+    fn note_removal(&mut self, persistence: Option<&Persistence>, roster: &Roster) {
+        if !(self.roster.as_ref()).is_none_or(|before| left(before, roster)) {
+            return;
+        }
+        self.room.removal_at(roster.version);
+        if !self.room.dirty {
+            return;
+        }
+        match storage::persist_org_record(persistence, self.to_record()) {
+            Ok(_) => self.room.dirty = false,
+            Err(error) => dlog::write(
+                LogLevel::Warn,
+                kinds::PERSIST,
+                &self.org_pubkey,
+                &format!("org removal persist failed: {error}"),
+            ),
         }
     }
 }

@@ -199,6 +199,7 @@ impl OrgRuntime {
             pending_acceptances: Default::default(),
             door: bundle.door,
             room: None,
+            removed_at: 0,
         };
         // Read AFTER node start: on a truly fresh install the keystore only
         // receives the identity when the first node comes up.

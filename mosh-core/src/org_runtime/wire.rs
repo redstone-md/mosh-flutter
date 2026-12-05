@@ -109,9 +109,13 @@ pub(super) enum OrgMessage {
         group_invite_uri: String,
     },
     /// The room secret, sealed to each roster member's account key
-    /// (`room.rs`). Old clients drop the unknown kind.
+    /// (`room.rs`), and the roster version the sender held: a sender that
+    /// saw a removal never hands on a secret the removed account knows.
+    /// Old clients drop the unknown kind, and send no version.
     Room {
         sealed: std::collections::BTreeMap<AccountId, String>,
+        #[serde(default)]
+        roster: u64,
     },
 }
 
@@ -136,6 +140,14 @@ pub(crate) struct PersistedOrgRecord {
     /// The secret the org's room on Moss is named after (`room.rs`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) room: Option<crate::room_secret::RoomSecret>,
+    /// The newest roster version an account was seen leaving at
+    /// (`room.rs`).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub(crate) removed_at: u64,
+}
+
+fn is_zero(version: &u64) -> bool {
+    *version == 0
 }
 
 #[cfg(test)]

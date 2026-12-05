@@ -131,10 +131,15 @@ hearing one, and each member hands it to every other roster member, sealed
 to that member's account key, while the org is on Moss for it. A member
 taken off the roster keeps the secret, so those who stay draw a new one
 under the new roster version; the one drawn under the later version stands.
-A member never takes a secret drawn before a removal it saw, so one that
-still waits for its first secret cannot be handed the old one by a member
-that has not seen the removal yet. Removals are remembered in memory only:
-a restarted member judges by the removals it sees from then on.
+A member never takes a secret drawn before a removal it may not have seen
+from a sender whose roster is older than that removal, so one that still
+waits for its first secret cannot be handed the old one by a member that
+has not seen the removal yet. A removal it may not have seen is one it saw
+in a roster diff, or anything before the first roster it saw, which covers
+a joiner whose first roster already lacks the removed account. The sender
+names its roster version beside the sealed secret. The removal version is
+stored with the room secret, and written before the roster that shows it,
+so a restart keeps it.
 
 **A channel never names the account** (`channel_runtime/pseudonym.rs`).
 Anyone may join a public channel, and Moss names the node beside every

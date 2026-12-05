@@ -28,17 +28,20 @@ pub(super) struct OrgRoom {
     first_after_ms: Option<u64>,
     /// The secret changed and the record has to be written.
     pub(super) dirty: bool,
-    /// The newest roster version this member saw an account leave at: a
-    /// secret drawn before then may be known to that account, so it is
-    /// never taken. Not stored: a restarted member knows only removals it
-    /// sees from then on.
-    removed_at: u64,
+    /// The newest roster version at which an account may have left as far
+    /// as this member knows: one it saw leave at, or the first roster it
+    /// saw, since it knows nothing of who left before. A secret drawn
+    /// before then may be known to that account, so it is taken only from
+    /// a sender whose roster is as new. Stored with the secret, so a
+    /// restart keeps it.
+    pub(super) removed_at: u64,
 }
 
 impl OrgRoom {
-    pub(super) fn restored(secret: Option<RoomSecret>) -> Self {
+    pub(super) fn restored(secret: Option<RoomSecret>, removed_at: u64) -> Self {
         Self {
             secret,
+            removed_at,
             ..Self::default()
         }
     }
@@ -48,9 +51,13 @@ impl OrgRoom {
         std::mem::take(&mut self.dirty)
     }
 
-    /// An account left the roster at `version`.
+    /// An account may have left the roster at `version`. The record has
+    /// to be written.
     pub(super) fn removal_at(&mut self, version: u64) {
-        self.removed_at = self.removed_at.max(version);
+        if version > self.removed_at {
+            self.removed_at = version;
+            self.dirty = true;
+        }
     }
 }
 
@@ -137,7 +144,8 @@ impl OrgSession {
                 Some((member.account_id.clone(), encode(&sealed)))
             })
             .collect::<BTreeMap<_, _>>();
-        (!sealed.is_empty()).then_some(OrgMessage::Room { sealed })
+        let roster = self.roster.as_ref().map_or(0, |roster| roster.version);
+        (!sealed.is_empty()).then_some(OrgMessage::Room { sealed, roster })
     }
 
     /// Hands the secret to each other member on its own, at its node or
@@ -165,18 +173,26 @@ impl OrgSession {
             .send_to_members(&self.mesh_id, &members, &self.control_channel, &bytes);
     }
 
-    /// Takes the secret a roster member sealed for us, when it stands over
-    /// the one held and was drawn after every removal this member saw.
-    pub(super) fn adopt_room(&mut self, sender: &AccountId, sealed: &BTreeMap<AccountId, String>) {
+    /// Takes the secret a roster member sealed for us under its roster
+    /// version `roster`, when it stands over the one held and was drawn
+    /// after every removal this member may not have seen, or comes from a
+    /// sender that saw them too.
+    pub(super) fn adopt_room(
+        &mut self,
+        sender: &AccountId,
+        sealed: &BTreeMap<AccountId, String>,
+        roster: u64,
+    ) {
         if !self.sender_in_roster(sender) {
             return;
         }
+        let removed_at = self.room.removed_at;
         let Some(shared) = sealed
             .get(&self.own_account)
             .and_then(|sealed| decode(sealed).ok())
             .and_then(|sealed| crate::account_key::open_with(&self.signer, SEAL_INFO, &sealed).ok())
             .and_then(|plain| RoomSecret::from_shared(&plain, self.roster_accounts()))
-            .filter(|shared| shared.since() >= self.room.removed_at)
+            .filter(|shared| shared.since().max(roster) >= removed_at)
         else {
             return;
         };

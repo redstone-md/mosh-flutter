@@ -16,6 +16,7 @@ impl OrgSession {
             pending_acceptances: self.pending_acceptances.clone(),
             door: self.door.clone(),
             room: self.room.secret.clone(),
+            removed_at: self.room.removed_at,
         }
     }
 
@@ -171,7 +172,7 @@ impl OrgSession {
                     group_invite_uri,
                 });
             }
-            OrgMessage::Room { sealed } => self.adopt_room(sender, &sealed),
+            OrgMessage::Room { sealed, roster } => self.adopt_room(sender, &sealed, roster),
         }
     }
 
