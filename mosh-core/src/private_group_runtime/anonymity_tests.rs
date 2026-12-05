@@ -186,6 +186,7 @@ fn join(member: &mut Member, invite: &str) {
 /// Polls every member in turn until `done` holds. Each poll moves frames one
 /// hop, so a bounded number of turns is enough.
 fn settle(members: &mut [&mut Member], group: &str, done: impl Fn(&[GroupSnapshot]) -> bool) {
+    let mut counts = Vec::new();
     for _ in 0..20 {
         let snapshots: Vec<_> = members
             .iter_mut()
@@ -194,8 +195,9 @@ fn settle(members: &mut [&mut Member], group: &str, done: impl Fn(&[GroupSnapsho
         if done(&snapshots) {
             return;
         }
+        counts = snapshots.iter().map(|s| s.member_count).collect();
     }
-    panic!("the group did not settle");
+    panic!("the group did not settle; member counts {counts:?}");
 }
 
 fn both_joined(snapshots: &[GroupSnapshot]) -> bool {
@@ -352,3 +354,9 @@ mod hidden_room;
 
 #[path = "anonymity_tests/history.rs"]
 mod history;
+
+#[path = "anonymity_tests/mixed_trust.rs"]
+mod mixed_trust;
+
+#[path = "anonymity_tests/room_secret.rs"]
+mod room_secret;

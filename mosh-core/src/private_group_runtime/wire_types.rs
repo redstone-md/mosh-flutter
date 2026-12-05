@@ -144,6 +144,10 @@ pub(super) enum ControlEnvelope {
     MemberRoutes {
         group_id: String,
         routes: Vec<crate::sender_auth::SenderProof>,
+        /// The room secret, sealed for the epoch the frame was sent in, from
+        /// a member the group is on Moss for (ADR 0059).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        room: Option<String>,
     },
 }
 

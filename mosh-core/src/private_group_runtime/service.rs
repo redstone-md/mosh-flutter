@@ -38,8 +38,10 @@ impl PrivateGroupRuntime {
         }
         let mut history_ready = Vec::new();
         for session in self.groups.values_mut() {
-            // A trust change elsewhere moves the room even when the group
-            // has nothing to send.
+            // A member that left takes the room secret along; a trust change
+            // elsewhere moves the room even when the group has nothing to
+            // send.
+            session.keep_room_secret();
             session.describe_members();
             // An invitation may reach someone who hides from the admin, and
             // only the admin's onion takes that KeyPackage.

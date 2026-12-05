@@ -228,10 +228,10 @@ impl PrivateDmSession {
             .iter()
             .filter(|client| client.mls_signer != own_signer && client.onion.is_some())
             .filter_map(|client| {
-                Some(RoomMember {
-                    account: client.device().ok()?.account(),
-                    onion: client.onion,
-                })
+                Some(RoomMember::new(
+                    client.device().ok()?.account(),
+                    client.onion,
+                ))
             })
             .collect()
     }

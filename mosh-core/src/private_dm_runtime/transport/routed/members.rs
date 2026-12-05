@@ -73,7 +73,8 @@ impl RoutedDmTransport {
                 state.on_moss.clone(),
             )
         };
-        if needs_tor {
+        // A member off Moss reaches us only at our onion.
+        if needs_tor || members.members.iter().any(|member| member.off_moss) {
             self.tor.demand();
         }
         let wanted = members
@@ -121,9 +122,13 @@ impl RoutedDmTransport {
         on_moss.is_some() && wanted.is_none()
     }
 
-    /// Whether Tor has to carry the room's frames to `member`.
+    /// Whether Tor has to carry the room's frames to `member`: the room is
+    /// anonymous, the member said it keeps the room off Moss, or the direct
+    /// path cannot reach it.
     fn hidden(&self, route: Route, member: &RoomMember) -> bool {
-        route == Route::Tor || self.direct.reach(&member.account) == PeerTransport::None
+        route == Route::Tor
+            || member.off_moss
+            || self.direct.reach(&member.account) == PeerTransport::None
     }
 
     /// A frame of a room with many members. "No peers" only when nobody,

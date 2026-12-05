@@ -65,11 +65,25 @@ pub struct Counterpart {
 }
 
 /// One other member of a room with many (a group, an org): its account and,
-/// once it said so, its onion address.
+/// once it said so, its onion address and whether it keeps the room off
+/// Moss. Trust is each member's own, so one that hides from someone else in
+/// the room hears a frame only when it reaches it on its own (ADR 0059).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoomMember {
     pub account: AccountId,
     pub onion: Option<OnionAddress>,
+    pub off_moss: bool,
+}
+
+impl RoomMember {
+    /// A member not known to keep the room off Moss.
+    pub fn new(account: AccountId, onion: Option<OnionAddress>) -> Self {
+        Self {
+            account,
+            onion,
+            off_moss: false,
+        }
+    }
 }
 
 /// Who else is in a room with many members, as far as its session knows.

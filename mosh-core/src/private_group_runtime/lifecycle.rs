@@ -33,10 +33,7 @@ impl PrivateGroupRuntime {
         let creator_fingerprint = crypto.fingerprint();
         let room = self.open_group_room(&mesh_id, &group_id, listen_port, static_peer.clone())?;
         let device_fingerprint = room.node.account().into_string();
-        let inviter = RoomMember {
-            account: room.node.account(),
-            onion: self.rooms.local_onion(),
-        };
+        let inviter = RoomMember::new(room.node.account(), self.rooms.local_onion());
         let invite_uri = naming_inviter(
             &build_invite_uri(&mesh_id, &group_id, &creator_fingerprint, &label),
             &inviter,
@@ -64,7 +61,7 @@ impl PrivateGroupRuntime {
             wake: Default::default(),
             forked_off: false,
             routes: Default::default(),
-            room_secret: Some(super::room_secret::RoomSecret::mint()),
+            room_secret: Some(super::room_secret::RoomSecret::mint(0)),
         };
         let session = GroupSession::new(
             record,

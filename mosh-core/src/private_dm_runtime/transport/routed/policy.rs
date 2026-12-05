@@ -241,10 +241,8 @@ mod tests {
 
     #[test]
     fn a_room_with_many_members_is_direct_only_while_every_one_is_trusted() {
-        let member = |account: &str| super::super::super::RoomMember {
-            account: AccountId::new(account),
-            onion: None,
-        };
+        let member =
+            |account: &str| super::super::super::RoomMember::new(AccountId::new(account), None);
         let mut policy = Policy::default();
         policy.room_mut("chat-a").counterpart = Some(counterpart("a", true));
         policy.room_mut("chat-b").counterpart = Some(counterpart("b", true));

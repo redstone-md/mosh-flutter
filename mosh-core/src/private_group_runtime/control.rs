@@ -135,8 +135,9 @@ impl GroupSession {
             } if self.joined && for_fingerprint == own_fp => {
                 self.accept_resync_response(commits, sender)
             }
-            ControlEnvelope::MemberRoutes { routes, .. } if self.joined => {
+            ControlEnvelope::MemberRoutes { routes, room, .. } if self.joined => {
                 self.accept_routes(&routes);
+                self.adopt_room(room.as_deref());
                 Ok(())
             }
             _ => Ok(()),

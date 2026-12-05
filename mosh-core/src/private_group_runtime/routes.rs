@@ -11,6 +11,11 @@
 //! once per epoch. Only a claim whose leaf is in the tree names a member; a
 //! leaf without one is a member nobody can judge, so the group stays
 //! anonymous until it is known.
+//!
+//! Trust is each member's own, so a claim also says whether its member keeps
+//! the room off Moss, and when it said so: the newest claim per leaf wins,
+//! whoever passes it on. A member that trusts everyone then reaches one that
+//! hides over Tor even while the room on Moss is busy.
 
 use super::*;
 use crate::onion_address::OnionAddress;
@@ -19,6 +24,8 @@ use crate::sender_auth::SenderProof;
 use std::collections::BTreeMap;
 
 const DOMAIN: &str = "mosh-group-member-route-v1";
+/// A claim that also says whether its member keeps the room off Moss.
+const DOMAIN_V2: &str = "mosh-group-member-route-v2";
 /// Claims kept for leaves not in the tree yet (joiners waiting for a
 /// Welcome) are bounded, so strangers cannot grow the record.
 const MAX_ROUTES: usize = 256;
@@ -32,15 +39,42 @@ struct MemberRoute {
     account: AccountId,
     onion: OnionAddress,
     proof: SenderProof,
+    /// A v1 claim says nothing here: its member is taken to be on Moss.
+    #[serde(default)]
+    off_moss: bool,
+    /// When the member signed the claim, by its own clock; 0 for v1.
+    #[serde(default)]
+    at_ms: u64,
+}
+
+impl MemberRoute {
+    fn member(&self) -> RoomMember {
+        RoomMember {
+            off_moss: self.off_moss,
+            ..RoomMember::new(self.account.clone(), Some(self.onion))
+        }
+    }
+
+    /// Whether this claim replaces `held`, the one kept for the same leaf.
+    fn supersedes(&self, held: &MemberRoute) -> bool {
+        let differs = (&held.account, held.onion, held.off_moss)
+            != (&self.account, self.onion, self.off_moss);
+        self.at_ms > held.at_ms || (self.at_ms == held.at_ms && differs)
+    }
 }
 
 /// Each member's latest claim, by its MLS leaf key (hex).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(super) struct MemberRoutes {
     by_signer: BTreeMap<String, MemberRoute>,
-    /// The epoch the claims were last offered in, and when they are due again.
+    /// The epoch the claims were last offered in, when they are due again,
+    /// and whether this member was off Moss then.
     #[serde(skip)]
-    told: Option<(Option<u64>, u64)>,
+    told: Option<(Option<u64>, u64, bool)>,
+    /// The next telling goes to each member on its own rather than to the
+    /// room: members that drew a new room secret may sit in different rooms.
+    #[serde(skip)]
+    to_each: bool,
 }
 
 impl MemberRoutes {
@@ -50,6 +84,12 @@ impl MemberRoutes {
 
     fn proofs(&self) -> impl Iterator<Item = &SenderProof> {
         self.by_signer.values().map(|route| &route.proof)
+    }
+
+    /// Offers the claims again on the next turn, to each member on its own.
+    pub(super) fn retell_to_each(&mut self) {
+        self.told = None;
+        self.to_each = true;
     }
 }
 
@@ -62,10 +102,20 @@ impl GroupSession {
         }
     }
 
-    /// This member's own claim. None on a transport without Tor.
+    /// Whether this member keeps the room off Moss: its route does not
+    /// allow Moss, or it knows no name for the room there.
+    pub(super) fn off_moss(&self) -> bool {
+        self.moss_room().is_none() || self.rooms.tor_only(&self.mesh_id)
+    }
+
+    /// This member's own claim. None on a transport without Tor. A joiner
+    /// cannot judge the group before its Welcome, so its claim says nothing
+    /// of Moss until the first one it tells as a member.
     pub(super) fn own_route(&self) -> Option<SenderProof> {
         let onion = self.rooms.local_onion()?;
-        let payload = serde_json::to_vec(&(DOMAIN, onion)).ok()?;
+        let off_moss = self.joined && self.off_moss();
+        let at_ms = crate::conversation::now_ms();
+        let payload = serde_json::to_vec(&(DOMAIN_V2, onion, off_moss, at_ms)).ok()?;
         SenderProof::sign(
             self.node.account_signer(),
             &self.crypto,
@@ -93,12 +143,12 @@ impl GroupSession {
             };
             let full = self.routes.by_signer.len() >= MAX_ROUTES
                 && !self.routes.by_signer.contains_key(&signer);
-            let same = self
+            let stale = self
                 .routes
                 .by_signer
                 .get(&signer)
-                .is_some_and(|held| held.account == route.account && held.onion == route.onion);
-            if signer == own || full || same {
+                .is_some_and(|held| !route.supersedes(held));
+            if signer == own || full || stale {
                 continue;
             }
             self.routes.by_signer.insert(signer, route);
@@ -108,16 +158,15 @@ impl GroupSession {
 
     fn verify_route(&self, proof: &SenderProof) -> Option<(String, MemberRoute)> {
         let sender = proof.verify(&self.route_context()).ok()?;
-        let (domain, onion): (String, OnionAddress) =
-            serde_json::from_slice(&sender.payload).ok()?;
-        (domain == DOMAIN).then(|| {
-            let route = MemberRoute {
-                account: sender.account,
-                onion,
-                proof: proof.clone(),
-            };
-            (hex::encode(sender.mls_signer), route)
-        })
+        let (onion, off_moss, at_ms) = read_claim(&sender.payload)?;
+        let route = MemberRoute {
+            account: sender.account,
+            onion,
+            proof: proof.clone(),
+            off_moss,
+            at_ms,
+        };
+        Some((hex::encode(sender.mls_signer), route))
     }
 
     /// The other members as the route policy needs them. Before the
@@ -136,15 +185,12 @@ impl GroupSession {
         let mut members = RoomMembers {
             members: Vec::new(),
             complete: true,
-            moss_room: self.room_secret.as_ref().map(|secret| secret.moss_room()),
+            moss_room: self.moss_room(),
         };
         for signer in crypto.member_signers() {
             match self.routes.by_signer.get(&signer) {
                 _ if signer == own => {}
-                Some(route) => members.members.push(RoomMember {
-                    account: route.account.clone(),
-                    onion: Some(route.onion),
-                }),
+                Some(route) => members.members.push(route.member()),
                 None => members.complete = false,
             }
         }
@@ -185,48 +231,32 @@ impl GroupSession {
         self.rooms.note_members(&self.mesh_id, &self.room_members());
     }
 
-    /// Keeps the room secret a Welcome sealed for this member's first epoch.
-    pub(super) fn take_room(&mut self, sealed: Option<&str>) {
-        let opened = sealed.and_then(|sealed| {
-            super::room_secret::RoomSecret::open(sealed, &self.crypto, &self.group_id)
-        });
-        if opened.is_some() && self.joined {
-            self.room_secret = opened;
-            self.record_dirty = true;
-        }
-    }
-
     /// The member whose claim names `account`.
     pub(super) fn member_with_account(&self, account: &AccountId) -> Option<RoomMember> {
         self.routes
             .by_signer
             .values()
             .find(|route| route.account == *account)
-            .map(|route| RoomMember {
-                account: route.account.clone(),
-                onion: Some(route.onion),
-            })
+            .map(MemberRoute::member)
     }
 
     /// The member at MLS leaf `signer` (hex), as far as its claim says.
     pub(super) fn member_at(&self, signer: &str) -> Option<RoomMember> {
-        self.routes.by_signer.get(signer).map(|route| RoomMember {
-            account: route.account.clone(),
-            onion: Some(route.onion),
-        })
+        self.routes.by_signer.get(signer).map(MemberRoute::member)
     }
 
-    /// Tells the members every claim held, once per epoch and again now and
-    /// then for any that missed it, sooner while nobody took them.
+    /// Tells the members every claim held, once per epoch, at once when
+    /// this member moves on or off Moss, and again now and then for any that
+    /// missed it, sooner while nobody took them.
     pub(super) fn tell_routes(&mut self, now: u64) {
         if !self.joined || !self.crypto.is_ready() {
             return;
         }
         let epoch = self.crypto.epoch();
-        let due = self
-            .routes
-            .told
-            .is_none_or(|(told_epoch, next)| told_epoch != epoch || now >= next);
+        let off_moss = self.off_moss();
+        let due = self.routes.told.is_none_or(|(told_epoch, next, told_off)| {
+            told_epoch != epoch || now >= next || told_off != off_moss
+        });
         if !due {
             return;
         }
@@ -237,16 +267,38 @@ impl GroupSession {
         let envelope = ControlEnvelope::MemberRoutes {
             group_id: self.group_id.clone(),
             routes,
+            room: self.share_room(),
         };
         let Ok(payload) = self.control_bytes(&envelope) else {
             return;
         };
-        let wait = match self.publish_room(&self.control_channel, &payload) {
+        let sent = match self.routes.to_each {
+            true => self.rooms.send_to_members(
+                &self.mesh_id,
+                &self.room_members(),
+                &self.control_channel,
+                &payload,
+            ),
+            false => self.publish_room(&self.control_channel, &payload),
+        };
+        let wait = match sent {
             Ok(()) => RETELL_EVERY_MS,
             Err(_) => RETRY_AFTER_MS,
         };
-        self.routes.told = Some((epoch, now + wait));
+        self.routes.to_each &= sent.is_err();
+        self.routes.told = Some((epoch, now + wait, off_moss));
     }
+}
+
+/// The onion, whether the member is off Moss, and when it said so.
+fn read_claim(payload: &[u8]) -> Option<(OnionAddress, bool, u64)> {
+    if let Ok((domain, onion, off_moss, at_ms)) =
+        serde_json::from_slice::<(String, OnionAddress, bool, u64)>(payload)
+    {
+        return (domain == DOMAIN_V2).then_some((onion, off_moss, at_ms));
+    }
+    let (domain, onion): (String, OnionAddress) = serde_json::from_slice(payload).ok()?;
+    (domain == DOMAIN).then_some((onion, false, 0))
 }
 
 #[cfg(test)]
