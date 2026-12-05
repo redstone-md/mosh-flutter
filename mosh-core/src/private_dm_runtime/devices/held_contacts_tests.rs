@@ -1,7 +1,7 @@
 //! A linked device meets no contact on Moss that a sibling of it holds
 //! back, and meets every other trusted contact there (ADR 0059).
 use super::super::state_tests::{accept, invite};
-use super::linked_fixture::{Contact, Linked};
+use super::linked_fixture::{Contact, Device, Linked};
 use super::DEVICE_CHANNEL;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -38,10 +38,22 @@ fn chat_with_carol(linked: &mut Linked) -> String {
     chat
 }
 
+/// `device` opened rooms on Moss, and every one it ever opened is one
+/// `contact` opened too: it met that contact there and no one else.
+fn meets_only(linked: &Linked, device: &Device, contact: &Device) {
+    let rooms = linked.rooms_on_moss(device);
+    assert!(!rooms.is_empty(), "it meets no one on Moss");
+    let theirs = linked.rooms_on_moss(contact);
+    assert!(
+        rooms.is_subset(&theirs),
+        "it opened a room on Moss without them"
+    );
+}
+
 /// The laptop opened rooms on Moss only with Carol, ever, and sends
 /// `with_bob` through Tor only.
 fn laptop_meets_carol_but_not_bob(linked: &mut Linked, with_carol: &str, with_bob: &str) {
-    assert!(linked.meets_only(&linked.alice2, &linked.carol));
+    meets_only(linked, &linked.alice2, &linked.carol);
     assert!(!Linked::anonymous(&mut linked.alice2, with_carol));
     assert!(Linked::anonymous(&mut linked.alice2, with_bob));
 }
@@ -54,7 +66,7 @@ fn a_new_device_meets_a_trusted_contact_on_moss() {
     let mut linked = Linked::new("mosh-linked-meets-trusted");
     let chat = linked.chat(true);
     linked.step(3);
-    assert!(linked.meets_only(&linked.alice2, &linked.bob));
+    meets_only(&linked, &linked.alice2, &linked.bob);
     assert!(!Linked::anonymous(&mut linked.alice2, &chat));
 
     let (bob, laptop) = (&linked.bob.account, &linked.alice2.account);
@@ -157,31 +169,40 @@ fn a_chat_its_contact_never_answers_holds_back_that_contact_alone() {
 
 // Alice's laptop is revoked and linked again, and Alice's word on what she
 // holds back is lost on the way to it. What she told its earlier link
-// does not count: the laptop never meets Bob on Moss.
+// does not count: the laptop never meets Bob on Moss. Once her word
+// arrives, the laptop meets Carol there, and still not Bob.
 #[test]
 fn a_device_linked_again_waits_for_its_siblings_anew() {
     let mut linked = Linked::new("mosh-linked-relinked");
     linked.step(2);
     linked.relink_alice2();
     let untrusted = linked.handshake(false);
-    linked.direct.drop_frames(
-        &linked.alice.account,
-        &linked.alice2.account,
-        move |channel, payload| {
-            channel == DEVICE_CHANNEL && (offers(payload, &untrusted) || tells_held(payload))
-        },
-    );
+    let (alice, laptop) = (linked.alice.account.clone(), linked.alice2.account.clone());
+    let kept = untrusted.clone();
+    linked
+        .direct
+        .drop_frames(&alice, &laptop, move |channel, payload| {
+            channel == DEVICE_CHANNEL && (offers(payload, &kept) || tells_held(payload))
+        });
     let trusted = linked.chat(true);
     linked.step(3);
 
     assert!(linked.rooms_on_moss(&linked.alice2).is_empty());
     assert!(Linked::anonymous(&mut linked.alice2, &trusted));
+
+    linked
+        .direct
+        .drop_frames(&alice, &laptop, move |channel, payload| {
+            channel == DEVICE_CHANNEL && offers(payload, &untrusted)
+        });
+    let with_carol = chat_with_carol(&mut linked);
+    laptop_meets_carol_but_not_bob(&mut linked, &with_carol, &trusted);
 }
 
 // The laptop already meets Bob on Moss when Alice starts a chat she keeps
 // from him. The laptop is not offered it, and Alice's first word that she
 // now holds Bob back is lost. The laptop still takes the chat with Bob
-// off Moss.
+// off Moss, and brings it back once Alice trusts him there too.
 #[test]
 fn a_contact_held_back_later_leaves_moss_on_every_device() {
     let mut linked = Linked::new("mosh-linked-held-later");
@@ -199,10 +220,15 @@ fn a_contact_held_back_later_leaves_moss_on_every_device() {
             channel == DEVICE_CHANNEL && (other_chat || first_word)
         },
     );
-    linked.handshake(false);
+    let untrusted = linked.handshake(false);
     linked.step(3);
-
     assert!(Linked::anonymous(&mut linked.alice2, &trusted));
+
+    (linked.alice.runtime)
+        .set_contact_trusted(&untrusted, true)
+        .unwrap();
+    linked.step(3);
+    assert!(!Linked::anonymous(&mut linked.alice2, &trusted));
 }
 
 // Alice is letting her laptop into a chat she keeps from Bob, and Bob never
@@ -240,8 +266,7 @@ fn a_chat_waiting_on_its_contact_keeps_no_other_contact_from_a_new_device() {
     linked.step(3);
 
     assert!(Linked::anonymous(&mut linked.alice, &with_bob));
-    let tablet = linked.tablet.as_ref().unwrap();
-    assert!(linked.meets_only(tablet, &linked.carol));
+    meets_only(&linked, linked.tablet.as_ref().unwrap(), &linked.carol);
     let tablet = linked.tablet.as_mut().unwrap();
     assert!(!Linked::anonymous(tablet, &with_carol));
 }

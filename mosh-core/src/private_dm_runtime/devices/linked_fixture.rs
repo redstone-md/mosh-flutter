@@ -280,11 +280,4 @@ impl Linked {
     pub fn rooms_on_moss(&self, device: &Device) -> HashSet<String> {
         (self.direct.rooms_opened(&device.account).into_iter()).collect()
     }
-
-    /// Whether `device` opened rooms on Moss, and only ones `contact` opened
-    /// too: it met that contact there and no one else.
-    pub fn meets_only(&self, device: &Device, contact: &Device) -> bool {
-        let rooms = self.rooms_on_moss(device);
-        !rooms.is_empty() && rooms.is_subset(&self.rooms_on_moss(contact))
-    }
 }
