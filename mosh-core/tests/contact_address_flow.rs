@@ -59,7 +59,13 @@ fn linked_devices_show_one_contact_address_through_a_restart_and_a_reset() {
     let mut first = Peer::new_api();
     let mut second = Peer::new_api();
     pair(&mut first, &mut second);
-    let link = shown(&mut first)["link"].clone();
+    // The first device too waits a moment to hear its new sibling's book.
+    let link = first.wait_reply(
+        "an answer past syncing",
+        json!({"action":"contact_address","name":OWNER}),
+        |shown| shown["error"] != "Syncing",
+    )["link"]
+        .clone();
     assert!(link.is_string(), "{link}");
     shows(&mut second, &link);
 
