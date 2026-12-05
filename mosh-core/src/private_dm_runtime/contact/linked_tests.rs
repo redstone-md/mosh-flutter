@@ -11,17 +11,7 @@ use crate::test_temp_directory::TempDirectory;
 
 /// One sync round each way, every page of it.
 pub(super) fn sync(first: &Installation, second: &Installation) {
-    let books = [first, second].map(|device| shared_book(&device.store).unwrap());
-    for (into, from) in [(0, 1), (1, 0)] {
-        let mut after = None;
-        loop {
-            let page = lock(&books[from]).export_sync(after.as_deref(), now_ms());
-            match lock(&books[into]).merge_sync(page, now_ms()).unwrap() {
-                Some(next) => after = Some(next),
-                None => break,
-            }
-        }
-    }
+    crate::contact_address::tests::sync_books(&first.store, &second.store);
 }
 
 /// Pulls `from`'s pages into `into` as the device-link runtime does, with

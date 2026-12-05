@@ -43,6 +43,10 @@ mod history_metadata_tests;
 mod identity_advertisement_tests;
 mod identity_session;
 #[cfg(test)]
+mod linked_chat_tests;
+#[cfg(test)]
+pub(super) mod linked_fixture;
+#[cfg(test)]
 mod local_claim_tests;
 #[cfg(test)]
 mod node_tests;
