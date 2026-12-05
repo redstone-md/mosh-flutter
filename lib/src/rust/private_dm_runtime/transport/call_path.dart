@@ -45,16 +45,25 @@ class CallRoute {
   /// direct. No connection is expected meanwhile.
   final bool waits;
 
+  /// This side's media goes through relays that each took one of its
+  /// Mosh+ tokens, at full video quality rather than the onion's cap.
+  final bool fast;
+
   const CallRoute({
     required this.kind,
     required this.relays,
     required this.askDirect,
     required this.waits,
+    required this.fast,
   });
 
   @override
   int get hashCode =>
-      kind.hashCode ^ relays.hashCode ^ askDirect.hashCode ^ waits.hashCode;
+      kind.hashCode ^
+      relays.hashCode ^
+      askDirect.hashCode ^
+      waits.hashCode ^
+      fast.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -64,7 +73,8 @@ class CallRoute {
           kind == other.kind &&
           relays == other.relays &&
           askDirect == other.askDirect &&
-          waits == other.waits;
+          waits == other.waits &&
+          fast == other.fast;
 }
 
 /// What carries a call's media right now, as the header names it.

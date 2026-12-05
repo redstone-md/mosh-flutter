@@ -13,6 +13,9 @@ class WakeServiceStub {
   /// The body of every 201.
   Map<String, dynamic> created = {'handle': 'h', 'secret': 's'};
 
+  /// The body of every 200.
+  Map<String, dynamic> answered = {};
+
   Uri get uri => Uri.parse('http://127.0.0.1:${server.port}');
 
   static Future<WakeServiceStub> start() async {
@@ -29,6 +32,7 @@ class WakeServiceStub {
       final status = stub.statuses.removeAt(0);
       request.response.statusCode = status;
       if (status == 201) request.response.write(jsonEncode(stub.created));
+      if (status == 200) request.response.write(jsonEncode(stub.answered));
       await request.response.close();
     });
     return stub;

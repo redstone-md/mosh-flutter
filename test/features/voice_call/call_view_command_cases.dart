@@ -132,7 +132,8 @@ void main() {
                 kind: CallRouteKind.onion,
                 relays: [],
                 askDirect: false,
-                waits: false)));
+                waits: false,
+                fast: false)));
     expect(find.text('Call directly?'), findsNothing);
     expect(find.text('through Moss relays'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -152,7 +153,11 @@ native.Snapshot _askingDirect() => nativeCallSnapshot(
     callId: 'first',
     microphone: true,
     route: const CallRoute(
-        kind: CallRouteKind.failed, relays: [], askDirect: true, waits: true));
+        kind: CallRouteKind.failed,
+        relays: [],
+        askDirect: true,
+        waits: true,
+        fast: false));
 
 /// The layer of session 's' over its active call 'first', with the native
 /// media the microphone belongs to.

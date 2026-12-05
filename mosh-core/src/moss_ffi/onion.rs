@@ -37,7 +37,7 @@ impl MossNode {
         )
     }
 
-    fn onion_calls(&self) -> Result<OnionCallSymbols, MossFfiError> {
+    pub(super) fn onion_calls(&self) -> Result<OnionCallSymbols, MossFfiError> {
         self.runtime
             .onion_calls
             .ok_or_else(|| MossFfiError::Symbol("Moss_OpenOnionRendezvous".into()))
@@ -163,8 +163,8 @@ impl MossNode {
 }
 
 /// Moss reports a rendezvous it could not open as no route.
-const MOSS_ERR_ONION_NO_ROUTE: i32 = -16;
+pub(super) const MOSS_ERR_ONION_NO_ROUTE: i32 = -16;
 
-fn millis(timeout: Duration) -> i32 {
+pub(super) fn millis(timeout: Duration) -> i32 {
     i32::try_from(timeout.as_millis()).unwrap_or(i32::MAX)
 }

@@ -59,6 +59,22 @@ pub(super) type MossOpenOnionRendezvousFn =
 /// relay count (0 = 2), distinct operators (0 or 1), timeout in ms.
 pub(super) type MossOpenOnionRendezvousRouteFn =
     unsafe extern "C" fn(MossHandle, *const c_char, *const c_char, i32, i32, i32) -> i32;
+/// `Moss_OpenOnionFastRendezvous`: as `Moss_OpenOnionRendezvous`, with the
+/// hex issuer key id of the caller's tokens before the timeout.
+pub(super) type MossOpenOnionFastRendezvousFn =
+    unsafe extern "C" fn(MossHandle, *const c_char, i32, *const c_char, i32) -> *mut c_char;
+/// `Moss_OpenOnionRendezvousRouteWithTokens`: as
+/// `Moss_OpenOnionRendezvousRoute`, with comma-separated hex tokens, one per
+/// relay, before the timeout.
+pub(super) type MossOpenOnionPaidRouteFn = unsafe extern "C" fn(
+    MossHandle,
+    *const c_char,
+    *const c_char,
+    i32,
+    i32,
+    *const c_char,
+    i32,
+) -> i32;
 /// `Moss_CloseOnionRendezvous` and `Moss_CloseOnionRoute`: handle and a name.
 pub(super) type MossCloseOnionFn = unsafe extern "C" fn(MossHandle, *const c_char) -> i32;
 /// `Moss_OnionRouteRelays`: handle and the route's name; a JSON heap string.
@@ -75,6 +91,15 @@ pub(super) struct OnionCallSymbols {
     pub send: MossSendToPeerFn,
     pub close_route: MossCloseOnionFn,
     pub route_relays: MossOnionRouteRelaysFn,
+    /// Routes paid with tokens at fast relays (MOSH-180), when the library
+    /// has them.
+    pub fast: Option<FastRouteSymbols>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct FastRouteSymbols {
+    pub open_rendezvous: MossOpenOnionFastRendezvousFn,
+    pub open_route: MossOpenOnionPaidRouteFn,
 }
 
 impl OnionCallSymbols {
@@ -86,6 +111,16 @@ impl OnionCallSymbols {
             send: try_load_symbol(library, b"Moss_SendOnion\0")?,
             close_route: try_load_symbol(library, b"Moss_CloseOnionRoute\0")?,
             route_relays: try_load_symbol(library, b"Moss_OnionRouteRelays\0")?,
+            fast: FastRouteSymbols::load(library),
+        })
+    }
+}
+
+impl FastRouteSymbols {
+    fn load(library: &Library) -> Option<Self> {
+        Some(Self {
+            open_rendezvous: try_load_symbol(library, b"Moss_OpenOnionFastRendezvous\0")?,
+            open_route: try_load_symbol(library, b"Moss_OpenOnionRendezvousRouteWithTokens\0")?,
         })
     }
 }

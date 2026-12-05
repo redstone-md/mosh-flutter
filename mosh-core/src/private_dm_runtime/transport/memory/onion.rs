@@ -1,9 +1,23 @@
 //! The Moss onion of the test net (MOSH-179): relays that declare an
 //! operator, mailboxes registered at them, and routes from one endpoint's
 //! mailbox to another's. A packet arrives tagged with the sender's mailbox,
-//! never its node, the way Moss delivers a rendezvous exit.
+//! never its node, the way Moss delivers a rendezvous exit. Fast relays
+//! redeem one issuer's tokens, each once, as Moss's do (MOSH-180).
 use super::*;
-use crate::private_dm_runtime::transport::{CallOnion, OnionHop, RendezvousAddress};
+use crate::plus::fast_tokens::FastToken;
+use crate::private_dm_runtime::transport::{
+    CallOnion, FastRouteError, OnionHop, RendezvousAddress,
+};
+use std::collections::HashSet;
+
+/// Where a token names its issuer's key id (RFC 9578).
+const TOKEN_KEY_ID: std::ops::Range<usize> = 66..98;
+
+/// A relay that redeems tokens of one issuer and the tokens it took.
+struct FastRelay {
+    issuer: [u8; 32],
+    spent: HashSet<Vec<u8>>,
+}
 
 #[derive(Default)]
 struct OnionCall {
@@ -15,6 +29,8 @@ struct OnionCall {
 #[derive(Default)]
 pub(super) struct OnionNet {
     relays: Vec<OnionHop>,
+    /// The fast ones among them, by id.
+    fast: HashMap<String, FastRelay>,
     /// Which account registered each mailbox.
     mailboxes: HashMap<String, String>,
     /// By the account that opened them and the counterpart.
@@ -58,14 +74,21 @@ impl OnionNet {
         peer: &AccountId,
         avoid: Option<&RendezvousAddress>,
         max: bool,
+        fast_issuer: Option<[u8; 32]>,
     ) -> Result<RendezvousAddress, String> {
         let avoided = avoid.map(RendezvousAddress::relay);
         let avoided_operator = avoided.and_then(|relay| self.operator(relay));
-        let relay = self
+        let candidates: Vec<&OnionHop> = self
             .relays
             .iter()
             .filter(|hop| !self.broken && Some(hop.id.as_str()) != avoided)
-            .find(|hop| !max || Some(hop.operator.as_str()) != avoided_operator)
+            .filter(|hop| !max || Some(hop.operator.as_str()) != avoided_operator)
+            .collect();
+        let redeems = |hop: &&&OnionHop| fast_issuer.is_some_and(|i| self.redeems(&hop.id, &i));
+        let relay = candidates
+            .iter()
+            .find(redeems)
+            .or(candidates.first())
             .map(|hop| hop.id.clone())
             .ok_or("no consenting relay")?;
         let mailbox = self.issue();
@@ -116,6 +139,46 @@ impl OnionNet {
         Ok(())
     }
 
+    fn redeems(&self, relay: &str, issuer: &[u8]) -> bool {
+        self.fast
+            .get(relay)
+            .is_some_and(|fast| fast.issuer == issuer)
+    }
+
+    /// Opens a route through both rendezvous relays, each paid one token, as
+    /// Moss refuses one: unpaid unless both redeem the tokens' issuer,
+    /// spent when a relay already took its token.
+    fn open_fast_route(
+        &mut self,
+        owner: &str,
+        peer: &AccountId,
+        remote: &RendezvousAddress,
+        tokens: &[FastToken],
+    ) -> Result<(), FastRouteError> {
+        let key = (owner.to_owned(), peer.as_str().to_owned());
+        let local = self.calls.get(&key).and_then(|call| call.local.clone());
+        let relays = [
+            local.as_ref().map(RendezvousAddress::relay),
+            Some(remote.relay()),
+        ];
+        let paid = tokens.len() == relays.len()
+            && relays.iter().zip(tokens).all(|(relay, token)| {
+                let issuer = token.as_bytes().get(TOKEN_KEY_ID).unwrap_or_default();
+                relay.is_some_and(|relay| self.redeems(relay, issuer))
+            });
+        if !paid || self.broken {
+            return Err(FastRouteError::Unpaid);
+        }
+        for (relay, token) in relays.into_iter().flatten().zip(tokens) {
+            let fast = self.fast.get_mut(relay).ok_or(FastRouteError::Unpaid)?;
+            if !fast.spent.insert(token.as_bytes().to_vec()) {
+                return Err(FastRouteError::Spent("refused the token".into()));
+            }
+        }
+        self.open_route(owner, peer, remote, false)
+            .map_err(FastRouteError::Spent)
+    }
+
     /// Hands `packet` to the owner of the counterpart's mailbox, tagged with
     /// the sender's own mailbox.
     fn send(&mut self, owner: &str, peer: &AccountId) -> Result<(String, String), String> {
@@ -155,6 +218,18 @@ impl MemoryNet {
         id
     }
 
+    /// A fast relay run by `operator` that redeems tokens of `issuer`;
+    /// answers its id.
+    pub fn add_fast_relay(&self, operator: &str, issuer: [u8; 32]) -> String {
+        let id = self.add_onion_relay(operator);
+        let fast = FastRelay {
+            issuer,
+            spent: HashSet::new(),
+        };
+        self.lock().onion.fast.insert(id.clone(), fast);
+        id
+    }
+
     /// Every relay refuses from now on, or stops doing so.
     pub fn break_onion(&self, broken: bool) {
         self.lock().onion.broken = broken;
@@ -178,9 +253,11 @@ impl CallOnion for MemoryCallOnion {
         peer: &AccountId,
         avoid: Option<&RendezvousAddress>,
         max: bool,
+        fast_issuer: Option<[u8; 32]>,
     ) -> Result<RendezvousAddress, String> {
         let mut state = self.net.lock();
-        state.onion.open_rendezvous(&self.account, peer, avoid, max)
+        let onion = &mut state.onion;
+        onion.open_rendezvous(&self.account, peer, avoid, max, fast_issuer)
     }
 
     fn open_route(
@@ -191,6 +268,18 @@ impl CallOnion for MemoryCallOnion {
     ) -> Result<(), String> {
         let mut state = self.net.lock();
         state.onion.open_route(&self.account, peer, remote, max)
+    }
+
+    fn open_fast_route(
+        &self,
+        peer: &AccountId,
+        remote: &RendezvousAddress,
+        tokens: &[FastToken],
+    ) -> Result<(), FastRouteError> {
+        let mut state = self.net.lock();
+        state
+            .onion
+            .open_fast_route(&self.account, peer, remote, tokens)
     }
 
     fn send(&self, peer: &AccountId, packet: &[u8]) -> Result<(), String> {

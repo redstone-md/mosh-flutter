@@ -5,11 +5,13 @@
 //   PUT    /v1/devices/:handle  Bearer secret, same body           -> 204
 //   DELETE /v1/devices/:handle  Bearer secret               -> 204
 //   POST   /v1/wake             {handle, kind, call?, preview?} -> 202 | 404 | 429 | 502
+//   POST   /v1/fast-tokens      a Mosh+ refill (fast-tokens.ts) -> 200 | 400 | 403 | 429
 //
 // The phone keeps the secret and shares only the handle with its contacts.
 // A "request" wake's handle is a contact address's request handle, which
 // reaches every phone that joined it (requests.ts).
 import { Hono, type Context } from "hono";
+import { addFastTokenRoute, type FastTokenOptions } from "./fast-tokens.ts";
 import { json, owned, parseDeviceHandle, parseRequestHandle, sha256 } from "./http.ts";
 import { allowAll, RateLimit, type Count } from "./limits.ts";
 import { base64url } from "./jwt.ts";
@@ -22,16 +24,19 @@ export interface AppOptions {
   pushers: Pushers;
   /** The caller's address, for per-address limits; never stored. */
   clientIp: (c: Context) => string;
+  /** Issues fast-relay tokens when set; a host without the keys has no such route. */
+  fastTokens?: Omit<FastTokenOptions, "now">;
   now?: () => number;
 }
 
 const MINUTE = 60_000;
 
-export function createApp({ store, pushers, clientIp, now = Date.now }: AppOptions): Hono {
+export function createApp({ store, pushers, clientIp, fastTokens, now = Date.now }: AppOptions): Hono {
   const registrations = new RateLimit(10, 60 * MINUTE, now);
   const app = new Hono();
   addWakeRoute(app, { store, pushers, clientIp, now });
   addRequestRoutes(app, { store, clientIp, now });
+  if (fastTokens) addFastTokenRoute(app, { ...fastTokens, now });
 
   app.post("/v1/devices", async (c) => {
     const tokens = parseTokens(await json(c), pushers);
@@ -63,7 +68,7 @@ export function createApp({ store, pushers, clientIp, now = Date.now }: AppOptio
 }
 
 /** `POST /v1/wake`: one push to the device under the handle, or to each phone under a request handle. */
-function addWakeRoute(app: Hono, { store, pushers, clientIp, now }: Required<AppOptions>): void {
+function addWakeRoute(app: Hono, { store, pushers, clientIp, now }: Required<Omit<AppOptions, "fastTokens">>): void {
   const wakesPerAddress = new RateLimit(120, MINUTE, now);
   const messages = new RateLimit(30, MINUTE, now);
   const calls = new RateLimit(1, 10_000, now);

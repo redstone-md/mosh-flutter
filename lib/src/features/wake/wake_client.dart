@@ -169,7 +169,7 @@ class WakeClient {
       if (request.preview case final preview?) 'preview': preview,
     };
     return switch (request.anonymous
-        ? await _throughTor(uri, body)
+        ? (await _throughTor(uri, body))?.$1
         : await _status('POST', uri, body)) {
       HttpStatus.accepted => WakeOutcome.sent,
       HttpStatus.notFound => WakeOutcome.forgotten,
@@ -177,14 +177,25 @@ class WakeClient {
     };
   }
 
+  /// A Mosh+ device's refill of fast-relay tokens (MOSH-180): the request
+  /// mosh-core prepared, posted only through Tor so the issuer never sees
+  /// this device's address. The issuer's answer, or null when it refused
+  /// or could not be reached.
+  Future<String?> fastTokens(Uri service, String request) async =>
+      switch (await _throughTor(
+          _at(service, 'v1/fast-tokens'), jsonDecode(request) as Object)) {
+        (HttpStatus.ok, final answer) => answer,
+        _ => null,
+      };
+
   /// A client of its own whose only way out is the tunnel: without one the
-  /// wake is refused, never sent directly.
-  Future<int?> _throughTor(Uri uri, Object body) async {
+  /// request is refused, never sent directly.
+  Future<(int, String)?> _throughTor(Uri uri, Object body) async {
     final client = HttpClient()..connectionTimeout = _timeout;
     try {
       final port = await _tunnel();
       client.findProxy = (_) => 'PROXY 127.0.0.1:$port';
-      return (await _request('POST', uri, body, client: client)).$1;
+      return await _request('POST', uri, body, client: client);
     } on Object {
       return null;
     } finally {

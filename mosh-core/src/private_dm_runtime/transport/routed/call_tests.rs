@@ -1,13 +1,18 @@
 //! Call packets between two installations on the test net, where Moss's
 //! direct path and its onion share one net (MOSH-179).
 use std::sync::Arc;
+use std::time::Instant;
 
 use crate::account_id::AccountId;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::private_dm_runtime::transport::{
     call_packet_channel, AnonymitySettings, CallPathControl, CallRoute, CallRouteKind, Counterpart,
-    DmTransport, PathSignal, PeerTransport, RoutedDmTransport,
+    DmTransport, FastTokens, PathSignal, PeerTransport, RoutedDmTransport,
 };
+use fast_call_tests::Wallet;
+
+#[path = "fast_call_tests.rs"]
+mod fast_call_tests;
 
 const ALICE: &str = "alice";
 const BOB: &str = "bob";
@@ -44,16 +49,34 @@ impl Call {
 
     fn build(alice_trusts: bool, bob_trusts: bool, operators: &[&str], known: bool) -> Self {
         let net = MemoryNet::private_addresses();
-        net.link_both(ALICE, BOB, PeerTransport::Direct);
         for operator in operators {
             net.add_onion_relay(operator);
         }
+        let none = || Wallet::holding(0);
+        Self::on(net, (alice_trusts, none()), (bob_trusts, none()), known)
+    }
+
+    /// Two installations on `net`, each trusting the other or not and
+    /// paying fast relays from its wallet.
+    fn on(
+        net: Arc<MemoryNet>,
+        alice: (bool, Arc<dyn FastTokens>),
+        bob: (bool, Arc<dyn FastTokens>),
+        known: bool,
+    ) -> Self {
+        net.link_both(ALICE, BOB, PeerTransport::Direct);
         let tor = MemoryNet::onion_net();
-        let side = |me: &str, peer: &str, trusts: bool| {
+        let side = |me: &str, peer: &str, (trusts, tokens): (bool, Arc<dyn FastTokens>)| {
             let settings = AnonymitySettings::new(false);
             let direct = net.endpoint(me);
-            let transport =
-                RoutedDmTransport::new(direct.clone(), tor.endpoint(me), Arc::clone(&settings));
+            let (tor, clock) = (tor.endpoint(me), Arc::new(Instant::now));
+            let transport = RoutedDmTransport::with_tokens(
+                direct.clone(),
+                tor,
+                settings.clone(),
+                clock,
+                tokens,
+            );
             let peer = AccountId::new(peer);
             transport.note_counterpart(
                 &format!("room-{me}"),
@@ -73,8 +96,8 @@ impl Call {
                 peer,
             }
         };
-        let alice = side(ALICE, BOB, alice_trusts);
-        let bob = side(BOB, ALICE, bob_trusts);
+        let alice = side(ALICE, BOB, alice);
+        let bob = side(BOB, ALICE, bob);
         Self { net, alice, bob }
     }
 

@@ -1,13 +1,17 @@
 /// The issuer pin is build configuration, never learned from an HTTP response.
 class PlusConfig {
   const PlusConfig(
-      {required this.issuerKey, this.serverUrl = '', this.mainnet = false});
+      {required this.issuerKey,
+      this.serverUrl = '',
+      this.mainnet = false,
+      this.fastTokenKey = ''});
 
   factory PlusConfig.fromEnvironment() => PlusConfig.checked(
       issuerKey: const String.fromEnvironment('MOSH_PLUS_ISSUER_KEY'),
       serverUrl: const String.fromEnvironment('MOSH_PLUS_SERVER_URL'),
       network: const String.fromEnvironment('MOSH_PLUS_NETWORK',
-          defaultValue: 'solana-mainnet'));
+          defaultValue: 'solana-mainnet'),
+      fastTokenKey: const String.fromEnvironment('MOSH_FAST_TOKEN_KEY'));
 
   /// Reads build configuration and refuses a value a purchase could not use,
   /// so a misconfigured build fails where its configuration is read, not at
@@ -15,11 +19,13 @@ class PlusConfig {
   factory PlusConfig.checked(
       {required String issuerKey,
       required String serverUrl,
-      required String network}) {
+      required String network,
+      String fastTokenKey = ''}) {
     if (serverUrl.isNotEmpty) _parseServer(serverUrl);
     return PlusConfig(
         issuerKey: issuerKey,
         serverUrl: serverUrl,
+        fastTokenKey: fastTokenKey,
         mainnet: switch (network) {
           'solana-mainnet' => true,
           'solana-devnet' => false,
@@ -31,6 +37,10 @@ class PlusConfig {
   final String issuerKey;
   final String serverUrl;
   final bool mainnet;
+
+  /// The pinned key of the fast-relay token issuer (MOSH-180), base64 of
+  /// its RFC 9578 Issuer Public Key; empty in a build without fast relays.
+  final String fastTokenKey;
   bool get enabled => issuerKey.isNotEmpty;
   bool get canPurchase => enabled && serverUrl.isNotEmpty;
 

@@ -65,6 +65,38 @@ CI proof builds keep billing disabled. Actual treasury setup, mainnet payments a
 mobile-wallet acceptance remain deployment gates in the
 [feature guide](../Features/plus-mainnet.md).
 
+## Fast relays (MOSH-180)
+
+An anonymous call over the Moss onion is held to a few video packets a second,
+because every relay forwards all its routes within one budget. Mosh+ buys more
+on fast relays, onion relays Mosh runs, without telling them who pays. A device
+with a current certificate fetches batches of one-time Privacy Pass tokens
+(RFC 9578 token type 2, blind RSA) from the wake service, through the Tor
+tunnel only. The request carries the certificate, the device's delegation from
+the account and its signature over the blinded batch, since peers hold the
+certificate too; the issuer signs blinded messages and never sees a token it
+could recognise later. The service counts tokens per account and UTC day in
+memory. Billing is not involved.
+
+A fast relay pins the token key and names its key id in its signed onion
+advert. A call that may be paid opens its rendezvous at a relay advertising
+the key its tokens carry, and pays each relay of its route one token in the
+route's probe. The relay spends it once, refuses a replay, and carries the
+route on a budget of its own; Mosh then paces that side's video as on a direct
+call. Fast relays count for nothing in a call without tokens. A route that
+cannot be paid opens unpaid: tokens no relay saw go back to the device, tokens
+a relay saw are spent. Fast relays are one operator, so a maximum-anonymity
+call, which wants three operators, is never paid.
+
+Tokens lift only the holder's sending side, and only when the other side's
+rendezvous is at a fast relay too, which it is when it holds tokens itself. A
+relay's fast claim is its own word: one that claims the real issuer draws
+token holders' rendezvous, sees their routes and can spend their tokens
+elsewhere. Each fast relay keeps its own spent set, so a token can be spent
+once at each. A pass id in every packet ties one route's packets together at
+that relay, as their timing already does. An issuer-signed list of fast relays
+and a shared spent set would close these; neither exists yet.
+
 ## Implementation limits
 
 The PLUS runtime remains one storage owner, split by feature into small impl files;

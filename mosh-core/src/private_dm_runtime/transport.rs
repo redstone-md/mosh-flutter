@@ -29,8 +29,8 @@ mod moss;
 mod routed;
 pub mod tor;
 pub use call_path::{
-    CallOnion, CallPathControl, CallPaths, CallRoute, CallRouteKind, OnionHop, PathSignal,
-    RendezvousAddress,
+    CallOnion, CallPathControl, CallPaths, CallRoute, CallRouteKind, FastRouteError, FastTokens,
+    OnionHop, PathSignal, RendezvousAddress,
 };
 pub use contact_routes::ContactRoutes;
 pub use moss::MossDmTransport;
