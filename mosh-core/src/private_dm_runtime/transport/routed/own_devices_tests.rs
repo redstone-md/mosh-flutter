@@ -39,6 +39,7 @@ fn group() -> Group {
     let members = RoomMembers {
         members: vec![member(FRIEND), member(LAPTOP)],
         complete: true,
+        moss_room: Some("grouproom-test".to_string()),
     };
     routes.note_members("group", &members);
     Group { direct, routes }

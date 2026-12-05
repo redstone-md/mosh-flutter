@@ -261,7 +261,9 @@ trusted contact or one of our own linked devices. Otherwise each frame goes to
 every member's onion. Members prove their account and onion with claims signed
 at their MLS leaf; in a chat each linked device names its own onion in its
 signed device claim, so an anonymous chat reaches every device of both users.
-Trust and "always anonymous" are account choices that linked devices share.
+Trust and "always anonymous" are account choices that linked devices share. A
+group's Moss room is named after a secret the Welcome hands to admitted
+members, so an invitation alone leads to no room.
 "Always anonymous" takes channel and org rooms off Moss, as they have no Tor
 carrier. The installation signs with
 an account key Moss never sees, and every Moss node gets a fresh node id.

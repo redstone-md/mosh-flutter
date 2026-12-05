@@ -58,7 +58,9 @@ unsafe extern "C" fn on_packet_payload(sender: *const u8, data: *const u8, lengt
         // SAFETY: nonempty native buffers are nonnull and live through this callback.
         unsafe { std::slice::from_raw_parts(data, length as usize) }
     };
-    if let Some(message) = crate::stream_transport::directed_message(payload) {
+    if let Some(message) = crate::stream_transport::directed_message(payload)
+        .or_else(|| crate::stream_transport::group_message(payload))
+    {
         crate::inbox::deliver(message);
         return;
     }

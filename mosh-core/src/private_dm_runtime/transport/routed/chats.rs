@@ -1,0 +1,96 @@
+//! Rooms with one counterpart (chats) behind the route policy (MOSH-175).
+//!
+//! An anonymous chat's room is never opened on Moss: its frames go to the
+//! counterpart's onion. A trusted one is on Moss and falls back to Tor.
+
+use super::policy::{OpenRoom, Route};
+use super::{RoutedDmTransport, NO_TOR_STREAM, TRUSTED_GRACE};
+use crate::private_dm_runtime::transport::{PeerTransport, PublishError};
+
+impl RoutedDmTransport {
+    /// A room frame, carried to the room's counterpart over Tor.
+    pub(super) fn publish_over_tor(
+        &self,
+        room: &str,
+        channel: &str,
+        payload: &[u8],
+    ) -> Result<(), PublishError> {
+        let no_stream = || PublishError::NoPeers(NO_TOR_STREAM.to_string());
+        let peer = self
+            .policy()
+            .counterpart_account(room)
+            .ok_or_else(no_stream)?;
+        if self.tor_reach(&peer) == PeerTransport::None {
+            return Err(no_stream());
+        }
+        let frame = crate::stream_transport::frame_for_channel(channel, payload)
+            .ok_or_else(|| PublishError::Other("could not frame the payload".to_string()))?;
+        self.tor
+            .send_to_peer_frame(&peer, &frame)
+            .map_err(PublishError::NoPeers)
+    }
+
+    /// Opens or closes `room` on Moss to match its route, and asks the
+    /// path the route allows to reach the counterpart.
+    pub(super) fn reconcile(&self, room: &str) {
+        if self.has_members(room) {
+            self.reconcile_members(room);
+            return;
+        }
+        let route = self.room_route(room);
+        if self
+            .policy()
+            .needs_tor(room, route, (self.clock)(), TRUSTED_GRACE)
+        {
+            self.tor.demand();
+        }
+        let (open, on_moss, peer) = {
+            let mut policy = self.policy();
+            let peer = policy.counterpart_account(room);
+            let Some(state) = policy.room_mut_existing(room) else {
+                return;
+            };
+            let request = peer.clone().map(|peer| (route, peer));
+            let ask = request.is_some() && state.asked != request;
+            if ask {
+                state.asked = request;
+            }
+            (
+                state.open.clone(),
+                state.on_moss.clone(),
+                peer.filter(|_| ask),
+            )
+        };
+        if let Some(peer) = &peer {
+            if route == Route::Direct {
+                let _ = self.direct.connect_peer(peer);
+            }
+            if self.tor.connect_peer(peer).is_err() {
+                // No onion yet: ask again once the session learns one.
+                self.policy().room_mut(room).asked = None;
+            }
+        }
+        match (route, open, on_moss) {
+            (Route::Direct, Some(open), None) => {
+                if self.open_on_moss(room, &open).is_ok() {
+                    self.policy().room_mut(room).on_moss = Some(room.to_string());
+                }
+            }
+            (Route::Tor, Some(open), Some(name)) => {
+                self.direct.close_room(&name, &open.channels, "anonymous");
+                self.policy().room_mut(room).on_moss = None;
+            }
+            _ => {}
+        }
+    }
+
+    /// Joins `name` on Moss the way its session opened it.
+    pub(super) fn open_on_moss(&self, name: &str, open: &OpenRoom) -> Result<(), String> {
+        self.direct.open_room(
+            name,
+            &open.channels,
+            open.listen_port,
+            open.static_peer.clone(),
+        )
+    }
+}

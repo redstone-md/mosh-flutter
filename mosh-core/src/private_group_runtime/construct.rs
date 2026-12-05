@@ -56,8 +56,9 @@ impl PrivateGroupRuntime {
         shared_node: Arc<SharedMossNode>,
         rooms: Arc<dyn DmTransport>,
         attachment_store: Arc<AttachmentStore>,
+        persistence: Option<Arc<Persistence>>,
     ) -> Self {
-        let mut runtime = Self::routed(shared_node, rooms, attachment_store, None);
+        let mut runtime = Self::routed(shared_node, rooms, attachment_store, persistence);
         runtime.inbound_from_rooms = true;
         runtime
     }
@@ -66,7 +67,14 @@ impl PrivateGroupRuntime {
     pub(super) fn inbound(&self) -> Vec<MossReceivedMessage> {
         let mut frames = group_inbox().drain();
         if self.inbound_from_rooms {
-            frames.extend(self.rooms.drain());
+            for frame in self.rooms.drain() {
+                // The net stands in for Tor's filing of a history frame.
+                if is_history_channel(&frame.channel) {
+                    crate::conversation::recovery::transport::offer_from_tor(&frame.payload);
+                } else {
+                    frames.push(frame);
+                }
+            }
         }
         frames
     }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
+import 'package:mosh/src/state/anonymity_providers.dart';
 import 'package:mosh/src/state/chat_names_provider.dart';
 import 'package:mosh/src/features/conversation/rename_chat_dialog.dart';
 
@@ -22,6 +23,8 @@ class ChannelScreen extends ConsumerWidget {
     final target = ChannelTarget(name);
     final personal = ref.watch(personalChatNameProvider(target.ref));
     final title = chatDisplayName('#$name', personal);
+    final l = AppLocalizations.of(context)!;
+    final anonymous = ref.watch(alwaysAnonymousProvider).value ?? false;
     return ConversationScreen(
       target: ChannelTarget(name),
       header: (context, chrome) => ConversationAppBar(
@@ -31,7 +34,11 @@ class ChannelScreen extends ConsumerWidget {
         title: ConversationHeaderTitle(
             name: title,
             onOpenDetails: chrome.onOpenPeerStatus,
-            subtitle: AppLocalizations.of(context)!.channelHeaderLine),
+            subtitle: channelHeaderLine(l, anonymous: anonymous),
+            // A phone too narrow for the line still learns who sees the IP;
+            // the channel's notice and details say it is not encrypted.
+            urgentSubtitle:
+                anonymous ? null : l.transportDirectExposedToMembers),
         leaveMenuLabel: AppLocalizations.of(context)!.channelLeaveLabel,
         leaveMenuIcon: MoshIcons.leave,
         menuActions: [
@@ -48,3 +55,11 @@ class ChannelScreen extends ConsumerWidget {
     );
   }
 }
+
+/// The line under a channel's name. A public channel cannot tell a
+/// stranger from a friend, so on direct connections everyone in it sees
+/// the user's IP; "always anonymous" takes it off them (ADR 0059).
+String channelHeaderLine(AppLocalizations l, {required bool anonymous}) =>
+    anonymous
+        ? l.channelHeaderLine
+        : '${l.channelHeaderLine}, ${l.transportDirectExposedToMembers}';

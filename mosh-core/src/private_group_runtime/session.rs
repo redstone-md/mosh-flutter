@@ -97,6 +97,7 @@ pub(super) struct GroupSession {
     /// The path the group's frames take; the node stays for identity.
     pub(super) rooms: Arc<dyn crate::private_dm_runtime::DmTransport>,
     pub(super) routes: super::routes::MemberRoutes,
+    pub(super) room_secret: Option<super::room_secret::RoomSecret>,
     pub(super) crypto: MlsSessionCrypto,
     pub(super) messages: MessageLog<GroupMessage>,
     pub(super) seen: SeenFrames,
@@ -208,6 +209,7 @@ impl GroupSession {
             org_pubkey: record.org_pubkey,
             wake: super::wake::GroupWakeBook::restore(record.wake),
             routes: record.routes,
+            room_secret: record.room_secret,
             node: room.node,
             rooms: room.rooms,
             crypto,

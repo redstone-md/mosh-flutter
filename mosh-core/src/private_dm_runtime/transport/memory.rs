@@ -321,6 +321,14 @@ impl MemoryNet {
         }
     }
 
+    /// `peer`'s on-demand transport (Tor) stops, as in a new process; it
+    /// runs again once something demands it.
+    pub fn stop_on_demand(&self, peer: &str) {
+        if let Some(endpoint) = self.lock().endpoints.get_mut(peer) {
+            endpoint.started = false;
+        }
+    }
+
     /// Make `from`'s mesh reports fail, or stop doing so.
     pub fn fail_mesh_reports(&self, from: &str, fail: bool) {
         if let Some(endpoint) = self.lock().endpoints.get_mut(from) {

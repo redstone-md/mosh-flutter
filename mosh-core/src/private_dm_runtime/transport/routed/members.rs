@@ -1,14 +1,16 @@
 //! Rooms with many members (groups, orgs) behind the same route policy as
 //! chats (MOSH-178, ADR 0059).
 //!
-//! A room is on Moss only while the user trusts every other member and has
-//! not asked to be anonymous with everyone. Otherwise it never touches Moss:
-//! it is not joined, so the node is neither announced nor seen there, and
-//! each frame goes to every member's onion on its own Tor stream. A room on
-//! Moss still hands a frame over Tor to a member the direct path cannot
-//! reach, since trust is one-sided: that member may hide from us.
+//! A room is on Moss only while the user trusts every other member, has not
+//! asked to be anonymous with everyone, and the room has a Moss name only
+//! its members know. A room on Moss still hands a frame over Tor to a
+//! member the direct path cannot reach, since trust is one-sided: that
+//! member may hide from us. Any other room is never joined on Moss, so the
+//! node is neither announced nor seen there, and each frame goes to every
+//! member on its own: straight to its node where the route is direct, to
+//! its onion otherwise.
 
-use super::policy::Route;
+use super::policy::{OpenRoom, Route};
 use super::{RoutedDmTransport, NO_TOR_STREAM, TRUSTED_GRACE};
 use crate::private_dm_runtime::transport::{
     Counterpart, DmTransport, PeerTransport, PublishError, RoomMember, RoomMembers,
@@ -31,23 +33,23 @@ impl RoutedDmTransport {
             changed
         };
         if changed {
-            for member in &members.members {
-                self.tell_tor(room, member);
-            }
+            self.tell_tor(room, &members.members);
         }
         if self.reconcile_members(room) {
             self.rotate_address();
         }
     }
 
-    fn tell_tor(&self, room: &str, member: &RoomMember) {
-        if let Some(onion) = member.onion {
-            let counterpart = Counterpart {
-                accounts: vec![member.account.clone()],
-                onion: Some(onion),
-                trusted: false,
-            };
-            self.tor.note_counterpart(room, &counterpart);
+    fn tell_tor(&self, room: &str, members: &[RoomMember]) {
+        for member in members {
+            if let Some(onion) = member.onion {
+                let counterpart = Counterpart {
+                    accounts: vec![member.account.clone()],
+                    onion: Some(onion),
+                    trusted: false,
+                };
+                self.tor.note_counterpart(room, &counterpart);
+            }
         }
     }
 
@@ -64,46 +66,59 @@ impl RoutedDmTransport {
             let Some(state) = policy.room_mut_existing(room) else {
                 return false;
             };
-            (needs_tor, members, state.open.clone(), state.on_moss)
+            (
+                needs_tor,
+                members,
+                state.open.clone(),
+                state.on_moss.clone(),
+            )
         };
         if needs_tor {
             self.tor.demand();
         }
-        self.dial_members(route, &members);
-        self.move_room(room, route, open, on_moss)
+        let wanted = members
+            .moss_room
+            .as_deref()
+            .filter(|_| route == Route::Direct);
+        self.dial_members(route, &members.members);
+        self.move_room(room, wanted, open, on_moss)
     }
 
-    /// Tor dials every member of an anonymous room, and in a room on Moss
-    /// those the direct path cannot reach.
-    fn dial_members(&self, route: Route, members: &RoomMembers) {
-        for member in &members.members {
+    /// Tor dials every member it may have to carry a frame to: all of them
+    /// in an anonymous room, those the direct path cannot reach otherwise.
+    fn dial_members(&self, route: Route, members: &[RoomMember]) {
+        for member in members {
             if member.onion.is_some() && self.hidden(route, member) {
                 let _ = self.tor.connect_peer(&member.account);
             }
         }
     }
 
+    /// Puts the room on Moss under `wanted`, or takes it off. True when it
+    /// just left Moss.
     fn move_room(
         &self,
         room: &str,
-        route: Route,
-        open: Option<super::policy::OpenRoom>,
-        on_moss: bool,
+        wanted: Option<&str>,
+        open: Option<OpenRoom>,
+        on_moss: Option<String>,
     ) -> bool {
-        match (route, open, on_moss) {
-            (Route::Direct, Some(open), false) => {
-                if self.open_on_moss(room, &open).is_ok() {
-                    self.policy().room_mut(room).on_moss = true;
-                }
-                false
-            }
-            (Route::Tor, Some(open), true) => {
-                self.direct.close_room(room, &open.channels, "anonymous");
-                self.policy().room_mut(room).on_moss = false;
-                true
-            }
-            _ => false,
+        let Some(open) = open else {
+            return false;
+        };
+        if on_moss.as_deref() == wanted {
+            return false;
         }
+        if let Some(current) = &on_moss {
+            self.direct.close_room(current, &open.channels, "anonymous");
+            self.policy().room_mut(room).on_moss = None;
+        }
+        if let Some(name) = wanted {
+            if self.open_on_moss(name, &open).is_ok() {
+                self.policy().room_mut(room).on_moss = Some(name.to_string());
+            }
+        }
+        on_moss.is_some() && wanted.is_none()
     }
 
     /// Whether Tor has to carry the room's frames to `member`.
@@ -121,44 +136,95 @@ impl RoutedDmTransport {
     ) -> Result<(), PublishError> {
         let members = self.policy().members(room).cloned().unwrap_or_default();
         let route = self.room_route(room);
-        let direct = match route {
-            Route::Direct => Some(self.direct.publish(room, channel, payload)),
-            Route::Tor => None,
-        };
-        let hidden = members
-            .members
-            .iter()
-            .filter(|member| self.hidden(route, member));
-        let carried = self.carry_over_tor(hidden, channel, payload)?;
-        if matches!(direct, Some(Err(PublishError::NoPeers(_)))) && !carried {
-            // Nobody hears the room on Moss: the members may have left it
-            // for Tor, where only a running Tor reaches them.
-            self.tor.demand();
-        }
-        match direct {
-            Some(Err(PublishError::NoPeers(_))) | None if carried => Ok(()),
-            Some(sent) => sent,
-            None => Err(PublishError::NoPeers(NO_TOR_STREAM.to_string())),
+        let on_moss = self
+            .policy()
+            .room_mut_existing(room)
+            .and_then(|state| state.on_moss.clone());
+        match on_moss.filter(|_| route == Route::Direct) {
+            Some(name) => self.publish_on_moss(&name, &members.members, channel, payload),
+            None => self.one_by_one(route, &members.members, channel, payload),
         }
     }
 
-    /// Hands the frame to each member's live Tor stream. True when at least
-    /// one took it.
-    fn carry_over_tor<'a>(
+    /// The room on Moss, and over Tor each member Moss cannot reach.
+    fn publish_on_moss(
         &self,
-        members: impl Iterator<Item = &'a RoomMember>,
+        name: &str,
+        members: &[RoomMember],
         channel: &str,
         payload: &[u8],
-    ) -> Result<bool, PublishError> {
-        let frame = crate::stream_transport::frame_for_channel(channel, payload)
-            .ok_or_else(|| PublishError::Other("could not frame the payload".to_string()))?;
-        let mut carried = false;
-        for member in members {
-            if self.tor.reach(&member.account) == PeerTransport::None {
-                continue;
+    ) -> Result<(), PublishError> {
+        let direct = self.direct.publish(name, channel, payload);
+        let frame = framed(channel, payload)?;
+        // Every hidden member gets the frame: counting, unlike `any`, does
+        // not stop at the first one carried.
+        let carried = members
+            .iter()
+            .filter(|member| self.hidden(Route::Direct, member))
+            .filter(|member| self.carry_over_tor(member, &frame))
+            .count()
+            > 0;
+        match direct {
+            Err(PublishError::NoPeers(_)) if carried => Ok(()),
+            Err(PublishError::NoPeers(error)) => {
+                // Nobody hears the room on Moss: the members may have left
+                // it for Tor, where only a running Tor reaches them.
+                self.tor.demand();
+                Err(PublishError::NoPeers(error))
             }
-            carried |= self.tor.send_to_peer_frame(&member.account, &frame).is_ok();
+            sent => sent,
         }
-        Ok(carried)
     }
+
+    /// Each member on its own: its node where the route is direct and the
+    /// node is known, its onion otherwise.
+    fn one_by_one(
+        &self,
+        route: Route,
+        members: &[RoomMember],
+        channel: &str,
+        payload: &[u8],
+    ) -> Result<(), PublishError> {
+        let frame = framed(channel, payload)?;
+        let carried = members.iter().fold(false, |carried, member| {
+            let direct = route == Route::Direct
+                && self
+                    .direct
+                    .send_to_peer_frame(&member.account, &frame)
+                    .is_ok();
+            direct || self.carry_over_tor(member, &frame) || carried
+        });
+        if carried {
+            return Ok(());
+        }
+        self.tor.demand();
+        Err(PublishError::NoPeers(NO_TOR_STREAM.to_string()))
+    }
+
+    /// A frame for `members` alone, on the route they would give a room.
+    pub(super) fn hand_to_members(
+        &self,
+        room: &str,
+        members: &RoomMembers,
+        channel: &str,
+        payload: &[u8],
+    ) -> Result<(), PublishError> {
+        let route = self
+            .policy()
+            .members_route(members, self.settings.always_anonymous());
+        self.tell_tor(room, &members.members);
+        self.dial_members(route, &members.members);
+        self.one_by_one(route, &members.members, channel, payload)
+    }
+
+    /// Hands the frame to the member's live Tor stream, if it has one.
+    fn carry_over_tor(&self, member: &RoomMember, frame: &[u8]) -> bool {
+        self.tor.reach(&member.account) != PeerTransport::None
+            && self.tor.send_to_peer_frame(&member.account, frame).is_ok()
+    }
+}
+
+fn framed(channel: &str, payload: &[u8]) -> Result<Vec<u8>, PublishError> {
+    crate::stream_transport::frame_for_channel(channel, payload)
+        .ok_or_else(|| PublishError::Other("could not frame the payload".to_string()))
 }

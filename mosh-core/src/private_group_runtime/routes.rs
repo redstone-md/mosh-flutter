@@ -126,12 +126,19 @@ impl GroupSession {
         if !self.crypto.is_ready() {
             return self.inviter_members();
         }
-        let own = hex::encode(self.crypto.signer_public());
+        self.members_at(&self.crypto)
+    }
+
+    /// The other members of the tree `crypto` holds, and the room's name on
+    /// Moss if this member was given one.
+    pub(super) fn members_at(&self, crypto: &MlsSessionCrypto) -> RoomMembers {
+        let own = hex::encode(crypto.signer_public());
         let mut members = RoomMembers {
             members: Vec::new(),
             complete: true,
+            moss_room: self.room_secret.as_ref().map(|secret| secret.moss_room()),
         };
-        for signer in self.crypto.member_signers() {
+        for signer in crypto.member_signers() {
             match self.routes.by_signer.get(&signer) {
                 _ if signer == own => {}
                 Some(route) => members.members.push(RoomMember {
@@ -144,15 +151,27 @@ impl GroupSession {
         members
     }
 
-    /// The inviter stands for the whole group only when its account signed
-    /// the invitation; a forged one is dialled over Tor but never trusted.
+    /// Before the Welcome the group is never judged trusted: the inviter's
+    /// signature vouches for the inviter, not for the members the joiner
+    /// cannot see yet. The inviter stays listed so Tor can dial it.
     fn inviter_members(&self) -> RoomMembers {
+        RoomMembers {
+            complete: false,
+            ..self.inviter()
+        }
+    }
+
+    /// Whom the joiner's KeyPackage goes to: the inviter alone, trusted with
+    /// a direct frame only when its account signed the invitation, so a
+    /// forged one is reached over Tor (ADR 0059).
+    pub(super) fn inviter(&self) -> RoomMembers {
         let invite = self
             .invite_uri
             .as_deref()
             .and_then(|uri| ParsedGroupInvite::parse(uri).ok());
         RoomMembers {
             complete: invite.as_ref().is_some_and(|invite| invite.inviter_signed),
+            moss_room: None,
             members: invite
                 .and_then(|invite| invite.inviter)
                 .into_iter()
@@ -164,6 +183,37 @@ impl GroupSession {
     /// route they allow. Before every outbound frame and every turn.
     pub(super) fn describe_members(&self) {
         self.rooms.note_members(&self.mesh_id, &self.room_members());
+    }
+
+    /// Keeps the room secret a Welcome sealed for this member's first epoch.
+    pub(super) fn take_room(&mut self, sealed: Option<&str>) {
+        let opened = sealed.and_then(|sealed| {
+            super::room_secret::RoomSecret::open(sealed, &self.crypto, &self.group_id)
+        });
+        if opened.is_some() && self.joined {
+            self.room_secret = opened;
+            self.record_dirty = true;
+        }
+    }
+
+    /// The member whose claim names `account`.
+    pub(super) fn member_with_account(&self, account: &AccountId) -> Option<RoomMember> {
+        self.routes
+            .by_signer
+            .values()
+            .find(|route| route.account == *account)
+            .map(|route| RoomMember {
+                account: route.account.clone(),
+                onion: Some(route.onion),
+            })
+    }
+
+    /// The member at MLS leaf `signer` (hex), as far as its claim says.
+    pub(super) fn member_at(&self, signer: &str) -> Option<RoomMember> {
+        self.routes.by_signer.get(signer).map(|route| RoomMember {
+            account: route.account.clone(),
+            onion: Some(route.onion),
+        })
     }
 
     /// Tells the members every claim held, once per epoch and again now and

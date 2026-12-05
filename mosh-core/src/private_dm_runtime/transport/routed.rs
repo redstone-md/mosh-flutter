@@ -13,6 +13,7 @@
 //! A group describes its members instead (`members.rs`, MOSH-178).
 
 mod calls;
+mod chats;
 mod devices;
 mod members;
 #[cfg(test)]
@@ -138,87 +139,6 @@ impl RoutedDmTransport {
             _ => PeerTransport::Tor,
         }
     }
-
-    /// A room frame, carried to the room's counterpart over Tor.
-    fn publish_over_tor(
-        &self,
-        room: &str,
-        channel: &str,
-        payload: &[u8],
-    ) -> Result<(), PublishError> {
-        let no_stream = || PublishError::NoPeers(NO_TOR_STREAM.to_string());
-        let peer = self
-            .policy()
-            .counterpart_account(room)
-            .ok_or_else(no_stream)?;
-        if self.tor_reach(&peer) == PeerTransport::None {
-            return Err(no_stream());
-        }
-        let frame = crate::stream_transport::frame_for_channel(channel, payload)
-            .ok_or_else(|| PublishError::Other("could not frame the payload".to_string()))?;
-        self.tor
-            .send_to_peer_frame(&peer, &frame)
-            .map_err(PublishError::NoPeers)
-    }
-
-    /// Opens or closes `room` on Moss to match its route, and asks the
-    /// path the route allows to reach the counterpart.
-    fn reconcile(&self, room: &str) {
-        if self.has_members(room) {
-            self.reconcile_members(room);
-            return;
-        }
-        let route = self.room_route(room);
-        if self
-            .policy()
-            .needs_tor(room, route, (self.clock)(), TRUSTED_GRACE)
-        {
-            self.tor.demand();
-        }
-        let (open, on_moss, peer) = {
-            let mut policy = self.policy();
-            let peer = policy.counterpart_account(room);
-            let Some(state) = policy.room_mut_existing(room) else {
-                return;
-            };
-            let request = peer.clone().map(|peer| (route, peer));
-            let ask = request.is_some() && state.asked != request;
-            if ask {
-                state.asked = request;
-            }
-            (state.open.clone(), state.on_moss, peer.filter(|_| ask))
-        };
-        if let Some(peer) = &peer {
-            if route == Route::Direct {
-                let _ = self.direct.connect_peer(peer);
-            }
-            if self.tor.connect_peer(peer).is_err() {
-                // No onion yet: ask again once the session learns one.
-                self.policy().room_mut(room).asked = None;
-            }
-        }
-        match (route, open, on_moss) {
-            (Route::Direct, Some(open), false) => {
-                if self.open_on_moss(room, &open).is_ok() {
-                    self.policy().room_mut(room).on_moss = true;
-                }
-            }
-            (Route::Tor, Some(open), true) => {
-                self.direct.close_room(room, &open.channels, "anonymous");
-                self.policy().room_mut(room).on_moss = false;
-            }
-            _ => {}
-        }
-    }
-
-    fn open_on_moss(&self, room: &str, open: &OpenRoom) -> Result<(), String> {
-        self.direct.open_room(
-            room,
-            &open.channels,
-            open.listen_port,
-            open.static_peer.clone(),
-        )
-    }
 }
 
 impl DmTransport for RoutedDmTransport {
@@ -235,17 +155,19 @@ impl DmTransport for RoutedDmTransport {
             static_peer,
         };
         self.policy().room_mut(room).open = Some(open.clone());
-        if self.room_route(room) == Route::Direct {
+        if self.has_members(room) {
+            self.reconcile_members(room);
+        } else if self.room_route(room) == Route::Direct {
             self.open_on_moss(room, &open)?;
-            self.policy().room_mut(room).on_moss = true;
+            self.policy().room_mut(room).on_moss = Some(room.to_string());
         }
         Ok(())
     }
 
     fn close_room(&self, room: &str, channels: &[String], label: &str) {
         let state = self.policy().remove_room(room);
-        if state.is_some_and(|state| state.on_moss) {
-            self.direct.close_room(room, channels, label);
+        if let Some(name) = state.and_then(|state| state.on_moss) {
+            self.direct.close_room(&name, channels, label);
         }
     }
 
@@ -334,6 +256,16 @@ impl DmTransport for RoutedDmTransport {
 
     fn note_own_devices(&self, devices: &[AccountId]) {
         self.follow_own_devices(devices);
+    }
+
+    fn send_to_members(
+        &self,
+        room: &str,
+        members: &RoomMembers,
+        channel: &str,
+        payload: &[u8],
+    ) -> Result<(), PublishError> {
+        self.hand_to_members(room, members, channel, payload)
     }
 
     fn local_onion(&self) -> Option<OnionAddress> {

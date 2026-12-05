@@ -28,6 +28,7 @@ fn join(
         .unwrap();
     let envelope = ControlEnvelope::Welcome {
         member_routes: Vec::new(),
+        room: None,
         group_id: fixture.id.clone(),
         for_participant_id: session.participant_id.clone(),
         from_fingerprint: admin.fingerprint(),

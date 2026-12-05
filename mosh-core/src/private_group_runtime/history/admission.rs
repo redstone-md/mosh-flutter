@@ -68,8 +68,9 @@ impl GroupSession {
         };
         let next = candidate.history_context()?;
         let binding = self.issue_admission_binding(&prior, &next, &outcome, package, joiner)?;
+        let room = self.room_for_joiner(&candidate);
         let replay =
-            self.prepare_admission_replay(&outcome, participant, own_fp, binding.clone())?;
+            self.prepare_admission_replay(&outcome, participant, own_fp, binding.clone(), room)?;
         let replay_key = self.admission_replay_key(package);
         self.persist_own_admission(
             &candidate,
@@ -82,7 +83,7 @@ impl GroupSession {
         self.witness_merge(prior.epoch, before, &outcome.commit_bytes);
         self.log_commit(prior.epoch, &outcome.commit_bytes);
         self.retain_admission_replay(replay_key, replay.clone());
-        self.publish_admission_replay(&replay)
+        self.publish_admission_replay(&replay, package)
     }
 
     fn issue_admission_binding(

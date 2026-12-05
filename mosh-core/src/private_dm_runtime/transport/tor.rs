@@ -109,6 +109,10 @@ impl Shared {
             crate::inbox::deliver(message);
             return;
         }
+        if crate::private_group_runtime::is_history_channel(&message.channel) {
+            crate::conversation::recovery::transport::offer_from_tor(&message.payload);
+            return;
+        }
         if super::super::wire::channel_session_id(&message.channel).is_none() {
             return;
         }

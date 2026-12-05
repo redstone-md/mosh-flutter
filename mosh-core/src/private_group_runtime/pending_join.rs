@@ -44,7 +44,12 @@ impl GroupSession {
             member_route: self.own_route(),
         };
         let payload = self.control_bytes(&envelope)?;
-        match self.publish_room(&self.control_channel, &payload) {
+        self.describe_members();
+        let inviter = self.inviter();
+        match self
+            .rooms
+            .send_to_members(&self.mesh_id, &inviter, &self.control_channel, &payload)
+        {
             Ok(()) => Ok(true),
             Err(PublishError::NoPeers(_)) => Ok(false),
             Err(PublishError::Other(error)) => Err(PrivateGroupError::Moss(error)),
@@ -110,6 +115,7 @@ impl JoinPreparation {
             wake: Default::default(),
             forked_off: false,
             routes: Default::default(),
+            room_secret: None,
         }
     }
 }

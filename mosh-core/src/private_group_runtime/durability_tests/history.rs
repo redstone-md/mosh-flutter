@@ -139,6 +139,7 @@ fn an_unsigned_welcome_commit_hint_cannot_blackhole_a_later_verified_commit() {
         .unwrap();
     let welcome = ControlEnvelope::Welcome {
         member_routes: Vec::new(),
+        room: None,
         admission_binding: None,
         group_id: fixture.id.clone(),
         for_participant_id: session.participant_id.clone(),

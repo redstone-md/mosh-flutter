@@ -37,6 +37,8 @@ pub(crate) const KIND: &str = "group";
 const CONTROL_CHANNEL_PREFIX: &str = "group-control/";
 const DATA_CHANNEL_PREFIX: &str = "group-data/";
 const BLOB_CHANNEL_PREFIX: &str = "group-blob/";
+/// Directed history for one member of a group off Moss, carried over Tor.
+const HISTORY_CHANNEL_PREFIX: &str = "group-history/";
 
 // The typing cadence, expiry window, and pinned event code live in
 // `conversation::typing`, shared with the DM side.
@@ -54,6 +56,17 @@ pub(crate) fn is_group_channel(channel: &str) -> bool {
         || channel.starts_with(DATA_CHANNEL_PREFIX)
         || channel.starts_with(BLOB_CHANNEL_PREFIX)
 }
+
+/// Whether `channel` carries directed history over Tor. Moss never files
+/// it: there a history frame must come from its signer's node.
+pub(crate) fn is_history_channel(channel: &str) -> bool {
+    channel.starts_with(HISTORY_CHANNEL_PREFIX)
+}
+/// The channel directed history for one member of `group_id` takes over Tor.
+fn history_channel(group_id: &str) -> String {
+    format!("{HISTORY_CHANNEL_PREFIX}{group_id}")
+}
+
 pub(crate) const INVITE_PREFIX: &str = "mosh://group";
 pub(crate) const MAX_LABEL_LEN: usize = 64;
 pub(crate) const INVITE_FINGERPRINT_LEN: usize = 32;
@@ -326,6 +339,7 @@ mod pending_join;
 mod plus;
 mod publish_retry;
 mod rehydrate;
+mod room_secret;
 mod roster_lag;
 mod routes;
 mod snapshot;

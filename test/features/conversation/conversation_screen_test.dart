@@ -8,6 +8,7 @@ import 'conversation_message_retry_cases.dart' as conversation_message_retry;
 import 'conversation_unread_divider_cases.dart' as conversation_unread_divider;
 import 'conversation_header_layout_cases.dart' as conversation_header_layout;
 import 'group_screen_header_cases.dart' as group_screen_header;
+import 'channel_path_cases.dart' as channel_path;
 import 'conversation_filter_cases.dart' as conversation_filter;
 
 void main() {
@@ -17,5 +18,6 @@ void main() {
   group('conversation_unread_divider', conversation_unread_divider.main);
   group('conversation_header_layout', conversation_header_layout.main);
   group('group_screen_header', group_screen_header.main);
+  group('channel_path', channel_path.main);
   group('conversation_filter', conversation_filter.main);
 }

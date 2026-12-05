@@ -79,6 +79,10 @@ pub struct RoomMember {
 pub struct RoomMembers {
     pub members: Vec<RoomMember>,
     pub complete: bool,
+    /// The name the room goes by on Moss, known only to its members. Without
+    /// one the room is never joined on Moss and its frames reach each member
+    /// on its own (ADR 0059).
+    pub moss_room: Option<String>,
 }
 
 /// Why the transport did not take a frame.
@@ -150,6 +154,20 @@ pub trait DmTransport: Send + Sync {
     /// over Tor, from their signed claims: the counterpart's linked devices
     /// and our own. Each device is its own onion service (MOSH-178).
     fn note_device_onions(&self, _room: &str, _devices: &[RoomMember]) {}
+
+    /// Hands one frame of `room` to `members` alone, never through a room on
+    /// Moss: an admission or a directed reply to someone who may not be in
+    /// it yet. A transport with a route policy reaches each member the way
+    /// it trusts them; the others publish in the room.
+    fn send_to_members(
+        &self,
+        room: &str,
+        _members: &RoomMembers,
+        channel: &str,
+        payload: &[u8],
+    ) -> Result<(), PublishError> {
+        self.publish(room, channel, payload)
+    }
 
     /// Whether `room` goes through Tor only, so nothing else sent for its
     /// conversation, its wakes included, may show this installation's

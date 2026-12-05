@@ -40,8 +40,8 @@ List<Override> _group([GroupNameStatus? nameStatus]) => [
     ];
 
 /// Per kind: the screen, what it reads, and what the phone must show whole:
-/// the kind's longest line, or for an unsettled rename its note, which
-/// stands alone where the line does not fit.
+/// the kind's longest line, or the part of it that stands alone where the
+/// line does not fit: an unsettled rename's note, a channel's exposed IP.
 final _cases = <String, (Widget, List<Override>, Map<String, String>)>{
   'private chat over a relay': (
     const DmScreen(sessionId: 'dm'),
@@ -89,8 +89,8 @@ final _cases = <String, (Widget, List<Override>, Map<String, String>)>{
               name: 'photography', deviceFingerprint: 'fp-me', messages: [])),
     ],
     {
-      'en': 'Public channel, not encrypted',
-      'ru': 'Публичный канал, без шифрования',
+      'en': 'direct, members see your IP',
+      'ru': 'напрямую, участники видят IP',
     },
   ),
 };
@@ -127,6 +127,27 @@ void main() {
         });
       }
     }
+  }
+
+  for (final MapEntry(key: locale, value: line) in {
+    'en': 'direct, members see your IP',
+    'ru': 'напрямую, участники видят IP',
+  }.entries) {
+    testWidgets('$locale, 320: a channel too wide for the phone keeps its IP',
+        (tester) async {
+      tester.view
+        ..physicalSize = const Size(320, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final (screen, overrides, _) = _cases['channel']!;
+      await pumpScreen(
+          tester,
+          Builder(
+              builder: (context) => Localizations.override(
+                  context: context, locale: Locale(locale), child: screen)),
+          overrides: overrides);
+      expect(find.text(line), findsOneWidget);
+    });
   }
 
   for (final MapEntry(key: locale, value: line) in {

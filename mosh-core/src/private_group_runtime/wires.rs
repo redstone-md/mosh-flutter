@@ -31,6 +31,7 @@ impl GroupSession {
             wake: self.wake.record(),
             forked_off: self.forked_off,
             routes: self.routes.clone(),
+            room_secret: self.room_secret.clone(),
         }
     }
 
@@ -47,6 +48,27 @@ impl GroupSession {
     pub(super) fn publish_room(&self, channel: &str, payload: &[u8]) -> Result<(), PublishError> {
         self.describe_members();
         self.rooms.publish(&self.mesh_id, channel, payload)
+    }
+
+    /// A frame for one member alone, whether or not it is in the room yet.
+    pub(super) fn send_to_member(
+        &self,
+        member: crate::private_dm_runtime::RoomMember,
+        channel: &str,
+        payload: &[u8],
+    ) -> Result<(), PrivateGroupError> {
+        let members = crate::private_dm_runtime::RoomMembers {
+            members: vec![member],
+            complete: true,
+            moss_room: None,
+        };
+        match self
+            .rooms
+            .send_to_members(&self.mesh_id, &members, channel, payload)
+        {
+            Ok(()) | Err(PublishError::NoPeers(_)) => Ok(()),
+            Err(PublishError::Other(error)) => Err(PrivateGroupError::Moss(error)),
+        }
     }
 
     /// A frame that reports no delivery of its own: an empty room is not a

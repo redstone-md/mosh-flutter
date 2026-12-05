@@ -78,6 +78,25 @@ fn a_group_frame_is_filed_with_the_room_frames() {
     assert_eq!(filed[0].payload, b"text");
 }
 
+// Tor names no sending node, so a group's directed history goes to the
+// history reader with no node claimed, not with the room frames.
+#[test]
+fn a_group_history_frame_reaches_the_history_reader_without_a_node() {
+    let _lock = crate::moss_ffi::MOSS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    crate::inbox::drain_all();
+    crate::conversation::recovery::transport::drain();
+    let shared = Shared::new();
+    shared.file(&frame_for_channel("group-history/group-1", b"signed").unwrap());
+    assert!(crate::inbox::drain_all().is_empty());
+    let held: Vec<_> = crate::conversation::recovery::transport::drain()
+        .into_iter()
+        .map(|packet| (packet.claimed_peer, packet.payload))
+        .collect();
+    assert_eq!(held, vec![(None, b"signed".to_vec())]);
+}
+
 // A reset retires the old address generation: its route is left, and the
 // old .onion's keys go with it, so nothing can host that address again.
 #[test]

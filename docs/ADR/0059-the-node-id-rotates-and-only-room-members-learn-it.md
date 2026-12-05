@@ -69,6 +69,15 @@ joined there, so it is neither announced in nor seen, and each frame goes to
 every member's onion on its own Tor stream. A group on Moss still hands a
 frame over Tor to a member the direct path cannot reach.
 
+**A group's Moss room is known only to admitted members.** The creator mints
+a room secret (`private_group_runtime/room_secret.rs`) and the room on Moss
+is named after its hash, never after the invitation. The admin seals the
+secret into each Welcome under the joiner's MLS exporter key, and only for a
+joiner the group stays on Moss with; a member who holds no secret keeps the
+group off Moss. A frame for one member, such as a KeyPackage or a Welcome,
+goes to that member's node where the route is direct and the node is known,
+and to its onion otherwise; it is never published in a room.
+
 A plain group's MLS leaves carry display names, so members prove who they
 are with claims. A claim is signed with both the account key and the MLS
 leaf key and says that this account, at this leaf, answers at this onion
@@ -76,28 +85,46 @@ leaf key and says that this account, at this leaf, answers at this onion
 KeyPackage. The admin hands every claim it holds to the joiner in the
 Welcome. Each member repeats the claims it holds in a `MemberRoutes` control
 frame once per epoch and every minute. A group invite names its inviter's
-account and onion, signed with that account's key for this group. Until the
-Welcome, the joiner judges the group by the inviter. An invite whose
-signature does not verify keeps the joiner on Tor, so a forged invite cannot
-borrow a trusted contact's name. When a group has to leave Moss, the node moves, as for a DM, and
-the group's wakes go through Tor. Directed history replies travel node to
-node, so an anonymous group sends none.
+account and onion, signed with that account's key for this group. The
+signature vouches for the inviter alone, so until the Welcome and the
+members' claims show who else is in the group, the joiner keeps the group
+off Moss; it knows no room name anyway. Its KeyPackage goes to the
+inviter's node only when the invite's signature verifies and the inviter is
+a trusted contact, and to the inviter's onion otherwise, so a forged invite
+cannot borrow a trusted contact's name. An acting admin keeps Tor running,
+so a joiner who hides from it still reaches it. When a group has to leave
+Moss, the node moves, as for a DM, and the group's wakes go through Tor.
+Directed history replies in a group off Moss go to the recipient's onion on
+`group-history/<group>`. Tor names no sending node, so such a frame is bound
+by its signed sender and recipient keys alone; Moss never files a frame on
+that channel, since over Moss a history frame must come from its signer's
+node.
 
 **Channels and orgs** have no Tor carrier: a public channel has no roster,
 and an org's roster names no onions. With "always anonymous" on, their rooms
 leave Moss before the node moves, and they come back when the setting goes
-off. While a channel or org is off Moss, it is silent.
+off. While a channel or org is off Moss, it is silent. While a channel is on
+Moss, its header says that its members see the user's IP.
 
 ## Consequences
 
 - An account id alone leads nowhere: Moss knows no node under it, and an
   untrusted contact or a stranger is never told the node.
 - A group with someone the user does not trust never shows that person the
-  node. A trusted-only group still shows the node to anyone holding its
-  invitation, because the invitation opens the Moss room before the admin
-  admits the joiner. Once the joiner is admitted and judged, the room leaves
-  Moss and the node moves, but the IP was already seen. A new member who
-  trusts the inviter is in the same position the other way round.
+  node, and an invitation alone finds no member on Moss: the room's name is
+  unknown to its holder, who reaches the admin over Tor.
+- A removed member keeps the room secret; removal does not rotate it.
+- A member admitted while the group was off Moss for its admin holds no
+  room secret, and keeps the group off Moss even after everyone in it comes
+  to trust each other.
+- A joiner the admin trusts but another member does not may see that
+  member's node if the member rejoins the room before it processes the Add.
+- Admission needs the inviter: the KeyPackage goes to the inviter alone. A
+  plain group's Welcome has to come from the inviter anyway, but in an
+  org-bound group another roster admin no longer hears it.
+- A member that trusts everyone puts the group on Moss even when the others
+  hide from each other; its frames then reach only members in the room or
+  whose node Moss cannot reach. Members announce no route of their own.
 - When "always anonymous" is off, a public channel or an org still shows our
   node to its other members while we are in it. Carrying them over Tor needs
   a carrier with a roster of onions, which they do not have. This is an open
@@ -105,7 +132,6 @@ off. While a channel or org is off Moss, it is silent.
 - Our own linked devices count as trusted members of every room (MOSH-178):
   a group of trusted contacts and our devices stays on Moss. When a device
   leaves the roster, every room is judged again and the node moves.
-- Groups that are off Moss do not recover history from other members.
 - Moss keeps retrying connect targets the node registered, including node
   ids of accounts that moved; there is no export to drop one.
 - Revoking a device rotates the own-devices room (MOSH-178): the revoker
@@ -117,3 +143,15 @@ off. While a channel or org is off Moss, it is silent.
 - A call to an untrusted contact meets at Moss onion rendezvous and needs no
   node id (MOSH-179); one that goes direct with both users' consent tells the
   node and moves it afterwards.
+
+## Further Notes
+
+- An anonymous public channel needs a design of its own, for example
+  posting through onion relays, since a channel has no roster to carry it
+  over Tor member by member. Until then "always anonymous" keeps channels
+  silent.
+- An org off Moss has no way in for a new member: its bundle names no onion
+  to send a Hello to, and its roster names no onions. Carrying orgs over Tor
+  needs one, for example an onion signed with the org key in the bundle, and
+  members' onion claims in their Hellos.
+- The org's Moss room is still named after the bundle's mesh id.

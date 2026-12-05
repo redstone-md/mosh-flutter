@@ -62,6 +62,7 @@ impl GroupSession {
                 commit_b64,
                 admission_binding,
                 member_routes,
+                room,
                 ..
             } if !self.joined && !self.is_admin && self.participant_id == for_participant_id => {
                 self.accept_routes(&member_routes);
@@ -72,7 +73,9 @@ impl GroupSession {
                     commit_b64,
                     admission_binding.as_ref(),
                     sender,
-                )
+                )?;
+                self.take_room(room.as_deref());
+                Ok(())
             }
             ControlEnvelope::Welcome {
                 from_fingerprint,
