@@ -157,6 +157,16 @@ impl DeviceMembership {
         signers.iter().any(|signer| !self.topology.own(signer))
     }
 
+    /// The accounts of the counterpart's linked devices, which take the
+    /// counterpart's route.
+    pub(in crate::private_dm_runtime) fn counterpart_accounts(&self) -> Vec<AccountId> {
+        (self.topology.clients.iter())
+            .filter(|client| !self.topology.own(&client.mls_signer))
+            .filter_map(|client| client.device().ok())
+            .map(|device| device.account())
+            .collect()
+    }
+
     pub(crate) fn is_joining(&self) -> bool {
         self.joining.is_some()
     }

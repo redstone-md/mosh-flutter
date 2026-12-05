@@ -45,18 +45,41 @@ impl ContactRoute {
     }
 }
 
+/// The counterpart a stored chat names when its session does not come
+/// back: its trust still counts for every chat with the same contact, and
+/// it has no room to open.
+pub(super) fn stored_counterpart(rec: &contracts::PersistedSession) -> Counterpart {
+    Counterpart {
+        accounts: counterpart_accounts(rec.peer_account.as_ref(), rec.membership.as_ref()),
+        onion: rec.peer_onion,
+        trusted: rec.trusted,
+        moss: ChatRoom::Off,
+    }
+}
+
+/// The counterpart's account and those of its linked devices.
+fn counterpart_accounts(
+    peer: Option<&AccountId>,
+    membership: Option<&devices::DeviceMembership>,
+) -> Vec<AccountId> {
+    let mut accounts: Vec<AccountId> = peer.into_iter().cloned().collect();
+    for device in membership
+        .map(|m| m.counterpart_accounts())
+        .unwrap_or_default()
+    {
+        if !accounts.contains(&device) {
+            accounts.push(device);
+        }
+    }
+    accounts
+}
+
 impl PrivateDmSession {
     /// Every account that speaks for the counterpart, its onion and its
     /// trust: the counterpart's linked devices take its route too.
     pub(super) fn counterpart(&self) -> Counterpart {
-        let mut accounts: Vec<AccountId> = self.peer_account.iter().cloned().collect();
-        for device in self.counterpart_device_accounts() {
-            if !accounts.contains(&device) {
-                accounts.push(device);
-            }
-        }
         Counterpart {
-            accounts,
+            accounts: counterpart_accounts(self.peer_account.as_ref(), self.membership.as_ref()),
             onion: self.route.peer_onion,
             trusted: self.route.trusted,
             moss: self.chat_room(),

@@ -32,7 +32,8 @@ the path its header shows. A chat that has to leave Moss because its contact
 is untrusted in another chat moves the node, as untrusting it would.
 A restart tells the policy every stored chat before it opens any room
 (`RoutePolicy::note_counterparts`), so no chat is judged without its
-siblings.
+siblings. A stored chat whose session does not come back is told from its
+record, without a room, so its distrust still holds the contact back.
 Anything else is Tor, all or nothing:
 the room is never opened on Moss, and text, files and handshakes go through
 Tor or wait in the outbox. A trusted room falls back to Tor, since trust is

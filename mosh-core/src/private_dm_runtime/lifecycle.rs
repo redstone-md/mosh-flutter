@@ -16,25 +16,30 @@ impl PrivateDmRuntime {
     /// Rebuild sessions + history from the encrypted store. Best-effort: a bad
     /// row is skipped, never fatal. Every chat is described to the route
     /// policy before any room opens: a chat's route depends on every other
-    /// chat with the same contact (ADR 0058).
+    /// chat with the same contact (ADR 0058). A kept row that cannot come
+    /// back is described from its record, so its trust still counts.
     pub fn rehydrate(&mut self) {
         let Some(p) = self.sessions.persistence().cloned() else {
             return;
         };
         let mut restored = Vec::new();
+        let mut chats = Vec::new();
         for rec in self
             .sessions
             .stored_records::<contracts::PersistedSession>()
         {
-            if let Some(crypto) = restore_crypto(&p, &rec) {
-                let session = self.restore_session(&rec, crypto);
-                restored.push((rec, session));
+            match restore_crypto(&p, &rec) {
+                Restored::Crypto(crypto) => {
+                    let session = self.restore_session(&rec, crypto);
+                    chats.push((rec.mesh_id.clone(), session.counterpart()));
+                    restored.push((rec, session));
+                }
+                Restored::Broken => {
+                    chats.push((rec.mesh_id.clone(), route::stored_counterpart(&rec)));
+                }
+                Restored::Dropped => {}
             }
         }
-        let chats: Vec<_> = restored
-            .iter()
-            .map(|(rec, session)| (rec.mesh_id.clone(), session.counterpart()))
-            .collect();
         self.transport.note_counterparts(&chats);
         for (rec, session) in restored {
             self.reopen(&rec, session);
@@ -238,12 +243,21 @@ impl PrivateDmRuntime {
     }
 }
 
-/// The MLS state of a stored session, or None when it cannot come back. A
-/// joiner record written before its Welcome carries an empty group_id and
-/// can never rebuild, so its dead row is deleted instead of warned about at
-/// every startup. A final record without its snapshot is corruption: its
-/// history rows stay recoverable, so the row is kept.
-fn restore_crypto(p: &Persistence, rec: &contracts::PersistedSession) -> Option<MlsSessionCrypto> {
+/// What a stored session's MLS state came back as.
+enum Restored {
+    Crypto(MlsSessionCrypto),
+    /// The row is kept but its session cannot come back.
+    Broken,
+    /// A dead row, deleted.
+    Dropped,
+}
+
+/// The MLS state of a stored session. A joiner record written before its
+/// Welcome carries an empty group_id and can never rebuild, so its dead row
+/// is deleted instead of warned about at every startup. A final record
+/// without its snapshot is corruption: its history rows stay recoverable,
+/// so the row is kept.
+fn restore_crypto(p: &Persistence, rec: &contracts::PersistedSession) -> Restored {
     let snapshot = match p.get_mls_snapshot(&rec.session_id) {
         Ok(Some(s)) => s,
         Ok(None) if rec.group_id.is_empty() => {
@@ -252,17 +266,17 @@ fn restore_crypto(p: &Persistence, rec: &contracts::PersistedSession) -> Option<
                 Err(e) => format!("joiner record without MLS snapshot; delete failed: {e}"),
             };
             dlog::write(LogLevel::Info, kinds::REHYDRATE, &rec.session_id, &message);
-            return None;
+            return Restored::Dropped;
         }
         Ok(None) => {
             let message = "record without MLS snapshot; row kept";
             dlog::write(LogLevel::Warn, kinds::REHYDRATE, &rec.session_id, message);
-            return None;
+            return Restored::Broken;
         }
         Err(e) => {
             let message = format!("MLS snapshot unreadable: {e}");
             dlog::write(LogLevel::Warn, kinds::REHYDRATE, &rec.session_id, &message);
-            return None;
+            return Restored::Broken;
         }
     };
     let joining = rec.group_id.is_empty()
@@ -277,10 +291,12 @@ fn restore_crypto(p: &Persistence, rec: &contracts::PersistedSession) -> Option<
             &rec.group_id,
         )
     };
-    restored
-        .inspect_err(|e| {
+    match restored {
+        Ok(crypto) => Restored::Crypto(crypto),
+        Err(e) => {
             let message = format!("crypto restore failed: {e}");
             dlog::write(LogLevel::Error, kinds::REHYDRATE, &rec.session_id, &message);
-        })
-        .ok()
+            Restored::Broken
+        }
+    }
 }

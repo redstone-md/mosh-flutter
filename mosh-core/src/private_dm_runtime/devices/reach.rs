@@ -28,22 +28,6 @@ impl PrivateDmSession {
         }
     }
 
-    /// The accounts of the counterpart's linked devices, which take the
-    /// counterpart's route.
-    pub(in crate::private_dm_runtime) fn counterpart_device_accounts(&self) -> Vec<AccountId> {
-        let Some(membership) = &self.membership else {
-            return Vec::new();
-        };
-        membership
-            .topology
-            .clients
-            .iter()
-            .filter(|client| !membership.topology.own(&client.mls_signer))
-            .filter_map(|client| client.device().ok())
-            .map(|device| device.account())
-            .collect()
-    }
-
     /// Every other device in the chat that named its onion, the
     /// counterpart's and our own.
     pub(in crate::private_dm_runtime) fn device_onions(&self) -> Vec<RoomMember> {
