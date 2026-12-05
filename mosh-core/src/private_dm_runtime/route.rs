@@ -22,6 +22,12 @@ pub(super) struct ContactRoute {
     pub room: Option<[u8; 32]>,
     /// The chat connected: it meets only in the secret's room since.
     pub settled: bool,
+    /// This device drew the secret for a chat that connected without one
+    /// and waits for a member to confirm it (`room_offer.rs`).
+    pub offered: bool,
+    /// The Hello the last offer went out with. Not persisted.
+    #[serde(skip)]
+    pub offer_hello_ms: u64,
 }
 
 /// The exporter label the Welcome seals the room secret under.
@@ -58,7 +64,7 @@ impl PrivateDmSession {
     }
 
     /// A device still joining the chat hears it from its sibling, so it
-    /// waits off Moss; a chat without a secret leaves Moss once connected.
+    /// waits off Moss; a chat without a secret stays in the invited room.
     fn chat_room(&self) -> ChatRoom {
         if self.membership.as_ref().is_some_and(|m| m.is_joining()) {
             return ChatRoom::Off;
@@ -70,8 +76,8 @@ impl PrivateDmSession {
         match (secret, self.route.settled) {
             (Some(name), true) => ChatRoom::Secret(name),
             (Some(name), false) => ChatRoom::Moving(name),
-            (None, true) => ChatRoom::Off,
-            (None, false) => ChatRoom::Invited,
+            // Until a member offers a secret (`room_offer.rs`).
+            (None, _) => ChatRoom::Invited,
         }
     }
 
@@ -101,9 +107,11 @@ impl PrivateDmSession {
         }
     }
 
-    /// The chat connected: from now on it meets in the secret's room only.
+    /// The chat connected: from now on it meets in the secret's room only,
+    /// when every member holds the secret. An offered one waits for its
+    /// confirmation.
     pub(super) fn settle_room(&mut self) {
-        if !self.route.settled {
+        if !self.route.settled && self.route.room.is_some() && !self.route.offered {
             self.route.settled = true;
             self.record_dirty = true;
             self.describe_counterpart();

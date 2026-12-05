@@ -143,6 +143,8 @@ impl PrivateDmRuntime {
             trusted: rec.trusted,
             room: rec.moss_room,
             settled: rec.moss_room_settled,
+            offered: rec.moss_room_offered,
+            offer_hello_ms: 0,
         };
         session.membership = rec.membership.clone();
         session.invitation = rec.invitation.clone();

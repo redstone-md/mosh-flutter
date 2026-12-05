@@ -88,7 +88,7 @@ impl RoutedDmTransport {
                 .unwrap_or_default();
             if matches!(
                 (&state.chat_room, &described),
-                (ChatRoom::Moving(_), ChatRoom::Secret(_))
+                (ChatRoom::Moving(_) | ChatRoom::Invited, ChatRoom::Secret(_))
             ) {
                 state.moved_at = Some(now);
             }

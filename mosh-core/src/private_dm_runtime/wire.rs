@@ -64,6 +64,13 @@ pub enum ControlEnvelope {
         participant_id: String,
         ciphertext_b64: String,
     },
+    /// A room secret for a chat that connected without one, MLS-encrypted
+    /// (ADR 0058, `room_offer.rs`).
+    RoomOffer {
+        session_id: String,
+        participant_id: String,
+        ciphertext_b64: String,
+    },
     KeyPackage {
         session_id: String,
         participant_id: String,

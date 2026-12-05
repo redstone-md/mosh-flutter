@@ -423,6 +423,7 @@ mod lifecycle;
 mod node_address;
 mod pending_join;
 mod resend;
+mod room_offer;
 mod route;
 mod service;
 mod session_transport;

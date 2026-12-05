@@ -72,7 +72,8 @@ pub struct Counterpart {
 /// handshake handed on (ADR 0058).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum ChatRoom {
-    /// The room the invitation names, for the handshake.
+    /// The room the invitation names, for the handshake and for a chat
+    /// that has no secret yet.
     #[default]
     Invited,
     /// Speaking in the invited room while already hearing in the secret
@@ -80,7 +81,7 @@ pub enum ChatRoom {
     Moving(String),
     /// Only the room the secret names.
     Secret(String),
-    /// Connected without a secret: never on Moss.
+    /// A device still joining the chat: it hears it from its sibling.
     Off,
 }
 

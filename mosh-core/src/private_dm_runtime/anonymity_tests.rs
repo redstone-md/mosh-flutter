@@ -20,28 +20,39 @@ pub(super) struct Pair {
     pub bob: PrivateDmRuntime,
     pub alice_settings: Arc<AnonymitySettings>,
     now: Arc<Mutex<Instant>>,
+    /// Alice's and Bob's stores, when the pair outlives a restart.
+    pub(super) stores: Option<[Arc<Persistence>; 2]>,
 }
 
 impl Pair {
     pub fn new() -> Self {
+        Self::on(None)
+    }
+
+    /// Alice and Bob, each runtime on the given store or none.
+    pub(super) fn on(stores: Option<[Arc<Persistence>; 2]>) -> Self {
         let direct = MemoryNet::private_addresses();
         direct.link_both(ALICE_ID, BOB_ID, PeerTransport::Direct);
         let tor = MemoryNet::onion_net();
         tor.link_both(ALICE_ID, BOB_ID, PeerTransport::Direct);
         let now = Arc::new(Mutex::new(Instant::now()));
         let alice_settings = AnonymitySettings::new(false);
-        let routed = |peer, settings| {
-            let clock = Arc::clone(&now);
-            let transport = RoutedDmTransport::with_clock(
-                direct.endpoint(peer),
-                tor.endpoint(peer),
-                settings,
-                Arc::new(move || *clock.lock().unwrap()),
-            );
-            PrivateDmRuntime::with_transport(transport, temp_store(), None)
-        };
-        let alice = routed(ALICE_ID, Arc::clone(&alice_settings));
-        let bob = routed(BOB_ID, AnonymitySettings::new(false));
+        let alice = routed(
+            &direct,
+            &tor,
+            ALICE_ID,
+            &alice_settings,
+            &now,
+            stores.as_ref(),
+        );
+        let bob = routed(
+            &direct,
+            &tor,
+            BOB_ID,
+            &alice_settings,
+            &now,
+            stores.as_ref(),
+        );
         Self {
             direct,
             tor,
@@ -49,16 +60,31 @@ impl Pair {
             bob,
             alice_settings,
             now,
+            stores,
         }
     }
 
-    fn wait(&self, time: Duration) {
+    /// `peer`'s runtime again, as after a restart.
+    pub(super) fn restart(&self, peer: &str) -> PrivateDmRuntime {
+        let mut runtime = routed(
+            &self.direct,
+            &self.tor,
+            peer,
+            &self.alice_settings,
+            &self.now,
+            self.stores.as_ref(),
+        );
+        runtime.rehydrate();
+        runtime
+    }
+
+    pub(super) fn wait(&self, time: Duration) {
         *self.now.lock().unwrap() += time;
     }
 
     /// Alice invites by link and trusts Bob before anything leaves; Bob
     /// reads the link in person.
-    fn trusted_chat(&mut self) -> String {
+    pub(super) fn trusted_chat(&mut self) -> String {
         let invite = invite(&mut self.alice);
         self.alice
             .set_contact_trusted(&invite.session_id, true)
@@ -116,6 +142,34 @@ impl Pair {
         };
         runtime.poll_session(session_id).unwrap().transport
     }
+}
+
+/// `peer`'s runtime, routed over both nets on the pair's clock and, when
+/// the pair has them, on its store. Only Alice's settings are the test's.
+fn routed(
+    direct: &Arc<MemoryNet>,
+    tor: &Arc<MemoryNet>,
+    peer: &str,
+    alice_settings: &Arc<AnonymitySettings>,
+    now: &Arc<Mutex<Instant>>,
+    stores: Option<&[Arc<Persistence>; 2]>,
+) -> PrivateDmRuntime {
+    let clock = Arc::clone(now);
+    let settings = match peer {
+        ALICE_ID => Arc::clone(alice_settings),
+        _ => AnonymitySettings::new(false),
+    };
+    let transport = RoutedDmTransport::with_clock(
+        direct.endpoint(peer),
+        tor.endpoint(peer),
+        settings,
+        Arc::new(move || *clock.lock().unwrap()),
+    );
+    let store = stores.map(|[alice, bob]| match peer {
+        ALICE_ID => Arc::clone(alice),
+        _ => Arc::clone(bob),
+    });
+    PrivateDmRuntime::with_transport(transport, temp_store(), store)
 }
 
 pub(super) fn exchange(pair: &mut Pair, session_id: &str, body: &str) {

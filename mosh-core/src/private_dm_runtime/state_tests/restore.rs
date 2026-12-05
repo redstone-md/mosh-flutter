@@ -156,6 +156,7 @@ fn a_final_record_without_snapshot_is_kept_and_reported() {
         trusted: false,
         moss_room: None,
         moss_room_settled: false,
+        moss_room_offered: false,
         read_message_ids: vec![],
         call_controls: Default::default(),
         peer_wakes: Default::default(),

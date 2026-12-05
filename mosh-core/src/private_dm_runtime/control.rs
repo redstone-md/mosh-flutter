@@ -30,6 +30,17 @@ impl PrivateDmSession {
                 false => Ok(()),
             };
         }
+        if let ControlEnvelope::RoomOffer {
+            session_id,
+            participant_id,
+            ciphertext_b64,
+        } = envelope
+        {
+            return match self.is_from_counterpart(&session_id, &participant_id) {
+                true => self.receive_room_offer(&ciphertext_b64),
+                false => Ok(()),
+            };
+        }
         if let ControlEnvelope::MessageDeletion { session_id, frame } = envelope {
             return if session_id == self.session_id {
                 self.receive_deletion_frame(frame)

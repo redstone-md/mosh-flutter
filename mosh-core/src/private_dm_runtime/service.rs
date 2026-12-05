@@ -201,6 +201,7 @@ impl PrivateDmSession {
         self.pump_handshake(now);
         self.pump_hello(now);
         self.pump_node_address();
+        self.pump_room_offer();
         self.pump_peer_announce(now);
         self.pump_call_signaling(now);
         true

@@ -161,6 +161,7 @@ impl PrivateDmSession {
             trusted: self.route.trusted,
             moss_room: self.route.room,
             moss_room_settled: self.route.settled,
+            moss_room_offered: self.route.offered,
             // Only ids of our own messages the peer read survive a restart:
             // the ids of the messages WE receipted are re-derivable from the
             // rehydrated history (the counterpart re-asks only when its

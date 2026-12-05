@@ -42,6 +42,9 @@ pub struct PersistedSession {
     /// The chat connected and meets only in that room.
     #[serde(default)]
     pub(crate) moss_room_settled: bool,
+    /// This device offered the secret and waits for a member to confirm it.
+    #[serde(default)]
+    pub(crate) moss_room_offered: bool,
     /// Message ids the counterpart has authenticated a read of, persisted so
     /// a restart does not re-ask (a re-asked receipt is a frame the peer has
     /// to answer again for something it already told us). Defaulted so

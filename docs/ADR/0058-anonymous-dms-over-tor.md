@@ -47,11 +47,17 @@ Welcome admits the joiner to, and hands it to linked devices with the chat
 (`route.rs`, `transport/routed/chats.rs`). Until it connects, a side speaks
 in the invited room and already hears in the secret one; once connected it
 speaks only in the secret room and leaves the invited one after the 30 s
-grace, so a frame racing the move still lands. A chat that connected
-without a secret, with a build before this one, stays off Moss. What stays
-observable: someone holding the invitation or a photo of the QR can wait in
+grace, so a frame racing the move still lands. A chat from a build before
+this one has no secret and keeps meeting in the invited room until it gets
+one over itself: once connected, the member with the lowest MLS signer key
+draws a secret, saves it and offers it MLS-encrypted with each Hello,
+speaking in the invited room while hearing the new one; a member that
+takes the offer moves and confirms, which moves the offerer
+(`room_offer.rs`). Crossing offers converge on a confirmed secret, then the
+lower one. What stays observable: someone holding the invitation or a photo of the QR can wait in
 the invited room and see both nodes there until the chat connects and the
-grace ends, and a linked device that was revoked keeps the secret.
+grace ends (for a chat from an older build, until the offer is confirmed),
+and a linked device that was revoked keeps the secret.
 
 **Onion exchange.** The inviter's onion rides in the invite (an `onion=` query,
 or a flag and 32 bytes in a compact invite); each side's rides in the
