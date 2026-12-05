@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use super::*;
 use crate::plus::fast_tokens::{FastToken, TOKEN_SIZE};
+use crate::private_dm_runtime::transport::RendezvousAddress;
 
 const ISSUER: [u8; 32] = [7; 32];
 
@@ -151,21 +152,32 @@ fn a_peer_that_keeps_asking_gets_the_same_gift_once_per_call() {
 #[test]
 fn a_side_without_tokens_asks_once_per_peer_rendezvous() {
     let call = paid_call(Wallet::holding(0), Wallet::holding(0));
-    let asks = |told: &[PathSignal]| {
+    let count = |told: &[PathSignal], ask: bool| {
         told.iter()
-            .filter(|signal| matches!(signal, PathSignal::NeedTokens))
+            .filter(|signal| match ask {
+                true => matches!(signal, PathSignal::NeedTokens),
+                false => matches!(signal, PathSignal::Onion(_)),
+            })
             .count()
     };
-    assert_eq!(asks(&call.settle()), 2, "each side asked its peer");
+    assert_eq!(count(&call.settle(), true), 2, "each side asked its peer");
 
     for _ in 0..3 {
         call.wait(Duration::from_secs(6));
+        let told = call.settle();
+        assert_eq!(count(&told, false), 2, "each side repeats its rendezvous");
         assert_eq!(
-            asks(&call.settle()),
+            count(&told, true),
             0,
             "a peer that let it pass is not asked again"
         );
     }
+
+    let moved = RendezvousAddress::try_from("b2.0b.ff".to_string()).unwrap();
+    let alice = Call::paths(&call.alice);
+    alice.receive_call(&call.alice.peer, PathSignal::Onion(moved));
+    let told = alice.step_call(&call.alice.peer);
+    assert_eq!(count(&told, true), 1, "a new rendezvous is asked once");
 }
 
 #[test]
