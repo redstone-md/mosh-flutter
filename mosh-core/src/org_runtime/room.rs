@@ -51,12 +51,15 @@ impl OrgRoom {
         std::mem::take(&mut self.dirty)
     }
 
-    /// An account may have left the roster at `version`. The record has
-    /// to be written.
+    /// An account may have left the roster at `version`, so a secret held
+    /// from before is stale. The record has to be written.
     pub(super) fn removal_at(&mut self, version: u64) {
         if version > self.removed_at {
             self.removed_at = version;
             self.dirty = true;
+        }
+        if let Some(secret) = self.secret.as_mut() {
+            self.dirty |= secret.retire_before(version);
         }
     }
 }

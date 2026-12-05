@@ -12,7 +12,7 @@ struct Removal {
     nets: Nets,
     alice: Member,
     dave: Member,
-    _carol: Member,
+    carol: Member,
     bundle: String,
     v1: Vec<u8>,
     v2: Vec<u8>,
@@ -38,7 +38,7 @@ impl Removal {
             nets,
             alice,
             dave,
-            _carol: carol,
+            carol,
             v1,
             v2,
         }
@@ -93,6 +93,55 @@ fn a_restarted_member_still_refuses_a_secret_drawn_before_a_removal_it_saw() {
     org.dave.runtime.ingest_for_test(&org_key_hex(), &org.v1);
     org.dave.runtime.ingest_for_test(&org_key_hex(), &org.v2);
     org.dave.restart(&org.nets);
+
+    assert!(!org.dave_met_in_the_old_room());
+}
+
+/// Alice alone on the roster at version 1, then with Dave at `version`.
+fn alice_then_dave(org: &Removal, version: u64) -> (Vec<u8>, Vec<u8>) {
+    let alice = (org.alice.name(), "alice", "admin");
+    let dave = (org.dave.name(), "dave", "member");
+    (
+        roster_wire(&signed_roster(1, &[alice])),
+        roster_wire(&signed_roster(version, &[alice, dave])),
+    )
+}
+
+// Alice drew her secret, then missed the rosters that added Carol and took
+// her off again, and jumped past them. Carol may have the secret from
+// another member, so Alice never hands it on.
+#[test]
+fn a_member_that_jumped_past_rosters_never_hands_on_its_old_secret() {
+    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let mut org = Removal::new(81);
+    let (v1, v3) = alice_then_dave(&org, 3);
+    org.alice.join(&org.bundle);
+    org.alice.runtime.ingest_for_test(&org_key_hex(), &v1);
+    org.alice.poll();
+    org.alice.runtime.ingest_for_test(&org_key_hex(), &v3);
+    org.dave.join(&org.bundle);
+    org.dave.runtime.ingest_for_test(&org_key_hex(), &v3);
+
+    assert!(!org.dave_met_in_the_old_room());
+}
+
+// Alice takes the roster that adds Carol and the one that takes her off in
+// one go, so she never looked at Carol beside her secret.
+#[test]
+fn a_member_that_saw_a_removal_at_once_never_hands_on_its_old_secret() {
+    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let mut org = Removal::new(84);
+    let (v1, v3) = alice_then_dave(&org, 3);
+    let alice = (org.alice.name(), "alice", "admin");
+    let carol = (org.carol.name(), "carol", "member");
+    let v2 = roster_wire(&signed_roster(2, &[alice, carol]));
+    org.alice.join(&org.bundle);
+    org.alice.runtime.ingest_for_test(&org_key_hex(), &v1);
+    org.alice.poll();
+    org.alice.runtime.ingest_for_test(&org_key_hex(), &v2);
+    org.alice.runtime.ingest_for_test(&org_key_hex(), &v3);
+    org.dave.join(&org.bundle);
+    org.dave.runtime.ingest_for_test(&org_key_hex(), &v3);
 
     assert!(!org.dave_met_in_the_old_room());
 }

@@ -78,12 +78,15 @@ impl OrgSession {
 
 impl OrgSession {
     /// Notes an account that may have left by `roster`: one missing from
-    /// the roster before, or anyone before the first roster this member
-    /// sees. Written before the roster that shows it, so a restart in
-    /// between does not forget it (`room.rs`). A refused write is retried
-    /// with the next poll.
+    /// the roster before, anyone in versions this member skipped, or
+    /// anyone before the first roster it sees. Written before the roster
+    /// that shows it, so a restart in between does not forget it
+    /// (`room.rs`). A refused write is retried with the next poll.
     fn note_removal(&mut self, persistence: Option<&Persistence>, roster: &Roster) {
-        if !(self.roster.as_ref()).is_none_or(|before| left(before, roster)) {
+        let may_have_left = self.roster.as_ref().is_none_or(|before| {
+            roster.version > before.version.saturating_add(1) || left(before, roster)
+        });
+        if !may_have_left {
             return;
         }
         self.room.removal_at(roster.version);

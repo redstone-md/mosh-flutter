@@ -135,8 +135,10 @@ A member never takes a secret drawn before a removal it may not have seen
 from a sender whose roster is older than that removal, so one that still
 waits for its first secret cannot be handed the old one by a member that
 has not seen the removal yet. A removal it may not have seen is one it saw
-in a roster diff, or anything before the first roster it saw, which covers
-a joiner whose first roster already lacks the removed account. The sender
+in a roster diff, a version it skipped, or anything before the first roster
+it saw, which covers a joiner whose first roster already lacks the removed
+account. Any of these also makes a secret it holds from before stale, so it
+never hands one on that a removed member may know. The sender
 names its roster version beside the sealed secret. The removal version is
 stored with the room secret, and written before the roster that shows it,
 so a restart keeps it.

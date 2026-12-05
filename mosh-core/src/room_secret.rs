@@ -155,6 +155,15 @@ impl RoomSecret {
         left
     }
 
+    /// A member may have left at `version`, maybe one this holder never
+    /// saw beside the secret: a secret drawn before then is stale. True
+    /// when that made it stale.
+    pub(crate) fn retire_before(&mut self, version: u64) -> bool {
+        let retired = !self.stale && self.since < version;
+        self.stale |= retired;
+        retired
+    }
+
     /// The secret as members hand it on: the secret and when it was drawn.
     pub(crate) fn shared(&self) -> Vec<u8> {
         serde_json::to_vec(&(&self.secret, self.since)).expect("a string and a number encode")
