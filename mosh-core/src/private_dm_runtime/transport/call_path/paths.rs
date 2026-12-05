@@ -13,6 +13,7 @@ use super::path::{Carrier, Leg, Path, ROUTE_ATTEMPTS};
 use super::{CallOnion, CallRoute, CallRouteKind, FastTokens, PathSignal};
 use crate::account_id::AccountId;
 use crate::node_addresses::NodeAddress;
+use crate::private_dm_runtime::transport::routed::Clock;
 use crate::private_dm_runtime::transport::{DmTransport, PeerTransport};
 
 /// How often a side repeats what it told, since signalling may be lost.
@@ -33,14 +34,21 @@ pub struct CallPaths {
     /// What pays fast relays.
     tokens: Arc<dyn FastTokens>,
     paths: Table,
+    /// When a side last told something; repeats wait on it.
+    clock: Clock,
 }
 
 impl CallPaths {
-    pub fn new(onion: Option<Arc<dyn CallOnion>>, tokens: Arc<dyn FastTokens>) -> Self {
+    pub fn new(
+        onion: Option<Arc<dyn CallOnion>>,
+        tokens: Arc<dyn FastTokens>,
+        clock: Clock,
+    ) -> Self {
         Self {
             onion,
             tokens,
             paths: Arc::default(),
+            clock,
         }
     }
 
@@ -65,7 +73,7 @@ impl CallPaths {
             if path.anonymous && !path.direct() {
                 jobs.extend(self.open_missing(peer, path));
             }
-            announce(path, self.tokens.as_ref(), local_node)
+            announce(path, self.tokens.as_ref(), (self.clock)(), local_node)
         };
         jobs.into_iter().for_each(run);
         signals
@@ -272,11 +280,12 @@ fn largest_onion_packet(path: &Path) -> usize {
 fn announce(
     path: &mut Path,
     tokens: &dyn FastTokens,
+    now: Instant,
     local_node: impl FnOnce() -> Option<NodeAddress>,
 ) -> Vec<PathSignal> {
     if path
         .announced
-        .is_some_and(|at| at.elapsed() < ANNOUNCE_EVERY)
+        .is_some_and(|at| now.saturating_duration_since(at) < ANNOUNCE_EVERY)
     {
         return Vec::new();
     }
@@ -291,7 +300,7 @@ fn announce(
         signals.push(PathSignal::Direct(node));
     }
     if !signals.is_empty() {
-        path.announced = Some(Instant::now());
+        path.announced = Some(now);
     }
     signals
 }

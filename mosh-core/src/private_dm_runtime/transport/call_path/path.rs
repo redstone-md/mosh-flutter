@@ -74,6 +74,9 @@ pub(super) struct Path {
     pub(super) given: Option<Vec<FastToken>>,
     /// The tokens the other side gave for this side's leg.
     pub(super) gifted: Option<Arc<Gift>>,
+    /// The other side's rendezvous when this side last asked it for
+    /// tokens: a side asks once per rendezvous, not with every repeat.
+    pub(super) tokens_asked_of: Option<RendezvousAddress>,
 }
 
 impl Path {

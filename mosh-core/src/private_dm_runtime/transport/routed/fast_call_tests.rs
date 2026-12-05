@@ -2,6 +2,7 @@
 //! every relay of its route sends full video, any other keeps the onion's
 //! cap, and a route that cannot be paid opens unpaid rather than failing.
 use std::sync::Mutex;
+use std::time::Duration;
 
 use super::*;
 use crate::plus::fast_tokens::{FastToken, TOKEN_SIZE};
@@ -145,6 +146,26 @@ fn a_peer_that_keeps_asking_gets_the_same_gift_once_per_call() {
         bob_route,
         "a repeated gift changes nothing"
     );
+}
+
+#[test]
+fn a_side_without_tokens_asks_once_per_peer_rendezvous() {
+    let call = paid_call(Wallet::holding(0), Wallet::holding(0));
+    let asks = |told: &[PathSignal]| {
+        told.iter()
+            .filter(|signal| matches!(signal, PathSignal::NeedTokens))
+            .count()
+    };
+    assert_eq!(asks(&call.settle()), 2, "each side asked its peer");
+
+    for _ in 0..3 {
+        call.wait(Duration::from_secs(6));
+        assert_eq!(
+            asks(&call.settle()),
+            0,
+            "a peer that let it pass is not asked again"
+        );
+    }
 }
 
 #[test]

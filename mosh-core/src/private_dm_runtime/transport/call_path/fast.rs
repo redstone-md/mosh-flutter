@@ -120,7 +120,9 @@ pub(super) fn accept_gift(path: &mut Path, tokens: Vec<FastToken>, device: &dyn 
 
 /// What this side tells about tokens with its rendezvous: its gift when
 /// the other side asked and this side can pay both legs, and that it asks
-/// when it cannot pay its own.
+/// when it cannot pay its own. It asks once per rendezvous the other side
+/// told, so a side that let the ask pass is not asked again until it opens
+/// a new one.
 pub(super) fn token_signals(path: &mut Path, device: &dyn FastTokens) -> Vec<PathSignal> {
     let mut signals = Vec::new();
     if path.max {
@@ -133,7 +135,9 @@ pub(super) fn token_signals(path: &mut Path, device: &dyn FastTokens) -> Vec<Pat
         signals.extend(path.given.clone().map(PathSignal::Gift));
     }
     let can_pay = path.gifted.is_some() || device.issuer(FAST_RELAYS).is_some();
-    if matches!(path.local, Leg::Ready(_)) && !can_pay {
+    let unasked = path.remote.is_some() && path.tokens_asked_of != path.remote;
+    if matches!(path.local, Leg::Ready(_)) && !can_pay && unasked {
+        path.tokens_asked_of.clone_from(&path.remote);
         signals.push(PathSignal::NeedTokens);
     }
     signals

@@ -108,7 +108,7 @@ impl RoutedDmTransport {
         tokens: Arc<dyn FastTokens>,
     ) -> Arc<Self> {
         Arc::new(Self {
-            calls: CallPaths::new(direct.call_onion(), tokens),
+            calls: CallPaths::new(direct.call_onion(), tokens, Arc::clone(&clock)),
             direct,
             tor,
             settings,

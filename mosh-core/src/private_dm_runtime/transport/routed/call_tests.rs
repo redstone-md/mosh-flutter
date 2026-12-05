@@ -1,7 +1,7 @@
 //! Call packets between two installations on the test net, where Moss's
 //! direct path and its onion share one net (MOSH-179).
-use std::sync::Arc;
-use std::time::Instant;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use crate::account_id::AccountId;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
@@ -28,6 +28,8 @@ struct Call {
     net: Arc<MemoryNet>,
     alice: Side,
     bob: Side,
+    /// Both sides' time, which moves only when a test moves it.
+    now: Arc<Mutex<Instant>>,
 }
 
 impl Call {
@@ -66,15 +68,16 @@ impl Call {
     ) -> Self {
         net.link_both(ALICE, BOB, PeerTransport::Direct);
         let tor = MemoryNet::onion_net();
+        let now = Arc::new(Mutex::new(Instant::now()));
         let side = |me: &str, peer: &str, (trusts, tokens): (bool, Arc<dyn FastTokens>)| {
             let settings = AnonymitySettings::new(false);
             let direct = net.endpoint(me);
-            let (tor, clock) = (tor.endpoint(me), Arc::new(Instant::now));
+            let time = Arc::clone(&now);
             let transport = RoutedDmTransport::with_tokens(
                 direct.clone(),
-                tor,
+                tor.endpoint(me),
                 settings.clone(),
-                clock,
+                Arc::new(move || *time.lock().unwrap()),
                 tokens,
             );
             let peer = AccountId::new(peer);
@@ -99,7 +102,16 @@ impl Call {
         };
         let alice = side(ALICE, BOB, alice);
         let bob = side(BOB, ALICE, bob);
-        Self { net, alice, bob }
+        Self {
+            net,
+            alice,
+            bob,
+            now,
+        }
+    }
+
+    fn wait(&self, time: Duration) {
+        *self.now.lock().unwrap() += time;
     }
 
     fn paths(side: &Side) -> &dyn CallPathControl {

@@ -97,7 +97,8 @@ call, which wants three operators, is never paid.
 
 Tokens lift a side's sending leg only when the other side's rendezvous is at a
 fast relay too, and only a token holder waits at one. So a side without tokens
-says so in the call's signalling, and a side that holds enough for both legs
+says so in the call's signalling, once for each rendezvous the other side
+tells rather than with every repeat, and a side that holds enough for both legs
 gives it one route's worth, once per call, repeating the same tokens if asked
 again. The receiver keeps them for that call only, opens its rendezvous again
 at a fast relay and pays its own route with them; both legs then carry full
