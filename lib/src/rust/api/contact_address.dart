@@ -74,6 +74,11 @@ Future<void> blockContactChat({required String sessionId}) =>
     RustLib.instance.api
         .crateApiContactAddressBlockContactChat(sessionId: sessionId);
 
+/// Whether this account has a contact address yet; asking creates none.
+/// Removing a device offers a reset only when there is one.
+Future<bool> hasContactAddress() =>
+    RustLib.instance.api.crateApiContactAddressHasContactAddress();
+
 /// Replaces this account's contact address with a new one under the same
 /// name and returns its link. Chats keep working and requests already
 /// received can still be decided; the old link admits no one new.

@@ -59,6 +59,11 @@ impl AddressBook {
         self.address.show(name, self.siblings.account())
     }
 
+    /// Whether the account has an address yet; asking creates none.
+    pub fn exists(&self) -> bool {
+        self.address.name().is_some()
+    }
+
     /// Replaces the address with a new one under the same name and returns
     /// its link. The old one stays retired while its requests wait.
     pub fn reset(&mut self) -> Result<String, ContactAddressError> {

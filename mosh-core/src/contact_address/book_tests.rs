@@ -65,6 +65,35 @@ fn a_reset_keeps_the_name_under_new_keys_and_survives_reopening() {
     );
 }
 
+// A removed device keeps the address secret, so links already shared reach
+// its onion until a reset; the reset's link names nothing it can host and
+// seals to keys it does not hold (ADR 0056). The revoke flow offers it only
+// when there is an address to reset.
+#[test]
+fn a_reset_after_a_removal_leaves_the_removed_device_nothing_to_host() {
+    let directory = TempDirectory::new("mosh-contact-reset-removed");
+    let mut book = open_book(store(&directory)).unwrap();
+    let both = ["here".to_string(), "removed".to_string()];
+    book.bind_account("account", &both).unwrap();
+    assert!(!book.exists(), "nothing to offer a reset of");
+    let shared = ContactLink::parse(&book.show("Аня").unwrap()).unwrap();
+    assert!(book.exists());
+    book.bind_account("account", &both[..1]).unwrap();
+    let kept = ContactLink::parse(&book.address.link().unwrap()).unwrap();
+    let removed_hosts: Vec<_> = shared
+        .hosts
+        .iter()
+        .filter(|host| !kept.hosts.contains(host))
+        .collect();
+    assert_eq!(removed_hosts.len(), 1, "the shared link names its onion");
+
+    let reset = ContactLink::parse(&book.reset().unwrap()).unwrap();
+
+    assert!(!reset.hosts.iter().any(|host| removed_hosts.contains(&host)));
+    assert_ne!(reset.seal_key, shared.seal_key);
+    assert_ne!(reset.address_key, shared.address_key);
+}
+
 #[test]
 fn a_reset_that_cannot_be_saved_keeps_the_address() {
     let directory = TempDirectory::new("mosh-contact-reset-unsaved");

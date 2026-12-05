@@ -107,6 +107,11 @@ impl ContactDesk {
 impl PrivateDmRuntime {
     /// The book, told which installation this is: the address's onion
     /// service here is keyed for it.
+    /// Whether the account has a contact address, without creating one.
+    pub fn has_contact_address(&mut self) -> Result<bool, ContactAddressError> {
+        Ok(self.contact_book()?.exists())
+    }
+
     fn contact_book(&mut self) -> Result<MutexGuard<'_, AddressBook>, ContactAddressError> {
         let store = self.sessions.persistence().cloned();
         let installation = self.transport.local_account();

@@ -44,4 +44,7 @@ mixin ContactAddressBridge {
       contact_api.blockContactChat(sessionId: sessionId);
 
   Future<String> resetContactAddress() => contact_api.resetContactAddress();
+
+  /// Whether the account has an address yet; asking creates none.
+  Future<bool> hasContactAddress() => contact_api.hasContactAddress();
 }

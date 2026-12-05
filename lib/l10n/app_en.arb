@@ -1778,6 +1778,18 @@
     }
   },
   "deviceLinkRemoveBody": "Future messages in private chats are protected once the remaining participants apply the removal. Offline participants apply it when they reconnect. Already received messages stay on that device.",
+  "deviceLinkResetAddressTitle": "Reset your contact address?",
+  "@deviceLinkResetAddressTitle": {
+    "description": "Asked right after a device was removed: that device still knows the contact address."
+  },
+  "deviceLinkResetAddressBody": "The removed device knows your address and can still get new requests through links you already shared. A reset gives you a new link and stops the old ones. Your chats stay.",
+  "@deviceLinkResetAddressBody": {
+    "description": "Why a reset is offered after removing a device, and what it changes."
+  },
+  "deviceLinkResetAddressLater": "Not now",
+  "@deviceLinkResetAddressLater": {
+    "description": "Keeps the contact address after removing a device."
+  },
   "deviceLinkRemovalPending": "Removal pending",
   "deviceLinkRemovalPendingBody": "Waiting for the remaining participants to apply the removal. Offline participants apply it when they reconnect.",
   "deviceLinkRemovalApplied": "Removal applied",

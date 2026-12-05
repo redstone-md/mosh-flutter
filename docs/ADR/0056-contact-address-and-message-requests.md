@@ -353,6 +353,14 @@ account keeps the 32-byte address key of every earlier generation, so opening
 one of its own old links is refused as its own address, however long ago the
 reset was.
 
+A revoked device keeps the address secret, and links shown before its removal
+name its .onion, so it can still host the address there and read new
+requests sent through those links until the account resets. The address is
+permanent, so a removal never resets it on its own: removing a device offers
+the reset as an explicit choice when there is an address (`has_contact_address`
+asks without creating one), and the new generation's link names no .onion the
+removed device can host and seals to keys it does not hold.
+
 ### Limits
 
 These are account limits; each device enforces them on what it stores:

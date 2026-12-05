@@ -113,6 +113,13 @@ mixin _BridgeContactAddress on _ScriptableBridgeState {
   /// Reset gives the address the next scripted link.
   String resetContactLink = 'mosh://contact/AgAB';
 
+  /// Whether the account has an address to reset.
+  bool hasAddress = true;
+
+  @override
+  Future<bool> hasContactAddress() =>
+      runScripted(BridgeMethod.hasContactAddress, const {}, () => hasAddress);
+
   @override
   Future<String> resetContactAddress() => runScripted(
       BridgeMethod.resetContactAddress,

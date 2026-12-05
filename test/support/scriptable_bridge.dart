@@ -60,6 +60,7 @@ enum BridgeMethod {
   blockContactRequest,
   blockContactChat,
   resetContactAddress,
+  hasContactAddress,
   personalNames,
   appDiagnostics,
   mossLibraryInfo,

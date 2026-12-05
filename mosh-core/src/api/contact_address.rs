@@ -150,6 +150,12 @@ pub fn block_contact_chat(session_id: String) -> Result<(), ContactAddressFailur
     Ok(runtime()?.block_contact_chat(&session_id)?)
 }
 
+/// Whether this account has a contact address yet; asking creates none.
+/// Removing a device offers a reset only when there is one.
+pub fn has_contact_address() -> Result<bool, ContactAddressFailure> {
+    Ok(runtime()?.has_contact_address()?)
+}
+
 /// Replaces this account's contact address with a new one under the same
 /// name and returns its link. Chats keep working and requests already
 /// received can still be decided; the old link admits no one new.
