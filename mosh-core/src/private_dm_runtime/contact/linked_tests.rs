@@ -364,3 +364,29 @@ fn a_device_that_never_held_the_opener_s_stream_accepts_the_request() {
     );
     assert_eq!(chats[0].session_id, chat);
 }
+
+/// A device linked after the link was shared is not named in it, so the
+/// opener never reaches it; its Accept travels to a named sibling through
+/// the book, and that sibling hands the invitation to the opener.
+#[test]
+fn a_device_the_link_does_not_name_accepts_through_a_named_sibling() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-linked-unnamed");
+    let Account {
+        mut first, link, ..
+    } = account(&net, &dir);
+    let mut later = installation(&net, &dir, 4);
+    let mut opener = installation(&net, &dir, 3);
+    let request = open(&mut opener, &link, "Боря");
+    service(&mut [&mut first, &mut later, &mut opener]);
+    let requests_channel = ContactLink::parse(&link).unwrap().route().request_channel();
+    assert_eq!(net.room_frames_received(&later.peer, &requests_channel), 0);
+    sync(&first, &later);
+    net.link_both(&later.peer, &opener.peer, PeerTransport::Direct);
+    let chat = accept(&mut later, &request);
+    sync(&first, &later);
+    service(&mut [&mut first, &mut later, &mut opener]);
+    let chats = opener.runtime.list_sessions().unwrap().sessions;
+    assert_eq!(chats.len(), 1, "the named sibling relayed the invitation");
+    assert_eq!(chats[0].session_id, chat);
+}

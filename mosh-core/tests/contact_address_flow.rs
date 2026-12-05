@@ -149,7 +149,8 @@ fn the_accepted_chat_reaches_the_owner_s_other_device_with_its_first_text() {
 #[test]
 fn the_opener_s_text_after_accept_reaches_the_owner_s_other_device() {
     let _network = isolated_network_scenario_over_loopback_tor();
-    let (_first, mut second, mut opener, chat) = accepted_by_a_linked_owner();
+    let (mut first, mut second, mut opener, chat) = accepted_by_a_linked_owner();
     send(&mut opener, &chat, "Обоим");
     wait_texts(&mut second, &chat, &["Обоим"]);
+    wait_texts(&mut first, &chat, &["Обоим"]);
 }

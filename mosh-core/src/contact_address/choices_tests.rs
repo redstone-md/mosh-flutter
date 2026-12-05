@@ -61,6 +61,23 @@ fn choices_made_at_the_same_moment_settle_on_the_anonymous_one() {
 }
 
 #[test]
+fn choices_survive_reopening_the_book() {
+    let (directory, phone, _) = devices("mosh-choices-reopen");
+    {
+        let book = shared_book(&phone).unwrap();
+        let mut book = lock(&book);
+        book.choices.choose_trust("chat", true, 1_000).unwrap();
+        book.choices.choose_always_anonymous(true, 1_000).unwrap();
+    }
+    drop(phone);
+    let reopened =
+        Arc::new(Persistence::open_with_dek(&directory.path().join("phone"), [5; 32]).unwrap());
+    let book = crate::contact_address::AddressBook::open(reopened).unwrap();
+    assert_eq!(book.choices.trusted("chat"), Some(true));
+    assert_eq!(book.choices.always_anonymous(), Some(true));
+}
+
+#[test]
 fn a_later_choice_wins_even_when_its_clock_runs_behind() {
     let (_directory, phone, _) = devices("mosh-choices-clock");
     let book = shared_book(&phone).unwrap();
