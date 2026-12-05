@@ -254,6 +254,10 @@
   "@transportDirectExposed": {
     "description": "The chat header's path for a trusted contact on a direct connection, which shows each side the other's IP address"
   },
+  "transportDirectExposedToMembers": "direct, members see your IP",
+  "@transportDirectExposedToMembers": {
+    "description": "A public channel's path while \"always anonymous\" is off: the channel runs over direct connections, so everyone in it sees the user's IP address"
+  },
   "dmTorFailed": "Tor did not start, messages are waiting",
   "@dmTorFailed": {
     "description": "Chat header line for an anonymous chat while Tor failed to start"

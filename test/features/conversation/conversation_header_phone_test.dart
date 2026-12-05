@@ -40,8 +40,8 @@ List<Override> _group([GroupNameStatus? nameStatus]) => [
     ];
 
 /// Per kind: the screen, what it reads, and what the phone must show whole:
-/// the kind's longest line, or for an unsettled rename its note, which
-/// stands alone where the line does not fit.
+/// the kind's longest line, or the part of it that stands alone where the
+/// line does not fit: an unsettled rename's note, a channel's exposed IP.
 final _cases = <String, (Widget, List<Override>, Map<String, String>)>{
   'private chat over a relay': (
     const DmScreen(sessionId: 'dm'),
@@ -89,8 +89,8 @@ final _cases = <String, (Widget, List<Override>, Map<String, String>)>{
               name: 'photography', deviceFingerprint: 'fp-me', messages: [])),
     ],
     {
-      'en': 'Public channel, not encrypted',
-      'ru': 'Публичный канал, без шифрования',
+      'en': 'direct, members see your IP',
+      'ru': 'напрямую, участники видят IP',
     },
   ),
 };

@@ -110,6 +110,7 @@
   "transportMesh": "через сеть",
   "transportTor": "через Tor (бета)",
   "transportDirectExposed": "напрямую, собеседник видит IP",
+  "transportDirectExposedToMembers": "напрямую, участники видят IP",
   "dmTorFailed": "Tor не запустился, сообщения ждут",
   "torFailed": "Tor не запустился: {reason}",
   "torStarting": "Tor запускается. Анонимные чаты подождут, пока он подключится",
