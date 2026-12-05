@@ -1,0 +1,85 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mosh/src/features/plus/plus_fast_tokens.dart';
+
+/// mosh-core's wallet as a refill sees it.
+class _Wallet implements FastTokenCommands {
+  _Wallet(this.held);
+
+  int held;
+  final prepared = <(String, int)>[];
+  final completed = <String>[];
+
+  @override
+  Future<int> stock() async => held;
+
+  @override
+  Future<String> prepare(String key, int count) async {
+    prepared.add((key, count));
+    return 'request-${prepared.length}';
+  }
+
+  @override
+  Future<int> complete(String key, String answer) async {
+    completed.add(answer);
+    return held += FastTokenRefill.batch;
+  }
+}
+
+void main() {
+  late _Wallet wallet;
+  late List<String> posted;
+  late String? answer;
+  late DateTime now;
+
+  FastTokenRefill refill() => FastTokenRefill(
+      key: 'pinned',
+      commands: wallet,
+      now: () => now,
+      post: (request) async {
+        posted.add(request);
+        return answer;
+      });
+
+  setUp(() {
+    posted = [];
+    answer = 'signed';
+    now = DateTime.utc(2026, 12, 5);
+  });
+
+  test('a low stock is topped up with one batch for the pinned key', () async {
+    wallet = _Wallet(FastTokenRefill.low - 1);
+    final tokens = refill();
+
+    await tokens.topUp();
+    await tokens.topUp();
+
+    expect(wallet.prepared, [('pinned', FastTokenRefill.batch)]);
+    expect(posted, ['request-1']);
+    expect(wallet.completed, ['signed']);
+  });
+
+  test('a stocked device asks for nothing', () async {
+    wallet = _Wallet(FastTokenRefill.low);
+
+    await refill().topUp();
+
+    expect(posted, isEmpty);
+  });
+
+  test('a refused refill waits before asking again', () async {
+    wallet = _Wallet(0);
+    answer = null;
+    final tokens = refill();
+
+    await tokens.topUp();
+    now = now.add(FastTokenRefill.retryAfter - const Duration(seconds: 1));
+    await tokens.topUp();
+    expect(posted, hasLength(1), reason: 'the issuer is not asked every poll');
+
+    now = now.add(const Duration(seconds: 1));
+    answer = 'signed';
+    await tokens.topUp();
+    expect(posted, hasLength(2));
+    expect(wallet.completed, ['signed']);
+  });
+}

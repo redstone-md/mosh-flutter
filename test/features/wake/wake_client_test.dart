@@ -150,5 +150,31 @@ void main() {
       expect(tunnels, 0);
       expect(service.requests, hasLength(1));
     });
+
+    // MOSH-180: the token issuer must not learn which device refills.
+    test('a fast token refill goes only through Tor and reads the answer',
+        () async {
+      tor.statuses.addAll([200, 403]);
+      tor.answered = {
+        'responses': ['c2lnbmVk']
+      };
+      const request = '{"requests":["YmxpbmRlZA=="]}';
+
+      expect(await client.fastTokens(service.uri, request),
+          '{"responses":["c2lnbmVk"]}');
+      expect(await client.fastTokens(service.uri, request), isNull,
+          reason: 'a refused refill has no answer');
+      tunnelUp = false;
+      expect(await client.fastTokens(service.uri, request), isNull);
+
+      expect(tor.requests, hasLength(2), reason: 'none without the tunnel');
+      expect(tor.requests.map((r) => r.$2), everyElement('/v1/fast-tokens'));
+      expect(
+          tor.requests.map((r) => r.$4),
+          everyElement({
+            'requests': ['YmxpbmRlZA==']
+          }));
+      expect(service.requests, isEmpty);
+    });
   });
 }

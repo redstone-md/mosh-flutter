@@ -122,6 +122,35 @@ pub fn complete_issuance(blind_signature_b64: String) -> Result<PlusSnapshot, St
     })
 }
 
+/// A refill request for `count` fast-relay tokens (MOSH-180), as JSON the
+/// app posts to the token issuer through Tor. `issuer_key_b64` is the
+/// build's pinned token key.
+pub fn prepare_fast_tokens(issuer_key_b64: String, count: u32) -> Result<String, String> {
+    let resources = super::shared_runtime::ensure_shared_resources()?;
+    let node = resources
+        .shared_node
+        .current()
+        .ok_or("Moss is not running")?;
+    let installation = node.account();
+    with_owner(|owner| {
+        let count = usize::try_from(count).unwrap_or(usize::MAX);
+        owner.prepare_fast_tokens(&issuer_key_b64, count, installation.as_str(), now_ms())
+    })
+}
+
+/// Keeps the tokens of the issuer's answer; answers how many the device
+/// holds now.
+pub fn complete_fast_tokens(issuer_key_b64: String, response_json: String) -> Result<u32, String> {
+    with_owner(|owner| owner.complete_fast_tokens(&issuer_key_b64, &response_json))
+        .map(|stock| u32::try_from(stock).unwrap_or(u32::MAX))
+}
+
+/// How many unspent fast-relay tokens the device holds.
+pub fn fast_token_stock() -> Result<u32, String> {
+    with_owner(|owner| Ok(owner.fast_token_stock()))
+        .map(|stock| u32::try_from(stock).unwrap_or(u32::MAX))
+}
+
 pub fn set_visible(visible: bool) -> Result<PlusSnapshot, String> {
     with_owner(|owner| {
         owner.set_visible(visible)?;

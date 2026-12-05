@@ -69,5 +69,24 @@ Future<PlusSnapshot> completeIssuance({required String blindSignatureB64}) =>
     RustLib.instance.api
         .crateApiPlusCompleteIssuance(blindSignatureB64: blindSignatureB64);
 
+/// A refill request for `count` fast-relay tokens (MOSH-180), as JSON the
+/// app posts to the token issuer through Tor. `issuer_key_b64` is the
+/// build's pinned token key.
+Future<String> prepareFastTokens(
+        {required String issuerKeyB64, required int count}) =>
+    RustLib.instance.api.crateApiPlusPrepareFastTokens(
+        issuerKeyB64: issuerKeyB64, count: count);
+
+/// Keeps the tokens of the issuer's answer; answers how many the device
+/// holds now.
+Future<int> completeFastTokens(
+        {required String issuerKeyB64, required String responseJson}) =>
+    RustLib.instance.api.crateApiPlusCompleteFastTokens(
+        issuerKeyB64: issuerKeyB64, responseJson: responseJson);
+
+/// How many unspent fast-relay tokens the device holds.
+Future<int> fastTokenStock() =>
+    RustLib.instance.api.crateApiPlusFastTokenStock();
+
 Future<PlusSnapshot> setVisible({required bool visible}) =>
     RustLib.instance.api.crateApiPlusSetVisible(visible: visible);
