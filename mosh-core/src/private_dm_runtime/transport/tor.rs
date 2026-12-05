@@ -335,11 +335,15 @@ impl ContactRoutes for TorDmTransport {
         hosts: &[[u8; 32]],
         channels: &[String],
     ) -> Result<(), ContactAddressError> {
-        let Some(host_public) = hosts.first() else {
+        if hosts.is_empty() {
             return Err(route_error("a contact link names no host".into()));
-        };
-        let onion = OnionAddress::from_bytes(*host_public);
-        self.shared.routes.join(room, onion, channels);
+        }
+        let onions: Vec<OnionAddress> = hosts
+            .iter()
+            .copied()
+            .map(OnionAddress::from_bytes)
+            .collect();
+        self.shared.routes.join(room, &onions, channels);
         self.demand();
         if let Some(runtime) = self.engine.handle() {
             routes::keep_dialing(&self.shared, &runtime, room);

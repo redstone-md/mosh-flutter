@@ -48,17 +48,30 @@ struct Host {
     openers: HashMap<u64, (Vec<String>, Writer)>,
 }
 
+/// A joined route: one stream per owner installation the link names
+/// (MOSH-178), each listening on `channels`.
 struct Guest {
-    onion: OnionAddress,
     channels: Vec<String>,
+    links: Vec<HostLink>,
+}
+
+/// The stream to one owner installation's onion.
+struct HostLink {
+    onion: OnionAddress,
     writer: Option<Writer>,
-    /// The one task that keeps this guest's stream open while the engine
-    /// runs. It ends with the guest, so a route left or joined again never
-    /// has a second stream knocking the first one out.
+    /// The one task that keeps this stream open while the engine runs. It
+    /// ends with the guest, so a route left or joined again never has a
+    /// second stream knocking the first one out.
     dialer: Option<AbortHandle>,
 }
 
-impl Drop for Guest {
+impl Guest {
+    fn link(&mut self, onion: OnionAddress) -> Option<&mut HostLink> {
+        self.links.iter_mut().find(|link| link.onion == onion)
+    }
+}
+
+impl Drop for HostLink {
     fn drop(&mut self) {
         if let Some(dialer) = &self.dialer {
             dialer.abort();
@@ -89,14 +102,20 @@ impl Routes {
         );
     }
 
-    pub(super) fn join(&self, room: &str, onion: OnionAddress, channels: &[String]) {
+    pub(super) fn join(&self, room: &str, onions: &[OnionAddress], channels: &[String]) {
+        let links = onions
+            .iter()
+            .map(|&onion| HostLink {
+                onion,
+                writer: None,
+                dialer: None,
+            })
+            .collect();
         lock(&self.0).guests.insert(
             room.to_string(),
             Guest {
-                onion,
                 channels: channels.to_vec(),
-                writer: None,
-                dialer: None,
+                links,
             },
         );
     }
@@ -123,8 +142,8 @@ impl Routes {
     }
 
     /// Hands a frame to the other side of `room`: from a host to the
-    /// openers listening on `channel`, from an opener to the host. `false`
-    /// when nobody is there to take it.
+    /// openers listening on `channel`, from an opener to every owner
+    /// installation it reached. `false` when nobody is there to take it.
     pub(super) fn publish(&self, room: &str, channel: &str, payload: &[u8]) -> bool {
         let Some(frame) = frame_for_channel(channel, payload) else {
             return false;
@@ -141,11 +160,17 @@ impl Routes {
             }
             return sent;
         }
-        inner
+        let writers = inner
             .guests
             .get(room)
-            .and_then(|guest| guest.writer.as_ref())
-            .is_some_and(|writer| writer.try_send(frame).is_ok())
+            .into_iter()
+            .flat_map(|guest| &guest.links)
+            .filter_map(|link| link.writer.as_ref());
+        let mut sent = false;
+        for writer in writers {
+            sent |= writer.try_send(frame.clone()).is_ok();
+        }
+        sent
     }
 
     pub(super) fn drain(&self) -> Vec<MossReceivedMessage> {
@@ -159,9 +184,9 @@ impl Routes {
             host.service = None;
             host.openers.clear();
         }
-        for guest in inner.guests.values_mut() {
-            guest.writer = None;
-            guest.dialer = None;
+        for link in inner.guests.values_mut().flat_map(|guest| &mut guest.links) {
+            link.writer = None;
+            link.dialer = None;
         }
     }
 
@@ -259,31 +284,32 @@ where
     }
 }
 
-/// Starts the dialer of the joined `room` on the engine's `runtime`,
-/// unless it has one.
+/// Starts a dialer for every host of the joined `room` on the engine's
+/// `runtime`, unless that host has one.
 pub(super) fn keep_dialing(shared: &Arc<Shared>, runtime: &Handle, room: &str) {
     let mut inner = lock(&shared.routes.0);
     let Some(guest) = inner.guests.get_mut(room) else {
         return;
     };
-    if guest.dialer.is_none() {
-        let dialer = runtime.spawn(dial(Arc::downgrade(shared), room.to_string()));
-        guest.dialer = Some(dialer.abort_handle());
+    for link in guest.links.iter_mut().filter(|link| link.dialer.is_none()) {
+        let dialer = runtime.spawn(dial(Arc::downgrade(shared), room.to_string(), link.onion));
+        link.dialer = Some(dialer.abort_handle());
     }
 }
 
-/// Keeps a stream to the host of the joined `room` open while it stays
-/// joined and the engine runs.
-async fn dial(shared: Weak<Shared>, room: String) {
+/// Keeps a stream to the host at `onion` of the joined `room` open while
+/// it stays joined and the engine runs.
+async fn dial(shared: Weak<Shared>, room: String, onion: OnionAddress) {
     let mut retry = FIRST_RETRY;
     loop {
         let Some(owner) = shared.upgrade() else {
             return;
         };
-        let Some((onion, channels)) = lock(&owner.routes.0)
+        let Some(channels) = lock(&owner.routes.0)
             .guests
             .get(&room)
-            .map(|guest| (guest.onion, guest.channels.clone()))
+            .filter(|guest| guest.links.iter().any(|link| link.onion == onion))
+            .map(|guest| guest.channels.clone())
         else {
             return;
         };
@@ -291,7 +317,7 @@ async fn dial(shared: Weak<Shared>, room: String) {
             match network.connect(onion.to_string(), PORT).await {
                 Ok(stream) => {
                     retry = FIRST_RETRY;
-                    carry(&owner, &room, channels, stream).await;
+                    carry(&owner, &room, onion, channels, stream).await;
                 }
                 Err(error) => dlog::write(
                     LogLevel::Info,
@@ -307,10 +333,15 @@ async fn dial(shared: Weak<Shared>, room: String) {
     }
 }
 
-/// Carries one stream to the host: the listen frame first, then frames
-/// both ways until either side closes it.
-pub(super) async fn carry<S>(shared: &Shared, room: &str, channels: Vec<String>, stream: S)
-where
+/// Carries one stream to the host at `onion`: the listen frame first, then
+/// frames both ways until either side closes it.
+pub(super) async fn carry<S>(
+    shared: &Shared,
+    room: &str,
+    onion: OnionAddress,
+    channels: Vec<String>,
+    stream: S,
+) where
     S: AsyncRead + AsyncWrite,
 {
     let (mut reader, mut writer) = tokio::io::split(stream);
@@ -321,8 +352,12 @@ where
         return;
     }
     let (sender, mut queued) = mpsc::channel::<Vec<u8>>(QUEUE);
-    if let Some(guest) = lock(&shared.routes.0).guests.get_mut(room) {
-        guest.writer = Some(sender);
+    if let Some(link) = lock(&shared.routes.0)
+        .guests
+        .get_mut(room)
+        .and_then(|guest| guest.link(onion))
+    {
+        link.writer = Some(sender);
     }
     let sending = async {
         while let Some(frame) = queued.recv().await {
@@ -347,7 +382,11 @@ where
         () = hearing => {}
     }
     drop(queued);
-    if let Some(guest) = lock(&shared.routes.0).guests.get_mut(room) {
-        guest.writer.take_if(|writer| writer.is_closed());
+    if let Some(link) = lock(&shared.routes.0)
+        .guests
+        .get_mut(room)
+        .and_then(|guest| guest.link(onion))
+    {
+        link.writer.take_if(|writer| writer.is_closed());
     }
 }

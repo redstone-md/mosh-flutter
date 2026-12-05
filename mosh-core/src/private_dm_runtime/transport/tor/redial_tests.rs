@@ -153,3 +153,28 @@ fn joining_a_route_again_replaces_its_stream() {
 
     assert_eq!(owner.dials(), 2, "the left route's stream is gone");
 }
+
+// Each owner installation hosts the address at its own onion (MOSH-178), so
+// a request reaches every one the link names, on a stream of its own.
+#[test]
+fn an_opener_keeps_a_stream_to_every_installation_the_link_names() {
+    let dir = TempDirectory::new("mosh-tor-every-host");
+    let (owner, arrivals) = MemoryOwner::new();
+    let tor = owner.opener(&dir);
+    tor.contact_routes()
+        .unwrap()
+        .join(ROOM, &[[7; 32], [8; 32]], &[channel("reply-aa")])
+        .unwrap();
+    let deadline = Instant::now() + PATIENCE;
+    let mut streams = std::collections::HashSet::new();
+    while streams.len() < 2 {
+        assert!(Instant::now() < deadline, "reached {streams:?} only");
+        let _ = tor.publish(ROOM, &channel("req"), b"to both");
+        while let Ok((stream, frame)) = arrivals.recv_timeout(Duration::from_millis(100)) {
+            if framed_message(&frame).is_some_and(|message| message.payload == b"to both") {
+                streams.insert(stream);
+            }
+        }
+    }
+    assert_eq!(owner.dials(), 2, "one stream per installation");
+}

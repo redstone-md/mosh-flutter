@@ -34,7 +34,7 @@ fn opener(host: &Arc<Shared>, reply: &str) -> Arc<Shared> {
     let listens = vec![reply.to_string()];
     guest
         .routes
-        .join(ROOM, OnionAddress::from_bytes([7; 32]), &listens);
+        .join(ROOM, &[OnionAddress::from_bytes([7; 32])], &listens);
     let (near, far) = tokio::io::duplex(64 * 1024);
     tokio::spawn(routes::serve_opener(
         Arc::downgrade(host),
@@ -42,7 +42,16 @@ fn opener(host: &Arc<Shared>, reply: &str) -> Arc<Shared> {
         far,
     ));
     let carried = Arc::clone(&guest);
-    tokio::spawn(async move { routes::carry(&carried, ROOM, listens, near).await });
+    tokio::spawn(async move {
+        routes::carry(
+            &carried,
+            ROOM,
+            OnionAddress::from_bytes([7; 32]),
+            listens,
+            near,
+        )
+        .await
+    });
     guest
 }
 
@@ -108,10 +117,19 @@ fn an_answer_split_around_an_opener_frame_still_arrives_whole() {
         let listens = vec![channel("reply-aa")];
         guest
             .routes
-            .join(ROOM, OnionAddress::from_bytes([7; 32]), &listens);
+            .join(ROOM, &[OnionAddress::from_bytes([7; 32])], &listens);
         let (near, mut host) = tokio::io::duplex(64 * 1024);
         let carried = Arc::clone(&guest);
-        tokio::spawn(async move { routes::carry(&carried, ROOM, listens, near).await });
+        tokio::spawn(async move {
+            routes::carry(
+                &carried,
+                ROOM,
+                OnionAddress::from_bytes([7; 32]),
+                listens,
+                near,
+            )
+            .await
+        });
         read_frame(&mut host)
             .await
             .unwrap()
