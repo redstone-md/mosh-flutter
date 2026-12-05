@@ -12,6 +12,12 @@
 //   WAKE_TRUST_PROXY=1  take the caller's address from X-Forwarded-For, the
 //                       entry the proxy in front appended last: earlier ones
 //                       come from the caller and prove nothing
+//   FAST_TOKEN_KEY_FILE  PKCS #8 PEM of the RSA-2048 key fast-relay tokens are
+//                        signed with; with PLUS_ISSUER_KEY it turns on
+//                        POST /v1/fast-tokens (fast-tokens.ts)
+//   PLUS_ISSUER_KEY      the Mosh+ issuer's public key, as builds pin it
+//   PLUS_NETWORK         solana-mainnet (default) or solana-devnet
+//   FAST_TOKENS_PER_DAY  tokens one account may take per UTC day (default 60)
 import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import { getConnInfo } from "@hono/node-server/conninfo";
@@ -19,6 +25,9 @@ import type { Context } from "hono";
 import { ProviderToken } from "./apns.ts";
 import { Http2Apns } from "./apns-http2.ts";
 import { createApp } from "./app.ts";
+import type { FastTokenOptions } from "./fast-tokens.ts";
+import { PlusIssuer } from "./plus-proof.ts";
+import { TokenIssuer } from "./tokens.ts";
 import { AccessToken, FcmPusher, serviceAccount } from "./fcm.ts";
 import type { Pushers } from "./push.ts";
 import { SqliteStore } from "./sqlite-store.ts";
@@ -56,10 +65,24 @@ const clientIp = (c: Context) =>
   getConnInfo(c).remote.address ||
   "unknown";
 
+async function fastTokens(): Promise<Omit<FastTokenOptions, "now"> | undefined> {
+  if (!process.env.FAST_TOKEN_KEY_FILE) return undefined;
+  const pem = readFileSync(process.env.FAST_TOKEN_KEY_FILE, "utf8");
+  const der = Buffer.from(pem.replace(/-----[^-]+-----|\s/g, ""), "base64");
+  const network = process.env.PLUS_NETWORK ?? "solana-mainnet";
+  if (network !== "solana-mainnet" && network !== "solana-devnet") throw new Error("PLUS_NETWORK is invalid");
+  return {
+    tokens: await TokenIssuer.fromPkcs8(der),
+    plus: await PlusIssuer.create(required("PLUS_ISSUER_KEY"), network === "solana-mainnet"),
+    perDay: Number(process.env.FAST_TOKENS_PER_DAY ?? 60),
+  };
+}
+
 const app = createApp({
   store: new SqliteStore(process.env.WAKE_DB ?? "wake.sqlite"),
   pushers,
   clientIp,
+  fastTokens: await fastTokens(),
 });
 
 const port = Number(process.env.WAKE_PORT ?? 8790);

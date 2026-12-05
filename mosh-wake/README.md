@@ -14,8 +14,8 @@ and, for Android, [ADR 0055](../docs/ADR/0055-android-wakes-through-fcm.md).
 The service keeps a random wake handle and the phone's push tokens, the
 request handle each phone joined, and the request handles a reset
 retired, each with the handle it was rotated into. It does not see who asks for a wake or what the wake is for beyond
-"message", "call" or "request". Request limits live in memory and nothing
-about callers is written down.
+"message", "call" or "request". Request limits and the fast-token
+quota live in memory and nothing about callers is written down.
 
 ## API
 
@@ -27,6 +27,7 @@ about callers is written down.
 | `POST /v1/wake` | `{handle, kind: "message", preview?}`, `{handle, kind: "call", call}` or `{handle, kind: "request"}` | `202`, `404`, `429`, `502` |
 | `PUT /v1/devices/:handle/request` | `{secret}`, with `Authorization: Bearer <secret>` | `204`, `410` |
 | `POST /v1/requests/rotate` | `{from, to}` | `204`, `410` |
+| `POST /v1/fast-tokens` | `{certificate, delegation, signature, requests}` | `200 {responses}`, `400`, `403`, `429` |
 
 An iPhone registers its APNs tokens in hex, with `environment` `sandbox`
 (Xcode builds) or `production` (TestFlight and the App Store). An Android
@@ -82,6 +83,31 @@ that collapses and lives 5 minutes. Mosh's own
 messaging service shows it, as FCM expects every high-priority message to
 end in a notification.
 
+### Fast-relay tokens
+
+A Mosh+ device fetches tokens ahead of a call, and a fast Moss relay takes
+one per route in exchange for the full video budget
+([ADR 0047](../docs/ADR/0047-plus-production-periods-and-wallet-recovery.md)). The
+tokens are Privacy Pass, publicly verifiable token type 2 of RFC 9578:
+`requests` are up to 32 base64 TokenRequests, and the answer holds one
+blind signature per request, in order. The service signs blinded messages,
+so the token a relay later redeems is one it has never seen and cannot
+tie to the account that asked.
+
+Before signing it checks that `certificate` is a Mosh+ certificate of the
+pinned issuer whose paid period covers now, and that the device asking
+belongs to its account: `delegation` is the device's chain from the
+account key, and `signature` is the device's Ed25519 signature over
+`"mosh-fast-tokens-v1\0" || SHA-256(requests in order)`. The certificate
+alone proves nothing, as peers receive it with every badge. An account
+takes at most `FAST_TOKENS_PER_DAY` tokens per UTC day, counted in memory
+and forgotten when the day turns; `429` past that. Devices ask through
+Tor, so the service does not see their addresses either.
+
+The route is on only when `FAST_TOKEN_KEY_FILE` and `PLUS_ISSUER_KEY` are
+set. Clients and fast relays pin the token key's RFC 9578 Issuer Public
+Key, not the PKCS #8 file.
+
 ## Running
 
 ```sh
@@ -102,7 +128,8 @@ messages. All of them stay on the host. The service listens on 127.0.0.1:8790; p
 of it and set `WAKE_TRUST_PROXY=1` so the limits see callers' addresses.
 
 `src/app.ts`, `src/requests.ts`, `src/http.ts`, `src/push.ts`,
-`src/apns.ts`, `src/fcm.ts`, `src/jwt.ts` and `src/store.ts` use only
+`src/apns.ts`, `src/fcm.ts`, `src/jwt.ts`, `src/store.ts`,
+`src/fast-tokens.ts`, `src/plus-proof.ts` and `src/tokens.ts` use only
 web-standard APIs, so they move to a worker as they are;
 `src/apns-http2.ts` and `src/sqlite-store.ts` are the Node side. A file
 from before FCM is rebuilt once at start, keeping its devices, and one
@@ -112,4 +139,5 @@ from before request wakes gains their column and table.
 
 `npm run check` type-checks, `npm test` runs the API against stand-in push
 services, the APNs sender against a local HTTP/2 server and the FCM sender
-against a stand-in Google.
+against a stand-in Google. The token issuer is checked against the RFC 9578
+vector and against certificates and a refill request mosh-core built.
