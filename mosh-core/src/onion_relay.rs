@@ -9,10 +9,11 @@
 //! a secret, and the node it configures starts before the encrypted store is
 //! needed.
 
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
+
+use crate::json_setting;
 
 const FILE_NAME: &str = "onion-relay.json";
 
@@ -59,27 +60,19 @@ struct Stored {
     enabled: bool,
 }
 
-fn path(config_dir: &Path) -> PathBuf {
-    config_dir.join(FILE_NAME)
-}
-
 /// The saved consent. Absent or malformed means off, and a phone reads off
 /// whatever the file says.
 pub fn load(config_dir: &Path, on_phone: bool) -> OnionRelay {
-    fs::read(path(config_dir))
-        .ok()
-        .and_then(|raw| serde_json::from_slice::<Stored>(&raw).ok())
+    json_setting::load::<Stored>(config_dir, FILE_NAME)
         .and_then(|stored| OnionRelay::consent(stored.enabled, on_phone).ok())
         .unwrap_or(OnionRelay::OFF)
 }
 
 pub fn save(config_dir: &Path, relay: OnionRelay) -> std::io::Result<()> {
-    fs::create_dir_all(config_dir)?;
-    let body = serde_json::to_vec(&Stored {
+    let stored = Stored {
         enabled: relay.enabled,
-    })
-    .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
-    fs::write(path(config_dir), body)
+    };
+    json_setting::save(config_dir, FILE_NAME, &stored)
 }
 
 #[cfg(test)]

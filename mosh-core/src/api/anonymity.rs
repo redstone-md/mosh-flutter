@@ -7,12 +7,13 @@
 //! service keys stay in the app's data dir, so the installation keeps its
 //! .onion across launches.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
 use crate::api::conversation_bridge::ConversationBridgeError;
+use crate::json_setting;
 use crate::private_dm_runtime::{
     AnonymitySettings, DmTransport, MossDmTransport, RoutedDmTransport, SessionSnapshot, TorDirs,
     TorDmTransport, TorStatus,
@@ -217,21 +218,13 @@ struct AlwaysAnonymous {
     max_calls: bool,
 }
 
-fn setting_path(data_dir: &Path) -> PathBuf {
-    data_dir.join("always-anonymous.json")
-}
+const FILE_NAME: &str = "always-anonymous.json";
 
 /// Off unless the user turned it on; an unreadable file reads as off.
 fn load(data_dir: &Path) -> AlwaysAnonymous {
-    std::fs::read(setting_path(data_dir))
-        .ok()
-        .and_then(|raw| serde_json::from_slice(&raw).ok())
-        .unwrap_or_default()
+    json_setting::load(data_dir, FILE_NAME).unwrap_or_default()
 }
 
 fn save(data_dir: &Path, stored: &AlwaysAnonymous) -> std::io::Result<()> {
-    std::fs::create_dir_all(data_dir)?;
-    let body = serde_json::to_vec(stored)
-        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
-    std::fs::write(setting_path(data_dir), body)
+    json_setting::save(data_dir, FILE_NAME, stored)
 }

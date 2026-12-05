@@ -16,6 +16,7 @@ pub mod event_capture;
 pub mod file_secret_store;
 mod frb_generated; /* AUTO INJECTED BY flutter_rust_bridge. This line may not be accurate, and you can change it according to your needs. */
 pub mod inbox;
+mod json_setting;
 pub mod message_id;
 pub mod mls_crypto;
 pub mod mls_storage;
