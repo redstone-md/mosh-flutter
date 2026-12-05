@@ -150,7 +150,7 @@ fn a_peer_that_keeps_asking_gets_the_same_gift_once_per_call() {
 }
 
 #[test]
-fn a_side_without_tokens_asks_once_per_peer_rendezvous() {
+fn a_side_without_tokens_asks_at_most_three_times_per_peer_rendezvous() {
     let call = paid_call(Wallet::holding(0), Wallet::holding(0));
     let count = |told: &[PathSignal], ask: bool| {
         told.iter()
@@ -160,24 +160,41 @@ fn a_side_without_tokens_asks_once_per_peer_rendezvous() {
             })
             .count()
     };
-    assert_eq!(count(&call.settle(), true), 2, "each side asked its peer");
+    let mut asks = count(&call.settle(), true);
+    assert_eq!(asks, 2, "each side asked its peer");
 
-    for _ in 0..3 {
+    for _ in 0..10 {
         call.wait(Duration::from_secs(6));
         let told = call.settle();
         assert_eq!(count(&told, false), 2, "each side repeats its rendezvous");
-        assert_eq!(
-            count(&told, true),
-            0,
-            "a peer that let it pass is not asked again"
-        );
+        asks += count(&told, true);
     }
+    assert_eq!(asks, 6, "a peer that never answers is asked three times");
 
     let moved = RendezvousAddress::try_from("b2.0b.ff".to_string()).unwrap();
     let alice = Call::paths(&call.alice);
     alice.receive_call(&call.alice.peer, PathSignal::Onion(moved));
     let told = alice.step_call(&call.alice.peer);
-    assert_eq!(count(&told, true), 1, "a new rendezvous is asked once");
+    assert_eq!(count(&told, true), 1, "a new rendezvous is asked anew");
+}
+
+#[test]
+fn a_lost_ask_or_gift_is_asked_again_and_both_legs_still_carry_full_video() {
+    let lost_ask = |signal: &PathSignal| matches!(signal, PathSignal::NeedTokens);
+    let lost_gift = |signal: &PathSignal| matches!(signal, PathSignal::Gift(_));
+    for loses in [lost_ask, lost_gift] {
+        let plus = Wallet::holding(8);
+        let call = paid_call(plus.clone(), Wallet::holding(0));
+        let mut lost = false;
+        call.settle_losing(|signal| loses(signal) && !std::mem::replace(&mut lost, true));
+        assert!(lost, "the net lost one");
+
+        call.wait(Duration::from_secs(11));
+        for route in exchange(&call) {
+            assert!(route.fast, "the ask was repeated and answered");
+        }
+        assert_eq!(plus.stock(), 4, "one gift and one paid leg");
+    }
 }
 
 #[test]

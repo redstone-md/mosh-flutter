@@ -206,7 +206,7 @@ fn announce(
         signals.push(PathSignal::Onion(local.clone()));
     }
     if path.anonymous {
-        signals.extend(token_signals(path, tokens));
+        signals.extend(token_signals(path, tokens, now));
     }
     if let Some(node) = path.agreed.then(local_node).flatten() {
         signals.push(PathSignal::Direct(node));

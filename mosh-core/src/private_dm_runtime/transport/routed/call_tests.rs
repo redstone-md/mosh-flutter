@@ -124,12 +124,19 @@ impl Call {
     /// nothing changes; the transport's jobs run in place in tests.
     /// Answers everything the two sides told each other.
     fn settle(&self) -> Vec<PathSignal> {
+        self.settle_losing(|_| false)
+    }
+
+    /// [`Self::settle`] on a net that loses what `lost` picks.
+    fn settle_losing(&self, mut lost: impl FnMut(&PathSignal) -> bool) -> Vec<PathSignal> {
         let mut told = Vec::new();
         for _ in 0..6 {
             for (from, to) in [(&self.alice, &self.bob), (&self.bob, &self.alice)] {
                 for signal in Self::paths(from).step_call(&from.peer) {
                     told.push(signal.clone());
-                    Self::paths(to).receive_call(&to.peer, signal);
+                    if !lost(&signal) {
+                        Self::paths(to).receive_call(&to.peer, signal);
+                    }
                 }
             }
         }

@@ -11,6 +11,7 @@
 //! the receiver to no relay of the giver's choosing.
 
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use super::path::{Leg, Path};
 use super::{CallOnion, FastRouteError, FastTokens, PathSignal, RendezvousAddress};
@@ -25,6 +26,14 @@ pub(super) const FAST_RELAYS: usize = 2;
 /// The largest packet a paid route carries, as Moss's
 /// `MaxOnionFastPayload(2)` counts it: each layer holds a pass id.
 pub(super) const FAST_PAYLOAD: usize = 1750;
+
+/// An unanswered ask is told again after this long, since the ask or the
+/// gift that answers it may be lost.
+const ASK_AGAIN_AFTER: Duration = Duration::from_secs(10);
+
+/// Asks per rendezvous of the other side: one with no tokens to spare
+/// never answers.
+const ASKS: u8 = 3;
 
 /// The issuer a rendezvous should wait for: that of the tokens held, when
 /// the call may be paid.
@@ -118,12 +127,50 @@ pub(super) fn accept_gift(path: &mut Path, tokens: Vec<FastToken>, device: &dyn 
     }
 }
 
+/// This side's asks for tokens of the other side waiting at one
+/// rendezvous.
+#[derive(Debug)]
+pub(super) struct TokenAsk {
+    of: RendezvousAddress,
+    times: u8,
+    at: Instant,
+}
+
+/// Whether to ask the other side for tokens now, counting the ask: at
+/// once for a rendezvous not asked yet, then again while no gift came,
+/// a few times at most.
+fn ask_due(path: &mut Path, now: Instant) -> bool {
+    let Some(remote) = &path.remote else {
+        return false;
+    };
+    match &mut path.token_ask {
+        Some(ask) if &ask.of == remote => {
+            let due = ask.times < ASKS && now.saturating_duration_since(ask.at) >= ASK_AGAIN_AFTER;
+            if due {
+                (ask.times, ask.at) = (ask.times + 1, now);
+            }
+            due
+        }
+        _ => {
+            let of = remote.clone();
+            path.token_ask = Some(TokenAsk {
+                of,
+                times: 1,
+                at: now,
+            });
+            true
+        }
+    }
+}
+
 /// What this side tells about tokens with its rendezvous: its gift when
 /// the other side asked and this side can pay both legs, and that it asks
-/// when it cannot pay its own. It asks once per rendezvous the other side
-/// told, so a side that let the ask pass is not asked again until it opens
-/// a new one.
-pub(super) fn token_signals(path: &mut Path, device: &dyn FastTokens) -> Vec<PathSignal> {
+/// when it cannot pay its own (see [`ask_due`]).
+pub(super) fn token_signals(
+    path: &mut Path,
+    device: &dyn FastTokens,
+    now: Instant,
+) -> Vec<PathSignal> {
     let mut signals = Vec::new();
     if path.max {
         return signals;
@@ -135,9 +182,7 @@ pub(super) fn token_signals(path: &mut Path, device: &dyn FastTokens) -> Vec<Pat
         signals.extend(path.given.clone().map(PathSignal::Gift));
     }
     let can_pay = path.gifted.is_some() || device.issuer(FAST_RELAYS).is_some();
-    let unasked = path.remote.is_some() && path.tokens_asked_of != path.remote;
-    if matches!(path.local, Leg::Ready(_)) && !can_pay && unasked {
-        path.tokens_asked_of.clone_from(&path.remote);
+    if matches!(path.local, Leg::Ready(_)) && !can_pay && ask_due(path, now) {
         signals.push(PathSignal::NeedTokens);
     }
     signals

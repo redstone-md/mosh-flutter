@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use super::fast::Gift;
+use super::fast::{Gift, TokenAsk};
 use super::jobs::Side;
 use super::{OnionHop, RendezvousAddress};
 use crate::node_addresses::NodeAddress;
@@ -74,9 +74,9 @@ pub(super) struct Path {
     pub(super) given: Option<Vec<FastToken>>,
     /// The tokens the other side gave for this side's leg.
     pub(super) gifted: Option<Arc<Gift>>,
-    /// The other side's rendezvous when this side last asked it for
-    /// tokens: a side asks once per rendezvous, not with every repeat.
-    pub(super) tokens_asked_of: Option<RendezvousAddress>,
+    /// This side's asks for the other side's tokens: a few per
+    /// rendezvous, not one with every repeat.
+    pub(super) token_ask: Option<TokenAsk>,
 }
 
 impl Path {
