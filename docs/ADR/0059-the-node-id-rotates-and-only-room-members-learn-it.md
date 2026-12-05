@@ -119,8 +119,12 @@ Moss, its header says that its members see the user's IP.
   to trust each other.
 - A joiner the admin trusts but another member does not may see that
   member's node if the member rejoins the room before it processes the Add.
-- Admission needs the inviter: the KeyPackage goes to the inviter alone, so
-  an invitation whose inviter is no longer an admin is not answered.
+- Admission needs the inviter: the KeyPackage goes to the inviter alone. A
+  plain group's Welcome has to come from the inviter anyway, but in an
+  org-bound group another roster admin no longer hears it.
+- A member that trusts everyone puts the group on Moss even when the others
+  hide from each other; its frames then reach only members in the room or
+  whose node Moss cannot reach. Members announce no route of their own.
 - When "always anonymous" is off, a public channel or an org still shows our
   node to its other members while we are in it. Carrying them over Tor needs
   a carrier with a roster of onions, which they do not have. This is an open
