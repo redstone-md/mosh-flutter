@@ -11,6 +11,7 @@ mod addresses;
 mod authentication;
 mod contact_routes;
 mod observe;
+mod onion;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -41,6 +42,8 @@ struct Endpoint {
     fail_publishes: bool,
     /// Every stream send this endpoint tried, delivered or not.
     stream_attempts: usize,
+    /// Every call packet this endpoint tried to send to a node.
+    direct_call_packets: usize,
     /// Publishes this endpoint tried per channel, refused or not.
     publishes: HashMap<String, usize>,
     /// The stream fast path refuses, the way a moss stream refuses a peer it
@@ -108,6 +111,7 @@ struct NetState {
     /// Moss after MOSH-178: see [`MemoryNet::private_addresses`].
     private_addresses: bool,
     moves: usize,
+    onion: onion::OnionNet,
 }
 
 impl NetState {

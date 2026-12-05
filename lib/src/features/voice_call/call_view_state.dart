@@ -12,7 +12,10 @@ enum CallViewAction {
   selectInput,
   selectOutput,
   selectCamera,
-  openConversation;
+  openConversation,
+
+  /// The user agreed to go direct in an anonymous call (MOSH-179).
+  callDirectly;
 
   bool get availableWhileBusy => this == end || this == openConversation;
 }

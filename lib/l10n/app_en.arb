@@ -295,7 +295,7 @@
   "@settingsAlwaysAnonymousDetailsTitle": {
     "description": "Fold that explains the always-anonymous switch"
   },
-  "settingsAlwaysAnonymousDetails": "A chat with a contact you do not trust goes through Tor, and they do not see your IP. A contact added by QR in person gets the direct path: it is faster, but they see your IP. Trust is given or taken back in the chat menu, and this switch removes the direct path for everyone. Calls through Tor do not work yet.",
+  "settingsAlwaysAnonymousDetails": "A chat with a contact you do not trust goes through Tor, and they do not see your IP. A contact added by QR in person gets the direct path: it is faster, but they see your IP. Trust is given or taken back in the chat menu, and this switch removes the direct path for everyone. A call with a contact you do not trust goes through Moss relays, so neither of you sees the other's IP.",
   "@settingsAlwaysAnonymousDetails": {
     "description": "What the always-anonymous switch does"
   },
@@ -2132,6 +2132,23 @@
   "callReconnecting": "{clock}, reconnecting…",
   "@callReconnecting": {"description": "How a call is going while its connection is restored; clock is the time since the answer, with callMuted after it when the microphone is muted.", "placeholders": {"clock": {"type": "String"}}},
   "callWaitingForVideo": "Waiting for video…",
+  "callPathOnion": "through Moss relays",
+  "@callPathOnion": {"description": "Under the name in an anonymous call: its media goes through Moss onion relays and neither side sees the other's IP."},
+  "callPathOnionVia": "through Moss relays: {relays}",
+  "@callPathOnionVia": {"description": "callPathOnion naming the relays of the route in order, by their operators or short ids.", "placeholders": {"relays": {"type": "String"}}},
+  "callPathDirect": "direct, they see your IP",
+  "@callPathDirect": {"description": "Under the name in a call whose media goes straight to the other side's device."},
+  "callPathRelayed": "through a Moss relay",
+  "@callPathRelayed": {"description": "Under the name in a call whose media goes through Moss's own relay; the other side does not see the IP."},
+  "callPathFailed": "No anonymous path to them",
+  "@callPathFailed": {"description": "Warning in a call whose path through Moss relays could not be built."},
+  "callDirectTitle": "Call directly?",
+  "callDirectBody": "The anonymous path did not work. A direct call shows them your IP.",
+  "callDirectAgree": "Call directly",
+  "callDirectDecline": "End call",
+  "settingsMaxCallsTitle": "Maximum call anonymity",
+  "settingsMaxCallsSubtitle": "Calls go through three relays of different operators",
+  "settingsMaxCallsDetails": "An anonymous call goes through two Moss relays, one near each of you. With this switch it takes three, each declared by a different operator, so no single operator sees both ends. The extra relay adds delay.",
   "callDevices": "Call devices",
   "callMicrophone": "Microphone",
   "callSpeaker": "Speaker",

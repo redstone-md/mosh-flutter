@@ -65,6 +65,7 @@ import 'plus/recovery_types.dart';
 import 'plus/types.dart';
 import 'private_dm_runtime/contracts.dart';
 import 'private_dm_runtime/transport.dart';
+import 'private_dm_runtime/transport/call_path.dart';
 import 'private_dm_runtime/transport/tor/status.dart';
 import 'private_group_runtime.dart';
 import 'private_group_runtime/wire_types.dart';
@@ -354,6 +355,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CallEvent dco_decode_call_event(dynamic raw);
 
   @protected
+  CallRelay dco_decode_call_relay(dynamic raw);
+
+  @protected
+  CallRoute dco_decode_call_route(dynamic raw);
+
+  @protected
+  CallRouteKind dco_decode_call_route_kind(dynamic raw);
+
+  @protected
   CallStarted dco_decode_call_started(dynamic raw);
 
   @protected
@@ -519,6 +529,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   List<BackgroundNotification> dco_decode_list_background_notification(
       dynamic raw);
+
+  @protected
+  List<CallRelay> dco_decode_list_call_relay(dynamic raw);
 
   @protected
   List<ChannelMessage> dco_decode_list_channel_message(dynamic raw);
@@ -1243,6 +1256,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CallEvent sse_decode_call_event(SseDeserializer deserializer);
 
   @protected
+  CallRelay sse_decode_call_relay(SseDeserializer deserializer);
+
+  @protected
+  CallRoute sse_decode_call_route(SseDeserializer deserializer);
+
+  @protected
+  CallRouteKind sse_decode_call_route_kind(SseDeserializer deserializer);
+
+  @protected
   CallStarted sse_decode_call_started(SseDeserializer deserializer);
 
   @protected
@@ -1429,6 +1451,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   List<BackgroundNotification> sse_decode_list_background_notification(
       SseDeserializer deserializer);
+
+  @protected
+  List<CallRelay> sse_decode_list_call_relay(SseDeserializer deserializer);
 
   @protected
   List<ChannelMessage> sse_decode_list_channel_message(
@@ -2227,6 +2252,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_call_event(CallEvent self, SseSerializer serializer);
 
   @protected
+  void sse_encode_call_relay(CallRelay self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_call_route(CallRoute self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_call_route_kind(CallRouteKind self, SseSerializer serializer);
+
+  @protected
   void sse_encode_call_started(CallStarted self, SseSerializer serializer);
 
   @protected
@@ -2430,6 +2464,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_background_notification(
       List<BackgroundNotification> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_call_relay(
+      List<CallRelay> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_channel_message(

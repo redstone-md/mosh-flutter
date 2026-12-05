@@ -4,6 +4,7 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import '../private_dm_runtime/transport/call_path.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 class Device {
@@ -61,6 +62,9 @@ class Snapshot {
   final Surface localVideo;
   final Surface remoteVideo;
 
+  /// What carries the call's media, from what took its last packet.
+  final CallRoute route;
+
   const Snapshot({
     required this.sessionId,
     required this.callId,
@@ -89,6 +93,7 @@ class Snapshot {
     this.cameraId,
     required this.localVideo,
     required this.remoteVideo,
+    required this.route,
   });
 
   @override
@@ -119,7 +124,8 @@ class Snapshot {
       output.hashCode ^
       cameraId.hashCode ^
       localVideo.hashCode ^
-      remoteVideo.hashCode;
+      remoteVideo.hashCode ^
+      route.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -152,7 +158,8 @@ class Snapshot {
           output == other.output &&
           cameraId == other.cameraId &&
           localVideo == other.localVideo &&
-          remoteVideo == other.remoteVideo;
+          remoteVideo == other.remoteVideo &&
+          route == other.route;
 }
 
 /// The device pixels one video surface of the call view shows. Zero until

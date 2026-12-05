@@ -56,3 +56,25 @@ fn a_library_without_onion_routes_says_so() {
         Err(MossFfiError::Symbol(_))
     ));
 }
+
+#[test]
+fn a_lone_node_opens_no_rendezvous_and_names_no_route() {
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let runtime = Arc::new(MossFfiRuntime::load_default().unwrap());
+    let config = MossNodeConfig {
+        listen_port: dual_protocol_port(),
+        ..MossNodeConfig::default()
+    };
+    let node = runtime
+        .init_default_node("onion-rendezvous", &config)
+        .unwrap();
+    node.start().unwrap();
+    let timeout = std::time::Duration::from_millis(200);
+    assert!(matches!(
+        node.open_onion_rendezvous(None, false, timeout),
+        Err(MossFfiError::Operation { .. })
+    ));
+    let route = "ab".repeat(32);
+    assert!(node.onion_route_relays(&route).is_empty());
+    assert!(node.send_onion(&route, b"packet").is_err());
+}

@@ -5,6 +5,7 @@ part of 'scriptable_bridge.dart';
 mixin _BridgeAnonymity on _ScriptableBridgeState {
   TorStatus _torStatus = const TorStatus(phase: TorPhase.running);
   bool _alwaysAnonymous = false;
+  bool _maxAnonymousCalls = false;
 
   void seedTorStatus(TorStatus status) => _torStatus = status;
 
@@ -24,6 +25,16 @@ mixin _BridgeAnonymity on _ScriptableBridgeState {
   Future<void> setAlwaysAnonymous({required bool enabled}) =>
       runScripted(BridgeMethod.setAlwaysAnonymous, {'enabled': enabled}, () {
         _alwaysAnonymous = enabled;
+      });
+
+  @override
+  Future<bool> maxAnonymousCalls() => runScripted(
+      BridgeMethod.maxAnonymousCalls, const {}, () => _maxAnonymousCalls);
+
+  @override
+  Future<void> setMaxAnonymousCalls({required bool enabled}) =>
+      runScripted(BridgeMethod.setMaxAnonymousCalls, {'enabled': enabled}, () {
+        _maxAnonymousCalls = enabled;
       });
 
   @override

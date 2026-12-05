@@ -1,4 +1,5 @@
 import 'package:mosh/src/rust/native_call/types.dart' as native;
+import 'package:mosh/src/rust/private_dm_runtime/transport/call_path.dart';
 
 /// What a call view shows of the native media. Contains no engine or key
 /// handles.
@@ -14,6 +15,11 @@ class CallMediaView {
       required this.inputs,
       required this.outputs,
       required this.cameras,
+      this.route = const CallRoute(
+          kind: CallRouteKind.connecting,
+          relays: [],
+          askDirect: false,
+          waits: false),
       this.input,
       this.output,
       this.cameraId,
@@ -22,6 +28,9 @@ class CallMediaView {
   final bool camera, cameraRequested, cameraStarting, cameraFailed;
   final bool remoteCamera, microphoneAvailable, reconnecting;
   final List<CallDeviceView> inputs, outputs, cameras;
+
+  /// What carried the call's last packet (MOSH-179).
+  final CallRoute route;
   final String? input, output, cameraId, diagnostics;
 
   /// `cameraRequested` is the session's switch, which a press changes before
@@ -39,6 +48,7 @@ class CallMediaView {
           inputs: _devices(s.inputs),
           outputs: _devices(s.outputs),
           cameras: _devices(s.cameras),
+          route: s.route,
           input: s.input,
           output: s.output,
           cameraId: s.cameraId,

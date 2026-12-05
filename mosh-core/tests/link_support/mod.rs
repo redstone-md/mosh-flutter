@@ -37,6 +37,11 @@ const OUTPUT_PREFIX: &str = "MOSH_TEST_JSON ";
 pub(super) const OBSERVATION_BUDGET: Duration = Duration::from_secs(90);
 
 pub use scenario::isolated_network_scenario;
+#[allow(
+    unused_imports,
+    reason = "Only the contact scenarios run Tor on the loopback stand-in"
+)]
+pub use scenario::isolated_network_scenario_over_loopback_tor;
 
 pub struct Peer {
     child: Child,
@@ -102,7 +107,7 @@ impl Peer {
             .env("MOSH_TEST_NETWORK_SCOPE", network_scope.to_string())
             // Scenarios run on loopback Moss; none of them may reach the
             // live Tor network (MOSH-177).
-            .env("MOSH_TEST_TOR", "off")
+            .envs(scenario::tor_env(network_scope))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());

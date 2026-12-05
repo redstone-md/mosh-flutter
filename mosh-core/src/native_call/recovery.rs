@@ -5,6 +5,21 @@ use std::time::{Duration, Instant};
 /// follows once the path returns.
 const WINDOW: Duration = Duration::from_secs(30);
 
+/// How long an anonymous call may wait for its path through Moss relays,
+/// or for its user to answer whether to go direct, before the recovery
+/// window starts: opening a rendezvous and a route can take two attempts.
+const PATH_WINDOW: Duration = Duration::from_secs(120);
+
+/// Whether the call is held without a connection because its path is still
+/// being built (`waiting`), within [`PATH_WINDOW`] of when that began.
+pub(super) fn held(since: &mut Option<Instant>, waiting: bool, now: Instant) -> bool {
+    if !waiting {
+        *since = None;
+        return false;
+    }
+    now.saturating_duration_since(*since.get_or_insert(now)) < PATH_WINDOW
+}
+
 /// Whether the current connection loss has outlasted [`WINDOW`]; each loss
 /// starts a new one.
 pub(super) fn expired(lost: &mut Option<Instant>, connected: bool, now: Instant) -> bool {
@@ -30,5 +45,16 @@ mod tests {
         assert!(expired(&mut lost, false, now + Duration::from_secs(30)));
         assert!(!expired(&mut lost, true, now + Duration::from_secs(31)));
         assert!(!expired(&mut lost, false, now + Duration::from_secs(40)));
+    }
+
+    #[test]
+    fn a_call_waiting_for_its_anonymous_path_is_held_for_two_minutes() {
+        let now = Instant::now();
+        let mut since = None;
+        assert!(held(&mut since, true, now));
+        assert!(held(&mut since, true, now + Duration::from_secs(119)));
+        assert!(!held(&mut since, true, now + Duration::from_secs(120)));
+        assert!(!held(&mut since, false, now + Duration::from_secs(121)));
+        assert!(held(&mut since, true, now + Duration::from_secs(122)));
     }
 }

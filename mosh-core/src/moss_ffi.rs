@@ -18,6 +18,7 @@ mod identity;
 mod info;
 mod node;
 mod onion;
+pub use onion::OnionRelayInfo;
 mod packets;
 mod runtime;
 mod streams;
@@ -160,6 +161,7 @@ pub struct MossFfiRuntime {
     set_packet_callback: Option<MossSetPacketCallbackFn>,
     set_activity_mode: Option<MossSetActivityModeFn>,
     set_onion_relay: Option<MossSetOnionRelayFn>,
+    onion_calls: Option<OnionCallSymbols>,
     #[cfg(target_os = "android")]
     notify_network_changed: Option<MossNotifyNetworkChangedFn>,
 }

@@ -131,7 +131,9 @@ Moss, its header says that its members see the user's IP.
   ids of accounts that moved; there is no export to drop one.
 - A revoked own device keeps the own-devices room secret until a new one is
   issued; revocation does not rotate it yet.
-- Calls to an untrusted contact still need a node id (MOSH-179).
+- A call to an untrusted contact meets at Moss onion rendezvous and needs no
+  node id (MOSH-179); one that goes direct with both users' consent tells the
+  node and moves it afterwards.
 
 ## Further Notes
 

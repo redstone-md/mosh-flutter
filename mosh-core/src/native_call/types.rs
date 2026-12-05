@@ -1,3 +1,4 @@
+use crate::private_dm_runtime::transport::{CallRoute, PathSignal};
 use flutter_rust_bridge::frb;
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +40,9 @@ pub(crate) enum Signal {
         nonce: Vec<u8>,
         enabled: bool,
     },
+    /// Where to send this side's media when the call must not show its
+    /// address, or its node once its user agreed to go direct (MOSH-179).
+    Path(PathSignal),
 }
 
 impl Signal {
@@ -54,6 +58,8 @@ impl Signal {
                     && candidates.iter().all(|candidate| candidate.len() <= 2048)
             }
             Self::Camera { nonce, .. } => nonce.len() == 16,
+            Self::Path(PathSignal::Onion(_)) => true,
+            Self::Path(PathSignal::Direct(node)) => node.node.len() <= 128,
         }
     }
 }
@@ -148,6 +154,8 @@ pub struct Snapshot {
     /// The size of the frame each lane shows; zero without one.
     pub local_video: Surface,
     pub remote_video: Surface,
+    /// What carries the call's media, from what took its last packet.
+    pub route: CallRoute,
 }
 
 impl Snapshot {

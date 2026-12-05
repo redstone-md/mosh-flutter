@@ -28,8 +28,9 @@ onion, and whether it is trusted. A room is direct only if the contact is
 trusted and "always anonymous" is off. Anything else is Tor, all or nothing:
 the room is never opened on Moss, and text, files and handshakes go through
 Tor or wait in the outbox. A trusted room falls back to Tor, since trust is
-one-sided. Accounts no conversation names (own devices) stay direct. Calls to
-an anonymous contact are refused until MOSH-179.
+one-sided. Accounts no conversation names (own devices) stay direct. Call media
+to an anonymous contact goes over Moss onion rendezvous instead (MOSH-179,
+[ADR 0044](0044-native-call-media-over-moss.md)).
 
 **Onion exchange.** The inviter's onion rides in the invite (an `onion=` query,
 or a flag and 32 bytes in a compact invite); each side's rides in the
@@ -52,8 +53,13 @@ dials again every peer and route asked for before. A sleeping phone's first
 frame may take 10 to 30 s. Desktops always allow it.
 
 Debug test runs set `MOSH_TEST_TOR=off`, so no harness worker reaches the
-live Tor network even when a scenario's contact stays silent on Moss; release
-builds never read it. Only `mosh-core/tests/tor_dm.rs` reaches it.
+live Tor network even when a scenario's contact stays silent on Moss. A
+scenario that needs onions between its processes sets
+`MOSH_TEST_TOR=loopback` instead: the transport's network seam then hosts
+each .onion on a loopback listener and names its port in a directory the
+scenario's processes share (`MOSH_TEST_ONION_DIR`). Release builds neither
+read the variable nor contain the stand-in. Only `mosh-core/tests/tor_dm.rs`
+reaches the live network.
 
 **Wakes.** A wake shows the wake service who asks. A chat's wake therefore
 takes the chat's route, a message request's always goes through Tor, and
@@ -75,7 +81,7 @@ IP".
   fail closed (no direct path, no Tor path).
 - arti does not call onion services production-ready, so the mode is beta.
 - Live Tor is covered by one network test (`mosh-core/tests/tor_dm.rs`), a
-  DM and a contact route.
+  DM, a contact route and an owner restart under a pending request.
 - Once a trusted side heard its counterpart over Moss, it starts Tor for that
   room only after a failed Moss publish, so a counterpart that withdrew its
   trust may wait for that side's next restart or failed publish.

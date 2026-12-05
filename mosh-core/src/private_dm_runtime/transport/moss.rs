@@ -15,7 +15,9 @@ use crate::node_addresses::NodeAddress;
 use crate::shared_node::SharedMossNode;
 use ed25519_dalek::SigningKey;
 
+mod onion;
 mod route;
+use onion::MossCallOnion;
 use route::node_of;
 
 fn packet_inbox() -> &'static inbox::Inbox {
@@ -50,6 +52,7 @@ const NODE_DOWN: &str = "moss node is not running";
 /// the only one.
 pub struct MossDmTransport {
     pub(super) shared_node: Arc<SharedMossNode>,
+    onion: Arc<MossCallOnion>,
 }
 
 impl MossDmTransport {
@@ -58,7 +61,10 @@ impl MossDmTransport {
         // lands before its owner is registered goes to the unclaimed tail,
         // and no drain will ever see it.
         dm_inbox();
-        Arc::new(Self { shared_node })
+        Arc::new(Self {
+            onion: MossCallOnion::new(Arc::clone(&shared_node)),
+            shared_node,
+        })
     }
 
     pub(super) fn node(&self) -> Result<Arc<crate::moss_ffi::MossNode>, String> {
@@ -276,8 +282,13 @@ impl DmTransport for MossDmTransport {
             .map_err(|error| error.to_string())
     }
 
-    /// A packet from a node no account announced is nobody's, so it is
-    /// dropped: a call only takes media from the account it rings.
+    /// A packet from a node no account announced, or from a rendezvous no
+    /// call opened a route to, is nobody's, so it is dropped: a call only
+    /// takes media from the account it rings.
+    fn call_onion(&self) -> Option<Arc<dyn super::CallOnion>> {
+        Some(self.onion.clone())
+    }
+
     fn drain_call_packets(&self) -> Vec<MossReceivedMessage> {
         let packets = packet_inbox().drain();
         let Ok(node) = self.node() else {
@@ -289,8 +300,11 @@ impl DmTransport for MossDmTransport {
                 let sender = packet
                     .channel
                     .strip_prefix(crate::moss_ffi::PACKET_INBOX_CHANNEL_PREFIX)?;
+                let account = node
+                    .account_of(sender)
+                    .or_else(|| self.onion.account_of(sender))?;
                 Some(MossReceivedMessage {
-                    channel: call_packet_channel(&node.account_of(sender)?),
+                    channel: call_packet_channel(&account),
                     payload: packet.payload,
                 })
             })

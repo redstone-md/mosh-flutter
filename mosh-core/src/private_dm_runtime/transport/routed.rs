@@ -12,6 +12,7 @@
 //! path, because trust is one-sided: the other side may still hide from us.
 //! A group describes its members instead (`members.rs`, MOSH-178).
 
+mod calls;
 mod chats;
 mod members;
 mod policy;
@@ -20,7 +21,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use super::{ContactRoutes, Counterpart, DmTransport, PeerTransport, PublishError, RoomMembers};
+use super::{
+    CallPathControl, CallPaths, ContactRoutes, Counterpart, DmTransport, PeerTransport,
+    PublishError, RoomMembers,
+};
 use crate::account_id::AccountId;
 use crate::conversation::mesh::MeshInfo;
 use crate::moss_ffi::MossReceivedMessage;
@@ -28,16 +32,19 @@ use crate::node_addresses::NodeAddress;
 use crate::onion_address::OnionAddress;
 use policy::{OpenRoom, Policy, Route};
 
-/// The "always anonymous" switch, shared with the API that flips it.
+/// The "always anonymous" switch and the maximum call mode, shared with the
+/// API that flips them.
 #[derive(Debug, Default)]
 pub struct AnonymitySettings {
     always_anonymous: AtomicBool,
+    max_calls: AtomicBool,
 }
 
 impl AnonymitySettings {
     pub fn new(always_anonymous: bool) -> Arc<Self> {
         Arc::new(Self {
             always_anonymous: AtomicBool::new(always_anonymous),
+            max_calls: AtomicBool::default(),
         })
     }
 
@@ -60,7 +67,6 @@ pub type Clock = Arc<dyn Fn() -> Instant + Send + Sync>;
 const TRUSTED_GRACE: Duration = Duration::from_secs(30);
 
 const NO_TOR_STREAM: &str = "no tor stream to the counterpart yet";
-const NO_ANONYMOUS_CALLS: &str = "calls with an anonymous contact are not available yet";
 
 pub struct RoutedDmTransport {
     direct: Arc<dyn DmTransport>,
@@ -68,6 +74,7 @@ pub struct RoutedDmTransport {
     settings: Arc<AnonymitySettings>,
     policy: Mutex<Policy>,
     clock: Clock,
+    calls: CallPaths,
 }
 
 impl RoutedDmTransport {
@@ -86,6 +93,7 @@ impl RoutedDmTransport {
         clock: Clock,
     ) -> Arc<Self> {
         Arc::new(Self {
+            calls: CallPaths::new(direct.call_onion()),
             direct,
             tor,
             settings,
@@ -342,16 +350,18 @@ impl DmTransport for RoutedDmTransport {
         self.direct.enable_call_packets()
     }
 
-    /// Call media has no anonymous path until the Moss onion carries it
-    /// (MOSH-179), so an anonymous contact gets none rather than a direct one.
+    /// Call media to an anonymous contact goes over the Moss onion, never
+    /// direct unless both users agreed (`calls.rs`).
     fn send_call_packet(&self, peer: &AccountId, packet: &[u8]) -> Result<(), String> {
-        match self.account_route(peer) {
-            Route::Tor => Err(NO_ANONYMOUS_CALLS.to_string()),
-            Route::Direct => self.direct.send_call_packet(peer, packet),
-        }
+        let direct_allowed = self.account_route(peer) == Route::Direct;
+        self.calls.send(peer, packet, &*self.direct, direct_allowed)
     }
 
     fn drain_call_packets(&self) -> Vec<MossReceivedMessage> {
         self.direct.drain_call_packets()
+    }
+
+    fn call_paths(&self) -> Option<&dyn CallPathControl> {
+        Some(self)
     }
 }

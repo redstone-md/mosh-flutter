@@ -57,5 +57,7 @@ void runCallCommand(WidgetRef ref, CallViewCommand command,
       unawaited(notifier.selectCamera(command.deviceId));
     case CallViewAction.openConversation:
       onOpenConversation?.call();
+    case CallViewAction.callDirectly:
+      unawaited(notifier.callDirectly());
   }
 }

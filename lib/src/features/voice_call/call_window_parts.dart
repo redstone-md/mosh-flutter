@@ -138,11 +138,13 @@ class CallWho extends StatelessWidget {
       required this.peer,
       required this.status,
       this.statusFontFeatures,
+      this.path,
       this.failed = false,
       this.onTap});
 
   final CallWindowForm form;
   final String peer, status;
+  final String? path;
   final List<FontFeature>? statusFontFeatures;
   final bool failed;
   final VoidCallback? onTap;
@@ -173,6 +175,12 @@ class CallWho extends StatelessWidget {
               style: text.bodyLarge?.copyWith(
                   color: failed ? colors.error : colors.onSurfaceVariant,
                   fontFeatures: statusFontFeatures)),
+          if (path case final path?)
+            Text(path,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    text.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
         ]));
     final avatar = ExcludeSemantics(child: Avatar(name: peer, radius: 32));
     return LayoutBuilder(

@@ -21,6 +21,9 @@ mod engine;
 mod framing;
 mod keys;
 mod links;
+#[cfg(debug_assertions)]
+mod loopback;
+mod network;
 mod routes;
 mod service;
 pub mod status;
@@ -64,7 +67,7 @@ const INBOX_CAP: usize = 512;
 /// State the transport shares with its tasks. It outlives the engine.
 pub(super) struct Shared {
     status: Mutex<TorStatus>,
-    client: Mutex<Option<Arc<service::Client>>>,
+    network: Mutex<Option<Arc<dyn network::Network>>>,
     inbox: Mutex<Vec<MossReceivedMessage>>,
     links: links::Links,
     routes: routes::Routes,
@@ -74,7 +77,7 @@ impl Shared {
     fn new() -> Self {
         Self {
             status: Mutex::new(TorStatus::of(TorPhase::Idle)),
-            client: Mutex::new(None),
+            network: Mutex::new(None),
             inbox: Mutex::new(Vec::new()),
             links: links::Links::default(),
             routes: routes::Routes::default(),
@@ -89,8 +92,9 @@ impl Shared {
         lock(&self.status).clone()
     }
 
-    pub(super) fn client(&self) -> Option<Arc<service::Client>> {
-        lock(&self.client).clone()
+    /// The network Tor runs on, while the engine runs.
+    fn network(&self) -> Option<Arc<dyn network::Network>> {
+        lock(&self.network).clone()
     }
 
     /// Files one inbound frame. A DM session's own channels wait for the
@@ -124,13 +128,13 @@ impl Shared {
             runtime.spawn(links::dial(Arc::downgrade(self), peer));
         }
         for room in self.routes.joined() {
-            runtime.spawn(routes::dial(Arc::downgrade(self), room));
+            routes::keep_dialing(self, runtime, &room);
         }
     }
 
     /// The engine stopped and took arti, its services and streams along.
     fn stopped(&self) {
-        *lock(&self.client) = None;
+        *lock(&self.network) = None;
         self.links.stopped();
         self.routes.stopped();
         self.set_status(TorStatus::of(TorPhase::Idle));
@@ -150,7 +154,12 @@ pub struct TorDmTransport {
 
 impl TorDmTransport {
     /// A transport that starts Tor the first time something needs it.
+    /// Debug test runs may ask for the loopback stand-in instead.
     pub fn new(dirs: TorDirs) -> Arc<Self> {
+        #[cfg(debug_assertions)]
+        if let Some(launch) = loopback::requested() {
+            return Self::with_launch(dirs, launch);
+        }
         Self::with_launch(dirs, Arc::new(service::start))
     }
 
@@ -186,14 +195,11 @@ impl TorDmTransport {
             .port();
         let shared = Arc::downgrade(&self.shared);
         runtime.spawn(tunnel::serve(listener, async move {
-            let client = shared
+            let network = shared
                 .upgrade()
-                .and_then(|shared| shared.client())
+                .and_then(|shared| shared.network())
                 .ok_or("tor is not running")?;
-            client
-                .connect((host, port))
-                .await
-                .map_err(|error| error.to_string())
+            network.connect(host, port).await
         }));
         Ok(local)
     }
@@ -336,7 +342,9 @@ impl ContactRoutes for TorDmTransport {
         let onion = OnionAddress::from_bytes(*host_public);
         self.shared.routes.join(room, onion, channels);
         self.demand();
-        self.spawn(|shared| routes::dial(shared, room.to_string()));
+        if let Some(runtime) = self.engine.handle() {
+            routes::keep_dialing(&self.shared, &runtime, room);
+        }
         Ok(())
     }
 
@@ -359,6 +367,8 @@ impl ContactRoutes for TorDmTransport {
     }
 }
 
+#[cfg(test)]
+mod redial_tests;
 #[cfg(test)]
 mod route_tests;
 #[cfg(test)]
