@@ -53,14 +53,15 @@ impl Group {
     }
 }
 
-/// `account`'s claim that it answers at `onion`, signed at `leaf`.
+/// `account`'s claim that it answers at `onion` on Moss, signed at `leaf`.
 fn claim(
     session: &GroupSession,
     account: &SigningKey,
     leaf: &MlsSessionCrypto,
     onion: u8,
 ) -> SenderProof {
-    let payload = serde_json::to_vec(&(DOMAIN, OnionAddress::from_bytes([onion; 32]))).unwrap();
+    let onion = OnionAddress::from_bytes([onion; 32]);
+    let payload = serde_json::to_vec(&(DOMAIN, onion, false, 1_u64)).unwrap();
     SenderProof::sign(account, leaf, &session.route_context(), payload).unwrap()
 }
 
@@ -110,7 +111,7 @@ fn route_claim(
     at_ms: u64,
 ) -> SenderProof {
     let onion = OnionAddress::from_bytes([9; 32]);
-    let payload = serde_json::to_vec(&(DOMAIN_V2, onion, off_moss, at_ms)).unwrap();
+    let payload = serde_json::to_vec(&(DOMAIN, onion, off_moss, at_ms)).unwrap();
     SenderProof::sign(account, leaf, &session.route_context(), payload).unwrap()
 }
 
