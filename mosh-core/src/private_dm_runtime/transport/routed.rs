@@ -19,19 +19,19 @@ mod members;
 #[cfg(test)]
 mod own_devices_tests;
 mod policy;
+mod route_policy;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::{
-    CallPathControl, CallPaths, ContactRoutes, Counterpart, DmTransport, FastTokens, PeerTransport,
-    PublishError, RoomMember, RoomMembers,
+    CallPackets, CallPathControl, CallPaths, ContactRoutes, Counterpart, DmTransport, FastTokens,
+    NodeAddressing, PeerTransport, PublishError, RoutePolicy,
 };
 use crate::account_id::AccountId;
 use crate::conversation::mesh::MeshInfo;
 use crate::moss_ffi::MossReceivedMessage;
-use crate::node_addresses::NodeAddress;
 use crate::onion_address::OnionAddress;
 use policy::{OpenRoom, Policy, Route};
 
@@ -226,11 +226,6 @@ impl DmTransport for RoutedDmTransport {
         }
     }
 
-    fn tor_only(&self, room: &str) -> bool {
-        self.policy()
-            .tor_only(room, self.settings.always_anonymous())
-    }
-
     fn note_counterpart(&self, room: &str, counterpart: &Counterpart) {
         let changed = {
             let mut policy = self.policy();
@@ -245,52 +240,8 @@ impl DmTransport for RoutedDmTransport {
         self.reconcile(room);
     }
 
-    fn note_members(&self, room: &str, members: &RoomMembers) {
-        self.describe_members(room, members);
-    }
-
-    fn note_device_onions(&self, room: &str, devices: &[RoomMember]) {
-        self.learn_device_onions(room, devices);
-    }
-
-    fn note_own_devices(&self, devices: &[AccountId]) {
-        self.follow_own_devices(devices);
-    }
-
-    fn send_to_members(
-        &self,
-        room: &str,
-        members: &RoomMembers,
-        channel: &str,
-        payload: &[u8],
-    ) -> Result<(), PublishError> {
-        self.hand_to_members(room, members, channel, payload)
-    }
-
     fn local_onion(&self) -> Option<OnionAddress> {
         self.tor.local_onion()
-    }
-
-    /// "Always anonymous" tells no one where the node runs.
-    fn local_address(&self) -> Option<NodeAddress> {
-        if self.settings.always_anonymous() {
-            return None;
-        }
-        self.direct.local_address()
-    }
-
-    fn learn_address(&self, account: &AccountId, address: NodeAddress) -> bool {
-        self.direct.learn_address(account, address)
-    }
-
-    /// Every room first follows its route, so a room the route no longer
-    /// allows on Moss is left before the new node announces itself there.
-    fn rotate_address(&self) {
-        let rooms = self.policy().room_ids();
-        for room in rooms {
-            self.reconcile(&room);
-        }
-        self.direct.rotate_address();
     }
 
     /// A contact address lives on Tor only: neither its owner nor an
@@ -368,19 +319,16 @@ impl DmTransport for RoutedDmTransport {
         self.tor.demand();
     }
 
-    fn enable_call_packets(&self) -> Result<(), String> {
-        self.direct.enable_call_packets()
+    fn route_policy(&self) -> Option<&dyn RoutePolicy> {
+        Some(self)
     }
 
-    /// Call media to an anonymous contact goes over the Moss onion, never
-    /// direct unless both users agreed (`calls.rs`).
-    fn send_call_packet(&self, peer: &AccountId, packet: &[u8]) -> Result<(), String> {
-        let direct_allowed = self.account_route(peer) == Route::Direct;
-        self.calls.send(peer, packet, &*self.direct, direct_allowed)
+    fn node_addressing(&self) -> Option<&dyn NodeAddressing> {
+        Some(self)
     }
 
-    fn drain_call_packets(&self) -> Vec<MossReceivedMessage> {
-        self.direct.drain_call_packets()
+    fn call_packets(&self) -> Option<&dyn CallPackets> {
+        Some(self)
     }
 
     fn call_paths(&self) -> Option<&dyn CallPathControl> {

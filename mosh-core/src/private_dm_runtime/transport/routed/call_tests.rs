@@ -6,8 +6,9 @@ use std::time::{Duration, Instant};
 use crate::account_id::AccountId;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::private_dm_runtime::transport::{
-    call_packet_channel, AnonymitySettings, CallPathControl, CallRoute, CallRouteKind, Counterpart,
-    DmTransport, FastTokens, PathSignal, PeerTransport, RoutedDmTransport,
+    call_packet_channel, AnonymitySettings, CallPackets, CallPathControl, CallRoute, CallRouteKind,
+    Counterpart, DmTransport, FastTokens, NodeAddressing, PathSignal, PeerTransport,
+    RoutedDmTransport,
 };
 use fast_call_tests::Wallet;
 

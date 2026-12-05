@@ -4,7 +4,7 @@ use super::*;
 use crate::native_call::types::Context;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::private_dm_runtime::transport::{
-    AnonymitySettings, Counterpart, PeerTransport, RoutedDmTransport,
+    AnonymitySettings, CallPackets, Counterpart, PeerTransport, RoutedDmTransport,
 };
 use std::sync::Arc;
 

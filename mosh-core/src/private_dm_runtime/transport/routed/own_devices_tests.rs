@@ -2,6 +2,7 @@
 //! (MOSH-178): a group of them and trusted contacts stays on the direct
 //! path, and one that leaves the roster is a stranger again.
 use super::super::memory::MemoryNet;
+use super::super::RoomMembers;
 use super::*;
 
 const ME: &str = "me";

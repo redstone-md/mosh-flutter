@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use super::{
-    call_packet_channel, is_private_dm_inbound, reach_of, DmTransport, PeerTransport, PublishError,
+    call_packet_channel, is_private_dm_inbound, reach_of, CallPackets, DmTransport, NodeAddressing,
+    PeerTransport, PublishError,
 };
 use crate::account_id::AccountId;
 use crate::conversation::mesh::{self, MeshInfo};
@@ -195,20 +196,6 @@ impl DmTransport for MossDmTransport {
         }
     }
 
-    fn local_address(&self) -> Option<NodeAddress> {
-        self.node().ok()?.network_address()
-    }
-
-    fn learn_address(&self, account: &AccountId, address: NodeAddress) -> bool {
-        crate::node_addresses::book().learn(account, address)
-    }
-
-    fn rotate_address(&self) {
-        if let Ok(node) = self.node() {
-            node.rotate_network_id();
-        }
-    }
-
     fn reach(&self, peer: &AccountId) -> PeerTransport {
         self.mesh_info()
             .map_or(PeerTransport::None, |info| self.reach_in(peer, &info))
@@ -269,6 +256,32 @@ impl DmTransport for MossDmTransport {
             .collect()
     }
 
+    fn node_addressing(&self) -> Option<&dyn NodeAddressing> {
+        Some(self)
+    }
+
+    fn call_packets(&self) -> Option<&dyn CallPackets> {
+        Some(self)
+    }
+}
+
+impl NodeAddressing for MossDmTransport {
+    fn local_address(&self) -> Option<NodeAddress> {
+        self.node().ok()?.network_address()
+    }
+
+    fn learn_address(&self, account: &AccountId, address: NodeAddress) -> bool {
+        crate::node_addresses::book().learn(account, address)
+    }
+
+    fn rotate_address(&self) {
+        if let Ok(node) = self.node() {
+            node.rotate_network_id();
+        }
+    }
+}
+
+impl CallPackets for MossDmTransport {
     fn enable_call_packets(&self) -> Result<(), String> {
         packet_inbox();
         self.node()?
@@ -282,13 +295,13 @@ impl DmTransport for MossDmTransport {
             .map_err(|error| error.to_string())
     }
 
-    /// A packet from a node no account announced, or from a rendezvous no
-    /// call opened a route to, is nobody's, so it is dropped: a call only
-    /// takes media from the account it rings.
     fn call_onion(&self) -> Option<Arc<dyn super::CallOnion>> {
         Some(self.onion.clone())
     }
 
+    /// A packet from a node no account announced, or from a rendezvous no
+    /// call opened a route to, is nobody's, so it is dropped: a call only
+    /// takes media from the account it rings.
     fn drain_call_packets(&self) -> Vec<MossReceivedMessage> {
         let packets = packet_inbox().drain();
         let Ok(node) = self.node() else {

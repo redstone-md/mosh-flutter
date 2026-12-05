@@ -19,21 +19,26 @@ use super::wire::channel_session_id;
 use crate::account_id::AccountId;
 use crate::conversation::mesh::MeshInfo;
 use crate::moss_ffi::MossReceivedMessage;
-use crate::node_addresses::NodeAddress;
 use crate::onion_address::OnionAddress;
 use flutter_rust_bridge::frb;
 
+mod call_packets;
 pub mod call_path;
 mod contact_routes;
 mod moss;
+mod node_addressing;
+mod route_policy;
 mod routed;
 pub mod tor;
+pub use call_packets::CallPackets;
 pub use call_path::{
     CallOnion, CallPathControl, CallPaths, CallRoute, CallRouteKind, FastRouteError, FastTokens,
     OnionHop, PathSignal, RendezvousAddress,
 };
 pub use contact_routes::ContactRoutes;
 pub use moss::MossDmTransport;
+pub use node_addressing::NodeAddressing;
+pub use route_policy::RoutePolicy;
 pub use routed::{AnonymitySettings, RoutedDmTransport};
 pub use tor::{TorDirs, TorDmTransport, TorPhase, TorStatus};
 
@@ -192,44 +197,6 @@ pub trait DmTransport: Send + Sync {
     /// facts it is chosen from.
     fn note_counterpart(&self, _room: &str, _counterpart: &Counterpart) {}
 
-    /// Tell the transport who the other members of a room with many members
-    /// are (ADR 0059). Called before every outbound frame of the room, like
-    /// [`DmTransport::note_counterpart`] for a chat. A transport with a route
-    /// policy keeps such a room off the direct path unless it trusts every
-    /// member; the others ignore it.
-    fn note_members(&self, _room: &str, _members: &RoomMembers) {}
-
-    /// Tell the transport which installations are this user's own other
-    /// devices, from the device roster. A route policy trusts them in every
-    /// room; one that leaves the roster loses that, and the node moves.
-    fn note_own_devices(&self, _devices: &[AccountId]) {}
-
-    /// Tell the transport where the other devices in a chat's room answer
-    /// over Tor, from their signed claims: the counterpart's linked devices
-    /// and our own. Each device is its own onion service (MOSH-178).
-    fn note_device_onions(&self, _room: &str, _devices: &[RoomMember]) {}
-
-    /// Hands one frame of `room` to `members` alone, never through a room on
-    /// Moss: an admission or a directed reply to someone who may not be in
-    /// it yet. A transport with a route policy reaches each member the way
-    /// it trusts them; the others publish in the room.
-    fn send_to_members(
-        &self,
-        room: &str,
-        _members: &RoomMembers,
-        channel: &str,
-        payload: &[u8],
-    ) -> Result<(), PublishError> {
-        self.publish(room, channel, payload)
-    }
-
-    /// Whether `room` goes through Tor only, so nothing else sent for its
-    /// conversation, its wakes included, may show this installation's
-    /// address. A transport without Tor says no.
-    fn tor_only(&self, _room: &str) -> bool {
-        false
-    }
-
     /// Something needs this transport's network now: an anonymous chat, a
     /// contact route, the "always anonymous" switch. A transport that runs
     /// only on demand (Tor) starts; one that is always on ignores it.
@@ -239,22 +206,6 @@ pub trait DmTransport: Send + Sync {
     fn local_onion(&self) -> Option<OnionAddress> {
         None
     }
-
-    /// Where this installation's node runs now, for a trusted contact to
-    /// reach it directly (ADR 0059). None when it may tell no one.
-    fn local_address(&self) -> Option<NodeAddress> {
-        None
-    }
-
-    /// Records where `account` said its node runs. Answers whether the
-    /// account moved, so whoever dialled the old node asks again.
-    fn learn_address(&self, _account: &AccountId, _address: NodeAddress) -> bool {
-        false
-    }
-
-    /// Gives this installation's node a new network id, so a contact that
-    /// knew the old one can no longer find it.
-    fn rotate_address(&self) {}
 
     /// How `peer` is reachable according to one mesh report, so every peer
     /// judged against it is judged against the same moment.
@@ -320,22 +271,19 @@ pub trait DmTransport: Send + Sync {
     /// Every frame that arrived since the last call.
     fn drain(&self) -> Vec<MossReceivedMessage>;
 
-    fn enable_call_packets(&self) -> Result<(), String> {
-        Err("transport has no directed call packets".into())
+    /// The route policy, when this transport decides routes (the routed
+    /// one). `dyn DmTransport` answers for a transport without one.
+    fn route_policy(&self) -> Option<&dyn RoutePolicy> {
+        None
     }
 
-    fn send_call_packet(&self, _peer: &AccountId, _packet: &[u8]) -> Result<(), String> {
-        Err("transport has no directed call packets".into())
+    /// Node addresses, when this transport runs a Moss node.
+    fn node_addressing(&self) -> Option<&dyn NodeAddressing> {
+        None
     }
 
-    /// Call packets that arrived since the last call, each on the packet
-    /// channel of the account that sent it.
-    fn drain_call_packets(&self) -> Vec<MossReceivedMessage> {
-        Vec::new()
-    }
-
-    /// The Moss onion for calls, when this transport runs a node.
-    fn call_onion(&self) -> Option<std::sync::Arc<dyn CallOnion>> {
+    /// Call media packets, when this transport runs a Moss node.
+    fn call_packets(&self) -> Option<&dyn CallPackets> {
         None
     }
 

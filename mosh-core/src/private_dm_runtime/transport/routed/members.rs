@@ -13,7 +13,7 @@
 use super::policy::{OpenRoom, Route};
 use super::{RoutedDmTransport, NO_TOR_STREAM, TRUSTED_GRACE};
 use crate::private_dm_runtime::transport::{
-    Counterpart, DmTransport, PeerTransport, PublishError, RoomMember, RoomMembers,
+    Counterpart, NodeAddressing, PeerTransport, PublishError, RoomMember, RoomMembers,
 };
 
 impl RoutedDmTransport {

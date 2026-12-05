@@ -97,22 +97,6 @@ impl DmTransport for MemoryTransport {
         }
     }
 
-    fn local_address(&self) -> Option<crate::node_addresses::NodeAddress> {
-        self.net.lock().local_address(&self.account)
-    }
-
-    fn learn_address(
-        &self,
-        account: &AccountId,
-        address: crate::node_addresses::NodeAddress,
-    ) -> bool {
-        self.net.lock().learn(&self.account, account, address)
-    }
-
-    fn rotate_address(&self) {
-        self.net.lock().move_to_new_node(&self.account);
-    }
-
     fn publish(&self, room: &str, channel: &str, payload: &[u8]) -> Result<(), PublishError> {
         let mut state = self.net.lock();
         state
@@ -200,6 +184,34 @@ impl DmTransport for MemoryTransport {
             .collect()
     }
 
+    fn node_addressing(&self) -> Option<&dyn NodeAddressing> {
+        Some(self)
+    }
+
+    fn call_packets(&self) -> Option<&dyn CallPackets> {
+        Some(self)
+    }
+}
+
+impl NodeAddressing for MemoryTransport {
+    fn local_address(&self) -> Option<crate::node_addresses::NodeAddress> {
+        self.net.lock().local_address(&self.account)
+    }
+
+    fn learn_address(
+        &self,
+        account: &AccountId,
+        address: crate::node_addresses::NodeAddress,
+    ) -> bool {
+        self.net.lock().learn(&self.account, account, address)
+    }
+
+    fn rotate_address(&self) {
+        self.net.lock().move_to_new_node(&self.account);
+    }
+}
+
+impl CallPackets for MemoryTransport {
     fn enable_call_packets(&self) -> Result<(), String> {
         Ok(())
     }

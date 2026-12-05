@@ -38,6 +38,13 @@ anonymous contact goes over Moss onion rendezvous instead (MOSH-179,
 same Tor channel, and with it the Mosh+ tokens a paying side gives a peer
 that holds none, so both legs of the call go through fast relays (MOSH-180,
 [ADR 0047](0047-plus-production-periods-and-wallet-recovery.md)).
+What the policy is told about a room's members and what it decides from it
+(`RoutePolicy`), node addresses (`NodeAddressing`) and call packets
+(`CallPackets`) are traits of their own beside `DmTransport`, reached through
+`route_policy()`, `node_addressing()` and `call_packets()`. A transport
+without one answers through methods on `dyn DmTransport`: it is never Tor
+only, publishes a directed frame in the room, has no node to tell or move
+and carries no call packets.
 
 **The trusted room on Moss.** The invitation names the handshake's room
 (its mesh id), and an in-person QR shows it to anyone who sees the screen.

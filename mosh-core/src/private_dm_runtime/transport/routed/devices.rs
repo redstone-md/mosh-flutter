@@ -1,7 +1,7 @@
 //! Linked devices on the routed transport (MOSH-178): the account's own
 //! devices count as trusted members everywhere, and every device in a chat
 //! is reached over Tor at its own onion.
-use super::super::{Counterpart, DmTransport, RoomMember};
+use super::super::{Counterpart, NodeAddressing, RoomMember};
 use super::RoutedDmTransport;
 use crate::account_id::AccountId;
 

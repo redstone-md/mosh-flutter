@@ -6,8 +6,9 @@ use std::sync::atomic::Ordering;
 
 use super::{AnonymitySettings, Route, RoutedDmTransport};
 use crate::account_id::AccountId;
+use crate::moss_ffi::MossReceivedMessage;
 use crate::private_dm_runtime::transport::call_path::paths::Facts;
-use crate::private_dm_runtime::transport::{CallPathControl, CallRoute, PathSignal};
+use crate::private_dm_runtime::transport::{CallPackets, CallPathControl, CallRoute, PathSignal};
 
 impl AnonymitySettings {
     /// Anonymous calls run over three relays of distinct operators instead
@@ -67,6 +68,23 @@ impl CallPathControl for RoutedDmTransport {
 
     fn call_route(&self, peer: &AccountId) -> CallRoute {
         self.calls.route(peer, &*self.direct)
+    }
+}
+
+impl CallPackets for RoutedDmTransport {
+    fn enable_call_packets(&self) -> Result<(), String> {
+        self.direct.enable_call_packets()
+    }
+
+    /// Call media to an anonymous contact goes over the Moss onion, never
+    /// direct unless both users agreed (`calls.rs`).
+    fn send_call_packet(&self, peer: &AccountId, packet: &[u8]) -> Result<(), String> {
+        let direct_allowed = self.account_route(peer) == Route::Direct;
+        self.calls.send(peer, packet, &*self.direct, direct_allowed)
+    }
+
+    fn drain_call_packets(&self) -> Vec<MossReceivedMessage> {
+        self.direct.drain_call_packets()
     }
 }
 
