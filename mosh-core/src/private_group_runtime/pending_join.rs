@@ -46,14 +46,10 @@ impl GroupSession {
         let payload = self.control_bytes(&envelope)?;
         self.describe_members();
         let inviter = self.inviter();
-        match self
-            .rooms
-            .send_to_members(&self.mesh_id, &inviter, &self.control_channel, &payload)
-        {
-            Ok(()) => Ok(true),
-            Err(PublishError::NoPeers(_)) => Ok(false),
-            Err(PublishError::Other(error)) => Err(PrivateGroupError::Moss(error)),
-        }
+        let sent =
+            self.rooms
+                .send_to_members(&self.mesh_id, &inviter, &self.control_channel, &payload);
+        super::wires::delivered(sent)
     }
 }
 
