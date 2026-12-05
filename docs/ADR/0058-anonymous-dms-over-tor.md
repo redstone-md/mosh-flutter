@@ -41,9 +41,10 @@ KeyPackage and Welcome envelopes. The first one a session learns is pinned.
 signed identity claim in a chat names its own .onion, and the claim is part
 of the chat's membership, so both sides learn the onion of every device in
 the chat. A frame to the counterpart goes to each of its devices at its own
-onion, and our own devices in an anonymous chat reach each other over Tor
-too. A claim without an onion, from a build before this one, still verifies
-over the fields it always signed.
+onion; our own devices still reach each other directly. A claim without an
+onion, from a build before this one, still verifies over the fields it
+always signed, but a build before this one cannot verify a claim that
+names an onion.
 
 **When Tor runs** (MOSH-177). Not with the app: Tor starts the first time
 something needs it, and a trusted-only installation never starts it. What
