@@ -46,7 +46,9 @@ final plusFastTokensProvider = Provider<FastTokenRefill?>((ref) {
   if (key.isEmpty || service == null) return null;
   final client = ref.watch(wakeClientProvider);
   return FastTokenRefill(
-      key: key, post: (request) => client.fastTokens(service, request));
+      key: key,
+      commands: ref.watch(plusCommandsProvider),
+      post: (request) => client.fastTokens(service, request));
 });
 final plusProvider =
     AsyncNotifierProvider<PlusController, PlusState>(PlusController.new);

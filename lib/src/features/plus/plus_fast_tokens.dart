@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:mosh/src/rust/api/plus.dart' as api;
 
+import 'plus_commands.dart';
 import 'plus_config.dart';
 
 /// Pins the build's fast relay authority before Moss starts, so calls pay
@@ -22,18 +23,6 @@ Future<void> pinFastRelayAuthority(
   }
 }
 
-/// What a refill asks of mosh-core, which keeps the tokens and their
-/// blinding secrets.
-class FastTokenCommands {
-  const FastTokenCommands();
-
-  Future<int> stock() => api.fastTokenStock();
-  Future<String> prepare(String key, int count) =>
-      api.prepareFastTokens(issuerKeyB64: key, count: count);
-  Future<int> complete(String key, String answer) =>
-      api.completeFastTokens(issuerKeyB64: key, responseJson: answer);
-}
-
 /// Keeps a Mosh+ device stocked with fast-relay tokens (MOSH-180). A call
 /// pays its relays from tokens fetched long before it, never at its start,
 /// and a refill waits a random while after the stock ran low, so the issuer
@@ -42,7 +31,7 @@ class FastTokenRefill {
   FastTokenRefill(
       {required this.key,
       required this.post,
-      this.commands = const FastTokenCommands(),
+      required this.commands,
       DateTime Function() now = DateTime.now,
       Duration Function()? delay})
       : _now = now,
@@ -64,7 +53,9 @@ class FastTokenRefill {
   /// Posts a prepared request to the issuer through Tor; its answer, or
   /// null when refused or unreachable.
   final Future<String?> Function(String request) post;
-  final FastTokenCommands commands;
+
+  /// mosh-core, which keeps the tokens and their blinding secrets.
+  final PlusCommands commands;
   final DateTime Function() _now;
   final Duration Function() _delay;
 
@@ -75,7 +66,7 @@ class FastTokenRefill {
   Future<void> topUp() async {
     final now = _now();
     if (_due case final due? when now.isBefore(due)) return;
-    if (await commands.stock() >= low) {
+    if (await commands.fastTokenStock() >= low) {
       _due = null;
       return;
     }
@@ -84,9 +75,9 @@ class FastTokenRefill {
       return;
     }
     _due = now.add(retryAfter);
-    final answer = await post(await commands.prepare(key, batch));
+    final answer = await post(await commands.prepareFastTokens(key, batch));
     if (answer == null) return;
-    await commands.complete(key, answer);
+    await commands.completeFastTokens(key, answer);
     _due = null;
   }
 
