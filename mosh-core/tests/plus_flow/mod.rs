@@ -54,13 +54,15 @@ fn issuer() -> KeyPair {
     }
 }
 
+// A channel never shows the badge: it would name the account there
+// (ADR 0059), so the badge travels in DMs and groups only.
 #[test]
-fn verified_plus_propagates_over_real_dm_group_and_channel_without_chat_messages() {
+fn verified_plus_propagates_over_real_dm_and_group_never_a_channel() {
     verify_badge_carriers(false);
 }
 
 #[test]
-fn production_plus_propagates_over_real_dm_group_and_channel_without_chat_messages() {
+fn production_plus_propagates_over_real_dm_and_group_never_a_channel() {
     verify_badge_carriers(true);
 }
 
@@ -171,13 +173,14 @@ fn wait_badges(
             .iter()
             .map(|badge| badge["identity"].as_str().unwrap())
             .collect();
+        assert!(
+            !identities.iter().any(|id| id.starts_with("channel:")),
+            "a channel showed the badge: {snapshot}"
+        );
         let all_present = identities.contains(&format!("dm:{dm}").as_str())
             && identities
                 .iter()
-                .any(|id| id.starts_with(&format!("group:{group}:")))
-            && identities
-                .iter()
-                .any(|id| id.starts_with(&format!("channel:{channel}:")));
+                .any(|id| id.starts_with(&format!("group:{group}:")));
         if (visible && all_present) || (!visible && identities.is_empty()) {
             return;
         }
