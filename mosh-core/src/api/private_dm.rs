@@ -45,7 +45,7 @@ pub(crate) fn ensure_runtime(
 fn construct_runtime() -> Result<PrivateDmRuntime, PrivateDmRuntimeError> {
     let resources = crate::api::shared_runtime::ensure_shared_resources()
         .map_err(PrivateDmRuntimeError::Moss)?;
-    let routes = super::anonymity::routes(&resources.shared_node);
+    let routes = super::shared_runtime::routes(&resources.shared_node);
     let mut runtime = PrivateDmRuntime::anonymous(
         resources.shared_node,
         resources.attachment_store,

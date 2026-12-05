@@ -40,7 +40,7 @@ fn ensure_runtime() -> Result<MutexGuard<'static, OrgRuntime>, ConversationBridg
 fn construct_runtime() -> Result<OrgRuntime, OrgError> {
     let resources =
         crate::api::shared_runtime::ensure_shared_resources().map_err(OrgError::Moss)?;
-    let routes = super::anonymity::routes(&resources.shared_node);
+    let routes = super::shared_runtime::routes(&resources.shared_node);
     let mut runtime = OrgRuntime::routed(resources.shared_node, routes, resources.persistence);
     // Rehydrate saved orgs from the encrypted store; with persistence wired
     // it rebuilds joined orgs + their rosters.

@@ -8,17 +8,16 @@
 //! .onion across launches.
 
 use std::path::Path;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
 use crate::api::conversation_bridge::ConversationBridgeError;
+use crate::api::shared_runtime::{allow_tor, anonymity};
 use crate::json_setting;
 use crate::private_dm_runtime::{
-    AnonymitySettings, DmTransport, MossDmTransport, RoutedDmTransport, SessionSnapshot, TorDirs,
-    TorDmTransport, TorStatus,
+    AnonymitySettings, DmTransport, SessionSnapshot, TorDirs, TorDmTransport, TorStatus,
 };
-use crate::shared_node::SharedMossNode;
 
 #[flutter_rust_bridge::frb(ignore)]
 pub(crate) struct Anonymity {
@@ -26,49 +25,20 @@ pub(crate) struct Anonymity {
     pub settings: Arc<AnonymitySettings>,
 }
 
-static ANONYMITY: OnceLock<Anonymity> = OnceLock::new();
-/// Whether the app may run Tor, kept apart from the transport so a phone
-/// can say so before the data dir is known. Held while the transport is
-/// made, so no answer falls between the two.
-static TOR_ALLOWED: Mutex<bool> = Mutex::new(true);
-
-/// The Tor transport and the switch as the user last left it. A switch
-/// that is on needs Tor at once.
-pub(crate) fn anonymity() -> &'static Anonymity {
-    if let Some(anonymity) = ANONYMITY.get() {
-        return anonymity;
-    }
-    let allowed = TOR_ALLOWED
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
-    ANONYMITY.get_or_init(|| {
-        let data_dir = crate::api::shared_runtime::resolved_data_dir();
-        let stored = load(&data_dir);
-        let tor = TorDmTransport::new(TorDirs::under(&data_dir));
-        tor.set_allowed(*allowed);
+impl Anonymity {
+    /// The Tor transport and the switch as the user last left them in
+    /// `data_dir`. A switch that is on needs Tor at once.
+    pub(crate) fn open(data_dir: &Path, tor_allowed: bool) -> Self {
+        let stored = load(data_dir);
+        let tor = TorDmTransport::new(TorDirs::under(data_dir));
+        tor.set_allowed(tor_allowed);
         if stored.enabled {
             tor.demand();
         }
         let settings = AnonymitySettings::new(stored.enabled);
         settings.set_max_calls(stored.max_calls);
-        Anonymity { tor, settings }
-    })
-}
-
-static ROUTES: OnceLock<Arc<RoutedDmTransport>> = OnceLock::new();
-
-/// The one route policy chats and groups share: a group is judged by the
-/// trust its members' chats carry, and moving the node leaves every room
-/// the route no longer allows on Moss first (ADR 0059).
-pub(crate) fn routes(shared_node: &Arc<SharedMossNode>) -> Arc<RoutedDmTransport> {
-    Arc::clone(ROUTES.get_or_init(|| {
-        let anonymity = anonymity();
-        RoutedDmTransport::new(
-            MossDmTransport::new(Arc::clone(shared_node)),
-            anonymity.tor.clone(),
-            anonymity.settings.clone(),
-        )
-    }))
+        Self { tor, settings }
+    }
 }
 
 /// Whether Tor is idle, starting, running, or failed to start. Asking
@@ -81,13 +51,7 @@ pub fn tor_status() -> TorStatus {
 /// screen or takes a push, and takes it back in the background. Desktops
 /// never call it, so they always may.
 pub fn set_tor_allowed(allowed: bool) {
-    let mut current = TOR_ALLOWED
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
-    *current = allowed;
-    if let Some(anonymity) = ANONYMITY.get() {
-        anonymity.tor.set_allowed(allowed);
-    }
+    allow_tor(allowed);
 }
 
 /// Whether every contact, trusted or not, is reached only through Tor.

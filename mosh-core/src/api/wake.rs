@@ -152,7 +152,7 @@ pub fn take_wake_requests() -> Vec<WakeRequest> {
     if wakes.is_empty() && held.is_empty() {
         return wakes;
     }
-    let anonymity = super::anonymity::anonymity();
+    let anonymity = super::shared_runtime::anonymity();
     let always = anonymity.settings.always_anonymous();
     for wake in &mut wakes {
         wake.anonymous |= always;
@@ -176,7 +176,7 @@ pub fn wake_tunnel() -> Result<u16, String> {
     let port = url
         .port_or_known_default()
         .ok_or("the wake service has no port")?;
-    super::anonymity::anonymity()
+    super::shared_runtime::anonymity()
         .tor
         .tunnel(host.to_string(), port)
 }

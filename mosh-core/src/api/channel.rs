@@ -49,7 +49,11 @@ fn construct_runtime() -> Result<ChannelRuntime, ChannelRuntimeError> {
         resources.attachment_store,
         resources.persistence,
     );
-    runtime.follow_anonymity(super::anonymity::anonymity().settings.always_anonymous());
+    runtime.follow_anonymity(
+        super::shared_runtime::anonymity()
+            .settings
+            .always_anonymous(),
+    );
     // Rehydrate saved channels from the encrypted store; with persistence
     // wired it rebuilds joined channels + their tails.
     runtime.rehydrate();

@@ -15,13 +15,15 @@
 // knobs are platform-channel concerns, not DM-specific).
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::account_key::set_account_keystore;
+use crate::api::anonymity::Anonymity;
 use crate::attachment_store::AttachmentStore;
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::moss_ffi::MossFfiRuntime;
 use crate::persistence::Persistence;
+use crate::private_dm_runtime::{MossDmTransport, RoutedDmTransport};
 use crate::shared_node::SharedMossNode;
 
 /// The at-rest DEK injected by the mobile platform channel (ADR 0011).
@@ -89,6 +91,53 @@ fn inject_once<T: PartialEq>(cell: &OnceLock<T>, value: T, error: &str) -> Resul
         Err(value) if cell.get() == Some(&value) => Ok(()),
         Err(_) => Err(error.to_string()),
     }
+}
+
+/// Tor and the "always anonymous" switch, made the first time something
+/// asks (ADR 0058), without the Moss node.
+static ANONYMITY: OnceLock<Anonymity> = OnceLock::new();
+
+/// Whether the app may run Tor, kept apart from the transport so a phone
+/// can say so before the data dir is known. Held while the transport is
+/// made, so no answer falls between the two.
+static TOR_ALLOWED: Mutex<bool> = Mutex::new(true);
+
+/// The one route policy chats, groups and orgs share.
+static ROUTES: OnceLock<Arc<RoutedDmTransport>> = OnceLock::new();
+
+pub(crate) fn anonymity() -> &'static Anonymity {
+    if let Some(anonymity) = ANONYMITY.get() {
+        return anonymity;
+    }
+    let allowed = TOR_ALLOWED
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    ANONYMITY.get_or_init(|| Anonymity::open(&resolved_data_dir(), *allowed))
+}
+
+/// Whether the app may run Tor now, for the transport made later too.
+pub(crate) fn allow_tor(allowed: bool) {
+    let mut current = TOR_ALLOWED
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    *current = allowed;
+    if let Some(anonymity) = ANONYMITY.get() {
+        anonymity.tor.set_allowed(allowed);
+    }
+}
+
+/// The route policy over `shared_node` and Tor: a group is judged by the
+/// trust its members' chats carry, and moving the node leaves every room
+/// the route no longer allows on Moss first (ADR 0059).
+pub(crate) fn routes(shared_node: &Arc<SharedMossNode>) -> Arc<RoutedDmTransport> {
+    Arc::clone(ROUTES.get_or_init(|| {
+        let anonymity = anonymity();
+        RoutedDmTransport::new(
+            MossDmTransport::new(Arc::clone(shared_node)),
+            anonymity.tor.clone(),
+            anonymity.settings.clone(),
+        )
+    }))
 }
 
 /// Lazily construct the shared resources once, then return a clone. Each
