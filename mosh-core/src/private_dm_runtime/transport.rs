@@ -141,6 +141,11 @@ pub trait DmTransport: Send + Sync {
     /// room; one that leaves the roster loses that, and the node moves.
     fn note_own_devices(&self, _devices: &[AccountId]) {}
 
+    /// Tell the transport where the other devices in a chat's room answer
+    /// over Tor, from their signed claims: the counterpart's linked devices
+    /// and our own. Each device is its own onion service (MOSH-178).
+    fn note_device_onions(&self, _room: &str, _devices: &[RoomMember]) {}
+
     /// Whether `room` goes through Tor only, so nothing else sent for its
     /// conversation, its wakes included, may show this installation's
     /// address. A transport without Tor says no.

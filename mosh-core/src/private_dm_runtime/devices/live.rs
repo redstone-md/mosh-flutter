@@ -215,6 +215,27 @@ impl PrivateDmSession {
             .collect()
     }
 
+    /// Every other device in the chat that named its onion, the
+    /// counterpart's and our own.
+    pub(in crate::private_dm_runtime) fn device_onions(&self) -> Vec<RoomMember> {
+        let Some(membership) = &self.membership else {
+            return Vec::new();
+        };
+        let own_signer = hex::encode(self.crypto.signer_public());
+        membership
+            .topology
+            .clients
+            .iter()
+            .filter(|client| client.mls_signer != own_signer && client.onion.is_some())
+            .filter_map(|client| {
+                Some(RoomMember {
+                    account: client.device().ok()?.account(),
+                    onion: client.onion,
+                })
+            })
+            .collect()
+    }
+
     /// The best path to any of the counterpart's devices, by `reach`.
     pub(in crate::private_dm_runtime) fn peer_device_reach(
         &self,

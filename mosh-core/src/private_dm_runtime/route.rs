@@ -41,6 +41,8 @@ impl PrivateDmSession {
     pub(super) fn describe_counterpart(&self) {
         self.transport
             .note_counterpart(&self.mesh_id, &self.counterpart());
+        self.transport
+            .note_device_onions(&self.mesh_id, &self.device_onions());
     }
 
     /// The first onion address the admission carries wins. A later one in

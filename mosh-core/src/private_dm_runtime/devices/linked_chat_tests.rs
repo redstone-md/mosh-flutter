@@ -17,6 +17,33 @@ fn a_trusted_chat_reaches_both_of_alices_devices() {
 }
 
 #[test]
+fn an_anonymous_chat_reaches_every_device_at_its_own_onion_and_never_directly() {
+    let mut linked = Linked::new("mosh-linked-anonymous");
+    let chat = linked.chat(false);
+    linked
+        .bob
+        .runtime
+        .send_message(&chat, "Через Tor".to_string())
+        .unwrap();
+    linked
+        .alice2
+        .runtime
+        .send_message(&chat, "С ноутбука".to_string())
+        .unwrap();
+    linked.step(8);
+    for device in [&mut linked.alice, &mut linked.alice2] {
+        assert!(Linked::bodies(device, &chat).contains(&"Через Tor".to_string()));
+    }
+    for device in [&mut linked.bob, &mut linked.alice] {
+        assert!(Linked::bodies(device, &chat).contains(&"С ноутбука".to_string()));
+    }
+    let bob = linked.bob.account.clone();
+    assert_eq!(linked.direct.stream_attempts(&bob), 0);
+    assert!(linked.direct.connect_requests(&bob).is_empty());
+    assert!(linked.direct.rooms_opened(&bob).is_empty());
+}
+
+#[test]
 fn blocking_a_chat_on_one_device_closes_it_on_the_other() {
     let mut linked = Linked::new("mosh-linked-block");
     let chat = linked.chat(true);

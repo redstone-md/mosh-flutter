@@ -12,6 +12,7 @@
 //! path, because trust is one-sided: the other side may still hide from us.
 //! A group describes its members instead (`members.rs`, MOSH-178).
 
+mod devices;
 mod members;
 #[cfg(test)]
 mod own_devices_tests;
@@ -21,7 +22,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use super::{ContactRoutes, Counterpart, DmTransport, PeerTransport, PublishError, RoomMembers};
+use super::{
+    ContactRoutes, Counterpart, DmTransport, PeerTransport, PublishError, RoomMember, RoomMembers,
+};
 use crate::account_id::AccountId;
 use crate::conversation::mesh::MeshInfo;
 use crate::moss_ffi::MossReceivedMessage;
@@ -307,23 +310,12 @@ impl DmTransport for RoutedDmTransport {
         self.describe_members(room, members);
     }
 
-    /// Every room follows the new roster at once. A device that left it
-    /// may have heard the node in a room it shared with us, so the node
-    /// moves, after every room left Moss where it must.
+    fn note_device_onions(&self, room: &str, devices: &[RoomMember]) {
+        self.learn_device_onions(room, devices);
+    }
+
     fn note_own_devices(&self, devices: &[AccountId]) {
-        let changed = self
-            .policy()
-            .set_own_devices(devices.iter().cloned().collect());
-        match changed {
-            Some(true) => self.rotate_address(),
-            Some(false) => {
-                let rooms = self.policy().room_ids();
-                for room in rooms {
-                    self.reconcile(&room);
-                }
-            }
-            None => {}
-        }
+        self.follow_own_devices(devices);
     }
 
     fn local_onion(&self) -> Option<OnionAddress> {

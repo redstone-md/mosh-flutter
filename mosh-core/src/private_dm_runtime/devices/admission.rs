@@ -35,11 +35,13 @@ impl PrivateDmRuntime {
         let mut crypto = MlsSessionCrypto::new(&identity.device().device_id)?;
         let request = JoinRequest {
             request_id: crypto.random_token(JOIN_TOKEN)?,
-            claim: IdentityClaim::create(
+            claim: IdentityClaim::create_answering_at(
                 identity,
+                identity.roster(),
                 &offer.session_id,
                 &crypto.signer_public(),
                 &offer.own_name,
+                self.transport.local_onion(),
             )?,
             key_package: crypto.key_package_bytes()?,
         };

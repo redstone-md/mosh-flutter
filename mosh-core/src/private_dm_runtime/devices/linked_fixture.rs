@@ -16,12 +16,10 @@ pub(in crate::private_dm_runtime) struct Device {
     pub runtime: PrivateDmRuntime,
     pub account: String,
     pub store: Arc<Persistence>,
-    pub settings: Arc<AnonymitySettings>,
 }
 
 pub(in crate::private_dm_runtime) struct Linked {
     pub direct: Arc<MemoryNet>,
-    pub tor: Arc<MemoryNet>,
     pub alice: Device,
     pub alice2: Device,
     pub bob: Device,
@@ -34,7 +32,7 @@ fn device(direct: &Arc<MemoryNet>, tor: &Arc<MemoryNet>, dir: &TempDirectory, se
     let node = direct.authenticated_endpoint(&key);
     let account = node.local_account().unwrap().into_string();
     let settings = AnonymitySettings::new(false);
-    let routed = RoutedDmTransport::new(node.clone(), tor.endpoint(&account), settings.clone());
+    let routed = RoutedDmTransport::new(node.clone(), tor.endpoint(&account), settings);
     let path = dir.path().join(format!("store-{seed}"));
     let store = Arc::new(Persistence::open_with_dek(&path, [seed; 32]).unwrap());
     let runtime = PrivateDmRuntime::with_device_node(routed, temp_store(), store.clone(), node);
@@ -42,7 +40,6 @@ fn device(direct: &Arc<MemoryNet>, tor: &Arc<MemoryNet>, dir: &TempDirectory, se
         runtime,
         account,
         store,
-        settings,
     }
 }
 
@@ -63,7 +60,6 @@ impl Linked {
         }
         Self {
             direct,
-            tor,
             alice,
             alice2,
             bob,
@@ -105,6 +101,8 @@ impl Linked {
                 .set_contact_trusted(&session, true)
                 .unwrap();
         }
+        // Her service step brings Tor up for a chat she does not trust.
+        self.alice.runtime.poll_session(&session).unwrap();
         self.bob
             .runtime
             .accept_invite(AcceptInviteRequest {
