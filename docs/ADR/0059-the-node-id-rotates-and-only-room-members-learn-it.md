@@ -52,16 +52,21 @@ recovery, diagnostics) asks it; an account it does not know is not dialled.
   names. A DM room is on Moss only while its route is direct, that is while
   its contact is trusted and "always anonymous" is off. Linked devices that
   joined the chat later, or restarted, learn nodes there before any MLS frame
-  reaches them. A newly linked device trusts no contact, so every chat
+  reaches them. Each device tells every sibling the contacts its own chats
+  hold back (some chat names them and does not trust them, whether it is
+  live, pending, waiting on an admission or kept only as a record), at once
+  and again whenever that changes, until the sibling says it took them
+  (`devices/sibling_holds.rs`). A device trusts no contact a sibling holds
+  back, so a chat a sibling has not handed it yet never lets it meet that
+  contact on Moss. A newly linked device trusts no contact, so every chat
   goes through Tor, until each device listed before it in the roster has
-  said it offered every chat it holds (`devices/sibling_offers.rs`). The
-  device asks each one; a sibling answers with the chats it is offering,
-  and only once no chat it cannot offer yet keeps a contact out. The device
-  counts the answer once it holds every chat named and stores it, so a lost
-  offer or a restart keeps it on Tor. A sibling that is offline, or runs a
-  build that never answers, keeps it there too: that costs latency, never a
-  chat. A chat a sibling starts later reaches the device by its offer like
-  any trust change. Taking trust back always moves the node, and before it moves
+  told it. What it was told is stored for the roster entry that linked it,
+  so a restart keeps it, and a device revoked and linked again asks anew;
+  a sibling that left the roster stops counting. A sibling that is offline,
+  or runs a build that never answers, keeps a new device on Tor: that costs
+  latency, never a chat. A sibling that holds a contact back and then goes
+  offline keeps that contact on Tor on its siblings until it is heard
+  again. Taking trust back always moves the node, and before it moves
   every DM room follows its route, so a room that lost the direct path is
   left before the new node could be announced in it.
 - Own devices: a pairing room named after the QR secret during linking, then
