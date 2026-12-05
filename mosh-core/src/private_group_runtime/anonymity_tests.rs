@@ -210,13 +210,6 @@ fn heard(text: &str) -> impl Fn(&[GroupSnapshot]) -> bool + '_ {
     }
 }
 
-fn opened(nets: &Nets, member: &Member, mesh: &str) -> bool {
-    nets.direct
-        .rooms_opened(&member.account)
-        .iter()
-        .any(|room| room == mesh)
-}
-
 // Anyone can write an invitation that names a contact the joiner trusts;
 // only the contact's own signature lets it stand for the group.
 #[test]
@@ -227,6 +220,7 @@ fn a_forged_invite_naming_a_trusted_contact_keeps_the_joiner_off_moss() {
     nets.link(&bob, &mallory);
     nets.link(&bob, &alice);
     bob.trust(&alice, true);
+    nets.direct.introduce(&bob.account, &alice.account);
     let group = create(&mut mallory);
     let forged = group
         .invite_uri
@@ -242,8 +236,10 @@ fn a_forged_invite_naming_a_trusted_contact_keeps_the_joiner_off_moss() {
         bob.runtime.poll(&group.group_id).unwrap();
     }
 
-    assert!(!opened(&nets, &bob, &group.mesh_id));
+    assert!(nets.direct.rooms_opened(&bob.account).is_empty());
     assert_eq!(nets.direct.all_publish_attempts(&bob.account), 0);
+    // Bob knows Alice's node, yet hands the KeyPackage only to an onion.
+    assert_eq!(nets.direct.stream_attempts(&bob.account), 0);
 }
 
 #[test]
@@ -267,7 +263,7 @@ fn an_untrusted_joiner_never_reaches_moss_and_takes_the_group_off_it() {
     settle(&mut [&mut alice, &mut bob], &group.group_id, heard("hello"));
     settle(&mut [&mut alice, &mut bob], &group.group_id, heard("hi"));
 
-    assert!(!opened(&nets, &bob, &group.mesh_id));
+    assert!(nets.direct.rooms_opened(&bob.account).is_empty());
     assert_eq!(nets.direct.all_publish_attempts(&bob.account), 0);
     assert_eq!(nets.direct.open_rooms(&alice.account), 0);
     assert_ne!(nets.direct.node_of(&alice.account), alice_node);
