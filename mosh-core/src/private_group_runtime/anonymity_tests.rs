@@ -84,6 +84,8 @@ impl Nets {
         }
     }
 
+    /// A member without a store. As admin it keeps no commit log, so a
+    /// member that missed a commit in the room cannot catch up from it.
     fn member(&self) -> Member {
         self.member_storing(false)
     }
@@ -203,6 +205,10 @@ fn settle(members: &mut [&mut Member], group: &str, done: impl Fn(&[GroupSnapsho
 
 fn both_joined(snapshots: &[GroupSnapshot]) -> bool {
     snapshots.iter().all(|snapshot| snapshot.member_count == 2)
+}
+
+fn three_joined(snapshots: &[GroupSnapshot]) -> bool {
+    snapshots.iter().all(|snapshot| snapshot.member_count == 3)
 }
 
 fn heard(text: &str) -> impl Fn(&[GroupSnapshot]) -> bool + '_ {
@@ -354,6 +360,9 @@ fn taking_trust_back_takes_the_group_off_moss_and_moves_the_node() {
 
 #[path = "anonymity_tests/hidden_room.rs"]
 mod hidden_room;
+
+#[path = "anonymity_tests/catch_up.rs"]
+mod catch_up;
 
 #[path = "anonymity_tests/history.rs"]
 mod history;

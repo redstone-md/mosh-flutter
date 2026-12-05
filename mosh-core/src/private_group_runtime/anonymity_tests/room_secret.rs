@@ -4,10 +4,6 @@
 
 use super::*;
 
-fn three_joined(snapshots: &[GroupSnapshot]) -> bool {
-    snapshots.iter().all(|snapshot| snapshot.member_count == 3)
-}
-
 fn last_room(nets: &Nets, member: &Member) -> Option<String> {
     nets.direct.rooms_opened(&member.account).last().cloned()
 }

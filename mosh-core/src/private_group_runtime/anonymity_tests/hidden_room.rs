@@ -73,10 +73,6 @@ fn a_stranger_holding_the_invitation_reaches_the_admin_of_a_busy_trusted_group()
     assert!(nets.direct.rooms_opened(&bob.account).is_empty());
 }
 
-fn three_joined(snapshots: &[GroupSnapshot]) -> bool {
-    snapshots.iter().all(|snapshot| snapshot.member_count == 3)
-}
-
 // The inviter's signature vouches for the inviter alone: until the Welcome
 // and the members' claims show who else is in the group, the joiner keeps
 // the group off Moss, and a stranger in it keeps it off after.
