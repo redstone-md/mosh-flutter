@@ -147,8 +147,6 @@ fn the_accepted_chat_reaches_the_owner_s_other_device_with_its_first_text() {
 
 /// After Accept the opener's texts reach both owner devices.
 #[test]
-// test-policy: skip MOSH-178 -- the owner's other device has no onion of its own yet, so the opener's text never reaches it over Tor
-#[ignore = "needs per-device onions (MOSH-178)"]
 fn the_opener_s_text_after_accept_reaches_the_owner_s_other_device() {
     let _network = isolated_network_scenario_over_loopback_tor();
     let (_first, mut second, mut opener, chat) = accepted_by_a_linked_owner();
