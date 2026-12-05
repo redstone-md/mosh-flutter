@@ -4,7 +4,8 @@
 // delegation from that certificate's account and signed this batch. A
 // certificate alone proves nothing: peers receive it with every badge.
 import { RSAPBSSA } from "@cloudflare/blindrsa-ts";
-import { concat, fromHex, toHex, type Bytes } from "./tokens.ts";
+import { sha256 } from "./http.ts";
+import { concat, fromHex, type Bytes } from "./tokens.ts";
 
 const DAY_MS = 86_400_000;
 const ACCOUNT = /^[0-9a-f]{64}$/;
@@ -41,7 +42,7 @@ export class PlusIssuer {
     const key = await crypto.subtle.importKey(
       "spki", der, { name: "RSA-PSS", hash: "SHA-384" }, true, ["verify"],
     );
-    const keyId = mainnet ? toHex(await sha256(text.encode(publicKeyB64))) : undefined;
+    const keyId = mainnet ? await sha256(publicKeyB64) : undefined;
     return new PlusIssuer(key, keyId);
   }
 
@@ -109,8 +110,4 @@ async function verifyEd25519(publicKey: string, message: Bytes, signature: strin
 
 function isDay(ms: unknown): ms is number {
   return Number.isSafeInteger(ms) && (ms as number) > 0 && (ms as number) % DAY_MS === 0;
-}
-
-export async function sha256(bytes: Bytes): Promise<Bytes> {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
 }

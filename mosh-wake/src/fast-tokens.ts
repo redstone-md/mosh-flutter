@@ -5,8 +5,8 @@
 //   {certificate, delegation, signature, requests: [base64 TokenRequest]}
 //     -> 200 {responses: [base64 TokenResponse]} | 400 | 403 | 429
 import type { Hono } from "hono";
-import { json } from "./http.ts";
-import { provesDevice, sha256, type Certificate, type Delegation, type PlusIssuer } from "./plus-proof.ts";
+import { digest, json } from "./http.ts";
+import { provesDevice, type Certificate, type Delegation, type PlusIssuer } from "./plus-proof.ts";
 import { concat, toHex, type Bytes, type TokenIssuer } from "./tokens.ts";
 
 /** The most requests one batch may hold (mosh-core's MAX_BATCH). */
@@ -37,14 +37,14 @@ export function addFastTokenRoute(app: Hono, { tokens, plus, perDay, now }: Fast
     }
     const at = now();
     const account = refill.certificate.account_id;
-    const digest = await sha256(concat(...refill.requests));
+    const batch = await digest(concat(...refill.requests));
     const proven =
       (await plus.current(refill.certificate, at)) &&
-      (await provesDevice(account, refill.delegation, digest, refill.signature));
+      (await provesDevice(account, refill.delegation, batch, refill.signature));
     if (!proven) return c.json({ error: "no current Mosh+ for this device" }, 403);
     const responses = refill.requests.map((request) => tokens.issue(request));
     if (!responses.every((response) => response !== undefined)) return c.json({ error: "invalid refill" }, 400);
-    if (!quota.spend(account, toHex(digest), at, responses.length)) {
+    if (!quota.spend(account, toHex(batch), at, responses.length)) {
       return c.json({ error: "daily tokens spent" }, 429);
     }
     return c.json({ responses: responses.map(toBase64) }, 200);
