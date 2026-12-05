@@ -93,4 +93,24 @@ void main() {
     expect(posted, hasLength(2));
     expect(wallet.completed, ['signed']);
   });
+
+  test('a build pins its fast relay authority, and without one pins none',
+      () async {
+    final pinned = <String>[];
+    Future<void> pin({required String keyB64}) async => pinned.add(keyB64);
+
+    await pinFastRelayAuthority(authority: '', pin: pin);
+    await pinFastRelayAuthority(authority: 'key', pin: pin);
+
+    expect(pinned, ['key']);
+  });
+
+  test('a key mosh-core refuses leaves fast relays off, not the launch',
+      () async {
+    Future<void> refuse({required String keyB64}) async =>
+        throw 'invalid fast relay authority';
+
+    await expectLater(
+        pinFastRelayAuthority(authority: 'bad', pin: refuse), completes);
+  });
 }

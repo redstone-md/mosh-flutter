@@ -7,12 +7,16 @@ import 'plus_config.dart';
 
 /// Pins the build's fast relay authority before Moss starts, so calls pay
 /// only relays it certified (MOSH-180). A build without one, or with one
-/// that is no key, trusts none rather than failing to launch.
-Future<void> pinFastRelayAuthority() async {
+/// that is no key, trusts none rather than failing to launch. [authority]
+/// and [pin] default to the build's pin and mosh-core.
+Future<void> pinFastRelayAuthority(
+    {String? authority,
+    Future<void> Function({required String keyB64}) pin =
+        api.pinFastRelayAuthority}) async {
   try {
-    final authority = PlusConfig.fromEnvironment().fastRelayAuthority;
-    if (authority.isEmpty) return;
-    await api.pinFastRelayAuthority(keyB64: authority);
+    final key = authority ?? PlusConfig.fromEnvironment().fastRelayAuthority;
+    if (key.isEmpty) return;
+    await pin(keyB64: key);
   } on Object catch (error) {
     debugPrint('Fast relays stay off: $error');
   }

@@ -73,6 +73,9 @@ void main(List<String> args) async {
   // environments without the native cdylib this throws; main() is only
   // exercised in real device/desktop runs, not in `flutter test`.
   await RustLib.init();
+  // Before anything that may start a Moss node, the Android waiting owner
+  // included: a node started earlier would trust no fast relay.
+  await pinFastRelayAuthority();
   if (Platform.isWindows || Platform.isAndroid) {
     // The owner retains the process-lifetime singleton and its observer.
     // MediaStreamLifecycleOwner.start stores the owner for this purpose.
@@ -102,7 +105,6 @@ void main(List<String> args) async {
   // open. Must run BEFORE `initMobileDek()` and the first runtime
   // construct; idempotent-once on the Rust side.
   await setAppDataDirBridge();
-  await pinFastRelayAuthority();
   // ADR 0035: start opt-in crash reporting once the consent file is
   // readable (it lives in the data dir just bridged). Not awaited: the SDK
   // init must not hold back the first frame. Rust holds the failures it
