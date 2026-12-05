@@ -9,6 +9,8 @@ import 'package:flutter/foundation.dart' show LicenseRegistry;
 // the minimal disambiguation (vs. aliasing the lock-screen import, which
 // would force `lock.LockState` at the two call sites).
 import 'package:flutter/material.dart' hide LockState;
+import 'package:mosh/src/features/plus/plus_fast_tokens.dart'
+    show pinFastRelayAuthority;
 import 'package:mosh/src/features/plus/user_plus_badge.dart';
 
 import 'package:intl/date_symbol_data_local.dart';
@@ -100,6 +102,7 @@ void main(List<String> args) async {
   // open. Must run BEFORE `initMobileDek()` and the first runtime
   // construct; idempotent-once on the Rust side.
   await setAppDataDirBridge();
+  await pinFastRelayAuthority();
   // ADR 0035: start opt-in crash reporting once the consent file is
   // readable (it lives in the data dir just bridged). Not awaited: the SDK
   // init must not hold back the first frame. Rust holds the failures it

@@ -23,6 +23,28 @@ fn a_node_relays_only_with_consent() {
 }
 
 #[test]
+fn every_node_pins_the_build_s_fast_relay_authority_and_only_a_valid_one() {
+    let authority = "PFOVB6H2jbY/CGlxljQZTRyfvcQepzi+BpvY9FWOspI=";
+    for refused in ["", "not base64", "AAAA"] {
+        assert!(super::config::pin_fast_relay_authority(refused).is_err());
+    }
+    super::config::pin_fast_relay_authority(authority).unwrap();
+    let shipped = shipped(&MossNodeConfig::default());
+    assert_eq!(shipped["onion_fast_authority"], authority);
+
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let runtime = Arc::new(MossFfiRuntime::load_default().unwrap());
+    let config = MossNodeConfig {
+        listen_port: dual_protocol_port(),
+        ..MossNodeConfig::default()
+    };
+    let node = runtime
+        .init_default_node("fast-authority", &config)
+        .unwrap();
+    node.start().unwrap();
+}
+
+#[test]
 fn a_relaying_node_starts_and_takes_a_change_of_mind() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let runtime = Arc::new(MossFfiRuntime::load_default().unwrap());

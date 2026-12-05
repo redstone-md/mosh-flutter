@@ -145,6 +145,13 @@ pub fn complete_fast_tokens(issuer_key_b64: String, response_json: String) -> Re
         .map(|stock| u32::try_from(stock).unwrap_or(u32::MAX))
 }
 
+/// Pins the build's fast relay authority, base64 of its Ed25519 public key
+/// (MOSH-180). Called at launch, before Moss starts: every node started
+/// later trusts only relays that authority certified as fast.
+pub fn pin_fast_relay_authority(key_b64: String) -> Result<(), String> {
+    crate::moss_ffi::pin_fast_relay_authority(&key_b64)
+}
+
 /// How many unspent fast-relay tokens the device holds.
 pub fn fast_token_stock() -> Result<u32, String> {
     with_owner(|owner| Ok(owner.fast_token_stock()))

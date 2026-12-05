@@ -1,6 +1,22 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:mosh/src/rust/api/plus.dart' as api;
+
+import 'plus_config.dart';
+
+/// Pins the build's fast relay authority before Moss starts, so calls pay
+/// only relays it certified (MOSH-180). A build without one, or with one
+/// that is no key, trusts none rather than failing to launch.
+Future<void> pinFastRelayAuthority() async {
+  try {
+    final authority = PlusConfig.fromEnvironment().fastRelayAuthority;
+    if (authority.isEmpty) return;
+    await api.pinFastRelayAuthority(keyB64: authority);
+  } on Object catch (error) {
+    debugPrint('Fast relays stay off: $error');
+  }
+}
 
 /// What a refill asks of mosh-core, which keeps the tokens and their
 /// blinding secrets.

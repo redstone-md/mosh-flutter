@@ -84,6 +84,12 @@ Future<int> completeFastTokens(
     RustLib.instance.api.crateApiPlusCompleteFastTokens(
         issuerKeyB64: issuerKeyB64, responseJson: responseJson);
 
+/// Pins the build's fast relay authority, base64 of its Ed25519 public key
+/// (MOSH-180). Called at launch, before Moss starts: every node started
+/// later trusts only relays that authority certified as fast.
+Future<void> pinFastRelayAuthority({required String keyB64}) =>
+    RustLib.instance.api.crateApiPlusPinFastRelayAuthority(keyB64: keyB64);
+
 /// How many unspent fast-relay tokens the device holds.
 Future<int> fastTokenStock() =>
     RustLib.instance.api.crateApiPlusFastTokenStock();
