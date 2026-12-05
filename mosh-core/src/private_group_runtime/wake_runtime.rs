@@ -46,6 +46,20 @@ impl PrivateGroupRuntime {
             .collect()
     }
 
+    /// Whether `wake` must reach the wake service through Tor: when its
+    /// group goes through Tor, as a stranger is in it. A group no longer
+    /// here is not risked.
+    pub(crate) fn wake_through_tor(&self, wake: &crate::conversation::wake::Wake) -> bool {
+        use crate::conversation::wake::WakePurpose;
+        match &wake.purpose {
+            WakePurpose::Request => true,
+            WakePurpose::Message { chat, .. } | WakePurpose::Call { chat, .. } => self
+                .groups
+                .get(chat)
+                .is_none_or(|session| self.rooms.tor_only(&session.mesh_id)),
+        }
+    }
+
     /// The service refused a texts wake to `handle` in `chat` for good: the
     /// texts it carried first go with the next wake to that device.
     pub fn wake_refused(&mut self, chat: &str, handle: &str) {

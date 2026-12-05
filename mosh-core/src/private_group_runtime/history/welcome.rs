@@ -34,6 +34,7 @@ impl GroupSession {
             tree_b64: encode(&outcome.tree_bytes),
             commit_b64: encode(&outcome.commit_bytes),
             admission_binding: Some(binding.clone()),
+            member_routes: self.known_routes(),
         };
         let commit = ControlEnvelope::Commit {
             group_id: self.group_id.clone(),
@@ -108,9 +109,7 @@ impl GroupSession {
         saved: &AdmissionReplay,
     ) -> Result<(), PrivateGroupError> {
         for bytes in [&saved.welcome, &saved.commit] {
-            self.node
-                .publish_room_best_effort(&self.mesh_id, &self.control_channel, bytes)
-                .map_err(|error| PrivateGroupError::Moss(error.to_string()))?;
+            self.publish_best_effort(&self.control_channel, bytes)?;
         }
         Ok(())
     }

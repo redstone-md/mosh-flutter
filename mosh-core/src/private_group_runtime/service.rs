@@ -12,8 +12,7 @@ impl PrivateGroupRuntime {
 
     pub(super) fn drain_inbound(&mut self) -> Result<(), PrivateGroupError> {
         self.drain_directed_history();
-        let inbound = group_inbox().drain();
-        for message in inbound {
+        for message in self.inbound() {
             let group_id = match channel_group_id(&message.channel) {
                 Some(gid) => gid.to_string(),
                 None => continue,
@@ -38,6 +37,10 @@ impl PrivateGroupRuntime {
         }
         let mut history_ready = Vec::new();
         for session in self.groups.values_mut() {
+            // A trust change elsewhere moves the room even when the group
+            // has nothing to send.
+            session.describe_members();
+            session.tell_routes(now_ms());
             if let Err(error) = session.retry_pending_join() {
                 dlog::write_repeating(
                     LogLevel::Warn,

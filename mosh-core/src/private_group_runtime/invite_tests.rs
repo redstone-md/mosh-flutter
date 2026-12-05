@@ -8,6 +8,8 @@ fn parsed(raw: &str) -> Result<ParsedGroupInvite, String> {
 
 fn invite(mesh_id: &str, group_id: &str, label: Option<&str>) -> ParsedGroupInvite {
     ParsedGroupInvite {
+        inviter: None,
+        inviter_signed: false,
         mesh_id: mesh_id.into(),
         group_id: group_id.into(),
         creator_fingerprint: FINGERPRINT.into(),

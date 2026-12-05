@@ -7,6 +7,7 @@ fn a_repeated_key_package_replays_welcome_without_another_add() {
     let mut joiner = MlsSessionCrypto::new("Bob").unwrap();
     let session = fixture.runtime.groups.get_mut(&fixture.id).unwrap();
     let payload = serde_json::to_vec(&ControlEnvelope::KeyPackage {
+        member_route: None,
         group_id: fixture.id.clone(),
         participant_id: "original-join-target".into(),
         from_device: "Bob".into(),
@@ -59,6 +60,7 @@ fn saved_welcome_survives_restart_and_keeps_its_original_target() {
     let package = joiner.key_package_bytes().unwrap();
     let payload = |target: &str| {
         serde_json::to_vec(&ControlEnvelope::KeyPackage {
+            member_route: None,
             group_id: fixture.id.clone(),
             participant_id: target.into(),
             from_device: "Bob".into(),

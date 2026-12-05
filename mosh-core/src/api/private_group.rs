@@ -18,14 +18,21 @@ mod service;
 
 pub(crate) fn ensure_runtime(
 ) -> Result<MutexGuard<'static, PrivateGroupRuntime>, ConversationBridgeError> {
+    if RUNTIME.initialized().is_none() {
+        // A group is judged by its members' chats, so they are restored
+        // first; their lock is released before the groups' is taken.
+        drop(super::private_dm::ensure_runtime());
+    }
     RUNTIME.lock(construct_runtime)
 }
 
 fn construct_runtime() -> Result<PrivateGroupRuntime, PrivateGroupError> {
     let resources =
         crate::api::shared_runtime::ensure_shared_resources().map_err(PrivateGroupError::Moss)?;
-    let mut runtime = PrivateGroupRuntime::from_shared_node(
+    let routes = super::anonymity::routes(&resources.shared_node);
+    let mut runtime = PrivateGroupRuntime::routed(
         resources.shared_node,
+        routes,
         resources.attachment_store,
         resources.persistence,
     );

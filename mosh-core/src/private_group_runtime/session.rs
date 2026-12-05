@@ -94,6 +94,9 @@ pub(super) struct GroupSession {
     pub(super) listen_port: u16,
     pub(super) static_peer: Option<String>,
     pub(super) node: Arc<MossNode>,
+    /// The path the group's frames take; the node stays for identity.
+    pub(super) rooms: Arc<dyn crate::private_dm_runtime::DmTransport>,
+    pub(super) routes: super::routes::MemberRoutes,
     pub(super) crypto: MlsSessionCrypto,
     pub(super) messages: MessageLog<GroupMessage>,
     pub(super) seen: SeenFrames,
@@ -168,7 +171,7 @@ pub(super) struct GroupSession {
 impl GroupSession {
     pub(super) fn new(
         record: PersistedGroupSession,
-        node: Arc<MossNode>,
+        room: GroupRoom,
         crypto: MlsSessionCrypto,
         persistence: Option<Arc<Persistence>>,
         attachment_store: Arc<AttachmentStore>,
@@ -204,7 +207,9 @@ impl GroupSession {
             static_peer: record.static_peer,
             org_pubkey: record.org_pubkey,
             wake: super::wake::GroupWakeBook::restore(record.wake),
-            node,
+            routes: record.routes,
+            node: room.node,
+            rooms: room.rooms,
             crypto,
             persistence,
             org_signer,
@@ -232,6 +237,23 @@ impl GroupSession {
             typing_members: HashMap::new(),
             member_names: HashMap::new(),
             typing_gate: TypingGate::default(),
+        }
+    }
+}
+
+/// A group's hold on its room: the node it signs with and the path its
+/// frames take.
+#[derive(Clone)]
+pub(super) struct GroupRoom {
+    pub(super) node: Arc<MossNode>,
+    pub(super) rooms: Arc<dyn crate::private_dm_runtime::DmTransport>,
+}
+
+impl GroupSession {
+    pub(super) fn room(&self) -> GroupRoom {
+        GroupRoom {
+            node: Arc::clone(&self.node),
+            rooms: Arc::clone(&self.rooms),
         }
     }
 }

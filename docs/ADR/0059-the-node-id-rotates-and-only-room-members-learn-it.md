@@ -59,14 +59,52 @@ recovery, diagnostics) asks it; an account it does not know is not dialled.
   an own-devices room named after a secret the approval hands to the joining
   device (`device_link/rooms.rs`). Both names are hashes.
 
+**Groups follow the DM rule.** A group's room goes through the same
+`RoutedDmTransport` as chats, so one policy judges both
+(`routed/members.rs`). The room is on Moss only while "always anonymous" is
+off and every other member is known and trusted: some trusted chat names its
+account and no chat with it is untrusted. Anyone else, including a member
+whose account is not known yet, keeps it off Moss. Then the room is never
+joined there, so it is neither announced in nor seen, and each frame goes to
+every member's onion on its own Tor stream. A group on Moss still hands a
+frame over Tor to a member the direct path cannot reach.
+
+A plain group's MLS leaves carry display names, so members prove who they
+are with claims. A claim is signed with both the account key and the MLS
+leaf key and says that this account, at this leaf, answers at this onion
+(`private_group_runtime/routes.rs`). The joiner's claim rides in its
+KeyPackage. The admin hands every claim it holds to the joiner in the
+Welcome. Each member repeats the claims it holds in a `MemberRoutes` control
+frame once per epoch and every minute. A group invite names its inviter's
+account and onion, signed with that account's key for this group. Until the
+Welcome, the joiner judges the group by the inviter. An invite whose
+signature does not verify keeps the joiner on Tor, so a forged invite cannot
+borrow a trusted contact's name. When a group has to leave Moss, the node moves, as for a DM, and
+the group's wakes go through Tor. Directed history replies travel node to
+node, so an anonymous group sends none.
+
+**Channels and orgs** have no Tor carrier: a public channel has no roster,
+and an org's roster names no onions. With "always anonymous" on, their rooms
+leave Moss before the node moves, and they come back when the setting goes
+off. While a channel or org is off Moss, it is silent.
+
 ## Consequences
 
 - An account id alone leads nowhere: Moss knows no node under it, and an
   untrusted contact or a stranger is never told the node.
-- Room members still see each other's node, as Moss rooms always did: a
-  public channel, a group or an org a person shares with us learns where our
-  node runs while we are in it. A group with an untrusted member is not yet
-  carried over Tor (MOSH-178 gap).
+- A group with someone the user does not trust never shows that person the
+  node. A trusted-only group still shows the node to anyone holding its
+  invitation, because the invitation opens the Moss room before the admin
+  admits the joiner. Once the joiner is admitted and judged, the room leaves
+  Moss and the node moves, but the IP was already seen. A new member who
+  trusts the inviter is in the same position the other way round.
+- When "always anonymous" is off, a public channel or an org still shows our
+  node to its other members while we are in it. Carrying them over Tor needs
+  a carrier with a roster of onions, which they do not have. This is an open
+  question for MOSH-173.
+- A linked device of our own in a group counts as a stranger until trust is
+  synced across own devices.
+- Groups that are off Moss do not recover history from other members.
 - Moss keeps retrying connect targets the node registered, including node
   ids of accounts that moved; there is no export to drop one.
 - A revoked own device keeps the own-devices room secret until a new one is

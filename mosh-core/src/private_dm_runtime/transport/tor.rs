@@ -93,12 +93,18 @@ impl Shared {
         lock(&self.client).clone()
     }
 
-    /// Files one inbound frame. Only a DM session's own channels are taken:
-    /// device and contact frames never arrive on the DM service.
+    /// Files one inbound frame. A DM session's own channels wait for the
+    /// next drain; a group's go where Moss files a room frame, since a group
+    /// with a stranger in it reaches each member here (ADR 0059). Device and
+    /// contact frames never arrive on the DM service.
     pub(super) fn file(&self, frame: &[u8]) {
-        let Some(message) = crate::stream_transport::directed_message(frame) else {
+        let Some(message) = crate::stream_transport::framed_message(frame) else {
             return;
         };
+        if crate::private_group_runtime::is_group_channel(&message.channel) {
+            crate::inbox::deliver(message);
+            return;
+        }
         if super::super::wire::channel_session_id(&message.channel).is_none() {
             return;
         }

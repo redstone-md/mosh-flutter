@@ -14,6 +14,28 @@ pub(super) fn join_org_room(node: &MossNode, mesh_id: &str) -> Result<(), OrgErr
     Ok(())
 }
 
+impl OrgRuntime {
+    /// Follows "always anonymous": on, every org's room leaves Moss, as its
+    /// members need not be trusted contacts; off, the rooms come back. The
+    /// node moves after this.
+    pub fn follow_anonymity(&mut self, hidden: bool) {
+        if std::mem::replace(&mut self.rooms_hidden, hidden) == hidden {
+            return;
+        }
+        let mut rooms = std::collections::HashSet::new();
+        for (org_pubkey, session) in &self.orgs {
+            if !rooms.insert(session.mesh_id.as_str()) {
+                continue;
+            }
+            if hidden {
+                leave_org_room(&session.node, &session.mesh_id, org_pubkey);
+            } else if let Err(error) = join_org_room(&session.node, &session.mesh_id) {
+                dlog::write(LogLevel::Warn, kinds::ROOM, org_pubkey, &error.to_string());
+            }
+        }
+    }
+}
+
 /// The inverse of `join_org_room`. Unsubscribe first, then forget the key:
 /// leaving first would strand a subscription that can no longer resolve.
 pub(super) fn leave_org_room(node: &MossNode, mesh_id: &str, org_pubkey: &str) {

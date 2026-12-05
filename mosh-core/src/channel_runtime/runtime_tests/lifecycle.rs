@@ -240,3 +240,34 @@ fn a_malformed_frame_does_not_discard_the_valid_frames_behind_it() {
     let bodies: Vec<_> = snapshot.messages.iter().map(|m| m.body.as_str()).collect();
     assert_eq!(bodies, ["lands after the malformed frame"]);
 }
+
+// Anyone can be in a public channel, so "always anonymous" keeps its room off
+// Moss: none of its members hears where the node runs (ADR 0059).
+#[test]
+fn always_anonymous_keeps_a_channel_room_off_moss() {
+    let _guard = MOSS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    drain_received_messages();
+    let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
+    let mut channels = ChannelRuntime::from_shared(runtime, temp_store(), None);
+    channels.follow_anonymity(true);
+    channels
+        .join(JoinChannelRequest {
+            name: "hidden".to_string(),
+            display_name: "Alice".to_string(),
+            listen_port: 0,
+            static_peer: None,
+        })
+        .expect("a channel joins while anonymous");
+    let (node, mesh) = {
+        let session = channels.channels.get("hidden").expect("joined channel");
+        (Arc::clone(&session.node), session.mesh_id.clone())
+    };
+    assert!(!node.announces_in(&mesh));
+
+    channels.follow_anonymity(false);
+    assert!(node.announces_in(&mesh));
+    channels.follow_anonymity(true);
+    assert!(!node.announces_in(&mesh));
+}

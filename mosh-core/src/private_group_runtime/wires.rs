@@ -30,6 +30,7 @@ impl GroupSession {
             org_pubkey: self.org_pubkey.clone(),
             wake: self.wake.record(),
             forked_off: self.forked_off,
+            routes: self.routes.clone(),
         }
     }
 
@@ -38,9 +39,27 @@ impl GroupSession {
     /// unauthenticated-resync residual from the plain-group path.
     pub(super) fn publish_control(&self, value: &ControlEnvelope) -> Result<(), PrivateGroupError> {
         let payload = self.control_bytes(value)?;
-        self.node
-            .publish_room_best_effort(&self.mesh_id, &self.control_channel, &payload)
-            .map_err(|error| PrivateGroupError::Moss(error.to_string()))
+        self.publish_best_effort(&self.control_channel, &payload)
+    }
+
+    /// One frame on the group's room, whichever path the members allow.
+    /// The transport hears who they are first, so the route never lags.
+    pub(super) fn publish_room(&self, channel: &str, payload: &[u8]) -> Result<(), PublishError> {
+        self.describe_members();
+        self.rooms.publish(&self.mesh_id, channel, payload)
+    }
+
+    /// A frame that reports no delivery of its own: an empty room is not a
+    /// failure to hand back.
+    pub(super) fn publish_best_effort(
+        &self,
+        channel: &str,
+        payload: &[u8],
+    ) -> Result<(), PrivateGroupError> {
+        match self.publish_room(channel, payload) {
+            Ok(()) | Err(PublishError::NoPeers(_)) => Ok(()),
+            Err(PublishError::Other(error)) => Err(PrivateGroupError::Moss(error)),
+        }
     }
 
     /// A control frame as it goes on the wire, for a caller that needs to
@@ -124,16 +143,12 @@ pub(super) fn group_channels(group_id: &str) -> [String; 3] {
     ]
 }
 
-/// Always room-scoped: the shared node's own room is the substrate, so a
-/// room-less publish would land where none of this group's peers listen.
-///
-/// Best-effort: this carries control and blob frames, which report no delivery
-/// status of their own, so an empty group is not a failure to hand back. A
-/// user message does not come through here — it publishes directly in
-/// `publish_prepared`, where "no peers" does fail the send.
+/// Best-effort: this carries blob frames, which report no delivery status of
+/// their own, so an empty group is not a failure to hand back. A user
+/// message does not come through here — it publishes in `publish_prepared`,
+/// where "no peers" does fail the send.
 pub(super) fn publish_json<T: Serialize>(
-    node: &MossNode,
-    mesh_id: &str,
+    session: &GroupSession,
     channel: &str,
     value: &T,
 ) -> Result<(), PrivateGroupError> {
@@ -142,8 +157,7 @@ pub(super) fn publish_json<T: Serialize>(
     if payload.len() > crate::conversation::MAX_PUBLISH_BYTES {
         return Err(PrivateGroupError::PayloadTooLarge);
     }
-    node.publish_room_best_effort(mesh_id, channel, &payload)
-        .map_err(|error| PrivateGroupError::Moss(error.to_string()))
+    session.publish_best_effort(channel, &payload)
 }
 
 pub(super) fn org_context<'a>(

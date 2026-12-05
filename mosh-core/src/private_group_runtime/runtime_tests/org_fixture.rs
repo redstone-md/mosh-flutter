@@ -131,7 +131,7 @@ fn seat_members(
     record.is_admin = false;
     GroupSession::new(
         record,
-        a.node.clone(),
+        a.room(),
         b_crypto,
         Some(b_store.clone()),
         temp_store(),
@@ -242,6 +242,7 @@ impl TwoAdmins {
             .key_package_bytes()
             .unwrap();
         let envelope = ControlEnvelope::KeyPackage {
+            member_route: None,
             group_id: self.group_id.clone(),
             participant_id: format!("participant-{peer}"),
             from_device: peer.clone(),

@@ -251,6 +251,7 @@ fn org_admission_enforces_identity_and_roster_with_replace_dedup() {
     let key_package_env = |identity: &str, participant: &str| {
         let mut crypto = MlsSessionCrypto::new(identity).unwrap();
         ControlEnvelope::KeyPackage {
+            member_route: None,
             joiner_binding: None,
             group_id: created.group_id.clone(),
             participant_id: participant.to_string(),

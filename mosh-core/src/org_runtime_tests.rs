@@ -98,3 +98,34 @@ mod offers;
 
 #[path = "org_runtime_tests/offer_recovery.rs"]
 mod offer_recovery;
+
+// An org's members need not be trusted contacts, so "always anonymous" keeps
+// its room off Moss: none of them hears where the node runs (ADR 0059).
+#[test]
+fn always_anonymous_keeps_an_org_room_off_moss() {
+    let _guard = MOSS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    drain_received_messages();
+    let (persistence, path) = temp_persistence("anonymous-org", [51u8; 32]);
+    let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
+    let mut runtime = OrgRuntime::from_shared(moss, Some(persistence));
+    runtime.follow_anonymity(true);
+    let mesh = "orgmesh-anonymous";
+    runtime
+        .join_org(JoinOrgRequest {
+            bundle_uri: org_bundle(mesh),
+            display_name: "Alice".into(),
+            listen_port: 0,
+            static_peer: None,
+        })
+        .unwrap();
+    let node = Arc::clone(&runtime.orgs[&org_key_hex()].node);
+    assert!(!node.announces_in(mesh));
+
+    runtime.follow_anonymity(false);
+    assert!(node.announces_in(mesh));
+    runtime.follow_anonymity(true);
+    assert!(!node.announces_in(mesh));
+    let _ = std::fs::remove_file(path);
+}
