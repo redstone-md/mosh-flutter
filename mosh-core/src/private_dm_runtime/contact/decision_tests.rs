@@ -21,7 +21,7 @@ fn status(opener: &mut Installation) -> ContactRequestStatus {
 }
 
 /// The opener drops its own request and opens the address again, which
-/// starts a request with a new id from the same Moss id.
+/// starts a request with a new id from the same account.
 fn ask_again(opener: &mut Installation, link: &str, old: &str) -> String {
     opener.runtime.delete_contact_request(old).unwrap();
     assert!(requests(opener).is_empty());
@@ -101,7 +101,7 @@ fn a_blocked_opener_cannot_ask_again_through_the_address_even_after_restart() {
     assert_eq!(
         status(&mut opener),
         ContactRequestStatus::Sending,
-        "frames from a blocked Moss id are dropped unacknowledged"
+        "frames from a blocked account are dropped unacknowledged"
     );
 }
 

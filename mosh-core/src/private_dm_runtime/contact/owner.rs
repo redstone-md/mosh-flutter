@@ -46,7 +46,7 @@ impl PrivateDmRuntime {
         Ok(link)
     }
 
-    /// Accept: mint an invitation only the opener's Moss id can use and send
+    /// Accept: mint an invitation only the opener's account can use and send
     /// it on the request's reply channel. Accepting again resends it, and a
     /// request a linked device accepted keeps that device's invitation.
     pub fn accept_contact_request(

@@ -15,7 +15,7 @@ impl PrivateDmRuntime {
     /// A withdrawal of the request `carried` introduces, on the route of
     /// `address`. A request this device holds is withdrawn only by the key
     /// it was made with; one it does not hold is checked against the
-    /// carried intro and its Moss identity proof.
+    /// carried intro and its account proof.
     pub(super) fn receive_withdrawal(
         &mut self,
         keys: &AddressKeys,

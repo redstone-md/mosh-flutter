@@ -11,6 +11,7 @@ use super::choices::Choice;
 use super::decisions::{Blocked, Tombstone};
 use super::generations::{address_of, Retired};
 use super::records::IncomingRequest;
+use crate::account_id::AccountId;
 use crate::persistence::PersistenceError;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -45,15 +46,16 @@ enum SyncItem {
         session_id: String,
     },
     Blocked {
-        moss_id: String,
+        #[serde(rename = "moss_id")]
+        opener: AccountId,
         blocked: Blocked,
     },
-    /// Whether a chat is trusted with the direct path (MOSH-178).
+    /// Whether a chat is trusted with the direct path (ADR 0058).
     Trust {
         session_id: String,
         choice: Choice,
     },
-    /// The "always anonymous" switch (MOSH-178).
+    /// The "always anonymous" switch (ADR 0058).
     AlwaysAnonymous(Choice),
     Past {
         address: String,
@@ -132,7 +134,7 @@ fn merge_item(book: &mut AddressBook, item: SyncItem, now: u64) -> Result<(), Pe
             }
             _ => Ok(()),
         },
-        SyncItem::Blocked { moss_id, blocked } => book.decisions.merge_blocked(&moss_id, blocked),
+        SyncItem::Blocked { opener, blocked } => book.decisions.merge_blocked(&opener, blocked),
         SyncItem::Trust { session_id, choice } => book.choices.merge_trust(&session_id, choice),
         SyncItem::AlwaysAnonymous(choice) => book.choices.merge_always(choice),
         SyncItem::Past { address } if is_address(&address) => book
@@ -189,12 +191,12 @@ fn sync_items(book: &AddressBook, now: u64) -> Vec<Keyed> {
         .admitted_chats()
         .map(|(id, session)| keyed(format!("a:{id}"), admitted(id, session)))
         .collect();
-    items.extend(book.decisions.blocked().map(|(moss_id, blocked)| {
+    items.extend(book.decisions.blocked().map(|(opener, blocked)| {
         let item = SyncItem::Blocked {
-            moss_id: moss_id.clone(),
+            opener: opener.clone(),
             blocked: blocked.clone(),
         };
-        keyed(format!("b:{moss_id}"), item)
+        keyed(format!("b:{opener}"), item)
     }));
     items.extend(choice_items(book));
     items.extend(book.address.generations.past().map(|address| {

@@ -1,4 +1,4 @@
-//! One undecided request per opener Moss id and address (ADR 0056,
+//! One undecided request per opener account and address (ADR 0056,
 //! "Limits"). A newer request replaces the older one, whether the opener's
 //! new frame brought it or a linked device's page did.
 use super::*;
@@ -10,7 +10,7 @@ impl PrivateDmRuntime {
     /// device, or that sends none, asked again.
     /// The older one goes with its texts and leaves a tombstone, so late
     /// copies of it stay out. Its Accept carries over unless `newer` has
-    /// one: the invitation admits only the opener's Moss id, which the newer
+    /// one: the invitation admits only the opener's account, which the newer
     /// request proved too, and is sent to the new reply key from now on. A
     /// withdrawal of either request, whenever it arrives, still cancels it.
     /// Returns the record kept.
