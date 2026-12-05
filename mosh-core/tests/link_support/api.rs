@@ -102,6 +102,18 @@ fn dm_command(action: &str, argument: String, command: &Value) -> Value {
             json!({})
         }
         "dm_receipts" | "dm_viewed" => receipt_command(action, argument, command),
+        "dm_trust" => serde_json::to_value(
+            anonymity::set_contact_trusted(argument, command["trusted"].as_bool().unwrap())
+                .unwrap(),
+        )
+        .unwrap(),
+        // Sets the switch when the command names `enabled`; answers it.
+        "dm_always_anonymous" => {
+            if let Some(enabled) = command["enabled"].as_bool() {
+                anonymity::set_always_anonymous(enabled).unwrap();
+            }
+            json!({"enabled": anonymity::always_anonymous()})
+        }
         _ => panic!("unknown bridge DM command"),
     }
 }

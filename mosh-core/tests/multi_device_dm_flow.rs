@@ -271,6 +271,37 @@ fn public_bridge_delivers_one_dm_to_linked_desktops_through_moss_discovery() {
     }
 }
 
+/// Trust and "always anonymous" are the account's choices (MOSH-178): a
+/// change on one linked desktop holds on the other.
+#[test]
+fn trust_and_always_anonymous_chosen_on_one_desktop_hold_on_the_other() {
+    let _network = isolated_network_scenario();
+    let mut original = Peer::new_api();
+    let mut counterpart = Peer::new_api();
+    let mut linked = Peer::new_api();
+    let invite = existing_dm(&mut original, &mut counterpart);
+    let session = invite["session_id"].as_str().unwrap();
+    pair(&mut original, &mut linked);
+    wait_connected(&mut linked, &mut counterpart, session);
+    assert_eq!(
+        linked.ask(json!({"action":"dm_poll","argument":session}))["trusted"],
+        true
+    );
+
+    original.ask(json!({"action":"dm_trust","argument":session,"trusted":false}));
+    linked.wait_reply(
+        "the chat untrusted on the linked desktop",
+        json!({"action":"dm_poll","argument":session}),
+        |snapshot| snapshot["trusted"] == false,
+    );
+    original.ask(json!({"action":"dm_always_anonymous","enabled":true}));
+    linked.wait_reply(
+        "always anonymous on the linked desktop",
+        json!({"action":"dm_always_anonymous"}),
+        |switch| switch["enabled"] == true,
+    );
+}
+
 #[test]
 #[ignore = "independent installation subprocess entry point"]
 fn independent_installation_process() {
