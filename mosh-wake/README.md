@@ -108,6 +108,24 @@ The route is on only when `FAST_TOKEN_KEY_FILE` and `PLUS_ISSUER_KEY` are
 set. Clients and fast relays pin the token key's RFC 9578 Issuer Public
 Key, not the PKCS #8 file.
 
+### Fast relay certificates
+
+Moss counts a relay as fast only with a certificate from the fast relay
+authority that builds pin, so a relay cannot name itself one. The authority
+is an Ed25519 key of its own: the token key signs any blinded message a
+Mosh+ device sends, so it would sign a certificate for anyone. There is no
+endpoint; the operator runs, on the issuer's host, for each relay Mosh runs
+
+```sh
+FAST_RELAY_AUTHORITY_KEY_FILE=/path/authority.pem FAST_TOKEN_KEY_FILE=/path/tokens.pem \
+  node src/fast-relay-cert.ts <relay node id, hex> [days, default 90]
+```
+
+and puts the printed `certificate` into that relay's Moss config
+(`onion_relay.fast.certificate`). The printed `authority` is what builds
+pin as `MOSH_FAST_RELAY_AUTHORITY`. A certificate covers the relay's node
+id, the token key id and its expiry, and is revoked only by expiring.
+
 ## Running
 
 ```sh
