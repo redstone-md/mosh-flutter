@@ -44,6 +44,15 @@ impl RoomKind {
             Self::Dm => "dmroom-",
         }
     }
+
+    /// The name on Moss of the room `secret` (hex) names.
+    pub(crate) fn room_name(self, secret: &str) -> String {
+        let digest = Sha256::new()
+            .chain_update(self.domain())
+            .chain_update(secret.as_bytes())
+            .finalize();
+        format!("{}{}", self.prefix(), hex::encode(&digest[..16]))
+    }
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -121,11 +130,7 @@ impl RoomSecret {
 
     /// The room's name on Moss.
     pub(crate) fn moss_room(&self, kind: RoomKind) -> String {
-        let digest = Sha256::new()
-            .chain_update(kind.domain())
-            .chain_update(self.secret.as_bytes())
-            .finalize();
-        format!("{}{}", kind.prefix(), hex::encode(&digest[..16]))
+        kind.room_name(&self.secret)
     }
 
     pub(crate) fn is_stale(&self) -> bool {

@@ -100,14 +100,7 @@ impl PrivateDmRuntime {
         // Without this the restored session cannot tell whether its
         // counterpart is reachable, and cannot ask the transport to reach it.
         session.peer_account = rec.peer_account.clone();
-        session.route = route::ContactRoute {
-            peer_onion: rec.peer_onion,
-            trusted: rec.trusted,
-            room: rec.moss_room,
-            settled: rec.moss_room_settled,
-            offered: rec.moss_room_offered,
-            offer_hello_ms: 0,
-        };
+        session.route = route::ContactRoute::stored(rec);
         session.membership = rec.membership.clone();
         session.invitation = rec.invitation.clone();
         session.pending_welcome = rec

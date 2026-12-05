@@ -43,6 +43,18 @@ impl ContactRoute {
             ..Self::default()
         }
     }
+
+    /// The route a session record kept.
+    pub(super) fn stored(rec: &contracts::PersistedSession) -> Self {
+        Self {
+            peer_onion: rec.peer_onion,
+            trusted: rec.trusted,
+            room: rec.moss_room,
+            settled: rec.moss_room_settled,
+            offered: rec.moss_room_offered,
+            offer_hello_ms: 0,
+        }
+    }
 }
 
 /// The counterpart a stored chat names when its session does not come
@@ -92,10 +104,8 @@ impl PrivateDmSession {
         if self.membership.as_ref().is_some_and(|m| m.is_joining()) {
             return ChatRoom::Off;
         }
-        let secret = self.route.room.map(|secret| {
-            crate::room_secret::RoomSecret::drawn(hex::encode(secret), 0)
-                .moss_room(crate::room_secret::RoomKind::Dm)
-        });
+        let secret = (self.route.room)
+            .map(|secret| crate::room_secret::RoomKind::Dm.room_name(&hex::encode(secret)));
         match (secret, self.route.settled) {
             (Some(name), true) => ChatRoom::Secret(name),
             (Some(name), false) => ChatRoom::Moving(name),
