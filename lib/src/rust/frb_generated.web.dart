@@ -396,6 +396,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ContactAddressFailure dco_decode_contact_address_failure(dynamic raw);
 
   @protected
+  ContactMeeting dco_decode_contact_meeting(dynamic raw);
+
+  @protected
+  ContactMeetingStatus dco_decode_contact_meeting_status(dynamic raw);
+
+  @protected
   ContactOpenResult dco_decode_contact_open_result(dynamic raw);
 
   @protected
@@ -1297,6 +1303,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ContactAddressFailure sse_decode_contact_address_failure(
+      SseDeserializer deserializer);
+
+  @protected
+  ContactMeeting sse_decode_contact_meeting(SseDeserializer deserializer);
+
+  @protected
+  ContactMeetingStatus sse_decode_contact_meeting_status(
       SseDeserializer deserializer);
 
   @protected
@@ -2298,6 +2311,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_contact_address_failure(
       ContactAddressFailure self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_contact_meeting(
+      ContactMeeting self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_contact_meeting_status(
+      ContactMeetingStatus self, SseSerializer serializer);
 
   @protected
   void sse_encode_contact_open_result(

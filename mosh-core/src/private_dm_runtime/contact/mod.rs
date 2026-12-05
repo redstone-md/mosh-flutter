@@ -244,6 +244,8 @@ mod joining_tests;
 #[cfg(test)]
 mod limit_tests;
 #[cfg(test)]
+mod meeting_tests;
+#[cfg(test)]
 mod pending_limit_tests;
 #[cfg(test)]
 mod replace_tests;

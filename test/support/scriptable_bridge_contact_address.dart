@@ -25,6 +25,31 @@ mixin _BridgeContactAddress on _ScriptableBridgeState {
       {'displayName': displayName},
       () => '$contactLink#met=AAAA');
 
+  /// The meeting of the shown QR. A confirmation accepts [meetingRequest]
+  /// and ends the meeting, as the native runtime does.
+  ContactMeeting contactMeetingState =
+      const ContactMeeting(status: ContactMeetingStatus.waiting);
+  String? meetingRequest;
+
+  @override
+  Future<ContactMeeting> contactMeeting({required String qr}) => runScripted(
+      BridgeMethod.contactMeeting, {'qr': qr}, () => contactMeetingState);
+
+  @override
+  Future<ContactRequestSnapshot> confirmContactMeeting({required String qr}) =>
+      runScripted(BridgeMethod.confirmContactMeeting, {'qr': qr}, () {
+        contactMeetingState =
+            const ContactMeeting(status: ContactMeetingStatus.ended);
+        return acceptContactRequest(requestId: meetingRequest!);
+      });
+
+  @override
+  Future<void> endContactMeeting({required String qr}) =>
+      runScripted(BridgeMethod.endContactMeeting, {'qr': qr}, () {
+        contactMeetingState =
+            const ContactMeeting(status: ContactMeetingStatus.ended);
+      });
+
   @override
   Future<ContactOpenResult> openContactAddress(
           {required String link,

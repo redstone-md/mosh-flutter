@@ -1,7 +1,8 @@
 import 'package:mosh/src/rust/api/native_call.dart' as native_call_api;
 import 'package:mosh/src/rust/api/anonymity.dart' as anonymity_api;
 import 'package:mosh/src/rust/api/contact_address.dart' as contact_api;
-import 'package:mosh/src/rust/api/contact_address.dart' show ContactOpenResult;
+import 'package:mosh/src/rust/api/contact_address.dart'
+    show ContactMeeting, ContactOpenResult;
 import 'package:mosh/src/rust/contact_address/snapshot.dart'
     show ContactRequestSnapshot;
 import 'package:mosh/src/rust/native_call/types.dart' as native_media;

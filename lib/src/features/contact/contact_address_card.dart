@@ -66,7 +66,7 @@ class _ContactAddressCardState extends ConsumerState<ContactAddressCard> {
     final toaster = context.toaster;
     try {
       final qr = await ref.read(contactAddressProvider.notifier).qr();
-      if (mounted) await showContactAddressQr(context, qr);
+      if (mounted) await showContactAddressQr(context, ref, qr);
     } catch (error) {
       toaster.show(ConversationActionError.of(error).describe(l),
           kind: ToastKind.error);

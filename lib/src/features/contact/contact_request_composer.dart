@@ -107,6 +107,13 @@ class _ContactRequestComposerState
                 : l.contactRequestSending(widget.request.name)),
         style: Theme.of(context).textTheme.bodySmall,
       ),
+      // A request from a scanned QR: the owner compares this code with the
+      // one its screen shows before it trusts the chat.
+      if (widget.request.meetingCode case final code?) ...[
+        const SizedBox(height: 8),
+        Text(l.contactMeetingCode(code),
+            style: Theme.of(context).textTheme.titleMedium),
+      ],
       const SizedBox(height: 8),
       ValueListenableBuilder(
         valueListenable: _text,

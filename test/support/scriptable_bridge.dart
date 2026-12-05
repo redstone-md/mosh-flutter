@@ -3,7 +3,8 @@ import 'package:mosh/src/rust/chat_names/types.dart';
 import 'package:mosh/src/rust/native_call/types.dart' as native_media;
 
 import 'package:mosh/src/gateway/bridge_facade.dart';
-import 'package:mosh/src/rust/api/contact_address.dart' show ContactOpenResult;
+import 'package:mosh/src/rust/api/contact_address.dart'
+    show ContactMeeting, ContactMeetingStatus, ContactOpenResult;
 import 'package:mosh/src/rust/contact_address/snapshot.dart';
 import 'package:mosh/src/rust/api/diagnostics.dart'
     show AppDiagnostics, MossLibraryInfo, NativeRuntimeStatus;
@@ -51,6 +52,9 @@ part 'scriptable_bridge_anonymity.dart';
 enum BridgeMethod {
   ensureContactAddress,
   contactAddressQr,
+  contactMeeting,
+  confirmContactMeeting,
+  endContactMeeting,
   openContactAddress,
   sendContactRequestText,
   listContactRequests,

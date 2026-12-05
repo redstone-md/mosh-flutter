@@ -11,6 +11,20 @@ mixin ContactAddressBridge {
   Future<String> contactAddressQr({required String displayName}) =>
       contact_api.contactAddressQr(displayName: displayName);
 
+  /// Who scanned the QR [qr] and the code their screen shows, once
+  /// someone did.
+  Future<ContactMeeting> contactMeeting({required String qr}) =>
+      contact_api.contactMeeting(qr: qr);
+
+  /// The scanner's screen shows the same code: its request is accepted and
+  /// its chat trusted.
+  Future<ContactRequestSnapshot> confirmContactMeeting({required String qr}) =>
+      contact_api.confirmContactMeeting(qr: qr);
+
+  /// The QR closed or the codes differ: the QR trusts nobody.
+  Future<void> endContactMeeting({required String qr}) =>
+      contact_api.endContactMeeting(qr: qr);
+
   /// [inPerson]: the link was read off the other person's screen with the
   /// camera, so the contact starts trusted with the direct path (MOSH-175).
   Future<ContactOpenResult> openContactAddress(

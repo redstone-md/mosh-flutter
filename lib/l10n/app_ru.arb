@@ -1368,5 +1368,11 @@
   "contactQrCameraDenied": "Разрешите доступ к камере в настройках телефона или вставьте ссылку в «Присоединиться по ссылке»",
   "contactQrCameraUnavailable": "Вставьте ссылку в «Присоединиться по ссылке»",
   "contactQrNotMosh": "В этом QR нет ссылки Mosh на адрес или приглашение.",
-  "contactQrUnreadable": "На картинке не найден QR. Выберите другую."
+  "contactQrUnreadable": "На картинке не найден QR. Выберите другую.",
+  "contactMeetingScanned": "{name} хочет добавить вас. Сверьте код на экране собеседника:",
+  "contactMeetingConfirm": "Код совпадает",
+  "contactMeetingDecline": "Не совпадает",
+  "contactMeetingSpoiled": "QR-код отсканировали двое, поэтому он больше не действует. Откройте новый.",
+  "contactMeetingEnded": "Этот QR-код больше не действует. Откройте новый.",
+  "contactMeetingCode": "Код для сверки: {code}"
 }

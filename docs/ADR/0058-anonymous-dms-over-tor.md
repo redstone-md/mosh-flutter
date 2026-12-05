@@ -126,16 +126,23 @@ wait for Tor rather than go directly.
 **Trust.** Stored per session, and shared by the account's linked devices as
 a route choice in the address book (ADR 0056, "How the sync works"), as is
 "always anonymous". A meeting in person trusts both sides: the opener whose
-camera read the owner's QR starts trusted, and so does the owner, but only
-on proof that the camera read its screen. The QR carries the contact link
-and a one-time secret the device drew when it showed it
-(`contact_address/meeting.rs`); Copy never carries it. The secret rides,
-signed, in the request, and counts once and for ten minutes, in this
-process only. A request that brings it back makes its chat trusted on
-whichever owner device accepts it. A link that was typed, pasted, forwarded,
-imported from an image, or opened from a photo of a QR someone already
-scanned leaves the owner untrusted, and so does a message request, an
-inviter's side or an org. The chat menu changes it, and the
+camera read the owner's QR starts trusted, and the owner once the user
+compared a code, the way Signal and WhatsApp compare safety numbers. The QR
+carries the contact link and a one-time secret the device drew when it
+showed it (`contact_address/meeting.rs`); Copy never carries it. The secret
+rides, signed, in the request. The request that brings it back first names
+its opener on the owner's QR screen with a six-digit code made from the
+secret and that request's id and key; the opener's request screen shows the
+same code. Only "Код совпадает" makes the owner trust the chat and accepts
+the request; "Не совпадает", closing the QR dialog, ten minutes passing or a
+restart ends the secret, so it trusts nobody. A second request with the same
+secret before the user chose spoils the meeting: nobody is trusted from it.
+After a confirmation the secret is spent, and a later request with it is an
+ordinary one. Whichever owner device accepts the confirmed request, the
+trust follows as a route choice. A link that was typed, pasted, forwarded,
+imported from an image, or opened from a photo of a QR leaves the owner
+untrusted unless the user confirmed that very request's code, and so does a
+message request, an inviter's side or an org. The chat menu changes it, and the
 header shows the real path: "через Tor (бета)" or "напрямую, собеседник видит
 IP". The path comes from the route policy (`anonymous` in the session,
 group, org and channel snapshots), never from the screen's own guess: a
@@ -161,10 +168,11 @@ unless a rename note has to.
 - Once a trusted side heard its counterpart over Moss, it starts Tor for that
   room only after a failed Moss publish, so a counterpart that withdrew its
   trust may wait for that side's next restart or failed publish.
-- A photo of the QR taken before the person in front of the owner scans it
-  is as good as the scan for ten minutes. The device that showed the QR has
-  to be running when some owner device accepts, or the owner's side stays
-  untrusted until the user trusts it in the chat menu.
+- A photo of the QR is worth no more than a link: whoever redeems it shows
+  a code the person in front of the owner does not have. A user who confirms
+  without comparing the codes trusts whoever redeemed first. The device that
+  showed the QR has to be running when some owner device accepts, or the
+  owner's side stays untrusted until the user trusts it in the chat menu.
 - Group wakes go through Tor only with "always anonymous" until groups get a
   route of their own (MOSH-178).
 - Accepted departures from the MOSH-179 call wording (both users agree

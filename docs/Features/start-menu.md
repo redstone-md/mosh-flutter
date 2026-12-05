@@ -38,7 +38,9 @@ welcome beside four ways to begin, each opening its step in place.
   survive a trip to the menu. `/join` (deep links) shows the join step on
   its own page; its Back opens the menu.
 - **Private chat.** "My address" leads: the full lasting link with Copy, QR
-  (the same string Copy copies) and Reset, which asks first and keeps chats
+  (the link and a one-time secret: once scanned, the dialog names the
+  scanner and the code on their screen, and only "Код совпадает" trusts
+  them; closing it ends the secret, ADR 0058) and Reset, which asks first and keeps chats
   and requests already received. One-time invites follow below.
   Create makes an invite on request, never on entry,
   because each invite adds a pending chat to the list. The result offers

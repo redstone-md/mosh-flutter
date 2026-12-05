@@ -2444,5 +2444,39 @@
   "contactQrUnreadable": "No QR found in this image. Choose another one.",
   "@contactQrUnreadable": {
     "description": "A picked image holds no readable QR."
+  },
+  "contactMeetingScanned": "{name} wants to add you. Check that their screen shows this code:",
+  "@contactMeetingScanned": {
+    "description": "In the QR dialog, once someone scanned the QR: their name, before the code both screens show.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactMeetingConfirm": "Code matches",
+  "@contactMeetingConfirm": {
+    "description": "Confirms that the scanner's screen shows the same code; accepts and trusts the contact."
+  },
+  "contactMeetingDecline": "Doesn't match",
+  "@contactMeetingDecline": {
+    "description": "Says the scanner's screen shows another code; nobody is trusted from this QR."
+  },
+  "contactMeetingSpoiled": "Two people scanned this QR code, so it no longer works. Open a new one.",
+  "@contactMeetingSpoiled": {
+    "description": "A second person scanned the same QR, so it trusts nobody."
+  },
+  "contactMeetingEnded": "This QR code no longer works. Open a new one.",
+  "@contactMeetingEnded": {
+    "description": "The QR expired or its meeting ended."
+  },
+  "contactMeetingCode": "Code to compare: {code}",
+  "@contactMeetingCode": {
+    "description": "On the scanner's request, the code the QR owner compares with their own screen.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
   }
 }

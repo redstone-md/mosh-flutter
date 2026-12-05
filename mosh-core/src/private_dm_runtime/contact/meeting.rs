@@ -1,22 +1,60 @@
 //! The owner's side of an in-person meeting (`contact_address/meeting.rs`):
-//! a request that brings back a secret this device's QR showed becomes a
-//! trusted chat, whichever owner device accepts it. The trust is a choice
-//! like the user's own, so linked devices follow it.
+//! a request that brings back a secret this device's QR showed names its
+//! scanner and a code on the QR's screen. Only the user's confirmation that
+//! the scanner's screen shows the same code trusts the chat, and accepts
+//! the request; the trust is a choice like the user's own, so linked
+//! devices follow it once some owner device accepted.
 use super::*;
-use crate::contact_address::RequestIntro;
+use crate::contact_address::{
+    meeting_code, split_meeting, ContactRequestSnapshot, Meeting, MeetingSecret, RequestIntro,
+    Scanner,
+};
 
 impl PrivateDmRuntime {
-    /// Notes a new request whose opener read this device's QR.
+    /// Notes a new request that brought back a secret some QR showed.
     pub(super) fn note_meeting(&mut self, intro: &RequestIntro, now: u64) {
-        if intro
-            .met
-            .is_some_and(|secret| self.contact.meetings.redeem(&secret, now))
-        {
-            self.contact.met.insert(intro.request_id);
+        let Some(secret) = intro.met else {
+            return;
+        };
+        let scanner = Scanner {
+            request_id: intro.request_id,
+            name: intro.name.clone(),
+            code: meeting_code(&secret, &intro.request_id, &intro.request_key),
+        };
+        self.contact.meetings.redeem(&secret, scanner, now);
+    }
+
+    /// Where the meeting of the QR `qr` this device shows stands.
+    pub(crate) fn contact_meeting(&mut self, qr: &str) -> Meeting {
+        match qr_secret(qr) {
+            Some(secret) => self.contact.meetings.view(&secret, now_ms()),
+            None => Meeting::Ended,
         }
     }
 
-    /// Trusts the chat each met request became once some owner device
+    /// The user saw the scanner's code on its screen: its request is
+    /// accepted and its chat trusted. A meeting nobody or two requests
+    /// redeemed trusts nobody.
+    pub fn confirm_contact_meeting(
+        &mut self,
+        qr: &str,
+    ) -> Result<ContactRequestSnapshot, ContactAddressError> {
+        let id = qr_secret(qr)
+            .and_then(|secret| self.contact.meetings.confirm(&secret, now_ms()))
+            .ok_or(ContactAddressError::MissingRequest)?;
+        self.contact.met.insert(id);
+        self.accept_contact_request(&hex::encode(id))
+    }
+
+    /// The QR closed or the user said the scanner is someone else: the
+    /// secret counts for nobody.
+    pub fn end_contact_meeting(&mut self, qr: &str) {
+        if let Some(secret) = qr_secret(qr) {
+            self.contact.meetings.end(&secret);
+        }
+    }
+
+    /// Trusts the chat each confirmed request became once some owner device
     /// accepted it.
     pub(super) fn trust_met_chats(&mut self, now: u64) {
         if self.contact.met.is_empty() {
@@ -46,4 +84,8 @@ impl PrivateDmRuntime {
         }
         self.contact.met.extend(met);
     }
+}
+
+fn qr_secret(qr: &str) -> Option<MeetingSecret> {
+    split_meeting(qr.trim()).1
 }
