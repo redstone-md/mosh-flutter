@@ -34,9 +34,7 @@ impl PrivateDmSession {
             return;
         }
         if self.route.room.is_none() && self.draws_room() {
-            let mut secret = [0u8; 32];
-            rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut secret);
-            self.route.room = Some(secret);
+            self.route.room = Some(route::draw_room());
             self.route.offered = true;
             self.record_dirty = true;
             self.describe_counterpart();

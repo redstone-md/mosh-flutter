@@ -33,7 +33,7 @@ use crate::account_id::AccountId;
 use crate::conversation::mesh::MeshInfo;
 use crate::moss_ffi::MossReceivedMessage;
 use crate::onion_address::OnionAddress;
-use policy::{OpenRoom, Policy, Route};
+use policy::{OpenRoom, Party, Policy, Route};
 
 /// The "always anonymous" switch and the maximum call mode, shared with the
 /// API that flips them.
@@ -70,6 +70,12 @@ pub type Clock = Arc<dyn Fn() -> Instant + Send + Sync>;
 const TRUSTED_GRACE: Duration = Duration::from_secs(30);
 
 const NO_TOR_STREAM: &str = "no tor stream to the counterpart yet";
+
+/// A room frame as a directed stream carries it to one peer.
+fn framed(channel: &str, payload: &[u8]) -> Result<Vec<u8>, PublishError> {
+    crate::stream_transport::frame_for_channel(channel, payload)
+        .ok_or_else(|| PublishError::Other("could not frame the payload".to_string()))
+}
 
 pub struct RoutedDmTransport {
     direct: Arc<dyn DmTransport>,
@@ -137,6 +143,35 @@ impl RoutedDmTransport {
         match self.tor.reach(peer) {
             PeerTransport::None => PeerTransport::None,
             _ => PeerTransport::Tor,
+        }
+    }
+
+    /// How `peer` is reachable on its route: Tor only, or the direct path
+    /// as `direct` reads it, with Tor where that has none.
+    fn reach_on_route(
+        &self,
+        peer: &AccountId,
+        direct: impl FnOnce() -> PeerTransport,
+    ) -> PeerTransport {
+        match self.account_route(peer) {
+            Route::Tor => self.tor_reach(peer),
+            Route::Direct => match direct() {
+                PeerTransport::None => self.tor_reach(peer),
+                reach => reach,
+            },
+        }
+    }
+
+    /// Sends to `peer` on its route: over Tor only, or directly with Tor
+    /// as the fallback.
+    fn send_on_route(
+        &self,
+        peer: &AccountId,
+        send: impl Fn(&dyn DmTransport) -> Result<(), String>,
+    ) -> Result<(), String> {
+        match self.account_route(peer) {
+            Route::Tor => send(self.tor.as_ref()),
+            Route::Direct => send(self.direct.as_ref()).or_else(|_| send(self.tor.as_ref())),
         }
     }
 }
@@ -207,33 +242,16 @@ impl DmTransport for RoutedDmTransport {
     }
 
     fn reach(&self, peer: &AccountId) -> PeerTransport {
-        match self.account_route(peer) {
-            Route::Tor => self.tor_reach(peer),
-            Route::Direct => match self.direct.reach(peer) {
-                PeerTransport::None => self.tor_reach(peer),
-                reach => reach,
-            },
-        }
+        self.reach_on_route(peer, || self.direct.reach(peer))
     }
 
     fn reach_in(&self, peer: &AccountId, info: &MeshInfo) -> PeerTransport {
-        match self.account_route(peer) {
-            Route::Tor => self.tor_reach(peer),
-            Route::Direct => match self.direct.reach_in(peer, info) {
-                PeerTransport::None => self.tor_reach(peer),
-                reach => reach,
-            },
-        }
+        self.reach_on_route(peer, || self.direct.reach_in(peer, info))
     }
 
     fn note_counterpart(&self, room: &str, counterpart: &Counterpart) {
-        let changed = {
-            let mut policy = self.policy();
-            let state = policy.room_mut(room);
-            let changed = state.counterpart.as_ref() != Some(counterpart);
-            state.counterpart = Some(counterpart.clone());
-            changed
-        };
+        let changed =
+            (self.policy().room_mut(room)).describe(Party::Counterpart(counterpart.clone()));
         if changed {
             self.tor.note_counterpart(room, counterpart);
         }
@@ -287,23 +305,11 @@ impl DmTransport for RoutedDmTransport {
     }
 
     fn send_to_peer_stream(&self, peer: &AccountId, payload: &[u8]) -> Result<(), String> {
-        match self.account_route(peer) {
-            Route::Tor => self.tor.send_to_peer_stream(peer, payload),
-            Route::Direct => self
-                .direct
-                .send_to_peer_stream(peer, payload)
-                .or_else(|_| self.tor.send_to_peer_stream(peer, payload)),
-        }
+        self.send_on_route(peer, |via| via.send_to_peer_stream(peer, payload))
     }
 
     fn send_to_peer_frame(&self, peer: &AccountId, payload: &[u8]) -> Result<(), String> {
-        match self.account_route(peer) {
-            Route::Tor => self.tor.send_to_peer_frame(peer, payload),
-            Route::Direct => self
-                .direct
-                .send_to_peer_frame(peer, payload)
-                .or_else(|_| self.tor.send_to_peer_frame(peer, payload)),
-        }
+        self.send_on_route(peer, |via| via.send_to_peer_frame(peer, payload))
     }
 
     fn drain(&self) -> Vec<MossReceivedMessage> {

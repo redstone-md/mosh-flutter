@@ -103,10 +103,7 @@ impl PrivateDmSession {
             &self.mesh_id,
             &self.session_id,
             &self.fingerprint,
-            self.transport
-                .local_account()
-                .as_ref()
-                .map(AccountId::as_str),
+            self.transport.local_account().as_ref(),
             self.transport.local_onion(),
         ))
         .map_err(|error| PrivateDmRuntimeError::InvalidInvite(error.to_string()))?;

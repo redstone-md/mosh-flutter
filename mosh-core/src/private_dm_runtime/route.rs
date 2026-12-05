@@ -36,13 +36,30 @@ const ROOM_SEAL: &str = "mosh-dm-room-seal-v1";
 impl ContactRoute {
     /// An inviter's chat: no onion or trust yet, and a fresh room secret.
     pub(super) fn drawn() -> Self {
-        let mut room = [0u8; 32];
-        rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut room);
         Self {
-            room: Some(room),
+            room: Some(draw_room()),
             ..Self::default()
         }
     }
+
+    /// The route a session record kept.
+    pub(super) fn stored(rec: &contracts::PersistedSession) -> Self {
+        Self {
+            peer_onion: rec.peer_onion,
+            trusted: rec.trusted,
+            room: rec.moss_room,
+            settled: rec.moss_room_settled,
+            offered: rec.moss_room_offered,
+            offer_hello_ms: 0,
+        }
+    }
+}
+
+/// A fresh secret to name a chat's Moss room after.
+pub(super) fn draw_room() -> [u8; 32] {
+    let mut room = [0u8; 32];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut room);
+    room
 }
 
 /// The counterpart a stored chat names when its session does not come
@@ -92,10 +109,8 @@ impl PrivateDmSession {
         if self.membership.as_ref().is_some_and(|m| m.is_joining()) {
             return ChatRoom::Off;
         }
-        let secret = self.route.room.map(|secret| {
-            crate::room_secret::RoomSecret::drawn(hex::encode(secret), 0)
-                .moss_room(crate::room_secret::RoomKind::Dm)
-        });
+        let secret = (self.route.room)
+            .map(|secret| crate::room_secret::RoomKind::Dm.room_name(&hex::encode(secret)));
         match (secret, self.route.settled) {
             (Some(name), true) => ChatRoom::Secret(name),
             (Some(name), false) => ChatRoom::Moving(name),

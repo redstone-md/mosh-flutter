@@ -10,8 +10,8 @@
 //! member on its own: straight to its node where the route is direct, to
 //! its onion otherwise.
 
-use super::policy::{OpenRoom, Route};
-use super::{RoutedDmTransport, NO_TOR_STREAM, TRUSTED_GRACE};
+use super::policy::{OpenRoom, Party, Route};
+use super::{framed, RoutedDmTransport, NO_TOR_STREAM, TRUSTED_GRACE};
 use crate::private_dm_runtime::transport::{
     Counterpart, NodeAddressing, PeerTransport, PublishError, RoomMember, RoomMembers,
 };
@@ -25,13 +25,7 @@ impl RoutedDmTransport {
     /// had to leave Moss for them moves the node, so a member that heard it
     /// there cannot find it again.
     pub(super) fn describe_members(&self, room: &str, members: &RoomMembers) {
-        let changed = {
-            let mut policy = self.policy();
-            let state = policy.room_mut(room);
-            let changed = state.members.as_ref() != Some(members);
-            state.members = Some(members.clone());
-            changed
-        };
+        let changed = (self.policy().room_mut(room)).describe(Party::Members(members.clone()));
         if changed {
             self.tell_tor(room, &members.members);
         }
@@ -131,11 +125,6 @@ impl RoutedDmTransport {
             || member.off_moss
             || self.direct.reach(&member.account) == PeerTransport::None
     }
-}
-
-fn framed(channel: &str, payload: &[u8]) -> Result<Vec<u8>, PublishError> {
-    crate::stream_transport::frame_for_channel(channel, payload)
-        .ok_or_else(|| PublishError::Other("could not frame the payload".to_string()))
 }
 
 #[path = "member_frames.rs"]

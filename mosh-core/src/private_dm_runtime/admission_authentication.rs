@@ -151,7 +151,7 @@ impl PrivateDmRuntime {
             &session.mesh_id,
             &session.session_id,
             &session.crypto.fingerprint(),
-            Some(owner.as_str()),
+            Some(&owner),
             self.transport.local_onion(),
         ))
         .map_err(|error| PrivateDmRuntimeError::InvalidInvite(error.to_string()))?;

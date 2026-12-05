@@ -192,7 +192,7 @@ fn canonical(invite: &ParsedInvite, target: Option<&str>, token: Option<&str>) -
         &invite.mesh_id,
         &invite.session_id,
         &invite.fingerprint,
-        invite.peer_account.as_ref().map(AccountId::as_str),
+        invite.peer_account.as_ref(),
         invite.onion,
     );
     let mut url = url::Url::parse(&raw).expect("generated invitation URL");

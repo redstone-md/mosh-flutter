@@ -1,9 +1,10 @@
 //! The one door a DM's frames go through.
 //!
 //! A session never touches moss. It hands frames to a [`DmTransport`], asks it
-//! to reach a peer, and asks how that peer is reachable right now. The
-//! production transport is the shared moss node; a test wires two runtimes
-//! together through [`MemoryNet`] and decides which frames get through.
+//! to reach a peer, and asks how that peer is reachable right now. The app
+//! runs [`RoutedDmTransport`], which puts the shared moss node and Tor behind
+//! one route policy (ADR 0058); a test wires two runtimes together through
+//! [`MemoryNet`] and decides which frames get through.
 //!
 //! A session names its counterpart by [`AccountId`], never by where its node
 //! is. Each transport turns an account into a route in one place (ADR 0057):
@@ -258,10 +259,9 @@ pub trait DmTransport: Send + Sync {
     fn mesh_info(&self) -> Option<MeshInfo>;
 
     /// The stream fast path (spec #8): one framed blob frame to this peer
-    /// over the moss attachment stream. Default: no streams — a transport
-    /// that cannot stream (the memory test net, any future non-moss
-    /// transport) answers refused and the carrier falls back to the room
-    /// wire, which is exactly the mixed-version behavior.
+    /// over a direct stream (Moss's attachment stream, a Tor stream). A
+    /// transport that cannot stream answers refused and the carrier falls
+    /// back to the room wire, which is exactly the mixed-version behavior.
     fn send_to_peer_stream(&self, peer: &AccountId, payload: &[u8]) -> Result<(), String> {
         let _ = (peer, payload);
         Err(STREAMS_UNSUPPORTED.to_string())

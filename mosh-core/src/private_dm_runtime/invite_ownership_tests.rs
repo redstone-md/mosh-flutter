@@ -8,7 +8,7 @@ fn fixture() -> (SigningKey, MlsSessionCrypto, String) {
         "mesh",
         "session",
         &crypto.fingerprint(),
-        Some(&hex::encode(identity.verifying_key().to_bytes())),
+        Some(&AccountId::of_key(&identity.verifying_key())),
         None,
     );
     let mut uri = url::Url::parse(&uri).unwrap();
