@@ -6269,6 +6269,7 @@ impl SseDecode for crate::channel_runtime::types::ChannelSnapshot {
         let mut var_mesh = <Option<crate::conversation::mesh::MeshInfo>>::sse_decode(deserializer);
         let mut var_events =
             <Vec<crate::conversation::mesh::SnapshotEvent>>::sse_decode(deserializer);
+        let mut var_anonymous = <bool>::sse_decode(deserializer);
         return crate::channel_runtime::types::ChannelSnapshot {
             history_sync: var_historySync,
             deletion_summary: var_deletionSummary,
@@ -6283,6 +6284,7 @@ impl SseDecode for crate::channel_runtime::types::ChannelSnapshot {
             dm_offers: var_dmOffers,
             mesh: var_mesh,
             events: var_events,
+            anonymous: var_anonymous,
         };
     }
 }
@@ -6927,6 +6929,7 @@ impl SseDecode for crate::private_group_runtime::GroupSnapshot {
         let mut var_events =
             <Vec<crate::conversation::mesh::SnapshotEvent>>::sse_decode(deserializer);
         let mut var_needsRejoin = <bool>::sse_decode(deserializer);
+        let mut var_anonymous = <bool>::sse_decode(deserializer);
         let mut var_orgPubkey = <Option<String>>::sse_decode(deserializer);
         let mut var_memberAccountIds = <Vec<String>>::sse_decode(deserializer);
         let mut var_typingMembers =
@@ -6952,6 +6955,7 @@ impl SseDecode for crate::private_group_runtime::GroupSnapshot {
             mesh: var_mesh,
             events: var_events,
             needs_rejoin: var_needsRejoin,
+            anonymous: var_anonymous,
             org_pubkey: var_orgPubkey,
             member_account_ids: var_memberAccountIds,
             typing_members: var_typingMembers,
@@ -8421,6 +8425,7 @@ impl SseDecode for crate::org_runtime::OrgSnapshot {
         let mut var_groupOffers =
             <Vec<crate::org_runtime::OrgGroupOfferView>>::sse_decode(deserializer);
         let mut var_dmLinks = <Vec<crate::org_runtime::OrgDmLink>>::sse_decode(deserializer);
+        let mut var_anonymous = <bool>::sse_decode(deserializer);
         return crate::org_runtime::OrgSnapshot {
             org_pubkey: var_orgPubkey,
             org_name: var_orgName,
@@ -8433,6 +8438,7 @@ impl SseDecode for crate::org_runtime::OrgSnapshot {
             dm_offers: var_dmOffers,
             group_offers: var_groupOffers,
             dm_links: var_dmLinks,
+            anonymous: var_anonymous,
         };
     }
 }
@@ -8770,6 +8776,7 @@ impl SseDecode for crate::private_dm_runtime::contracts::SessionSnapshot {
             <crate::private_dm_runtime::transport::PeerTransport>::sse_decode(deserializer);
         let mut var_peerAccountId = <Option<String>>::sse_decode(deserializer);
         let mut var_trusted = <bool>::sse_decode(deserializer);
+        let mut var_anonymous = <bool>::sse_decode(deserializer);
         let mut var_lastConnectOutcome = <Option<
             crate::private_dm_runtime::contracts::ConnectOutcome,
         >>::sse_decode(deserializer);
@@ -8805,6 +8812,7 @@ impl SseDecode for crate::private_dm_runtime::contracts::SessionSnapshot {
             transport: var_transport,
             peer_account_id: var_peerAccountId,
             trusted: var_trusted,
+            anonymous: var_anonymous,
             last_connect_outcome: var_lastConnectOutcome,
             invite_uri: var_inviteUri,
             invite_available: var_inviteAvailable,
@@ -10428,6 +10436,7 @@ impl flutter_rust_bridge::IntoDart for crate::channel_runtime::types::ChannelSna
             self.dm_offers.into_into_dart().into_dart(),
             self.mesh.into_into_dart().into_dart(),
             self.events.into_into_dart().into_dart(),
+            self.anonymous.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -11310,6 +11319,7 @@ impl flutter_rust_bridge::IntoDart for crate::private_group_runtime::GroupSnapsh
             self.mesh.into_into_dart().into_dart(),
             self.events.into_into_dart().into_dart(),
             self.needs_rejoin.into_into_dart().into_dart(),
+            self.anonymous.into_into_dart().into_dart(),
             self.org_pubkey.into_into_dart().into_dart(),
             self.member_account_ids.into_into_dart().into_dart(),
             self.typing_members.into_into_dart().into_dart(),
@@ -11885,6 +11895,7 @@ impl flutter_rust_bridge::IntoDart for crate::org_runtime::OrgSnapshot {
             self.dm_offers.into_into_dart().into_dart(),
             self.group_offers.into_into_dart().into_dart(),
             self.dm_links.into_into_dart().into_dart(),
+            self.anonymous.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -12318,6 +12329,7 @@ impl flutter_rust_bridge::IntoDart for crate::private_dm_runtime::contracts::Ses
             self.transport.into_into_dart().into_dart(),
             self.peer_account_id.into_into_dart().into_dart(),
             self.trusted.into_into_dart().into_dart(),
+            self.anonymous.into_into_dart().into_dart(),
             self.last_connect_outcome.into_into_dart().into_dart(),
             self.invite_uri.into_into_dart().into_dart(),
             self.invite_available.into_into_dart().into_dart(),
@@ -13292,6 +13304,7 @@ impl SseEncode for crate::channel_runtime::types::ChannelSnapshot {
         <Vec<crate::conversation::dm_offers::DmOffer>>::sse_encode(self.dm_offers, serializer);
         <Option<crate::conversation::mesh::MeshInfo>>::sse_encode(self.mesh, serializer);
         <Vec<crate::conversation::mesh::SnapshotEvent>>::sse_encode(self.events, serializer);
+        <bool>::sse_encode(self.anonymous, serializer);
     }
 }
 
@@ -13853,6 +13866,7 @@ impl SseEncode for crate::private_group_runtime::GroupSnapshot {
         <Option<crate::conversation::mesh::MeshInfo>>::sse_encode(self.mesh, serializer);
         <Vec<crate::conversation::mesh::SnapshotEvent>>::sse_encode(self.events, serializer);
         <bool>::sse_encode(self.needs_rejoin, serializer);
+        <bool>::sse_encode(self.anonymous, serializer);
         <Option<String>>::sse_encode(self.org_pubkey, serializer);
         <Vec<String>>::sse_encode(self.member_account_ids, serializer);
         <Vec<crate::private_group_runtime::wire_types::TypingMember>>::sse_encode(
@@ -14971,6 +14985,7 @@ impl SseEncode for crate::org_runtime::OrgSnapshot {
         <Vec<crate::org_runtime::OrgDmOfferView>>::sse_encode(self.dm_offers, serializer);
         <Vec<crate::org_runtime::OrgGroupOfferView>>::sse_encode(self.group_offers, serializer);
         <Vec<crate::org_runtime::OrgDmLink>>::sse_encode(self.dm_links, serializer);
+        <bool>::sse_encode(self.anonymous, serializer);
     }
 }
 
@@ -15219,6 +15234,7 @@ impl SseEncode for crate::private_dm_runtime::contracts::SessionSnapshot {
         );
         <Option<String>>::sse_encode(self.peer_account_id, serializer);
         <bool>::sse_encode(self.trusted, serializer);
+        <bool>::sse_encode(self.anonymous, serializer);
         <Option<crate::private_dm_runtime::contracts::ConnectOutcome>>::sse_encode(
             self.last_connect_outcome,
             serializer,

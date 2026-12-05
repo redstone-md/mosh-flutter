@@ -93,6 +93,10 @@ pub struct OrgSnapshot {
     pub dm_offers: Vec<OrgDmOfferView>,
     pub group_offers: Vec<OrgGroupOfferView>,
     pub dm_links: Vec<OrgDmLink>,
+    /// The org's room goes through Tor only, so no member sees this
+    /// device's IP.
+    #[flutter_rust_bridge::frb(default = false)]
+    pub anonymous: bool,
 }
 
 #[derive(Debug)]

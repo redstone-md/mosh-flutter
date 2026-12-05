@@ -120,7 +120,12 @@ imported from an image, or opened from a photo of a QR someone already
 scanned leaves the owner untrusted, and so does a message request, an
 inviter's side or an org. The chat menu changes it, and the
 header shows the real path: "через Tor (бета)" or "напрямую, собеседник видит
-IP".
+IP". The path comes from the route policy (`anonymous` in the session,
+group, org and channel snapshots), never from the screen's own guess: a
+trusted contact named untrusted in another chat, or "always anonymous",
+keeps the chat on Tor. A group's header line ends with its path, and on a
+phone too narrow for the line "напрямую, участники видят IP" stands alone
+unless a rename note has to.
 
 ## Consequences
 

@@ -237,6 +237,7 @@ SessionSnapshot copySessionSnapshot(
   bool? inviteAvailable,
   List<ChatMessage>? messages,
   bool? trusted,
+  bool? anonymous,
 }) =>
     SessionSnapshot(
       deletionSummary: base.deletionSummary,
@@ -263,6 +264,7 @@ SessionSnapshot copySessionSnapshot(
       outgoingCall: base.outgoingCall,
       activeCall: base.activeCall,
       trusted: trusted ?? base.trusted,
+      anonymous: anonymous ?? base.anonymous,
     );
 
 /// Deterministic 16-char hex fingerprint derived from the session id, so

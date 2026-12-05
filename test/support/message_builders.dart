@@ -175,6 +175,8 @@ class TestSnapshots {
     OutgoingCall? outgoingCall,
     ActiveCall? activeCall,
     bool trusted = false,
+    // The core's route with "always anonymous" off, unless a case says.
+    bool? anonymous,
   }) =>
       SessionSnapshot(
         callAvailability: callAvailability,
@@ -201,6 +203,7 @@ class TestSnapshots {
         outgoingCall: outgoingCall,
         activeCall: activeCall,
         trusted: trusted,
+        anonymous: anonymous ?? !trusted,
       );
 
   /// Private-group `GroupSnapshot`. Defaults mirror the group tests'
@@ -225,6 +228,7 @@ class TestSnapshots {
     List<TypingMember> typingMembers = const [],
     MeshInfo? mesh,
     List<SnapshotEvent> events = const [],
+    bool anonymous = false,
   }) =>
       GroupSnapshot(
         groupId: groupId,
@@ -247,6 +251,7 @@ class TestSnapshots {
         orgPubkey: orgPubkey,
         memberAccountIds: memberAccountIds,
         typingMembers: typingMembers,
+        anonymous: anonymous,
       );
 
   /// Public-channel `ChannelSnapshot`. Defaults mirror the channel
@@ -262,6 +267,7 @@ class TestSnapshots {
     MeshInfo? mesh,
     HistorySync? historySync,
     List<SnapshotEvent> events = const [],
+    bool anonymous = false,
   }) =>
       ChannelSnapshot(
         historySync: historySync,
@@ -275,6 +281,7 @@ class TestSnapshots {
         dmOffers: const [],
         mesh: mesh,
         events: events,
+        anonymous: anonymous,
       );
 }
 

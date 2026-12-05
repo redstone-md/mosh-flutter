@@ -170,6 +170,7 @@ fn an_org_with_a_member_the_user_does_not_trust_never_reaches_moss() {
         assert!(nets.direct.rooms_opened(member.name()).is_empty());
         assert_eq!(nets.direct.all_publish_attempts(member.name()), 0);
     }
+    assert!(alice.poll().anonymous && bob.poll().anonymous);
 }
 
 // Anyone holding a leaked bundle can rewrite its door; only the org key's
@@ -212,6 +213,7 @@ fn an_org_of_trusted_contacts_meets_on_moss_in_a_room_the_bundle_does_not_name()
     assert_eq!(room.len(), 1);
     assert_ne!(room[0], MESH);
     assert_eq!(nets.direct.rooms_opened(bob.name()), room);
+    assert!(!alice.poll().anonymous && !bob.poll().anonymous);
 }
 
 // A member taken off the roster keeps the secret it knew, so those who stay

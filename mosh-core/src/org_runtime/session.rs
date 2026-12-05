@@ -46,6 +46,7 @@ impl OrgSession {
             dm_offers: self.dm_offers.clone(),
             group_offers: self.group_offers.clone(),
             dm_links: self.dm_links.clone(),
+            anonymous: self.rooms.tor_only(&self.mesh_id),
         }
     }
 

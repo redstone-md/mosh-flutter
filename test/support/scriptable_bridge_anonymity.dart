@@ -44,6 +44,6 @@ mixin _BridgeAnonymity on _ScriptableBridgeState {
           {'sessionId': sessionId, 'trusted': trusted}, () {
         final session = conversations.sessions[sessionId]!;
         return conversations.sessions[sessionId] =
-            copySessionSnapshot(session, trusted: trusted);
+            copySessionSnapshot(session, trusted: trusted, anonymous: !trusted);
       });
 }

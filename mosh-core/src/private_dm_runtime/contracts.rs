@@ -154,6 +154,10 @@ pub struct SessionSnapshot {
     /// frame goes through Tor or waits.
     #[frb(default = false)]
     pub trusted: bool,
+    /// The route policy sends this chat through Tor only, so the contact
+    /// never sees this device's IP. What the header shows.
+    #[frb(default = false)]
+    pub anonymous: bool,
     /// What the last request to reach the counterpart answered.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_connect_outcome: Option<ConnectOutcome>,

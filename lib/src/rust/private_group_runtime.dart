@@ -236,6 +236,9 @@ class GroupSnapshot {
   /// A commit gap could not be bridged by resync; the member must rejoin.
   final bool needsRejoin;
 
+  /// The group is off Moss for this member, so no member sees its IP.
+  final bool anonymous;
+
   /// Some = org-bound group (ADR 0008).
   final String? orgPubkey;
 
@@ -268,6 +271,7 @@ class GroupSnapshot {
     this.mesh,
     required this.events,
     required this.needsRejoin,
+    this.anonymous = false,
     this.orgPubkey,
     required this.memberAccountIds,
     required this.typingMembers,
@@ -295,6 +299,7 @@ class GroupSnapshot {
       mesh.hashCode ^
       events.hashCode ^
       needsRejoin.hashCode ^
+      anonymous.hashCode ^
       orgPubkey.hashCode ^
       memberAccountIds.hashCode ^
       typingMembers.hashCode;
@@ -324,6 +329,7 @@ class GroupSnapshot {
           mesh == other.mesh &&
           events == other.events &&
           needsRejoin == other.needsRejoin &&
+          anonymous == other.anonymous &&
           orgPubkey == other.orgPubkey &&
           memberAccountIds == other.memberAccountIds &&
           typingMembers == other.typingMembers;

@@ -35,6 +35,7 @@ fn an_untrusted_contact_never_gets_the_direct_path() {
 
     assert_eq!(pair.path(ALICE_ID, &session), PeerTransport::Tor);
     assert_eq!(pair.path(BOB_ID, &session), PeerTransport::Tor);
+    assert!(pair.anonymous(ALICE_ID, &session) && pair.anonymous(BOB_ID, &session));
     assert_eq!(pair.direct_traffic(ALICE_ID, &session), 0);
     assert_eq!(pair.direct_traffic(BOB_ID, &session), 0);
 }
@@ -217,10 +218,12 @@ fn always_anonymous_takes_the_direct_path_from_trusted_contacts_too() {
     pair.alice.set_contact_trusted(&session, true).unwrap();
     exchange(&mut pair, &session, "direct while allowed");
     let before = pair.direct_traffic(ALICE_ID, &session);
+    assert!(!pair.anonymous(ALICE_ID, &session));
 
     pair.alice_settings.set_always_anonymous(true);
     exchange(&mut pair, &session, "tor for everyone");
     assert_eq!(pair.path(ALICE_ID, &session), PeerTransport::Tor);
+    assert!(pair.anonymous(ALICE_ID, &session));
     assert_eq!(pair.direct_traffic(ALICE_ID, &session), before);
 }
 

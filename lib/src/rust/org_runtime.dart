@@ -165,6 +165,10 @@ class OrgSnapshot {
   final List<OrgGroupOfferView> groupOffers;
   final List<OrgDmLink> dmLinks;
 
+  /// The org's room goes through Tor only, so no member sees this
+  /// device's IP.
+  final bool anonymous;
+
   const OrgSnapshot({
     required this.orgPubkey,
     required this.orgName,
@@ -177,6 +181,7 @@ class OrgSnapshot {
     required this.dmOffers,
     required this.groupOffers,
     required this.dmLinks,
+    this.anonymous = false,
   });
 
   @override
@@ -191,7 +196,8 @@ class OrgSnapshot {
       members.hashCode ^
       dmOffers.hashCode ^
       groupOffers.hashCode ^
-      dmLinks.hashCode;
+      dmLinks.hashCode ^
+      anonymous.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -208,5 +214,6 @@ class OrgSnapshot {
           members == other.members &&
           dmOffers == other.dmOffers &&
           groupOffers == other.groupOffers &&
-          dmLinks == other.dmLinks;
+          dmLinks == other.dmLinks &&
+          anonymous == other.anonymous;
 }

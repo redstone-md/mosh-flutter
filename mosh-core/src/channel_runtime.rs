@@ -227,6 +227,7 @@ impl ChannelRuntime {
     fn snapshot(&mut self, normalized: &str) -> Result<ChannelSnapshot, ChannelRuntimeError> {
         let mut snapshot = self.channel_ref(normalized)?.snapshot();
         snapshot.unread = self.channels.unread(normalized);
+        snapshot.anonymous = self.rooms_hidden;
         Ok(snapshot)
     }
 
@@ -240,6 +241,7 @@ impl ChannelRuntime {
             .collect();
         for snapshot in &mut channels {
             snapshot.unread = self.channels.unread(&snapshot.name);
+            snapshot.anonymous = self.rooms_hidden;
         }
         channels.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(ChannelListSnapshot { channels })

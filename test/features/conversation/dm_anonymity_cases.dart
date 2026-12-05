@@ -30,6 +30,7 @@ void main() {
 
   Future<AppLocalizations> pumpChat(WidgetTester tester,
       {required bool trusted,
+      bool? anonymous,
       DmSessionState state = DmSessionState.connected,
       PeerTransport transport = PeerTransport.tor}) async {
     tester.view
@@ -43,7 +44,8 @@ void main() {
           peerAccountId: 'moss-bob',
           state: state,
           transport: transport,
-          trusted: trusted)
+          trusted: trusted,
+          anonymous: anonymous)
     ]);
     await pumpRoute(tester, AppRoutes.dmFor(_chat), overrides: [
       bridgeFacadeProvider.overrideWithValue(bridge),
@@ -68,6 +70,15 @@ void main() {
 
     expect(header('${l.stateReady}, ${l.transportTor}'), findsOneWidget);
     expect(l.transportTor, contains('beta'));
+  });
+
+  // "Always anonymous", or the contact named untrusted in another chat:
+  // the core's route wins over the chat's own trust.
+  testWidgets('a trusted chat the core sends through Tor says Tor',
+      (tester) async {
+    final l = await pumpChat(tester, trusted: true, anonymous: true);
+
+    expect(header('${l.stateReady}, ${l.transportTor}'), findsOneWidget);
   });
 
   testWidgets('trusting the contact moves the chat to the direct path',

@@ -265,9 +265,11 @@ fn always_anonymous_keeps_a_channel_room_off_moss() {
         (Arc::clone(&session.node), session.mesh_id.clone())
     };
     assert!(!node.in_room(&mesh));
+    assert!(channels.poll("hidden").unwrap().anonymous);
 
     channels.follow_anonymity(false);
     assert!(node.in_room(&mesh));
+    assert!(!channels.poll("hidden").unwrap().anonymous);
     channels.follow_anonymity(true);
     assert!(!node.in_room(&mesh));
 }

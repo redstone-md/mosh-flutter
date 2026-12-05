@@ -100,6 +100,10 @@ pub struct ChannelSnapshot {
     pub dm_offers: Vec<DmOffer>,
     pub mesh: Option<MeshInfo>,
     pub events: Vec<SnapshotEvent>,
+    /// "Always anonymous" keeps the channel's room off Moss, so no member
+    /// sees this device's IP; the channel is quiet meanwhile.
+    #[flutter_rust_bridge::frb(default = false)]
+    pub anonymous: bool,
 }
 
 /// Blob-channel traffic for public channels. There is no MLS layer here,

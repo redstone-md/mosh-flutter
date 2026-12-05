@@ -5533,8 +5533,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ChannelSnapshot dco_decode_channel_snapshot(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 13)
-      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return ChannelSnapshot(
       historySync: dco_decode_opt_box_autoadd_history_sync(arr[0]),
       deletionSummary: dco_decode_opt_box_autoadd_deletion_summary(arr[1]),
@@ -5549,6 +5549,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       dmOffers: dco_decode_list_dm_offer(arr[10]),
       mesh: dco_decode_opt_box_autoadd_mesh_info(arr[11]),
       events: dco_decode_list_snapshot_event(arr[12]),
+      anonymous: dco_decode_bool(arr[13]),
     );
   }
 
@@ -5971,8 +5972,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   GroupSnapshot dco_decode_group_snapshot(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 23)
-      throw Exception('unexpected arr length: expect 23 but see ${arr.length}');
+    if (arr.length != 24)
+      throw Exception('unexpected arr length: expect 24 but see ${arr.length}');
     return GroupSnapshot(
       historySync: dco_decode_opt_box_autoadd_history_sync(arr[0]),
       deletionSummary: dco_decode_opt_box_autoadd_deletion_summary(arr[1]),
@@ -5994,9 +5995,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       mesh: dco_decode_opt_box_autoadd_mesh_info(arr[17]),
       events: dco_decode_list_snapshot_event(arr[18]),
       needsRejoin: dco_decode_bool(arr[19]),
-      orgPubkey: dco_decode_opt_String(arr[20]),
-      memberAccountIds: dco_decode_list_String(arr[21]),
-      typingMembers: dco_decode_list_typing_member(arr[22]),
+      anonymous: dco_decode_bool(arr[20]),
+      orgPubkey: dco_decode_opt_String(arr[21]),
+      memberAccountIds: dco_decode_list_String(arr[22]),
+      typingMembers: dco_decode_list_typing_member(arr[23]),
     );
   }
 
@@ -6861,8 +6863,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   OrgSnapshot dco_decode_org_snapshot(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return OrgSnapshot(
       orgPubkey: dco_decode_String(arr[0]),
       orgName: dco_decode_String(arr[1]),
@@ -6875,6 +6877,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       dmOffers: dco_decode_list_org_dm_offer_view(arr[8]),
       groupOffers: dco_decode_list_org_group_offer_view(arr[9]),
       dmLinks: dco_decode_list_org_dm_link(arr[10]),
+      anonymous: dco_decode_bool(arr[11]),
     );
   }
 
@@ -7120,8 +7123,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SessionSnapshot dco_decode_session_snapshot(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 26)
-      throw Exception('unexpected arr length: expect 26 but see ${arr.length}');
+    if (arr.length != 27)
+      throw Exception('unexpected arr length: expect 27 but see ${arr.length}');
     return SessionSnapshot(
       callAvailability: dco_decode_opt_box_autoadd_call_availability(arr[0]),
       deletionSummary: dco_decode_opt_box_autoadd_deletion_summary(arr[1]),
@@ -7138,18 +7141,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       transport: dco_decode_peer_transport(arr[11]),
       peerAccountId: dco_decode_opt_String(arr[12]),
       trusted: dco_decode_bool(arr[13]),
-      lastConnectOutcome: dco_decode_opt_box_autoadd_connect_outcome(arr[14]),
-      inviteUri: dco_decode_opt_String(arr[15]),
-      inviteAvailable: dco_decode_bool(arr[16]),
-      fingerprint: dco_decode_String(arr[17]),
-      messages: dco_decode_list_chat_message(arr[18]),
-      attachments: dco_decode_list_attachment_view(arr[19]),
-      mesh: dco_decode_opt_box_autoadd_mesh_info(arr[20]),
-      events: dco_decode_list_snapshot_event(arr[21]),
-      pendingCall: dco_decode_opt_box_autoadd_pending_call(arr[22]),
-      peerTypingUntilMs: dco_decode_opt_box_autoadd_u_64(arr[23]),
-      outgoingCall: dco_decode_opt_box_autoadd_outgoing_call(arr[24]),
-      activeCall: dco_decode_opt_box_autoadd_active_call(arr[25]),
+      anonymous: dco_decode_bool(arr[14]),
+      lastConnectOutcome: dco_decode_opt_box_autoadd_connect_outcome(arr[15]),
+      inviteUri: dco_decode_opt_String(arr[16]),
+      inviteAvailable: dco_decode_bool(arr[17]),
+      fingerprint: dco_decode_String(arr[18]),
+      messages: dco_decode_list_chat_message(arr[19]),
+      attachments: dco_decode_list_attachment_view(arr[20]),
+      mesh: dco_decode_opt_box_autoadd_mesh_info(arr[21]),
+      events: dco_decode_list_snapshot_event(arr[22]),
+      pendingCall: dco_decode_opt_box_autoadd_pending_call(arr[23]),
+      peerTypingUntilMs: dco_decode_opt_box_autoadd_u_64(arr[24]),
+      outgoingCall: dco_decode_opt_box_autoadd_outgoing_call(arr[25]),
+      activeCall: dco_decode_opt_box_autoadd_active_call(arr[26]),
     );
   }
 
@@ -8224,6 +8228,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_dmOffers = sse_decode_list_dm_offer(deserializer);
     var var_mesh = sse_decode_opt_box_autoadd_mesh_info(deserializer);
     var var_events = sse_decode_list_snapshot_event(deserializer);
+    var var_anonymous = sse_decode_bool(deserializer);
     return ChannelSnapshot(
         historySync: var_historySync,
         deletionSummary: var_deletionSummary,
@@ -8237,7 +8242,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         attachments: var_attachments,
         dmOffers: var_dmOffers,
         mesh: var_mesh,
-        events: var_events);
+        events: var_events,
+        anonymous: var_anonymous);
   }
 
   @protected
@@ -8701,6 +8707,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_mesh = sse_decode_opt_box_autoadd_mesh_info(deserializer);
     var var_events = sse_decode_list_snapshot_event(deserializer);
     var var_needsRejoin = sse_decode_bool(deserializer);
+    var var_anonymous = sse_decode_bool(deserializer);
     var var_orgPubkey = sse_decode_opt_String(deserializer);
     var var_memberAccountIds = sse_decode_list_String(deserializer);
     var var_typingMembers = sse_decode_list_typing_member(deserializer);
@@ -8725,6 +8732,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         mesh: var_mesh,
         events: var_events,
         needsRejoin: var_needsRejoin,
+        anonymous: var_anonymous,
         orgPubkey: var_orgPubkey,
         memberAccountIds: var_memberAccountIds,
         typingMembers: var_typingMembers);
@@ -10052,6 +10060,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_dmOffers = sse_decode_list_org_dm_offer_view(deserializer);
     var var_groupOffers = sse_decode_list_org_group_offer_view(deserializer);
     var var_dmLinks = sse_decode_list_org_dm_link(deserializer);
+    var var_anonymous = sse_decode_bool(deserializer);
     return OrgSnapshot(
         orgPubkey: var_orgPubkey,
         orgName: var_orgName,
@@ -10063,7 +10072,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         members: var_members,
         dmOffers: var_dmOffers,
         groupOffers: var_groupOffers,
-        dmLinks: var_dmLinks);
+        dmLinks: var_dmLinks,
+        anonymous: var_anonymous);
   }
 
   @protected
@@ -10337,6 +10347,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_transport = sse_decode_peer_transport(deserializer);
     var var_peerAccountId = sse_decode_opt_String(deserializer);
     var var_trusted = sse_decode_bool(deserializer);
+    var var_anonymous = sse_decode_bool(deserializer);
     var var_lastConnectOutcome =
         sse_decode_opt_box_autoadd_connect_outcome(deserializer);
     var var_inviteUri = sse_decode_opt_String(deserializer);
@@ -10366,6 +10377,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         transport: var_transport,
         peerAccountId: var_peerAccountId,
         trusted: var_trusted,
+        anonymous: var_anonymous,
         lastConnectOutcome: var_lastConnectOutcome,
         inviteUri: var_inviteUri,
         inviteAvailable: var_inviteAvailable,
@@ -11379,6 +11391,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_dm_offer(self.dmOffers, serializer);
     sse_encode_opt_box_autoadd_mesh_info(self.mesh, serializer);
     sse_encode_list_snapshot_event(self.events, serializer);
+    sse_encode_bool(self.anonymous, serializer);
   }
 
   @protected
@@ -11738,6 +11751,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_mesh_info(self.mesh, serializer);
     sse_encode_list_snapshot_event(self.events, serializer);
     sse_encode_bool(self.needsRejoin, serializer);
+    sse_encode_bool(self.anonymous, serializer);
     sse_encode_opt_String(self.orgPubkey, serializer);
     sse_encode_list_String(self.memberAccountIds, serializer);
     sse_encode_list_typing_member(self.typingMembers, serializer);
@@ -12823,6 +12837,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_org_dm_offer_view(self.dmOffers, serializer);
     sse_encode_list_org_group_offer_view(self.groupOffers, serializer);
     sse_encode_list_org_dm_link(self.dmLinks, serializer);
+    sse_encode_bool(self.anonymous, serializer);
   }
 
   @protected
@@ -13019,6 +13034,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_peer_transport(self.transport, serializer);
     sse_encode_opt_String(self.peerAccountId, serializer);
     sse_encode_bool(self.trusted, serializer);
+    sse_encode_bool(self.anonymous, serializer);
     sse_encode_opt_box_autoadd_connect_outcome(
         self.lastConnectOutcome, serializer);
     sse_encode_opt_String(self.inviteUri, serializer);

@@ -1,6 +1,6 @@
-// A public channel's header says when everyone in it sees the user's IP:
-// with "always anonymous" off the channel runs on direct connections, and
-// with it on the channel is off them (ADR 0059).
+// A public channel's header says when everyone in it sees the user's IP, as
+// the core reports it: with "always anonymous" off the channel runs on
+// direct connections, and with it on the channel is off them (ADR 0059).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -52,8 +52,15 @@ void main() {
         findsOneWidget);
   });
 
-  testWidgets('an always anonymous channel claims no path', (tester) async {
-    await bridge.setAlwaysAnonymous(enabled: true);
+  testWidgets('a channel the core keeps off Moss claims no path',
+      (tester) async {
+    gateway.seedChannels([
+      TestSnapshots.channel(
+          name: _channel,
+          deviceFingerprint: 'fp-me',
+          messages: const [],
+          anonymous: true)
+    ]);
     await pumpChannel(tester);
 
     expect(header('Публичный канал, без шифрования'), findsOneWidget);

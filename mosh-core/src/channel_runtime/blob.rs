@@ -191,6 +191,7 @@ impl ChannelSession {
             dm_offers: self.dm_offers.to_vec(),
             mesh: mesh::mesh_info(&self.node),
             events: mesh::snapshot_events(),
+            anonymous: false,
         }
     }
 }

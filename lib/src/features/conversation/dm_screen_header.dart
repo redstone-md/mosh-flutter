@@ -141,14 +141,11 @@ class _DmScreenHeaderState extends ConsumerState<DmScreenHeader> {
     );
   }
 
-  /// The path the chat really takes. It is anonymous unless the contact is
-  /// trusted and "always anonymous" is off.
+  /// The path the chat really takes, as the core's route policy decides.
   String _headerLine(AppLocalizations l, SessionSnapshot s) {
-    final always = ref.watch(alwaysAnonymousProvider).value ?? false;
     final tor = ref.watch(torStatusProvider).value;
     return dmHeaderLine(l, s.state, s.transport,
-        anonymous: always || !s.trusted,
-        torFailed: tor?.phase == TorPhase.failed);
+        anonymous: s.anonymous, torFailed: tor?.phase == TorPhase.failed);
   }
 
   /// Gives the contact the direct path, or takes it back.

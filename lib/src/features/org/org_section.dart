@@ -128,14 +128,20 @@ class _Header extends StatelessWidget {
           children: [
             Icon(MoshIcons.organisation, size: MoshSpace.s4, color: ink),
             Expanded(
-              child: Text(
-                org.orgName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context)
-                    .textTheme
-                    .labelLarge!
-                    .copyWith(color: ink),
+              // The org's own traffic takes the route the core gives it.
+              child: Tooltip(
+                message: org.anonymous
+                    ? l.transportTor
+                    : l.transportDirectExposedToMembers,
+                child: Text(
+                  org.orgName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelLarge!
+                      .copyWith(color: ink),
+                ),
               ),
             ),
             IconButton(

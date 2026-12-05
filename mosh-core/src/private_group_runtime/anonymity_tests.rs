@@ -298,6 +298,7 @@ fn a_group_of_trusted_contacts_stays_on_moss() {
     assert_eq!(nets.tor.stream_attempts(&alice.account), 0);
     assert_eq!(nets.tor.stream_attempts(&bob.account), 0);
     assert_eq!(nets.direct.node_of(&alice.account), alice_node);
+    assert!(!alice.runtime.poll(&group.group_id).unwrap().anonymous);
 }
 
 #[test]
@@ -348,6 +349,7 @@ fn taking_trust_back_takes_the_group_off_moss_and_moves_the_node() {
         nets.direct.all_publish_attempts(&alice.account),
         alice_published
     );
+    assert!(alice.runtime.poll(&group.group_id).unwrap().anonymous);
 }
 
 #[path = "anonymity_tests/hidden_room.rs"]

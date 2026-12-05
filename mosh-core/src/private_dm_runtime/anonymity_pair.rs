@@ -131,12 +131,22 @@ impl Pair {
     }
 
     pub fn path(&mut self, peer: &str, session_id: &str) -> PeerTransport {
+        self.poll(peer, session_id).transport
+    }
+
+    /// What `peer`'s chat screen reads: whether the chat goes through Tor
+    /// only.
+    pub fn anonymous(&mut self, peer: &str, session_id: &str) -> bool {
+        self.poll(peer, session_id).anonymous
+    }
+
+    fn poll(&mut self, peer: &str, session_id: &str) -> SessionSnapshot {
         let runtime = if peer == ALICE_ID {
             &mut self.alice
         } else {
             &mut self.bob
         };
-        runtime.poll_session(session_id).unwrap().transport
+        runtime.poll_session(session_id).unwrap()
     }
 }
 

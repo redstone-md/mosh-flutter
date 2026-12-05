@@ -46,6 +46,7 @@ impl PrivateDmSession {
             transport: mesh.map_or_else(|| self.reach(), |info| self.reach_in(info)),
             peer_account_id: self.peer_account.clone().map(AccountId::into_string),
             trusted: self.route.trusted,
+            anonymous: self.transport.tor_only(&self.mesh_id),
             last_connect_outcome: self.last_connect_outcome,
             invite_uri: self.invite_uri.clone(),
             invite_available: self.invite_available(),

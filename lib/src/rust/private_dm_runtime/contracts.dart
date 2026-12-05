@@ -390,6 +390,10 @@ class SessionSnapshot {
   /// frame goes through Tor or waits.
   final bool trusted;
 
+  /// The route policy sends this chat through Tor only, so the contact
+  /// never sees this device's IP. What the header shows.
+  final bool anonymous;
+
   /// What the last request to reach the counterpart answered.
   final ConnectOutcome? lastConnectOutcome;
   final String? inviteUri;
@@ -429,6 +433,7 @@ class SessionSnapshot {
     required this.transport,
     this.peerAccountId,
     this.trusted = false,
+    this.anonymous = false,
     this.lastConnectOutcome,
     this.inviteUri,
     required this.inviteAvailable,
@@ -459,6 +464,7 @@ class SessionSnapshot {
       transport.hashCode ^
       peerAccountId.hashCode ^
       trusted.hashCode ^
+      anonymous.hashCode ^
       lastConnectOutcome.hashCode ^
       inviteUri.hashCode ^
       inviteAvailable.hashCode ^
@@ -491,6 +497,7 @@ class SessionSnapshot {
           transport == other.transport &&
           peerAccountId == other.peerAccountId &&
           trusted == other.trusted &&
+          anonymous == other.anonymous &&
           lastConnectOutcome == other.lastConnectOutcome &&
           inviteUri == other.inviteUri &&
           inviteAvailable == other.inviteAvailable &&
