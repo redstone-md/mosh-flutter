@@ -18,7 +18,7 @@ void main() {
 
   setUp(() async {
     service = await WakeServiceStub.start();
-    client = WakeClient();
+    client = WakeClient(alwaysAnonymous: () async => false);
     secret = 'secret-1';
     stored = null;
     pending = [];

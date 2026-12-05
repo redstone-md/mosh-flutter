@@ -78,8 +78,12 @@ read the variable nor contain the stand-in. Only `mosh-core/tests/tor_dm.rs`
 reaches the live network.
 
 **Wakes.** A wake shows the wake service who asks. A chat's wake therefore
-takes the chat's route, a message request's always goes through Tor, and
-with "always anonymous" every wake does (ADR 0056, "Waking an owner phone").
+goes through Tor when the chat's route or its contact's route is Tor, a
+message request's always does, and with "always anonymous" every wake does
+(ADR 0056, "Waking an owner phone"). With "always anonymous" the phone's
+own calls to the service, registering its push tokens, updating them and
+joining or moving its request handle, go through the same Tor tunnel too, and
+wait for Tor rather than go directly.
 
 **Trust.** Stored per session, and shared by the account's linked devices as
 a route choice in the address book (ADR 0056, "How the sync works"), as is

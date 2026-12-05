@@ -229,7 +229,8 @@ impl DmTransport for RoutedDmTransport {
     }
 
     fn tor_only(&self, room: &str) -> bool {
-        self.room_route(room) == Route::Tor
+        self.policy()
+            .tor_only(room, self.settings.always_anonymous())
     }
 
     fn note_counterpart(&self, room: &str, counterpart: &Counterpart) {

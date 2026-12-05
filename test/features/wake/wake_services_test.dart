@@ -53,6 +53,8 @@ class _Runtime implements RustLibApi {
 
 /// The wake service as the app's client sees it: takes every call.
 class _Client extends WakeClient {
+  _Client() : super(alwaysAnonymous: () async => false);
+
   final calls = <String>[];
 
   @override

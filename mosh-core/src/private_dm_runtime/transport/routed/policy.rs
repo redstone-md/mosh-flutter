@@ -144,6 +144,16 @@ impl Policy {
         direct_if(trusted && !always_anonymous)
     }
 
+    /// Whether nothing sent for `room`'s conversation, its wakes included,
+    /// may show this installation's address: the room's route is Tor, or
+    /// its counterpart's account route is.
+    pub fn tor_only(&self, room: &str, always_anonymous: bool) -> bool {
+        self.room_route(room, always_anonymous) == Route::Tor
+            || self
+                .counterpart_account(room)
+                .is_some_and(|account| self.account_route(&account, always_anonymous) == Route::Tor)
+    }
+
     /// Whether `room` needs Tor running now. An anonymous room always does.
     /// A trusted one does once its counterpart has been silent on Moss for
     /// `grace`: trust is one-sided, and a counterpart that hides from us can
@@ -243,6 +253,18 @@ mod tests {
         assert_eq!(policy.account_route(&stranger, false), Route::Tor);
         policy.own_devices.insert(stranger.clone());
         assert_eq!(policy.account_route(&stranger, false), Route::Direct);
+    }
+
+    // A contact trusted in one chat and not in another is reached over Tor,
+    // so the trusted chat's wakes must not show the address either.
+    #[test]
+    fn a_trusted_chat_is_tor_only_while_its_contact_s_route_is_tor() {
+        let mut policy = Policy::default();
+        policy.room_mut("trusted").counterpart = Some(counterpart("a", true));
+        assert!(!policy.tor_only("trusted", false));
+        assert!(policy.tor_only("trusted", true));
+        policy.room_mut("other").counterpart = Some(counterpart("a", false));
+        assert!(policy.tor_only("trusted", false));
     }
 
     #[test]

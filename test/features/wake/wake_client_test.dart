@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/wake/wake_client.dart';
 import 'package:mosh/src/rust/api/wake.dart';
+import 'package:mosh/src/rust/contact_address/wake_rotations.dart';
 
 import 'wake_service_stub.dart';
 
@@ -12,7 +13,7 @@ void main() {
 
   setUp(() async {
     service = await WakeServiceStub.start();
-    client = WakeClient();
+    client = WakeClient(alwaysAnonymous: () async => false);
     addTearDown(() async {
       client.close();
       await service.close();
@@ -116,11 +117,13 @@ void main() {
       tunnels = 0;
       tunnelUp = true;
       client.close();
-      client = WakeClient(tunnel: () async {
-        tunnels++;
-        if (!tunnelUp) throw StateError('tor is not running');
-        return tor.server.port;
-      });
+      client = WakeClient(
+          alwaysAnonymous: () async => false,
+          tunnel: () async {
+            tunnels++;
+            if (!tunnelUp) throw StateError('tor is not running');
+            return tor.server.port;
+          });
     });
 
     test('goes through Tor and never to the service directly', () async {
@@ -149,6 +152,41 @@ void main() {
 
       expect(tunnels, 0);
       expect(service.requests, hasLength(1));
+    });
+
+    // Under "always anonymous" the service learns this device's address from
+    // no call at all: registering, updating, joining or rotating a request
+    // handle go the way wakes do.
+    test('under always anonymous every registration call goes through Tor',
+        () async {
+      client.close();
+      client = WakeClient(
+          tunnel: () async {
+            tunnels++;
+            if (!tunnelUp) throw StateError('tor is not running');
+            return tor.server.port;
+          },
+          alwaysAnonymous: () async => true);
+      tor.statuses.addAll([201, 204, 204, 204]);
+      final registration = await client.register(service.uri, tokens);
+      expect(await client.update(registration, tokens), isTrue);
+      expect(await client.joinRequest(registration, 'secret'),
+          RequestOutcome.accepted);
+      expect(
+          await client.rotateRequest(
+              service.uri, const WakeRotation(from: 'a', to: 'b')),
+          RequestOutcome.accepted);
+      tunnelUp = false;
+      await expectLater(
+          client.update(registration, tokens), throwsA(isA<Object>()));
+
+      expect(tor.requests.map((r) => (r.$1, r.$2, r.$3)), [
+        ('POST', '/v1/devices', null),
+        ('PUT', '/v1/devices/h', 'Bearer s'),
+        ('PUT', '/v1/devices/h/request', 'Bearer s'),
+        ('POST', '/v1/requests/rotate', null),
+      ]);
+      expect(service.requests, isEmpty);
     });
 
     // MOSH-180: the token issuer must not learn which device refills.

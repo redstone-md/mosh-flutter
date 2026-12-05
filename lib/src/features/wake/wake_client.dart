@@ -102,16 +102,27 @@ const _timeout = Duration(seconds: 10);
 /// gives its port (`wake_tunnel` in mosh-core/src/api/wake.rs).
 typedef WakeTunnel = Future<int> Function();
 
-/// The wake service's HTTP API (mosh-wake/README.md).
+/// Whether "always anonymous" is on (`always_anonymous` in
+/// mosh-core/src/api/anonymity.rs).
+typedef AlwaysAnonymous = Future<bool> Function();
+
+/// The wake service's HTTP API (mosh-wake/README.md). Under "always
+/// anonymous" every call goes through Tor, so the service never sees this
+/// device's address; otherwise only anonymous wakes and token refills do.
 class WakeClient {
-  WakeClient({WakeTunnel tunnel = wakeTunnel}) : _tunnel = tunnel;
+  WakeClient(
+      {required AlwaysAnonymous alwaysAnonymous,
+      WakeTunnel tunnel = wakeTunnel})
+      : _alwaysAnonymous = alwaysAnonymous,
+        _tunnel = tunnel;
 
   final HttpClient _client = HttpClient()..connectionTimeout = _timeout;
+  final AlwaysAnonymous _alwaysAnonymous;
   final WakeTunnel _tunnel;
 
   Future<WakeRegistration> register(Uri service, WakeTokens tokens) async {
     final (status, body) =
-        await _request('POST', _at(service, 'v1/devices'), tokens.toJson());
+        await _call('POST', _at(service, 'v1/devices'), tokens.toJson());
     if (status != HttpStatus.created) {
       throw HttpException('wake registration refused: $status');
     }
@@ -125,7 +136,7 @@ class WakeClient {
   /// Replaces the tokens of `registration`; false when the service no longer
   /// has it, so the device registers anew.
   Future<bool> update(WakeRegistration registration, WakeTokens tokens) async {
-    final (status, _) = await _request(
+    final (status, _) = await _call(
         'PUT', _device(registration), tokens.toJson(),
         secret: registration.secret);
     if (status == HttpStatus.unauthorized) return false;
@@ -169,7 +180,7 @@ class WakeClient {
       if (request.preview case final preview?) 'preview': preview,
     };
     return switch (request.anonymous
-        ? (await _throughTor(uri, body))?.$1
+        ? (await _throughTor('POST', uri, body))?.$1
         : await _status('POST', uri, body)) {
       HttpStatus.accepted => WakeOutcome.sent,
       HttpStatus.notFound => WakeOutcome.forgotten,
@@ -182,25 +193,37 @@ class WakeClient {
   /// this device's address. The issuer's answer, or null when it refused
   /// or could not be reached.
   Future<String?> fastTokens(Uri service, String request) async =>
-      switch (await _throughTor(
-          _at(service, 'v1/fast-tokens'), jsonDecode(request) as Object)) {
+      switch (await _throughTor('POST', _at(service, 'v1/fast-tokens'),
+          jsonDecode(request) as Object)) {
         (HttpStatus.ok, final answer) => answer,
         _ => null,
       };
 
   /// A client of its own whose only way out is the tunnel: without one the
   /// request is refused, never sent directly.
-  Future<(int, String)?> _throughTor(Uri uri, Object body) async {
+  Future<(int, String)?> _throughTor(String method, Uri uri, Object body,
+      {String? secret}) async {
     final client = HttpClient()..connectionTimeout = _timeout;
     try {
       final port = await _tunnel();
       client.findProxy = (_) => 'PROXY 127.0.0.1:$port';
-      return await _request('POST', uri, body, client: client);
+      return await _request(method, uri, body, secret: secret, client: client);
     } on Object {
       return null;
     } finally {
       client.close(force: true);
     }
+  }
+
+  /// A registration call: through Tor under "always anonymous", where no
+  /// tunnel means no call at all, and directly otherwise.
+  Future<(int, String)> _call(String method, Uri uri, Object body,
+      {String? secret}) async {
+    if (!await _alwaysAnonymous()) {
+      return _request(method, uri, body, secret: secret);
+    }
+    return await _throughTor(method, uri, body, secret: secret) ??
+        (throw const HttpException('wake service unreachable without Tor'));
   }
 
   void close() => _client.close(force: true);
@@ -221,7 +244,7 @@ class WakeClient {
   Future<int?> _status(String method, Uri uri, Object body,
       {String? secret}) async {
     try {
-      return (await _request(method, uri, body, secret: secret)).$1;
+      return (await _call(method, uri, body, secret: secret)).$1;
     } on Object {
       return null;
     }

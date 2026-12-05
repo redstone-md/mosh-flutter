@@ -36,7 +36,7 @@ void main() {
 
   setUp(() async {
     service = await WakeServiceStub.start();
-    client = WakeClient();
+    client = WakeClient(alwaysAnonymous: () async => false);
     device = _Device()..current = first;
     announced = [];
     registrar = WakeRegistrar(
