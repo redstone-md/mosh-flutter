@@ -1,3 +1,4 @@
+use crate::contact_address::tests::open_book;
 use crate::contact_address::AddressBook;
 use crate::persistence::Persistence;
 use crate::test_temp_directory::TempDirectory;
@@ -7,7 +8,7 @@ const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 
 fn reopen(directory: &TempDirectory) -> AddressBook {
     let store = Persistence::open_with_dek(&directory.path().join("history"), [5; 32]).unwrap();
-    AddressBook::open(Arc::new(store)).unwrap()
+    open_book(Arc::new(store)).unwrap()
 }
 
 #[test]

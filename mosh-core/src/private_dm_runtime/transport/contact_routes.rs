@@ -15,12 +15,12 @@ pub trait ContactRoutes {
         channels: &[String],
     ) -> Result<(), ContactAddressError>;
 
-    /// Reach the host of `room` whose onion service key is `host_public`,
-    /// listening on `channels`.
+    /// Reach every host of `room`, one per installation of the owner, by
+    /// their onion service keys `hosts`, listening on `channels`.
     fn join(
         &self,
         room: &str,
-        host_public: &[u8; 32],
+        hosts: &[[u8; 32]],
         channels: &[String],
     ) -> Result<(), ContactAddressError>;
 

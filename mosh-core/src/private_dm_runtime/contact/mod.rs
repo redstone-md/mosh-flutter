@@ -98,9 +98,16 @@ impl ContactDesk {
 }
 
 impl PrivateDmRuntime {
+    /// The book, told which installation this is: the address's onion
+    /// service here is keyed for it.
     fn contact_book(&mut self) -> Result<MutexGuard<'_, AddressBook>, ContactAddressError> {
         let store = self.sessions.persistence().cloned();
-        self.contact.book(store.as_ref())
+        let installation = self.transport.local_account();
+        let mut book = self.contact.book(store.as_ref())?;
+        if let Some(installation) = installation {
+            book.bind_installation(installation.as_str());
+        }
+        Ok(book)
     }
 
     /// Requests waiting for a decision and requests this installation sent.

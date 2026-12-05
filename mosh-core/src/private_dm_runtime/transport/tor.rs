@@ -326,9 +326,12 @@ impl ContactRoutes for TorDmTransport {
     fn join(
         &self,
         room: &str,
-        host_public: &[u8; 32],
+        hosts: &[[u8; 32]],
         channels: &[String],
     ) -> Result<(), ContactAddressError> {
+        let Some(host_public) = hosts.first() else {
+            return Err(route_error("a contact link names no host".into()));
+        };
         let onion = OnionAddress::from_bytes(*host_public);
         self.shared.routes.join(room, onion, channels);
         self.demand();

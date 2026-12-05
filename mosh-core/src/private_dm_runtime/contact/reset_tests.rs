@@ -9,10 +9,13 @@ fn room_of(link: &str) -> String {
         .room()
 }
 
-/// The .onion a link points at: its host key is the onion service key.
-fn onion_of(link: &str) -> crate::onion_address::OnionAddress {
+/// The .onions a link points at: its host keys are the onion service keys.
+fn onions_of(link: &str) -> Vec<crate::onion_address::OnionAddress> {
     let link = crate::contact_address::ContactLink::parse(link).unwrap();
-    crate::onion_address::OnionAddress::from_bytes(link.host_key)
+    link.hosts
+        .into_iter()
+        .map(crate::onion_address::OnionAddress::from_bytes)
+        .collect()
 }
 
 /// The names on the owner's incoming requests, sorted.
@@ -84,7 +87,7 @@ fn after_a_reset_the_old_link_admits_no_one_new() {
         ..
     } = reset_with_a_chat_and_a_waiting_request("mosh-contact-reset");
     assert_ne!(new, old);
-    assert_ne!(onion_of(&new), onion_of(&old), "a new .onion");
+    assert_ne!(onions_of(&new), onions_of(&old), "new .onions");
     assert_eq!(owner.runtime.ensure_contact_address("Аня").unwrap(), new);
     assert!(net.on_contact_route(&owner.peer, &room_of(&new)));
     assert!(

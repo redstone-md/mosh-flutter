@@ -146,12 +146,26 @@ fn contact_route_guests_reach_hosts_and_hosts_reach_only_subscribed_guests() {
             .collect::<Vec<_>>()
     };
     host.host("room", &[1; 32], &channels(&["req"])).unwrap();
+    let onion = ed25519_dalek::SigningKey::from_bytes(&[1; 32])
+        .verifying_key()
+        .to_bytes();
     first
-        .join("room", &[2; 32], &channels(&["req", "reply-1"]))
+        .join("room", &[onion], &channels(&["req", "reply-1"]))
         .unwrap();
     second
-        .join("room", &[2; 32], &channels(&["req", "reply-2"]))
+        .join("room", &[onion], &channels(&["req", "reply-2"]))
         .unwrap();
+    let elsewhere = net.endpoint("elsewhere");
+    elsewhere
+        .join("room", &[[9; 32]], &channels(&["req"]))
+        .unwrap();
+    assert!(
+        matches!(
+            elsewhere.publish("room", "req", b"to another onion"),
+            Err(PublishError::NoPeers(_))
+        ),
+        "a guest reaches only the onions it dialled"
+    );
     first.publish("room", "req", b"from first").unwrap();
     assert_eq!(host.drain().len(), 1);
     assert!(second.drain().is_empty());

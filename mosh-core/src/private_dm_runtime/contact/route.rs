@@ -24,7 +24,7 @@ impl PrivateDmRuntime {
             .transport
             .contact_routes()
             .ok_or(ContactAddressError::Unavailable)?;
-        rooms.join(&address.route().room(), &address.host_key, &channels)?;
+        rooms.join(&address.route().room(), &address.hosts, &channels)?;
         self.contact.joined.insert(
             key,
             Guest {

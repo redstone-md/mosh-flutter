@@ -4,6 +4,7 @@ use super::*;
 use crate::contact_address::frames::{RequestIntro, RequestText};
 use crate::contact_address::link::ContactLink;
 use crate::contact_address::records::Accepted;
+use crate::contact_address::tests::open_book;
 use crate::persistence::Persistence;
 use crate::test_temp_directory::TempDirectory;
 use std::sync::Arc;
@@ -22,8 +23,9 @@ struct Device {
 fn device(name: &str) -> Device {
     let directory = TempDirectory::new(name);
     let store = Persistence::open_with_dek(&directory.path().join("history"), [5; 32]).unwrap();
-    let mut book = AddressBook::open(Arc::new(store)).unwrap();
-    book.bind_account("account", 1).unwrap();
+    let mut book = open_book(Arc::new(store)).unwrap();
+    book.bind_account("account", &["here".to_string(), "there".to_string()])
+        .unwrap();
     Device {
         _directory: directory,
         book,

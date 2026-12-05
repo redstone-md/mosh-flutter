@@ -37,10 +37,19 @@ struct Account {
     link: String,
 }
 
-/// Two linked owner devices showing one address, both hosting its route.
+/// Two linked owner devices showing one address, both hosting its route,
+/// each at its own onion. The roster names both, as the device-link
+/// runtime tells each book.
 fn account(net: &Arc<MemoryNet>, dir: &TempDirectory) -> Account {
     let mut first = installation(net, dir, 1);
     let mut second = installation(net, dir, 2);
+    let roster = [first.peer.clone(), second.peer.clone()];
+    for device in [&mut first, &mut second] {
+        let mut book = device.runtime.contact_book().unwrap();
+        book.bind_account("account", &roster).unwrap();
+        // The sibling answered the first pull with no address yet.
+        book.heard_from_sibling();
+    }
     let link = first.runtime.ensure_contact_address("Аня").unwrap();
     sync(&first, &second);
     assert_eq!(second.runtime.ensure_contact_address("Аня").unwrap(), link);
@@ -320,4 +329,38 @@ fn a_withdrawal_reaches_the_device_holding_the_request_through_its_sibling() {
     sync(&first, &second);
     service(&mut [&mut first, &mut second]);
     assert!(pending_ids(&mut second).is_empty());
+}
+
+/// Each owner device hosts the address at its own onion and the link names
+/// both, so the device that accepts need not be the one the request came
+/// through: the second device was offline at intake, learns the request
+/// from its sibling and its Accept still reaches the opener.
+#[test]
+fn a_device_that_never_held_the_opener_s_stream_accepts_the_request() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-linked-other-onion");
+    let Account {
+        mut first,
+        second,
+        link,
+    } = account(&net, &dir);
+    let mut opener = installation(&net, &dir, 3);
+    net.take_offline(&second.peer);
+    let request = open(&mut opener, &link, "Боря");
+    service(&mut [&mut first, &mut opener]);
+    assert_eq!(pending_ids(&mut first), [request.as_str()]);
+
+    net.take_offline(&first.peer);
+    let mut second = restarted(&net, second);
+    sync(&first, &second);
+    net.link_both(&second.peer, &opener.peer, PeerTransport::Direct);
+    let chat = accept(&mut second, &request);
+    service(&mut [&mut second, &mut opener]);
+    let chats = opener.runtime.list_sessions().unwrap().sessions;
+    assert_eq!(
+        chats.len(),
+        1,
+        "the opener took the second device's invitation"
+    );
+    assert_eq!(chats[0].session_id, chat);
 }

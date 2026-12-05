@@ -205,7 +205,7 @@ fn contact_route_answers_on_its_own_stream(
         .host(room, &seed, std::slice::from_ref(&request))
         .unwrap();
     bob_routes
-        .join(room, &host_public, std::slice::from_ref(&reply))
+        .join(room, &[host_public], std::slice::from_ref(&reply))
         .unwrap();
     let asked = wait_for("the request at Alice", started, || {
         let _ = bob.publish(room, &request, b"request");

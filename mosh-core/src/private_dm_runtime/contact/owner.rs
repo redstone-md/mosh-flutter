@@ -135,12 +135,18 @@ impl PrivateDmRuntime {
     }
 
     fn host_routes(&mut self) -> Result<(), ContactAddressError> {
-        let wanted: BTreeMap<String, AddressKeys> = self
-            .contact_book()?
-            .hosted_generations()?
-            .into_iter()
-            .map(|keys| (keys.route().room(), keys))
-            .collect();
+        let (installation, wanted) = {
+            let mut book = self.contact_book()?;
+            let wanted: BTreeMap<String, AddressKeys> = book
+                .hosted_generations()?
+                .into_iter()
+                .map(|keys| (keys.route().room(), keys))
+                .collect();
+            (book.installation().to_string(), wanted)
+        };
+        if installation.is_empty() && !wanted.is_empty() {
+            return Err(failed("this installation has no account yet"));
+        }
         let stale: Vec<(String, String)> = self
             .contact
             .hosted
@@ -168,7 +174,7 @@ impl PrivateDmRuntime {
             let route = keys.route();
             let hosted = rooms.host(
                 &route.room(),
-                &keys.host.to_bytes(),
+                &keys.host_of(&installation).to_bytes(),
                 &[route.request_channel()],
             );
             if hosted == Err(ContactAddressError::Unavailable) {

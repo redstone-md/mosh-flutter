@@ -1,7 +1,7 @@
 //! Everything an address derives from its 32-byte secret (ADR 0056): the
-//! link-signing key, the sealing key pair, the host key (the identity key
-//! of the address's onion service, so the link names its .onion), the
-//! request wake secret and the route.
+//! link-signing key, the sealing key pair, one host key per installation
+//! (the identity key of that installation's onion service for the address,
+//! so the link names every .onion), the request wake secret and the route.
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use ed25519_dalek::SigningKey;
 use openmls_rust_crypto::RustCrypto;
@@ -22,8 +22,9 @@ const HPKE: HpkeConfig = HpkeConfig(
 /// derive byte-identical keys, so they render byte-identical links.
 pub(crate) struct AddressKeys {
     pub sign: SigningKey,
-    /// The onion service key: its public half is the address's .onion.
-    pub host: SigningKey,
+    /// What every installation's onion service key derives from, info
+    /// `mosh-contact-host-v2`.
+    host_root: [u8; 32],
     seal_private: Vec<u8>,
     pub seal_public: [u8; 32],
     /// The request wake secret, info `mosh-contact-wake-v1`.
@@ -64,7 +65,7 @@ impl AddressKeys {
             .expect("X25519 key pair");
         Self {
             sign: SigningKey::from_bytes(&expand(b"mosh-contact-sign-v1")),
-            host: SigningKey::from_bytes(&expand(b"mosh-contact-host-v1")),
+            host_root: expand(b"mosh-contact-host-v2"),
             seal_public: seal
                 .public
                 .as_slice()
@@ -81,6 +82,22 @@ impl AddressKeys {
 
     pub fn route(&self) -> Route {
         Route::of(&self.address_public())
+    }
+
+    /// The onion service key `installation` hosts the address under: its
+    /// public half is that installation's .onion for the address. Each
+    /// installation is its own service (MOSH-178), and a reset changes
+    /// them all.
+    pub fn host_of(&self, installation: &str) -> SigningKey {
+        let key = RustCrypto::default()
+            .hkdf_expand(
+                HashType::Sha2_256,
+                &self.host_root,
+                installation.as_bytes(),
+                32,
+            )
+            .expect("HKDF-SHA256 expand");
+        SigningKey::from_bytes(key.as_slice().try_into().expect("32 expanded bytes"))
     }
 
     /// The secret the account's phones join the request wake handle with,

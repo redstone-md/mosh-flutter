@@ -5,6 +5,15 @@ fn keys() -> AddressKeys {
     AddressKeys::derive(&[7; 32])
 }
 
+/// The installations of a linked account, as the roster names them.
+fn installations() -> Vec<String> {
+    vec!["laptop".to_string(), "phone".to_string()]
+}
+
+fn render(keys: &AddressKeys, name: &str) -> Result<String, String> {
+    ContactLink::render(keys, name, &installations())
+}
+
 fn payload(link: &str) -> Vec<u8> {
     URL_SAFE_NO_PAD
         .decode(link.strip_prefix(PREFIX).unwrap())
@@ -19,10 +28,11 @@ fn signed(bytes: &[u8]) -> String {
 }
 
 fn header(keys: &AddressKeys) -> Vec<u8> {
-    let mut bytes = vec![1, 0];
+    let mut bytes = vec![2, 0];
     bytes.extend(keys.address_public());
     bytes.extend(keys.seal_public);
-    bytes.extend(keys.host.verifying_key().to_bytes());
+    bytes.push(1);
+    bytes.extend(keys.host_of("phone").verifying_key().to_bytes());
     bytes
 }
 
@@ -30,33 +40,36 @@ fn header(keys: &AddressKeys) -> Vec<u8> {
 fn a_link_carries_the_address_keys_and_name_and_renders_identically_from_one_secret() {
     let keys = keys();
     let name = "Ж".repeat(64);
-    let link = ContactLink::render(&keys, &name).unwrap();
+    let link = render(&keys, &name).unwrap();
     assert!(link.starts_with("mosh://contact/"));
-    assert_eq!(link.len(), 446);
-    assert_eq!(
-        link,
-        ContactLink::render(&AddressKeys::derive(&[7; 32]), &name).unwrap()
-    );
+    assert_eq!(link.len(), 490);
+    assert_eq!(link, render(&AddressKeys::derive(&[7; 32]), &name).unwrap());
     let parsed = ContactLink::parse(&link).unwrap();
     assert_eq!(parsed.address_key, keys.address_public());
     assert_eq!(parsed.seal_key, keys.seal_public);
-    assert_eq!(parsed.host_key, keys.host.verifying_key().to_bytes());
+    assert_eq!(
+        parsed.hosts,
+        vec![
+            keys.host_of("laptop").verifying_key().to_bytes(),
+            keys.host_of("phone").verifying_key().to_bytes(),
+        ]
+    );
     assert_eq!(parsed.name, name);
     assert_eq!(parsed.route(), keys.route());
 }
 
 #[test]
 fn a_long_name_is_cut_to_128_bytes_at_a_character_boundary() {
-    let link = ContactLink::render(&keys(), &format!("a{}", "Ж".repeat(70))).unwrap();
+    let link = render(&keys(), &format!("a{}", "Ж".repeat(70))).unwrap();
     let name = ContactLink::parse(&link).unwrap().name;
     assert_eq!(name, format!("a{}", "Ж".repeat(63)));
     assert_eq!(name.len(), 127);
-    assert!(ContactLink::render(&keys(), "").is_err());
+    assert!(render(&keys(), "").is_err());
 }
 
 #[test]
 fn every_signed_byte_and_the_signature_are_authenticated() {
-    let link = ContactLink::render(&keys(), "Аня").unwrap();
+    let link = render(&keys(), "Аня").unwrap();
     let bytes = payload(&link);
     for index in 0..bytes.len() {
         let mut changed = bytes.clone();
@@ -86,8 +99,14 @@ fn malformed_fields_are_rejected_even_when_validly_signed() {
     assert!(ContactLink::parse(&signed(&valid)).is_ok());
     let mut cases: Vec<Vec<u8>> = Vec::new();
     let mut version = valid.clone();
-    version[0] = 2;
+    version[0] = 1;
     cases.push(version);
+    let mut no_host = valid.clone();
+    no_host[66] = 0;
+    cases.push(no_host);
+    let mut hosts_past_end = valid.clone();
+    hosts_past_end[66] = 2;
+    cases.push(hosts_past_end);
     let mut flags = valid.clone();
     flags[1] = 0x80;
     cases.push(flags);
@@ -115,11 +134,11 @@ fn malformed_fields_are_rejected_even_when_validly_signed() {
 
 #[test]
 fn noncanonical_encodings_queries_and_fragments_are_rejected() {
-    let link = ContactLink::render(&keys(), "Аня!").unwrap();
+    let link = render(&keys(), "Аня!").unwrap();
     for suffix in ["?x=1", "#name", "/", "="] {
         assert!(ContactLink::parse(&format!("{link}{suffix}")).is_err());
     }
-    // 202 payload bytes leave four unused bits in the last character.
+    // 235 payload bytes leave four unused bits in the last character.
     assert_eq!(payload(&link).len() % 3, 1);
     let mut trailing_bits = link.clone();
     let last = trailing_bits.pop().unwrap();
@@ -140,7 +159,7 @@ const WAKE_HANDLE_OF_7: &str = "jEbTIKVh5xsgwNRMTgXy5ca2haOAeevVzgraBefAPC0";
 #[test]
 fn a_link_carries_the_request_wake_handle_of_its_address_but_not_its_secret() {
     let keys = keys();
-    let link = ContactLink::render(&keys, "Аня").unwrap();
+    let link = render(&keys, "Аня").unwrap();
     let parsed = ContactLink::parse(&link).unwrap();
     assert_eq!(
         parsed
@@ -186,4 +205,19 @@ fn a_wake_flag_needs_its_handle_and_other_flags_stay_reserved() {
     for bytes in [missing, unknown] {
         assert!(ContactLink::parse(&signed(&bytes)).is_err());
     }
+}
+
+#[test]
+fn every_device_renders_the_same_link_naming_each_installation_once() {
+    let keys = keys();
+    let shuffled = ["phone", "laptop", "phone"].map(String::from);
+    assert_eq!(
+        ContactLink::render(&keys, "Аня", &shuffled).unwrap(),
+        render(&keys, "Аня").unwrap()
+    );
+    let parsed = ContactLink::parse(&render(&keys, "Аня").unwrap()).unwrap();
+    assert_eq!(parsed.hosts.len(), 2);
+    let too_many: Vec<String> = (0..17).map(|index| index.to_string()).collect();
+    assert!(ContactLink::render(&keys, "Аня", &too_many).is_err());
+    assert!(ContactLink::render(&keys, "Аня", &[]).is_err());
 }

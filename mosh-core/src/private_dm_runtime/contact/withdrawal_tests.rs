@@ -287,9 +287,16 @@ fn a_reply_naming_another_request_leaves_the_withdrawal_owed() {
         .unwrap();
     let route = address.route();
     let relay = net.endpoint("relay");
-    // The relay holds the route's host key, as an owner device does.
+    // The relay holds the owner's host key for the route, as an owner
+    // device does.
+    let installation = owner
+        .runtime
+        .contact_book()
+        .unwrap()
+        .installation()
+        .to_string();
     relay
-        .host(&route.room(), &keys.host.to_bytes(), &[])
+        .host(&route.room(), &keys.host_of(&installation).to_bytes(), &[])
         .unwrap();
     let acknowledge = |request_id| {
         let ack = OwnerFrame::Ack {

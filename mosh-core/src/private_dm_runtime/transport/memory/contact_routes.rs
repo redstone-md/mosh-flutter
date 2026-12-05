@@ -1,34 +1,44 @@
 //! Contact routes the way Tor carries them: a guest's publish reaches only
-//! the route's hosts (the onion service), a host's publish only the guests
-//! listening on that channel, and no guest ever receives another guest's
-//! frame.
+//! the route's hosts whose onions it dialled, a host's publish only the
+//! guests that dialled it and listen on that channel, and no guest ever
+//! receives another guest's frame.
 use super::*;
 use crate::contact_address::ContactAddressError;
 use crate::private_dm_runtime::transport::ContactRoutes;
+use ed25519_dalek::SigningKey;
 use std::collections::{BTreeSet, HashMap};
+
+/// One side's part in a route: its channels and onions, the one it hosts
+/// under or the ones it dialled.
+#[derive(Default)]
+struct Member {
+    channels: BTreeSet<String>,
+    onions: BTreeSet<[u8; 32]>,
+}
 
 /// Who hosts and who joined one contact route, with their channels.
 #[derive(Default)]
 pub(super) struct MemoryRoute {
-    hosts: HashMap<String, BTreeSet<String>>,
-    guests: HashMap<String, BTreeSet<String>>,
+    hosts: HashMap<String, Member>,
+    guests: HashMap<String, Member>,
 }
 
 impl MemoryRoute {
     /// Who receives `from`'s frame on `channel`, or `None` when `from` takes
-    /// no part in the room: a guest's frame reaches the hosts subscribed to
-    /// `channel`, a host's the guests subscribed to it.
+    /// no part in the room: a guest's frame reaches the hosts it dialled
+    /// that listen on `channel`, a host's the guests that dialled it.
     fn recipients(&self, from: &str, channel: &str) -> Option<Vec<String>> {
-        let other_side = if self.hosts.contains_key(from) {
-            &self.guests
-        } else if self.guests.contains_key(from) {
-            &self.hosts
+        let (me, other_side) = if let Some(host) = self.hosts.get(from) {
+            (host, &self.guests)
+        } else if let Some(guest) = self.guests.get(from) {
+            (guest, &self.hosts)
         } else {
             return None;
         };
         let subscribed = other_side
             .iter()
-            .filter(|(_, channels)| channels.contains(channel))
+            .filter(|(_, other)| other.channels.contains(channel))
+            .filter(|(_, other)| !me.onions.is_disjoint(&other.onions))
             .map(|(peer, _)| peer.clone());
         Some(subscribed.collect())
     }
@@ -79,6 +89,7 @@ impl MemoryTransport {
         &self,
         room: &str,
         channels: &[String],
+        onions: &[[u8; 32]],
         host: bool,
     ) -> Result<(), ContactAddressError> {
         let mut state = self.net.lock();
@@ -95,9 +106,9 @@ impl MemoryTransport {
         } else {
             &mut members.guests
         };
-        side.entry(self.account.clone())
-            .or_default()
-            .extend(channels.iter().cloned());
+        let member = side.entry(self.account.clone()).or_default();
+        member.channels.extend(channels.iter().cloned());
+        member.onions.extend(onions.iter().copied());
         if let Some(endpoint) = state.endpoints.get_mut(&self.account) {
             endpoint.started = true;
         }
@@ -149,19 +160,20 @@ impl ContactRoutes for MemoryTransport {
     fn host(
         &self,
         room: &str,
-        _seed: &[u8; 32],
+        seed: &[u8; 32],
         channels: &[String],
     ) -> Result<(), ContactAddressError> {
-        self.enter(room, channels, true)
+        let onion = SigningKey::from_bytes(seed).verifying_key().to_bytes();
+        self.enter(room, channels, &[onion], true)
     }
 
     fn join(
         &self,
         room: &str,
-        _host_public: &[u8; 32],
+        hosts: &[[u8; 32]],
         channels: &[String],
     ) -> Result<(), ContactAddressError> {
-        self.enter(room, channels, false)
+        self.enter(room, channels, hosts, false)
     }
 
     fn leave(&self, room: &str, _channels: &[String]) {

@@ -44,6 +44,11 @@ impl AddressBook {
         Ok(book)
     }
 
+    /// This installation's account id, whose key hosts the address here.
+    pub fn installation(&self) -> &str {
+        self.siblings.installation()
+    }
+
     /// The link to show for `name`; the address is created on its first
     /// show, for the account this installation belongs to.
     pub fn show(&mut self, name: &str) -> Result<String, ContactAddressError> {

@@ -37,7 +37,7 @@ fn request_message((request_id, after): &([u8; 16], Option<String>)) -> NameMess
 
 impl DeviceLinkRuntime {
     /// Opens the installation's address book and tells it which account it
-    /// belongs to and how many other devices that account has.
+    /// belongs to and every installation that account has.
     pub(super) fn reload_contact(&mut self) -> Result<()> {
         let account = self.identity.roster().user_id();
         let roster = self.identity.roster().digest()?;
@@ -53,9 +53,15 @@ impl DeviceLinkRuntime {
             let book = shared_book(self.identity.persistence()).map_err(storage_error)?;
             self.contact_sync.book = Some(book);
         }
-        let siblings = self.identity.roster().devices()?.len().saturating_sub(1);
+        let installations: Vec<String> = self
+            .identity
+            .roster()
+            .devices()?
+            .into_iter()
+            .map(|device| device.account_id)
+            .collect();
         self.contact_book()?
-            .bind_account(&account, siblings)
+            .bind_account(&account, &installations)
             .map_err(storage_error)
     }
 
