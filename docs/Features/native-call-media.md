@@ -440,6 +440,10 @@ audio alone takes about 106,000 at 50 packets a second. A packet larger than a
 rendezvous route carries (1,785 bytes over two relays, 1,720 over three) is
 dropped without closing the route. The snapshot's route names what carried
 the last packet; while nothing did, limits follow how the peer is reached.
+While an anonymous call is still opening its route, or waits for its user
+to answer whether to go direct, the recovery window holds for up to two
+minutes, because a rendezvous and two route attempts take longer than 30
+seconds.
 
 These are client flow limits. The unchanged Moss relay still lacks an aggregate
 node budget and audio/message reservations. Its injectable-network sender
