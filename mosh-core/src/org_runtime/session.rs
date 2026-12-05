@@ -72,39 +72,6 @@ impl OrgSession {
         }
     }
 
-    /// Our verified roster bytes verbatim (self-authenticating, travels bare
-    /// — ADR 0007), to the whole org, or to one member that is behind.
-    pub(super) fn send_roster(&mut self, to: Option<(&AccountId, Option<OnionAddress>)>) {
-        #[cfg(test)]
-        {
-            self.roster_publishes += 1;
-        }
-        let Some(bytes) = self.roster_bytes.as_ref() else {
-            return;
-        };
-        let wire = OrgWire::Roster {
-            roster_b64: encode(bytes),
-        };
-        let Ok(payload) = serde_json::to_vec(&wire) else {
-            return;
-        };
-        let sent = match to {
-            Some((account, onion)) => {
-                self.answer(account, onion, &payload);
-                Ok(())
-            }
-            None => self.publish(&payload),
-        };
-        if let Err(error) = sent {
-            dlog::write(
-                LogLevel::Warn,
-                kinds::PUBLISH,
-                &self.org_pubkey,
-                &format!("org roster publish failed: {error}"),
-            );
-        }
-    }
-
     /// One inbound frame from `org-control/<mesh_id>`. Never fails the
     /// caller: bad frames are logged and dropped (spec Error handling).
     pub(super) fn ingest_payload(&mut self, persistence: Option<&Persistence>, payload: &[u8]) {
@@ -208,96 +175,9 @@ impl OrgSession {
         }
     }
 
-    fn receive_dm_offer(
-        &mut self,
-        sender: &AccountId,
-        target: AccountId,
-        id: String,
-        name: String,
-        uri: String,
-    ) {
-        if crate::private_dm_runtime::invite_ownership::verify_offered_invite(
-            &uri,
-            sender.as_str(),
-            target.as_str(),
-        )
-        .is_err()
-            || !self.accept_offer(sender, &target, &id, "dm")
-        {
-            return;
-        }
-        self.dm_offers.push(OrgDmOfferView {
-            offer_id: id,
-            from_account_id: sender.to_string(),
-            from_name: name,
-            invite_uri: uri,
-        });
-    }
-
-    /// Deduplicate live offers; durable resolutions also survive a restart.
-    fn accept_offer(
-        &mut self,
-        sender: &AccountId,
-        target: &AccountId,
-        id: &str,
-        kind: &str,
-    ) -> bool {
-        if *target != self.own_account {
-            return false;
-        }
-        if !self.sender_in_roster(sender) {
-            dlog::write(
-                LogLevel::Warn,
-                kinds::OFFER,
-                &self.org_pubkey,
-                &format!("org {kind} offer from non-member {sender} dropped"),
-            );
-            return false;
-        }
-        !self.resolved_offer_ids.contains(id) && self.seen_offer_ids.insert(id.to_string())
-    }
-
     pub(super) fn sender_in_roster(&self, sender: &AccountId) -> bool {
         self.roster
             .as_ref()
             .is_some_and(|r| r.members.iter().any(|m| m.account_id == *sender))
-    }
-
-    pub(super) fn absorb_roster_bytes(&mut self, persistence: Option<&Persistence>, bytes: &[u8]) {
-        let stored_version = self.roster.as_ref().map(|r| r.version);
-        match org_roster::verify(bytes, &self.org_pubkey, stored_version) {
-            Ok(roster) => {
-                // Revocation is NOT event-driven off this diff: the group
-                // runtime reconciles its trees against the persisted roster
-                // (survives restarts and absorbs from any drain path).
-                if let Some(p) = persistence {
-                    if let Err(error) = p.put_org_roster(&self.org_pubkey, bytes) {
-                        dlog::write(
-                            LogLevel::Warn,
-                            kinds::PERSIST,
-                            &self.org_pubkey,
-                            &format!("org roster persist failed: {error}"),
-                        );
-                    }
-                }
-                self.roster = Some(roster);
-                self.roster_bytes = Some(bytes.to_vec());
-            }
-            Err(RosterError::Rollback { stored, received }) if received < stored => {
-                // The sender is behind — serve them our newer roster.
-                // `received == stored` is a plain duplicate broadcast and is
-                // dropped silently to avoid re-broadcast ping-pong.
-                self.send_roster(None);
-            }
-            Err(RosterError::Rollback { .. }) => {}
-            Err(error) => {
-                dlog::write(
-                    LogLevel::Warn,
-                    kinds::VERIFY,
-                    &self.org_pubkey,
-                    &format!("org roster rejected: {error}"),
-                );
-            }
-        }
     }
 }

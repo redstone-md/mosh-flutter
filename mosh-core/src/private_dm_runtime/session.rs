@@ -186,3 +186,18 @@ impl PrivateDmSession {
         std::mem::take(&mut self.dirty_outbound)
     }
 }
+
+#[derive(Clone, Copy)]
+pub(super) enum SessionRole {
+    Alice,
+    Bob,
+}
+
+impl SessionRole {
+    pub(super) fn as_str(self) -> &'static str {
+        match self {
+            SessionRole::Alice => "alice",
+            SessionRole::Bob => "bob",
+        }
+    }
+}

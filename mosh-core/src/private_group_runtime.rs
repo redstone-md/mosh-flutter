@@ -372,6 +372,7 @@ use sequencing::{
 use invite::*;
 
 mod actions;
+mod admission;
 mod authentication;
 mod close;
 mod invite;

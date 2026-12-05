@@ -250,3 +250,16 @@ impl PrivateDmSession {
             .message_id)
     }
 }
+
+/// The queued messages of one session in the order they were written. The
+/// stamp is the order the user typed in; the id breaks a same-millisecond tie
+/// the same way on every run.
+pub(super) fn queued_in_order(attempts: &HashMap<String, OutboundAttemptRecord>) -> Vec<String> {
+    let mut queued: Vec<(u64, &String)> = attempts
+        .iter()
+        .filter(|(_, attempt)| attempt.delivery_status == MessageDeliveryStatus::Queued)
+        .map(|(id, attempt)| (attempt.sent_at_ms, id))
+        .collect();
+    queued.sort();
+    queued.into_iter().map(|(_, id)| id.clone()).collect()
+}

@@ -1,0 +1,76 @@
+//! The signed roster: sent to a member that asks, and taken from one that sends a newer one.
+
+use super::*;
+
+impl OrgSession {
+    /// Our verified roster bytes verbatim (self-authenticating, travels bare
+    /// — ADR 0007), to the whole org, or to one member that is behind.
+    pub(super) fn send_roster(&mut self, to: Option<(&AccountId, Option<OnionAddress>)>) {
+        #[cfg(test)]
+        {
+            self.roster_publishes += 1;
+        }
+        let Some(bytes) = self.roster_bytes.as_ref() else {
+            return;
+        };
+        let wire = OrgWire::Roster {
+            roster_b64: encode(bytes),
+        };
+        let Ok(payload) = serde_json::to_vec(&wire) else {
+            return;
+        };
+        let sent = match to {
+            Some((account, onion)) => {
+                self.answer(account, onion, &payload);
+                Ok(())
+            }
+            None => self.publish(&payload),
+        };
+        if let Err(error) = sent {
+            dlog::write(
+                LogLevel::Warn,
+                kinds::PUBLISH,
+                &self.org_pubkey,
+                &format!("org roster publish failed: {error}"),
+            );
+        }
+    }
+
+    pub(super) fn absorb_roster_bytes(&mut self, persistence: Option<&Persistence>, bytes: &[u8]) {
+        let stored_version = self.roster.as_ref().map(|r| r.version);
+        match org_roster::verify(bytes, &self.org_pubkey, stored_version) {
+            Ok(roster) => {
+                // Revocation is NOT event-driven off this diff: the group
+                // runtime reconciles its trees against the persisted roster
+                // (survives restarts and absorbs from any drain path).
+                if let Some(p) = persistence {
+                    if let Err(error) = p.put_org_roster(&self.org_pubkey, bytes) {
+                        dlog::write(
+                            LogLevel::Warn,
+                            kinds::PERSIST,
+                            &self.org_pubkey,
+                            &format!("org roster persist failed: {error}"),
+                        );
+                    }
+                }
+                self.roster = Some(roster);
+                self.roster_bytes = Some(bytes.to_vec());
+            }
+            Err(RosterError::Rollback { stored, received }) if received < stored => {
+                // The sender is behind — serve them our newer roster.
+                // `received == stored` is a plain duplicate broadcast and is
+                // dropped silently to avoid re-broadcast ping-pong.
+                self.send_roster(None);
+            }
+            Err(RosterError::Rollback { .. }) => {}
+            Err(error) => {
+                dlog::write(
+                    LogLevel::Warn,
+                    kinds::VERIFY,
+                    &self.org_pubkey,
+                    &format!("org roster rejected: {error}"),
+                );
+            }
+        }
+    }
+}

@@ -330,13 +330,7 @@ pub(super) async fn carry<S>(
         return;
     }
     let (sender, mut queued) = mpsc::channel::<Vec<u8>>(QUEUE);
-    if let Some(link) = lock(&shared.routes.0)
-        .guests
-        .get_mut(room)
-        .and_then(|guest| guest.link(onion))
-    {
-        link.writer = Some(sender);
-    }
+    with_link(shared, room, onion, |link| link.writer = Some(sender));
     let sending = async {
         while let Some(frame) = queued.recv().await {
             if write_frame(&mut writer, &frame).await.is_err() {
@@ -360,11 +354,18 @@ pub(super) async fn carry<S>(
         () = hearing => {}
     }
     drop(queued);
+    with_link(shared, room, onion, |link| {
+        link.writer.take_if(|writer| writer.is_closed());
+    });
+}
+
+/// Changes the link to `onion` that `room` keeps, while there is one.
+fn with_link(shared: &Shared, room: &str, onion: OnionAddress, change: impl FnOnce(&mut HostLink)) {
     if let Some(link) = lock(&shared.routes.0)
         .guests
         .get_mut(room)
         .and_then(|guest| guest.link(onion))
     {
-        link.writer.take_if(|writer| writer.is_closed());
+        change(link);
     }
 }

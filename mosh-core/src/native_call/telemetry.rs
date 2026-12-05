@@ -3,6 +3,7 @@ use super::{
     library::Engine,
     packets::{capacity, Carrier, Sender},
     state::State,
+    types::Snapshot,
 };
 use crate::account_id::AccountId;
 use crate::private_dm_runtime::transport::{CallRoute, CallRouteKind, DmTransport, PeerTransport};
@@ -122,15 +123,7 @@ impl Reporter {
         let held = super::recovery::held(&mut self.path_wait, waiting, now);
         state.snapshot.failed =
             super::recovery::expired(&mut self.disconnected, connected || held, now);
-        let encoder = &snapshot["encoder"];
-        state.snapshot.encoder = encoder["implementation"]
-            .as_str()
-            .filter(|s| !s.is_empty())
-            .map(str::to_string);
-        state.snapshot.codec = encoder["codec"].as_str().map(str::to_string);
-        state.snapshot.video_width = encoder["width"].as_u64().unwrap_or(0) as u32;
-        state.snapshot.video_height = encoder["height"].as_u64().unwrap_or(0) as u32;
-        state.snapshot.video_fps = encoder["fps"].as_f64().unwrap_or(0.0);
+        read_encoder(&mut state.snapshot, &snapshot["encoder"]);
         let mut stalls = std::mem::take(&mut state.stalls);
         stalls.drain = Longest(engine.take_longest_pass_gap());
         let pipeline = super::diagnostics::Pipeline {
@@ -140,6 +133,18 @@ impl Reporter {
         self.diagnostics.update(route, state, &snapshot, pipeline);
         Ok(())
     }
+}
+
+/// The encoder as the engine's snapshot reports it.
+fn read_encoder(snapshot: &mut Snapshot, encoder: &Value) {
+    snapshot.encoder = encoder["implementation"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    snapshot.codec = encoder["codec"].as_str().map(str::to_string);
+    snapshot.video_width = encoder["width"].as_u64().unwrap_or(0) as u32;
+    snapshot.video_height = encoder["height"].as_u64().unwrap_or(0) as u32;
+    snapshot.video_fps = encoder["fps"].as_f64().unwrap_or(0.0);
 }
 
 /// What carries the packets: the route the call's last packet took, or

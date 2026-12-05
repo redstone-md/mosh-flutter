@@ -75,42 +75,8 @@ const CALL_RESEND_MS: u64 = 2_000;
 use crate::conversation::read_events::push_read_event;
 use crate::conversation::typing::{self as typing_shared, TypingGate};
 use contracts::{prune_read_ids, READ_HISTORY_KEEP};
-
-/// What moved a session's state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SessionEvent {
-    /// The counterpart's KeyPackage or Welcome arrived.
-    HandshakeFrame,
-    /// A frame that MLS-decrypted, so only the counterpart can have sent it.
-    AuthenticatedFrame,
-    /// The counterpart stayed out of the transport's reachable set for the
-    /// whole lost window.
-    CounterpartLost,
-}
-
-/// The session state machine. `Connected` is only ever reached on evidence
-/// from the other side, and only ever left when that side goes away.
-fn next_state(current: DmSessionState, event: SessionEvent) -> DmSessionState {
-    match (current, event) {
-        (DmSessionState::Pending, SessionEvent::HandshakeFrame) => DmSessionState::Handshaking,
-        (_, SessionEvent::AuthenticatedFrame) => DmSessionState::Connected,
-        (DmSessionState::Connected, SessionEvent::CounterpartLost) => DmSessionState::Handshaking,
-        (other, _) => other,
-    }
-}
-
-/// The queued messages of one session in the order they were written. The
-/// stamp is the order the user typed in; the id breaks a same-millisecond tie
-/// the same way on every run.
-fn queued_in_order(attempts: &HashMap<String, OutboundAttemptRecord>) -> Vec<String> {
-    let mut queued: Vec<(u64, &String)> = attempts
-        .iter()
-        .filter(|(_, attempt)| attempt.delivery_status == MessageDeliveryStatus::Queued)
-        .map(|(id, attempt)| (attempt.sent_at_ms, id))
-        .collect();
-    queued.sort();
-    queued.into_iter().map(|(_, id)| id.clone()).collect()
-}
+use liveness::{next_state, SessionEvent};
+use session::SessionRole;
 
 use crate::moss_ffi::{MossFfiRuntime, MossReceivedMessage};
 use crate::shared_node::SharedMossNode;
@@ -246,12 +212,6 @@ struct PrivateDmSession {
     sent_read_ids: Vec<String>,
 }
 
-#[derive(Clone, Copy)]
-enum SessionRole {
-    Alice,
-    Bob,
-}
-
 impl PrivateDmRuntime {
     pub fn from_shared(
         moss: Arc<MossFfiRuntime>,
@@ -364,15 +324,6 @@ pub(crate) mod wake_preview;
 #[cfg(test)]
 #[path = "private_dm_runtime/write_coherence_tests.rs"]
 mod write_coherence_tests;
-
-impl SessionRole {
-    fn as_str(self) -> &'static str {
-        match self {
-            SessionRole::Alice => "alice",
-            SessionRole::Bob => "bob",
-        }
-    }
-}
 
 /// The three channels one DM subscribes to inside its room.
 fn session_channels(session_id: &str) -> [String; 3] {

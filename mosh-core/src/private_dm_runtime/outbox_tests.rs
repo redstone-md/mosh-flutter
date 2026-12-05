@@ -3,6 +3,7 @@
 //! reachable, and never fails on a refusal. Helpers come from
 //! `state_tests.rs`.
 
+use super::outbox::queued_in_order;
 use super::state_tests::{
     accept, bodies_from, connect, invite, memory_pair, runtime_on, status_of, ALICE_ID, BOB_ID,
 };
