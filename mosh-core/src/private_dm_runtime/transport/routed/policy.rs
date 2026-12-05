@@ -130,24 +130,18 @@ impl Policy {
             .filter(move |counterpart| counterpart.accounts.contains(account))
     }
 
-    /// An own device, and any account no conversation names as a
-    /// counterpart, always syncs directly. One that any conversation names
-    /// takes that conversation's route, and the strictest one wins. Rooms
-    /// with many members never count here, so a contact sharing an
-    /// anonymous group keeps its own route.
+    /// An own device always syncs directly. Any other account takes the
+    /// route of the conversations that name it as a counterpart, and the
+    /// strictest one wins; one no conversation names is a stranger and goes
+    /// over Tor. Rooms with many members never count here, so a contact
+    /// sharing an anonymous group keeps its own route.
     pub fn account_route(&self, account: &AccountId, always_anonymous: bool) -> Route {
         if self.own_devices.contains(account) {
             return Route::Direct;
         }
         let mut named = self.counterparts_naming(account).peekable();
-        if named.peek().is_none() {
-            return Route::Direct;
-        }
-        if !always_anonymous && named.all(|counterpart| counterpart.trusted) {
-            Route::Direct
-        } else {
-            Route::Tor
-        }
+        let trusted = named.peek().is_some() && named.all(|counterpart| counterpart.trusted);
+        direct_if(trusted && !always_anonymous)
     }
 
     /// Whether `room` needs Tor running now. An anonymous room always does.
@@ -236,7 +230,19 @@ mod tests {
         assert_eq!(policy.account_route(&a, false), Route::Direct);
         assert_eq!(policy.account_route(&a, true), Route::Tor);
         let own_device = AccountId::new("own");
+        policy.own_devices.insert(own_device.clone());
         assert_eq!(policy.account_route(&own_device, true), Route::Direct);
+    }
+
+    // An account nothing vouches for is a stranger: a frame to it never
+    // shows the node (MOSH-173 review).
+    #[test]
+    fn an_account_no_conversation_names_is_reached_only_over_tor() {
+        let mut policy = Policy::default();
+        let stranger = AccountId::new("stranger");
+        assert_eq!(policy.account_route(&stranger, false), Route::Tor);
+        policy.own_devices.insert(stranger.clone());
+        assert_eq!(policy.account_route(&stranger, false), Route::Direct);
     }
 
     #[test]

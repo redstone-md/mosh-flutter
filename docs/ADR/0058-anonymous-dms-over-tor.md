@@ -29,7 +29,10 @@ trusted and "always anonymous" is off. Anything else is Tor, all or nothing:
 the room is never opened on Moss, and text, files and handshakes go through
 Tor or wait in the outbox. A trusted room falls back to Tor, since trust is
 one-sided. The account's own linked devices count as trusted in every room,
-groups included, and are reached directly (MOSH-178). Call media to an
+groups included, and are reached directly (MOSH-178). A frame to an account
+goes the strictest way any chat naming it goes, and an account no chat
+names, which is not an own device either, is a stranger reached only
+through Tor. Call media to an
 anonymous contact goes over Moss onion rendezvous instead (MOSH-179,
 [ADR 0044](0044-native-call-media-over-moss.md)). Its signalling rides the
 same Tor channel, and with it the Mosh+ tokens a paying side gives a peer
