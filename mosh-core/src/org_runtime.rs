@@ -5,6 +5,7 @@
 //! signature. The room sits behind the same route policy as groups, so an
 //! org with a member the user does not trust stays off Moss (ADR 0059).
 
+use flutter_rust_bridge::frb;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -80,6 +81,7 @@ pub struct OrgGroupOfferView {
     pub group_invite_uri: String,
 }
 
+#[frb(non_opaque)]
 #[derive(Debug, Clone, Serialize)]
 pub struct OrgSnapshot {
     pub org_pubkey: String,
@@ -95,7 +97,7 @@ pub struct OrgSnapshot {
     pub dm_links: Vec<OrgDmLink>,
     /// The org's room goes through Tor only, so no member sees this
     /// device's IP.
-    #[flutter_rust_bridge::frb(default = false)]
+    #[frb(default = false)]
     pub anonymous: bool,
 }
 

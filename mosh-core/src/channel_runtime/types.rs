@@ -1,6 +1,7 @@
 //! The channel wire types, persisted record shape, and error.
 
 use super::*;
+use flutter_rust_bridge::frb;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChannelMessage {
@@ -81,6 +82,7 @@ impl ConversationMessage for ChannelMessage {
     }
 }
 
+#[frb(non_opaque)]
 #[derive(Debug, Clone, Serialize)]
 pub struct ChannelSnapshot {
     pub history_sync: Option<crate::conversation::recovery::HistorySync>,
@@ -102,7 +104,7 @@ pub struct ChannelSnapshot {
     pub events: Vec<SnapshotEvent>,
     /// "Always anonymous" keeps the channel's room off Moss, so no member
     /// sees this device's IP; the channel is quiet meanwhile.
-    #[flutter_rust_bridge::frb(default = false)]
+    #[frb(default = false)]
     pub anonymous: bool,
 }
 

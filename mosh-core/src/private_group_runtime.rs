@@ -1,3 +1,4 @@
+use flutter_rust_bridge::frb;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -199,6 +200,7 @@ impl ConversationMessage for GroupMessage {
     }
 }
 
+#[frb(non_opaque)]
 #[derive(Debug, Clone, Serialize)]
 pub struct GroupSnapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -228,7 +230,7 @@ pub struct GroupSnapshot {
     /// A commit gap could not be bridged by resync; the member must rejoin.
     pub needs_rejoin: bool,
     /// The group is off Moss for this member, so no member sees its IP.
-    #[flutter_rust_bridge::frb(default = false)]
+    #[frb(default = false)]
     pub anonymous: bool,
     /// Some = org-bound group (ADR 0008).
     pub org_pubkey: Option<String>,
