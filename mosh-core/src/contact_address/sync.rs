@@ -58,7 +58,8 @@ enum SyncItem {
     Past {
         address: String,
     },
-    Request(IncomingRequest),
+    // Boxed: a request with its texts dwarfs every other item.
+    Request(Box<IncomingRequest>),
     Tombstone {
         request_id: String,
         tombstone: Tombstone,
@@ -139,7 +140,7 @@ fn merge_item(book: &mut AddressBook, item: SyncItem, now: u64) -> Result<(), Pe
             .generations
             .remember(address, current.as_deref()),
         SyncItem::Past { .. } => Ok(()),
-        SyncItem::Request(request) => book.merge_incoming(request, now).map(drop),
+        SyncItem::Request(request) => book.merge_incoming(*request, now).map(drop),
         SyncItem::Tombstone {
             request_id,
             tombstone,
@@ -301,10 +302,10 @@ fn request_chunks(request: &IncomingRequest) -> Vec<Keyed> {
         .map(|(index, texts)| {
             keyed(
                 format!("r:{id}:{index:04}"),
-                SyncItem::Request(IncomingRequest {
+                SyncItem::Request(Box::new(IncomingRequest {
                     texts,
                     ..request.clone()
-                }),
+                })),
             )
         })
         .collect()

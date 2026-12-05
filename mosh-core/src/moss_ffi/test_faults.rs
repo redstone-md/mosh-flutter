@@ -49,8 +49,11 @@ pub(super) fn tolerate_unmeshed_test_node(
     }
 }
 
+/// A room frame as published: the room, the channel and the payload.
+type RoomFrame = (String, String, Vec<u8>);
+
 /// Every room frame published while a [`RoomPublishes`] is alive.
-static ROOM_PUBLISHES: Mutex<Option<Vec<(String, String, Vec<u8>)>>> = Mutex::new(None);
+static ROOM_PUBLISHES: Mutex<Option<Vec<RoomFrame>>> = Mutex::new(None);
 
 /// Records each room frame this process publishes, as an observer in the
 /// room would receive it beside the publishing node's id.
