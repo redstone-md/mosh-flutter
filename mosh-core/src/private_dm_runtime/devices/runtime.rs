@@ -70,6 +70,7 @@ impl PrivateDmRuntime {
         let Ok(identity) = link.identity(store.clone()) else {
             return;
         };
+        note_own_devices(&self.transport, &identity);
         let mut packets = Vec::new();
         for session in self.sessions.values_mut() {
             if session.device_signer.is_none() {
@@ -157,6 +158,21 @@ impl PrivateDmRuntime {
             ),
         }
     }
+}
+
+/// Tells the transport which installations are this user's other devices
+/// now, so the route policy trusts them in every room.
+fn note_own_devices(transport: &Arc<dyn DmTransport>, identity: &DeviceIdentity) {
+    let Ok(devices) = identity.roster().devices() else {
+        return;
+    };
+    let own = identity.device().account();
+    let others: Vec<AccountId> = devices
+        .iter()
+        .map(|device| device.account())
+        .filter(|device| *device != own)
+        .collect();
+    transport.note_own_devices(&others);
 }
 
 pub(super) fn send_packet(

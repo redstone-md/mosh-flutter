@@ -13,6 +13,8 @@
 //! A group describes its members instead (`members.rs`, MOSH-178).
 
 mod members;
+#[cfg(test)]
+mod own_devices_tests;
 mod policy;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -303,6 +305,25 @@ impl DmTransport for RoutedDmTransport {
 
     fn note_members(&self, room: &str, members: &RoomMembers) {
         self.describe_members(room, members);
+    }
+
+    /// Every room follows the new roster at once. A device that left it
+    /// may have heard the node in a room it shared with us, so the node
+    /// moves, after every room left Moss where it must.
+    fn note_own_devices(&self, devices: &[AccountId]) {
+        let changed = self
+            .policy()
+            .set_own_devices(devices.iter().cloned().collect());
+        match changed {
+            Some(true) => self.rotate_address(),
+            Some(false) => {
+                let rooms = self.policy().room_ids();
+                for room in rooms {
+                    self.reconcile(&room);
+                }
+            }
+            None => {}
+        }
     }
 
     fn local_onion(&self) -> Option<OnionAddress> {

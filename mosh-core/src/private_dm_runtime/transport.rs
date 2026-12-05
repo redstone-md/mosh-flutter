@@ -136,6 +136,11 @@ pub trait DmTransport: Send + Sync {
     /// member; the others ignore it.
     fn note_members(&self, _room: &str, _members: &RoomMembers) {}
 
+    /// Tell the transport which installations are this user's own other
+    /// devices, from the device roster. A route policy trusts them in every
+    /// room; one that leaves the roster loses that, and the node moves.
+    fn note_own_devices(&self, _devices: &[AccountId]) {}
+
     /// Whether `room` goes through Tor only, so nothing else sent for its
     /// conversation, its wakes included, may show this installation's
     /// address. A transport without Tor says no.

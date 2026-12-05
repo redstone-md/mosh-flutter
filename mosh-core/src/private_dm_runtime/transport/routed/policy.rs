@@ -6,7 +6,7 @@
 //! yet is anonymous, so a frame that leaves before its session told the
 //! policy who the counterpart is cannot leak.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use super::super::{Counterpart, RoomMembers};
@@ -50,9 +50,26 @@ pub(super) struct RoomState {
 #[derive(Debug, Default)]
 pub(super) struct Policy {
     rooms: HashMap<String, RoomState>,
+    /// This user's other installations, from the device roster. They are
+    /// trusted everywhere, as the user's own.
+    own_devices: HashSet<AccountId>,
 }
 
 impl Policy {
+    /// Replaces the own devices: `None` when they stayed the same, else
+    /// whether one of them left.
+    pub fn set_own_devices(&mut self, devices: HashSet<AccountId>) -> Option<bool> {
+        if self.own_devices == devices {
+            return None;
+        }
+        let lost = self
+            .own_devices
+            .iter()
+            .any(|device| !devices.contains(device));
+        self.own_devices = devices;
+        Some(lost)
+    }
+
     pub fn room_mut(&mut self, room: &str) -> &mut RoomState {
         self.rooms.entry(room.to_string()).or_default()
     }
@@ -89,10 +106,14 @@ impl Policy {
     }
 
     /// A room with many members is trusted only when every member is known
-    /// and each is a trusted contact: someone no chat names is a stranger.
+    /// and each is an own device or a trusted contact: someone no chat
+    /// names is a stranger.
     fn trusts_all(&self, members: &RoomMembers) -> bool {
         members.complete
             && members.members.iter().all(|member| {
+                if self.own_devices.contains(&member.account) {
+                    return true;
+                }
                 let mut named = self.counterparts_naming(&member.account).peekable();
                 named.peek().is_some() && named.all(|counterpart| counterpart.trusted)
             })
@@ -108,12 +129,15 @@ impl Policy {
             .filter(move |counterpart| counterpart.accounts.contains(account))
     }
 
-    /// An account no conversation names as a counterpart is one of this
-    /// installation's own devices, which always sync directly. One that any
-    /// conversation names takes that conversation's route, and the
-    /// strictest one wins. Rooms with many members never count here, so a
-    /// contact sharing an anonymous group keeps its own route.
+    /// An own device, and any account no conversation names as a
+    /// counterpart, always syncs directly. One that any conversation names
+    /// takes that conversation's route, and the strictest one wins. Rooms
+    /// with many members never count here, so a contact sharing an
+    /// anonymous group keeps its own route.
     pub fn account_route(&self, account: &AccountId, always_anonymous: bool) -> Route {
+        if self.own_devices.contains(account) {
+            return Route::Direct;
+        }
         let mut named = self.counterparts_naming(account).peekable();
         if named.peek().is_none() {
             return Route::Direct;
