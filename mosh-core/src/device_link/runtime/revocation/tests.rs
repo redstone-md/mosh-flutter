@@ -66,6 +66,7 @@ fn early_roster_notice_process() {
         &rt.identity.device().account_id,
         trusted.roster().clone(),
         false,
+        None,
     )
     .unwrap();
 
@@ -108,8 +109,14 @@ fn early_roster_notice_process() {
         },
     )
     .unwrap();
-    let notice =
-        RosterNotice::seal(&trusted, &rt.identity.device().account_id, roster, false).unwrap();
+    let notice = RosterNotice::seal(
+        &trusted,
+        &rt.identity.device().account_id,
+        roster,
+        false,
+        None,
+    )
+    .unwrap();
     rt.receive(&notice).unwrap();
     assert!(
         !rt.identity.can_join().unwrap(),
@@ -139,6 +146,7 @@ fn early_roster_notice_process() {
             &rt.identity.device().account_id,
             revoked.clone(),
             false,
+            None,
         )
         .unwrap();
         rt.receive(&notice).unwrap();
@@ -168,8 +176,14 @@ fn early_roster_notice_process() {
         .revoke(&rt.identity.device().device_id, &trusted.key())
         .unwrap();
     trusted.adopt_roster(roster.clone()).unwrap();
-    let notice =
-        RosterNotice::seal(&trusted, &rt.identity.device().account_id, roster, false).unwrap();
+    let notice = RosterNotice::seal(
+        &trusted,
+        &rt.identity.device().account_id,
+        roster,
+        false,
+        None,
+    )
+    .unwrap();
     rt.receive(&notice).unwrap();
     rt.receive(&approved).unwrap();
     assert!(

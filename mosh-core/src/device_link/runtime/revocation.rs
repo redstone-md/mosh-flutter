@@ -40,16 +40,9 @@ impl RosterNotice {
         Ok(bytes)
     }
 
+    /// The signed notice of `roster` to `recipient`, or its ack. Only a
+    /// notice to a device still in the roster carries `devices_room`.
     fn seal(
-        identity: &DeviceIdentity,
-        recipient: &str,
-        roster: DeviceRoster,
-        ack: bool,
-    ) -> Result<Vec<u8>> {
-        Self::seal_with_room(identity, recipient, roster, ack, None)
-    }
-
-    fn seal_with_room(
         identity: &DeviceIdentity,
         recipient: &str,
         roster: DeviceRoster,
@@ -107,7 +100,7 @@ impl DeviceLinkRuntime {
             return;
         }
         for recipient in &self.identity.record.roster_delivery {
-            if let Ok(packet) = RosterNotice::seal_with_room(
+            if let Ok(packet) = RosterNotice::seal(
                 &self.identity,
                 &recipient.account_id,
                 self.identity.roster().clone(),
@@ -185,7 +178,13 @@ impl DeviceLinkRuntime {
             self.identity.update(record)?;
         }
         self.reconcile_removal()?;
-        let ack = RosterNotice::seal(&self.identity, &sender.account_id, notice.roster, true)?;
+        let ack = RosterNotice::seal(
+            &self.identity,
+            &sender.account_id,
+            notice.roster,
+            true,
+            None,
+        )?;
         let _ = self.transport.send(&sender.account(), &ack);
         Ok(())
     }
