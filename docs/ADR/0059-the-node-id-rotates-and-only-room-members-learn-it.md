@@ -74,9 +74,17 @@ a room secret (`private_group_runtime/room_secret.rs`) and the room on Moss
 is named after its hash, never after the invitation. The admin seals the
 secret into each Welcome under the joiner's MLS exporter key, and only for a
 joiner the group stays on Moss with; a member who holds no secret keeps the
-group off Moss. A frame for one member, such as a KeyPackage or a Welcome,
-goes to that member's node where the route is direct and the node is known,
-and to its onion otherwise; it is never published in a room.
+group off Moss. Members also hand the secret on with their route claims,
+sealed for the current epoch, while the group is on Moss for them, so a
+member admitted while the group was off Moss learns it once the group comes
+back. When a leaf leaves the group, the secret it knew is stale: its holder
+keeps the group off Moss and, as soon as the group is on Moss for it again,
+draws a new secret, which it hands to each member one by one, sealed for an
+epoch the leaver is not in. Of two secrets the one drawn in the later epoch
+stands, so members that draw at once agree. A frame for one member, such as
+a KeyPackage or a Welcome, goes to that member's node where the route is
+direct and the node is known, and to its onion otherwise; it is never
+published in a room.
 
 A plain group's MLS leaves carry display names, so members prove who they
 are with claims. A claim is signed with both the account key and the MLS
@@ -84,7 +92,12 @@ leaf key and says that this account, at this leaf, answers at this onion
 (`private_group_runtime/routes.rs`). The joiner's claim rides in its
 KeyPackage. The admin hands every claim it holds to the joiner in the
 Welcome. Each member repeats the claims it holds in a `MemberRoutes` control
-frame once per epoch and every minute. A group invite names its inviter's
+frame once per epoch, every minute, and whenever its own route changes. A
+claim also says whether the group is off Moss for its member, and when that
+was said; the newest claim per member stands. Trust is each member's own, so
+one member may keep the group on Moss while two others who hide from each
+other keep it off: a sender on Moss publishes in the room and also hands the
+frame over Tor to every member whose claim says it is off Moss. A group invite names its inviter's
 account and onion, signed with that account's key for this group. The
 signature vouches for the inviter alone, so until the Welcome and the
 members' claims show who else is in the group, the joiner keeps the group
@@ -100,11 +113,24 @@ by its signed sender and recipient keys alone; Moss never files a frame on
 that channel, since over Moss a history frame must come from its signer's
 node.
 
-**Channels and orgs** have no Tor carrier: a public channel has no roster,
-and an org's roster names no onions. With "always anonymous" on, their rooms
-leave Moss before the node moves, and they come back when the setting goes
-off. While a channel or org is off Moss, it is silent. While a channel is on
-Moss, its header says that its members see the user's IP.
+**Orgs follow the group rule** (`org_runtime/routes.rs`). An org's room goes
+through the same route policy: it is on Moss only while every other roster
+member is known by an onion and trusted, and "always anonymous" is off.
+Members claim their onion, whether the org is off Moss for them, and when
+that was said in their Hellos, which the org key's roster gates and the
+account key signs. Each member in the roster repeats the Hellos it holds to
+every member every minute, so all learn each other's onions. A joiner knows
+no member yet, so the bundle names a door: a member's account and onion,
+signed with the org key for this mesh (`org_runtime/bundle.rs`). The joiner
+sends its Hello there over Tor and the door answers with the roster; a door
+the org key did not sign is ignored. The member at the door keeps Tor
+running.
+
+**Channels** have no Tor carrier: a public channel has no roster. With
+"always anonymous" on, their rooms leave Moss before the node moves, and they
+come back when the setting goes off. While a channel is off Moss, it is
+silent. While a channel is on Moss, its header says that its members see the
+user's IP.
 
 ## Consequences
 
@@ -113,22 +139,27 @@ Moss, its header says that its members see the user's IP.
 - A group with someone the user does not trust never shows that person the
   node, and an invitation alone finds no member on Moss: the room's name is
   unknown to its holder, who reaches the admin over Tor.
-- A removed member keeps the room secret; removal does not rotate it.
-- A member admitted while the group was off Moss for its admin holds no
-  room secret, and keeps the group off Moss even after everyone in it comes
-  to trust each other.
+- A removed member keeps the old room secret, but the room moves away from
+  it once a remaining member for whom the group is on Moss draws a new one
+  (MOSH-178). Until then the members that noticed the removal keep the group
+  off Moss. A member admitted while the group was off Moss gets the secret
+  from the first member it is on Moss with.
 - A joiner the admin trusts but another member does not may see that
   member's node if the member rejoins the room before it processes the Add.
 - Admission needs the inviter: the KeyPackage goes to the inviter alone. A
   plain group's Welcome has to come from the inviter anyway, but in an
   org-bound group another roster admin no longer hears it.
 - A member that trusts everyone puts the group on Moss even when the others
-  hide from each other; its frames then reach only members in the room or
-  whose node Moss cannot reach. Members announce no route of their own.
-- When "always anonymous" is off, a public channel or an org still shows our
-  node to its other members while we are in it. Carrying them over Tor needs
-  a carrier with a roster of onions, which they do not have. This is an open
-  question for MOSH-173.
+  hide from each other; its frames reach the others over Tor, since each
+  member says which way it takes (MOSH-178). A joiner says so only once it
+  holds the Welcome, so its first epoch on Moss may be heard late.
+- When "always anonymous" is off, a public channel still shows our node to
+  its other members while we are in it. Carrying it over Tor needs a carrier
+  with a roster of onions, which it does not have.
+- An org with a stranger in it is reachable only through a door: a bundle
+  without one, which every bundle issued before MOSH-178 is, gives a joiner
+  no way in while the org is off Moss for it. The org's admin tool has to
+  sign the door (`org_runtime::with_door`).
 - Our own linked devices count as trusted members of every room (MOSH-178):
   a group of trusted contacts and our devices stays on Moss. When a device
   leaves the roster, every room is judged again and the node moves.
@@ -150,8 +181,5 @@ Moss, its header says that its members see the user's IP.
   posting through onion relays, since a channel has no roster to carry it
   over Tor member by member. Until then "always anonymous" keeps channels
   silent.
-- An org off Moss has no way in for a new member: its bundle names no onion
-  to send a Hello to, and its roster names no onions. Carrying orgs over Tor
-  needs one, for example an onion signed with the org key in the bundle, and
-  members' onion claims in their Hellos.
-- The org's Moss room is still named after the bundle's mesh id.
+- The org's Moss room is still named after the bundle's mesh id, so a
+  leaked bundle finds the members of an org that is on Moss.

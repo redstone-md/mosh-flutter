@@ -78,6 +78,21 @@ fn a_group_frame_is_filed_with_the_room_frames() {
     assert_eq!(filed[0].payload, b"text");
 }
 
+// An org with a stranger in it gossips over Tor the same way.
+#[test]
+fn an_org_frame_is_filed_with_the_room_frames() {
+    let _lock = crate::moss_ffi::MOSS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    crate::inbox::drain_all();
+    let shared = Shared::new();
+    shared.file(&frame_for_channel("org-control/mesh-1", b"hello").unwrap());
+    assert!(super::lock(&shared.inbox).is_empty());
+    let filed = crate::inbox::drain_all();
+    assert_eq!(filed.len(), 1);
+    assert_eq!(filed[0].channel, "org-control/mesh-1");
+}
+
 // Tor names no sending node, so a group's directed history goes to the
 // history reader with no node claimed, not with the room frames.
 #[test]

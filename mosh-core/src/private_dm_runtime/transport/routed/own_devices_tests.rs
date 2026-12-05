@@ -32,10 +32,7 @@ fn group() -> Group {
     routes
         .open_room("group", &["group-data".to_string()], 0, None)
         .unwrap();
-    let member = |account: &str| super::super::RoomMember {
-        account: AccountId::new(account),
-        onion: None,
-    };
+    let member = |account: &str| super::super::RoomMember::new(AccountId::new(account), None);
     let members = RoomMembers {
         members: vec![member(FRIEND), member(LAPTOP)],
         complete: true,

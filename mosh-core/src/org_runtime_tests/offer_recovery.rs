@@ -57,12 +57,9 @@ fn org_offer_persistence_refusal_prevents_publication_and_preserves_links() {
             .send_dm_offer(&org_key_hex(), &target.as_str().into(), &invite),
         Err(OrgError::Persistence(_))
     ));
-    assert!(fixture
-        .runtime
-        .poll(&org_key_hex())
-        .unwrap()
-        .dm_links
-        .is_empty());
+    // A list publishes nothing of its own, so the armed fault still waits
+    // for the offer.
+    assert!(fixture.runtime.list()[0].dm_links.is_empty());
     drop(fault);
     assert!(matches!(
         fixture.runtime.send_dm_offer(&org_key_hex(), &target.as_str().into(), &invite),

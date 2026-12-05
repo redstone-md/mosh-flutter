@@ -41,9 +41,11 @@ impl ParsedGroupInvite {
         }
         let fingerprint = fingerprint.to_ascii_uppercase();
         let label = optional_query(&url, "name");
-        let inviter = optional_query(&url, "account").map(|account| RoomMember {
-            account: AccountId::new(account.to_lowercase()),
-            onion: optional_query(&url, "onion").and_then(|onion| onion.parse().ok()),
+        let inviter = optional_query(&url, "account").map(|account| {
+            RoomMember::new(
+                AccountId::new(account.to_lowercase()),
+                optional_query(&url, "onion").and_then(|onion| onion.parse().ok()),
+            )
         });
         let inviter_signed = inviter.as_ref().is_some_and(|inviter| {
             optional_query(&url, "proof").is_some_and(|proof| {

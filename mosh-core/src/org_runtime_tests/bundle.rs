@@ -12,6 +12,7 @@ fn a_complete_bundle() {
             org_pubkey: ORG_KEY_HEX.into(),
             org_name: "acme".into(),
             mesh_id: "orgmesh-1".into(),
+            door: None,
         }
     );
 }
@@ -28,6 +29,7 @@ fn an_upper_case_org_key() {
             org_pubkey: ORG_KEY_HEX.into(),
             org_name: "x".into(),
             mesh_id: "m".into(),
+            door: None,
         }
     );
 }
@@ -124,4 +126,19 @@ fn a_key_one_character_long() {
         refusal(&format!("mosh://org?mesh=m&name=x#org={ORG_KEY_HEX}a")),
         "invalid org bundle: org pubkey must be 64 hex chars"
     );
+}
+
+#[test]
+fn a_door_reads_back_only_under_the_org_key_s_signature_for_its_mesh() {
+    let door = OrgDoor {
+        account: crate::account_id::AccountId::new("ab".repeat(32)),
+        onion: crate::onion_address::OnionAddress::from_bytes([4; 32]),
+    };
+    let signed = with_door(&org_bundle("m"), &door, &org_key()).unwrap();
+    let forged = with_door(&org_bundle("m"), &door, &SigningKey::from_bytes(&[8; 32])).unwrap();
+    let moved = signed.replace("mesh=m", "mesh=n");
+
+    assert_eq!(ParsedOrgBundle::parse(&signed).unwrap().door, Some(door));
+    assert_eq!(ParsedOrgBundle::parse(&forged).unwrap().door, None);
+    assert_eq!(ParsedOrgBundle::parse(&moved).unwrap().door, None);
 }

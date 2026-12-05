@@ -180,6 +180,7 @@ fn hello_and_stale_roster_trigger_republish() {
     let hello = OrgMessage::Hello {
         account: crate::account_id::AccountId::of_signer(&newcomer),
         display_name: "Bob".into(),
+        route: Default::default(),
     };
     let mesh = "orgmesh-serve".to_string();
     let ctx = OrgContext {
@@ -241,8 +242,11 @@ fn leaving_one_org_keeps_the_room_of_another_on_the_same_mesh() {
 
     runtime.leave_org(ORG_KEY_HEX).expect("leave should work");
 
-    let remaining = &runtime.orgs[&org_key_hex()];
-    assert!(remaining.node.subscribed_to_room(
+    let node = runtime
+        .shared_node
+        .current()
+        .expect("the other org holds the node");
+    assert!(node.subscribed_to_room(
         "orgmesh-shared",
         &format!("{ORG_CONTROL_PREFIX}orgmesh-shared")
     ));

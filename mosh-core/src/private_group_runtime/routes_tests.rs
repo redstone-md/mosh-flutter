@@ -79,10 +79,10 @@ fn a_member_without_a_claim_keeps_the_group_unjudged() {
     assert!(members.complete);
     assert_eq!(
         members.members,
-        [RoomMember {
-            account: AccountId::of_signer(&dane_account),
-            onion: Some(OnionAddress::from_bytes([9; 32])),
-        }]
+        [RoomMember::new(
+            AccountId::of_signer(&dane_account),
+            Some(OnionAddress::from_bytes([9; 32])),
+        )]
     );
 }
 
@@ -99,4 +99,34 @@ fn a_claim_signed_at_a_leaf_outside_the_tree_names_no_member() {
     let members = session.room_members();
     assert!(!members.complete);
     assert!(members.members.is_empty());
+}
+
+/// `account`'s claim at `leaf` that it is `off_moss`, as signed at `at_ms`.
+fn route_claim(
+    session: &GroupSession,
+    account: &SigningKey,
+    leaf: &MlsSessionCrypto,
+    off_moss: bool,
+    at_ms: u64,
+) -> SenderProof {
+    let onion = OnionAddress::from_bytes([9; 32]);
+    let payload = serde_json::to_vec(&(DOMAIN_V2, onion, off_moss, at_ms)).unwrap();
+    SenderProof::sign(account, leaf, &session.route_context(), payload).unwrap()
+}
+
+// Members pass on every claim they hold, so one arriving late must not undo
+// what its member said since.
+#[test]
+fn an_older_claim_passed_on_late_keeps_the_newer_route() {
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let mut group = Group::with_dane();
+    let dane_account = SigningKey::from_bytes(&[5; 32]);
+    let (session, dane) = group.with_leaf();
+    let newer = route_claim(session, &dane_account, dane, true, 2);
+    let older = route_claim(session, &dane_account, dane, false, 1);
+
+    session.accept_routes(&[newer, older]);
+
+    let members = group.session().room_members();
+    assert!(members.members[0].off_moss);
 }
