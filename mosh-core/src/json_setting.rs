@@ -11,8 +11,20 @@ use serde::Serialize;
 /// The stored answer in `config_dir/name`. Absent, unreadable and malformed
 /// files all read as unanswered rather than failing a launch.
 pub(crate) fn load<T: DeserializeOwned>(config_dir: &Path, name: &str) -> Option<T> {
-    let raw = fs::read(config_dir.join(name)).ok()?;
-    serde_json::from_slice(&raw).ok()
+    read(config_dir, name).ok().flatten()
+}
+
+/// The stored answer, `None` when no file was ever written, and an error
+/// when one is there but cannot be read or parsed, for a setting whose
+/// caller must not mistake a damaged answer for none.
+pub(crate) fn read<T: DeserializeOwned>(config_dir: &Path, name: &str) -> io::Result<Option<T>> {
+    let raw = match fs::read(config_dir.join(name)) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        raw => raw?,
+    };
+    serde_json::from_slice(&raw)
+        .map(Some)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
 /// Writes `value` to `config_dir/name`, creating the dir.

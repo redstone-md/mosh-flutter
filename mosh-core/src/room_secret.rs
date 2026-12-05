@@ -132,6 +132,11 @@ impl RoomSecret {
         self.stale
     }
 
+    /// When the secret was drawn.
+    pub(crate) fn since(&self) -> u64 {
+        self.since
+    }
+
     /// Whether this secret stands over `other`: drawn later, or, drawn at
     /// the same time, the greater one.
     pub(crate) fn newer_than(&self, other: &Self) -> bool {

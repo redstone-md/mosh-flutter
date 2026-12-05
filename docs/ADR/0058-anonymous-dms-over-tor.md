@@ -125,7 +125,9 @@ wait for Tor rather than go directly.
 
 **Trust.** Stored per session, and shared by the account's linked devices as
 a route choice in the address book (ADR 0056, "How the sync works"), as is
-"always anonymous". A meeting in person trusts both sides: the opener whose
+"always anonymous". The switch is a plain file read before the store opens;
+only a missing file is off, and one that is there but unreadable reads as
+on (`api/anonymity.rs`). A meeting in person trusts both sides: the opener whose
 camera read the owner's QR starts trusted, and the owner once the user
 compared a code, the way Signal and WhatsApp compare safety numbers. The QR
 carries the contact link and a one-time secret the device drew when it

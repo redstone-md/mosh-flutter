@@ -184,11 +184,45 @@ struct AlwaysAnonymous {
 
 const FILE_NAME: &str = "always-anonymous.json";
 
-/// Off unless the user turned it on; an unreadable file reads as off.
+/// Off until the user turned it on. A file that is there but cannot be read
+/// reads as on: a damaged switch must not show the node to anyone.
 fn load(data_dir: &Path) -> AlwaysAnonymous {
-    json_setting::load(data_dir, FILE_NAME).unwrap_or_default()
+    json_setting::read(data_dir, FILE_NAME)
+        .unwrap_or_else(|error| {
+            crate::diagnostics_log::write(
+                crate::diagnostics_log::LogLevel::Warn,
+                crate::diagnostics_log::kinds::ROOM,
+                "always anonymous",
+                &format!("the setting could not be read, so it stays on: {error}"),
+            );
+            Some(AlwaysAnonymous {
+                enabled: true,
+                max_calls: false,
+            })
+        })
+        .unwrap_or_default()
 }
 
 fn save(data_dir: &Path, stored: &AlwaysAnonymous) -> std::io::Result<()> {
     json_setting::save(data_dir, FILE_NAME, stored)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_temp_directory::TempDirectory;
+
+    // A switch the user may have turned on must not read as off because its
+    // file was damaged; only a fresh install, with no file, is off.
+    #[test]
+    fn a_damaged_switch_reads_as_on_and_a_missing_one_as_off() {
+        let directory = TempDirectory::new("always-anonymous-damaged");
+        assert!(!load(directory.path()).enabled);
+
+        std::fs::write(directory.path().join(FILE_NAME), b"{\"enabled\": tr").unwrap();
+        assert!(load(directory.path()).enabled);
+
+        save(directory.path(), &AlwaysAnonymous::default()).unwrap();
+        assert!(!load(directory.path()).enabled);
+    }
 }

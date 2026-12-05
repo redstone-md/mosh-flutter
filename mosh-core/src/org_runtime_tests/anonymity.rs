@@ -264,6 +264,46 @@ fn a_member_off_the_roster_loses_the_org_s_room() {
         .contains(now.last().unwrap()));
 }
 
+// Dave waits for his first secret and saw Carol leave. Alice has not seen
+// that yet and hands him the secret she drew before: Carol still holds it,
+// so Dave never meets anyone in its room (ADR 0059).
+#[test]
+fn a_member_never_takes_a_secret_drawn_before_a_removal_it_saw() {
+    let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let nets = Nets::new();
+    let (mut alice, mut dave) = (nets.member(72, false), nets.member(73, false));
+    let carol = nets.member(74, false);
+    for (a, b) in [(&alice, &dave), (&alice, &carol), (&dave, &carol)] {
+        nets.befriend(a, b);
+    }
+    let bundle = bundle_with_door(&alice, &org_key());
+    let all = [
+        (alice.name(), "alice", "admin"),
+        (carol.name(), "carol", "member"),
+        (dave.name(), "dave", "member"),
+    ];
+    let v1 = roster_wire(&signed_roster(1, &all));
+    let v2 = roster_wire(&signed_roster(2, &[all[0], all[2]]));
+    for member in [&mut alice, &mut dave] {
+        member.join(&bundle);
+        member.runtime.ingest_for_test(&org_key_hex(), &v1);
+    }
+    dave.poll();
+    dave.runtime.ingest_for_test(&org_key_hex(), &v2);
+    dave.poll();
+
+    for _ in 0..5 {
+        alice.poll();
+        dave.poll();
+    }
+    let before_removal = nets.direct.rooms_opened(alice.name());
+    let before_removal = before_removal.first().expect("Alice meets on Moss");
+    assert!(!nets
+        .direct
+        .rooms_opened(dave.name())
+        .contains(before_removal));
+}
+
 // "Always anonymous" keeps even an org of trusted contacts off Moss.
 #[test]
 fn always_anonymous_keeps_an_org_of_trusted_contacts_off_moss() {
