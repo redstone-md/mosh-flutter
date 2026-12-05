@@ -2,10 +2,17 @@
 //! room, and what it decides from that (ADR 0058, ADR 0059). Only the routed
 //! transport has one; [`super::DmTransport::route_policy`] reaches it, and
 //! the methods on `dyn DmTransport` below answer for a transport without one.
-use super::{DmTransport, PublishError, RoomMember, RoomMembers};
+use super::{Counterpart, DmTransport, PublishError, RoomMember, RoomMembers};
 use crate::account_id::AccountId;
 
 pub trait RoutePolicy {
+    /// Who the counterparts of many chats are, told at once: no chat takes
+    /// a route before all of them are known, so a trusted chat never goes
+    /// direct while a chat that does not trust the same contact is still
+    /// untold. A restart describes every chat this way before it opens
+    /// their rooms.
+    fn note_counterparts(&self, chats: &[(String, Counterpart)]);
+
     /// Who the other members of a room with many members are. Called
     /// before every outbound frame of the room, like
     /// [`DmTransport::note_counterpart`] for a chat. Such a room stays off
@@ -43,6 +50,17 @@ pub trait RoutePolicy {
 /// ignores what it is told, publishes a directed frame in the room and is
 /// never Tor only.
 impl dyn DmTransport + '_ {
+    pub fn note_counterparts(&self, chats: &[(String, Counterpart)]) {
+        match self.route_policy() {
+            Some(policy) => policy.note_counterparts(chats),
+            None => {
+                for (room, counterpart) in chats {
+                    self.note_counterpart(room, counterpart);
+                }
+            }
+        }
+    }
+
     pub fn note_members(&self, room: &str, members: &RoomMembers) {
         if let Some(policy) = self.route_policy() {
             policy.note_members(room, members);

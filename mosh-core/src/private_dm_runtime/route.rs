@@ -48,7 +48,7 @@ impl ContactRoute {
 impl PrivateDmSession {
     /// Every account that speaks for the counterpart, its onion and its
     /// trust: the counterpart's linked devices take its route too.
-    fn counterpart(&self) -> Counterpart {
+    pub(super) fn counterpart(&self) -> Counterpart {
         let mut accounts: Vec<AccountId> = self.peer_account.iter().cloned().collect();
         for device in self.counterpart_device_accounts() {
             if !accounts.contains(&device) {

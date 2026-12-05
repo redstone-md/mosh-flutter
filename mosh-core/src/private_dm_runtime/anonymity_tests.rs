@@ -14,6 +14,9 @@ use std::time::Duration;
 mod pair;
 pub(super) use pair::{exchange, Pair};
 
+#[path = "anonymity_tests/restart.rs"]
+mod restart;
+
 #[test]
 fn an_untrusted_contact_never_gets_the_direct_path() {
     let mut pair = Pair::new();

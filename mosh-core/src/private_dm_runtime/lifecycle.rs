@@ -14,99 +14,55 @@ impl PrivateDmRuntime {
         Ok(self.session_ref(session_id)?.crypto.signer_public())
     }
     /// Rebuild sessions + history from the encrypted store. Best-effort: a bad
-    /// row is skipped, never fatal.
+    /// row is skipped, never fatal. Every chat is described to the route
+    /// policy before any room opens: a chat's route depends on every other
+    /// chat with the same contact (ADR 0058).
     pub fn rehydrate(&mut self) {
         let Some(p) = self.sessions.persistence().cloned() else {
             return;
         };
+        let mut restored = Vec::new();
         for rec in self
             .sessions
             .stored_records::<contracts::PersistedSession>()
         {
-            let snapshot = match p.get_mls_snapshot(&rec.session_id) {
-                Ok(Some(s)) => s,
-                Ok(None) => {
-                    // A joiner record written before its Welcome carries an
-                    // empty group_id and can never rebuild — delete the dead
-                    // row instead of warning about it at every startup. A
-                    // final record without its snapshot is corruption: its
-                    // history rows stay recoverable, so the row is kept.
-                    if rec.group_id.is_empty() {
-                        let message = match p.delete_session(&rec.session_id) {
-                            Ok(()) => "dropping joiner record without MLS snapshot".to_string(),
-                            Err(e) => {
-                                format!("joiner record without MLS snapshot; delete failed: {e}")
-                            }
-                        };
-                        dlog::write(LogLevel::Info, kinds::REHYDRATE, &rec.session_id, &message);
-                    } else {
-                        dlog::write(
-                            LogLevel::Warn,
-                            kinds::REHYDRATE,
-                            &rec.session_id,
-                            "record without MLS snapshot; row kept",
-                        );
-                    }
-                    continue;
-                }
-                Err(e) => {
-                    dlog::write(
-                        LogLevel::Warn,
-                        kinds::REHYDRATE,
-                        &rec.session_id,
-                        &format!("MLS snapshot unreadable: {e}"),
-                    );
-                    continue;
-                }
-            };
-            let restored = if rec.group_id.is_empty()
-                && rec
-                    .membership
-                    .as_ref()
-                    .is_some_and(|membership| membership.is_joining())
-            {
-                MlsSessionCrypto::restore_unjoined(&rec.display_name, &rec.signer_public, &snapshot)
-            } else {
-                MlsSessionCrypto::restore(
-                    &rec.display_name,
-                    &rec.signer_public,
-                    &snapshot,
-                    &rec.group_id,
-                )
-            };
-            let crypto = match restored {
-                Ok(c) => c,
-                Err(e) => {
-                    dlog::write(
-                        LogLevel::Error,
-                        kinds::REHYDRATE,
-                        &rec.session_id,
-                        &format!("crypto restore failed: {e}"),
-                    );
-                    continue;
-                }
-            };
-            if let Err(e) = self.open_dm_room(
-                &rec.mesh_id,
-                &rec.session_id,
-                rec.listen_port,
-                rec.static_peer.clone(),
-            ) {
-                dlog::write(
-                    LogLevel::Error,
-                    kinds::REHYDRATE,
-                    &rec.session_id,
-                    &format!("node start failed: {e}"),
-                );
-                continue;
+            if let Some(crypto) = restore_crypto(&p, &rec) {
+                let session = self.restore_session(&rec, crypto);
+                restored.push((rec, session));
             }
-            let session = self.restore_session(&rec, crypto);
-            // Groups judge their members by this chat's trust (ADR 0059).
-            session.describe_counterpart();
-            // The loaded record already has a valid group_id; don't rewrite it.
-            self.sessions.mark_record_final(&rec.session_id);
-            self.sessions.insert(rec.session_id.clone(), session);
         }
+        let chats: Vec<_> = restored
+            .iter()
+            .map(|(rec, session)| (rec.mesh_id.clone(), session.counterpart()))
+            .collect();
+        self.transport.note_counterparts(&chats);
+        for (rec, session) in restored {
+            self.reopen(&rec, session);
+        }
+    }
+
+    /// Opens a restored session's room and holds the session. A room that
+    /// does not open leaves the session out, as a bad row.
+    fn reopen(&mut self, rec: &contracts::PersistedSession, session: PrivateDmSession) {
+        if let Err(e) = self.open_dm_room(
+            &rec.mesh_id,
+            &rec.session_id,
+            rec.listen_port,
+            rec.static_peer.clone(),
+        ) {
+            dlog::write(
+                LogLevel::Error,
+                kinds::REHYDRATE,
+                &rec.session_id,
+                &format!("node start failed: {e}"),
+            );
+            return;
+        }
+        // Groups judge their members by this chat's trust (ADR 0059).
+        session.describe_counterpart();
+        // The loaded record already has a valid group_id; don't rewrite it.
+        self.sessions.mark_record_final(&rec.session_id);
+        self.sessions.insert(rec.session_id.clone(), session);
     }
 
     /// One session back from its record, with the history replayed into it
@@ -280,4 +236,51 @@ impl PrivateDmRuntime {
     ) -> Result<SessionSnapshot, PrivateDmRuntimeError> {
         self.accept_invite_restoring(request, None)
     }
+}
+
+/// The MLS state of a stored session, or None when it cannot come back. A
+/// joiner record written before its Welcome carries an empty group_id and
+/// can never rebuild, so its dead row is deleted instead of warned about at
+/// every startup. A final record without its snapshot is corruption: its
+/// history rows stay recoverable, so the row is kept.
+fn restore_crypto(p: &Persistence, rec: &contracts::PersistedSession) -> Option<MlsSessionCrypto> {
+    let snapshot = match p.get_mls_snapshot(&rec.session_id) {
+        Ok(Some(s)) => s,
+        Ok(None) if rec.group_id.is_empty() => {
+            let message = match p.delete_session(&rec.session_id) {
+                Ok(()) => "dropping joiner record without MLS snapshot".to_string(),
+                Err(e) => format!("joiner record without MLS snapshot; delete failed: {e}"),
+            };
+            dlog::write(LogLevel::Info, kinds::REHYDRATE, &rec.session_id, &message);
+            return None;
+        }
+        Ok(None) => {
+            let message = "record without MLS snapshot; row kept";
+            dlog::write(LogLevel::Warn, kinds::REHYDRATE, &rec.session_id, message);
+            return None;
+        }
+        Err(e) => {
+            let message = format!("MLS snapshot unreadable: {e}");
+            dlog::write(LogLevel::Warn, kinds::REHYDRATE, &rec.session_id, &message);
+            return None;
+        }
+    };
+    let joining = rec.group_id.is_empty()
+        && (rec.membership.as_ref()).is_some_and(|membership| membership.is_joining());
+    let restored = if joining {
+        MlsSessionCrypto::restore_unjoined(&rec.display_name, &rec.signer_public, &snapshot)
+    } else {
+        MlsSessionCrypto::restore(
+            &rec.display_name,
+            &rec.signer_public,
+            &snapshot,
+            &rec.group_id,
+        )
+    };
+    restored
+        .inspect_err(|e| {
+            let message = format!("crypto restore failed: {e}");
+            dlog::write(LogLevel::Error, kinds::REHYDRATE, &rec.session_id, &message);
+        })
+        .ok()
 }

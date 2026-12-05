@@ -5,10 +5,14 @@ use super::RoutedDmTransport;
 use crate::account_id::AccountId;
 use crate::node_addresses::NodeAddress;
 use crate::private_dm_runtime::transport::{
-    NodeAddressing, PublishError, RoomMember, RoomMembers, RoutePolicy,
+    Counterpart, NodeAddressing, PublishError, RoomMember, RoomMembers, RoutePolicy,
 };
 
 impl RoutePolicy for RoutedDmTransport {
+    fn note_counterparts(&self, chats: &[(String, Counterpart)]) {
+        self.describe_chats(chats);
+    }
+
     fn note_members(&self, room: &str, members: &RoomMembers) {
         self.describe_members(room, members);
     }

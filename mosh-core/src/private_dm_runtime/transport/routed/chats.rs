@@ -5,8 +5,8 @@
 
 use super::policy::{OpenRoom, Route};
 use super::{RoutedDmTransport, NO_TOR_STREAM, TRUSTED_GRACE};
-use crate::private_dm_runtime::transport::ChatRoom;
 use crate::private_dm_runtime::transport::NodeAddressing;
+use crate::private_dm_runtime::transport::{ChatRoom, Counterpart};
 use crate::private_dm_runtime::transport::{PeerTransport, PublishError};
 use std::collections::BTreeSet;
 
@@ -84,25 +84,48 @@ impl RoutedDmTransport {
         }
     }
 
+    /// Every chat's counterpart first, then each chat's route: a route
+    /// judged before a sibling chat is known could open a trusted chat on
+    /// Moss that its untrusted sibling holds back. A chat whose route then
+    /// takes it off Moss moves the node, as in [`Self::follow_contact`].
+    pub(super) fn describe_chats(&self, chats: &[(String, Counterpart)]) {
+        {
+            let mut policy = self.policy();
+            for (room, counterpart) in chats {
+                policy.room_mut(room).counterpart = Some(counterpart.clone());
+            }
+        }
+        let mut left = false;
+        for (room, counterpart) in chats {
+            self.tor.note_counterpart(room, counterpart);
+            let was = self.on_moss(room);
+            self.reconcile(room);
+            left |= was && !self.on_moss(room);
+        }
+        if left {
+            self.rotate_address();
+        }
+    }
+
     /// The other chats follow at once what `room`'s counterpart changed of
     /// its contact's trust. One that had to leave Moss moves the node: the
     /// contact heard it there and must not find it again (ADR 0059).
     pub(super) fn follow_contact(&self, room: &str) {
         let chats = self.policy().other_chats(room);
         let left = chats.iter().fold(false, |left, chat| {
-            let on_moss = |transport: &Self| {
-                transport
-                    .policy()
-                    .room_mut_existing(chat)
-                    .is_some_and(|state| state.on_moss.is_some())
-            };
-            let was = on_moss(self);
+            let was = self.on_moss(chat);
             self.reconcile(chat);
-            left || (was && !on_moss(self))
+            left || (was && !self.on_moss(chat))
         });
         if left {
             self.rotate_address();
         }
+    }
+
+    fn on_moss(&self, room: &str) -> bool {
+        self.policy()
+            .room_mut_existing(room)
+            .is_some_and(|state| state.on_moss.is_some())
     }
 
     /// Opens and closes the chat's Moss rooms to match what its session
