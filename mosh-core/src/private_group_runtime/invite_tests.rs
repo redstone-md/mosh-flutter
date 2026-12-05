@@ -160,6 +160,18 @@ mod build_invite_uri {
         let uri = build_invite_uri("m", "g", FINGERPRINT, &Some("Наш чат".into()));
         assert_eq!(parsed(&uri), Ok(invite("m", "g", Some("Наш чат"))));
     }
+
+    #[test]
+    fn a_signed_invite_reads_back_with_its_inviter() {
+        let account = SigningKey::from_bytes(&[7; 32]);
+        let onion = crate::onion_address::OnionAddress::from_bytes([9; 32]);
+        let inviter = RoomMember::new(AccountId::of_signer(&account), Some(onion));
+        let uri = build_signed_invite_uri("m", "g", FINGERPRINT, &None, &inviter, &account);
+
+        let read = parsed(&uri).unwrap();
+        assert_eq!(read.inviter, Some(inviter));
+        assert!(read.inviter_signed);
+    }
 }
 
 mod sanitize_label_str {

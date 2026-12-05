@@ -34,8 +34,11 @@ impl PrivateGroupRuntime {
         let room = self.open_group_room(&mesh_id, &group_id, listen_port, static_peer.clone())?;
         let device_fingerprint = room.node.account().into_string();
         let inviter = RoomMember::new(room.node.account(), self.rooms.local_onion());
-        let invite_uri = naming_inviter(
-            &build_invite_uri(&mesh_id, &group_id, &creator_fingerprint, &label),
+        let invite_uri = build_signed_invite_uri(
+            &mesh_id,
+            &group_id,
+            &creator_fingerprint,
+            &label,
             &inviter,
             room.node.account_signer(),
         );

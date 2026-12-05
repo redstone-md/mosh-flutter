@@ -42,18 +42,14 @@ impl GroupSession {
                 joiner_binding,
                 member_route,
                 ..
-            } if self.participant_id != participant_id => {
-                if self.acting_admin() {
-                    self.accept_routes(member_route.as_slice());
-                }
-                self.accept_key_package(
-                    participant_id,
-                    &key_package_b64,
-                    joiner_binding.as_ref(),
-                    sender,
-                    own_fp,
-                )
-            }
+            } if self.participant_id != participant_id => self.accept_key_package(
+                participant_id,
+                &key_package_b64,
+                joiner_binding.as_ref(),
+                member_route.as_ref(),
+                sender,
+                own_fp,
+            ),
             ControlEnvelope::Welcome {
                 ref for_participant_id,
                 ..

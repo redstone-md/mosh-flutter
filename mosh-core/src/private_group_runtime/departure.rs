@@ -85,14 +85,12 @@ impl Departure {
     fn publish(&self) -> Result<bool, PrivateGroupError> {
         let channel = self.control_channel();
         for notice in &self.record.notices {
-            match self
+            let sent = self
                 .room
                 .rooms
-                .publish(&self.record.mesh_id, &channel, notice)
-            {
-                Ok(()) => {}
-                Err(PublishError::NoPeers(_)) => return Ok(false),
-                Err(PublishError::Other(error)) => return Err(PrivateGroupError::Moss(error)),
+                .publish(&self.record.mesh_id, &channel, notice);
+            if !super::wires::delivered(sent)? {
+                return Ok(false);
             }
         }
         Ok(true)

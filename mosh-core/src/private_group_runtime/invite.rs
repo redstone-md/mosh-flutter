@@ -65,46 +65,53 @@ impl ParsedGroupInvite {
     }
 }
 
+/// An invitation that names no inviter, so a joiner reaches nobody over Tor.
+#[cfg(test)]
 pub(super) fn build_invite_uri(
     mesh_id: &str,
     group_id: &str,
     fingerprint: &str,
     label: &Option<String>,
 ) -> String {
-    match label.as_ref().and_then(|value| {
-        let encoded = url::form_urlencoded::byte_serialize(value.as_bytes()).collect::<String>();
-        if encoded.is_empty() {
-            None
-        } else {
-            Some(encoded)
-        }
-    }) {
-        Some(encoded) => format!(
-            "{INVITE_PREFIX}?mesh={mesh_id}&group={group_id}&name={encoded}#fp={fingerprint}"
-        ),
-        None => format!("{INVITE_PREFIX}?mesh={mesh_id}&group={group_id}#fp={fingerprint}"),
-    }
+    invite_uri(invite_query(mesh_id, group_id, label), fingerprint)
 }
 
-/// `uri` with the inviter's account and onion added, signed by `account`
-/// for this group so nobody can name a trusted contact in a forged one.
-pub(super) fn naming_inviter(uri: &str, inviter: &RoomMember, account: &SigningKey) -> String {
-    let Ok(mut url) = url::Url::parse(uri) else {
-        return uri.to_string();
-    };
-    let (Ok(mesh), Ok(group)) = (query(&url, "mesh"), query(&url, "group")) else {
-        return uri.to_string();
-    };
-    let proof = ed25519_dalek::Signer::sign(account, &inviter_claim(&mesh, &group, inviter));
-    {
-        let mut query = url.query_pairs_mut();
-        query.append_pair("account", inviter.account.as_str());
-        if let Some(onion) = inviter.onion {
-            query.append_pair("onion", &onion.to_string());
-        }
-        query.append_pair("proof", &hex::encode(proof.to_bytes()));
+/// The invitation a creator hands out. It also names the inviter's account
+/// and onion, signed by `account` for this group so nobody can name a
+/// trusted contact in a forged one.
+pub(super) fn build_signed_invite_uri(
+    mesh_id: &str,
+    group_id: &str,
+    fingerprint: &str,
+    label: &Option<String>,
+    inviter: &RoomMember,
+    account: &SigningKey,
+) -> String {
+    let proof = ed25519_dalek::Signer::sign(account, &inviter_claim(mesh_id, group_id, inviter));
+    let mut query = invite_query(mesh_id, group_id, label);
+    query.append_pair("account", inviter.account.as_str());
+    if let Some(onion) = inviter.onion {
+        query.append_pair("onion", &onion.to_string());
     }
-    url.to_string()
+    query.append_pair("proof", &hex::encode(proof.to_bytes()));
+    invite_uri(query, fingerprint)
+}
+
+type InviteQuery = url::form_urlencoded::Serializer<'static, String>;
+
+/// Where the group meets and what it is called; an empty name is left out.
+fn invite_query(mesh_id: &str, group_id: &str, label: &Option<String>) -> InviteQuery {
+    let mut query = InviteQuery::new(String::new());
+    query.append_pair("mesh", mesh_id);
+    query.append_pair("group", group_id);
+    if let Some(label) = label.as_deref().filter(|label| !label.is_empty()) {
+        query.append_pair("name", label);
+    }
+    query
+}
+
+fn invite_uri(mut query: InviteQuery, fingerprint: &str) -> String {
+    format!("{INVITE_PREFIX}?{}#fp={fingerprint}", query.finish())
 }
 
 /// What the inviter signs: this account answers for this group's invitation

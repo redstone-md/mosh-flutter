@@ -93,14 +93,8 @@ impl OrgSession {
             return true;
         }
         self.room.removal_at(roster.version);
-        if !self.room.dirty {
-            return true;
-        }
-        match storage::persist_org_record(persistence, self.to_record()) {
-            Ok(_) => {
-                self.room.dirty = false;
-                true
-            }
+        match self.save_room(persistence) {
+            Ok(()) => true,
             Err(error) => {
                 dlog::write(
                     LogLevel::Warn,

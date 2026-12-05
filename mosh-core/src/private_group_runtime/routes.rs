@@ -24,9 +24,7 @@ use crate::room_routes::{Retell, RouteClaim};
 use crate::sender_auth::SenderProof;
 use std::collections::BTreeMap;
 
-const DOMAIN: &str = "mosh-group-member-route-v1";
-/// A claim that also says whether its member keeps the room off Moss.
-const DOMAIN_V2: &str = "mosh-group-member-route-v2";
+const DOMAIN: &str = "mosh-group-member-route-v2";
 /// Claims kept for leaves not in the tree yet (joiners waiting for a
 /// Welcome) are bounded, so strangers cannot grow the record.
 const MAX_ROUTES: usize = 256;
@@ -36,10 +34,9 @@ struct MemberRoute {
     account: AccountId,
     onion: OnionAddress,
     proof: SenderProof,
-    /// A v1 claim says nothing here: its member is taken to be on Moss.
     #[serde(default)]
     off_moss: bool,
-    /// When the member signed the claim, by its own clock; 0 for v1.
+    /// When the member signed the claim, by its own clock.
     #[serde(default)]
     at_ms: u64,
 }
@@ -116,7 +113,7 @@ impl GroupSession {
         let onion = self.rooms.local_onion()?;
         let off_moss = self.joined && self.off_moss();
         let at_ms = crate::conversation::now_ms();
-        let payload = serde_json::to_vec(&(DOMAIN_V2, onion, off_moss, at_ms)).ok()?;
+        let payload = serde_json::to_vec(&(DOMAIN, onion, off_moss, at_ms)).ok()?;
         SenderProof::sign(
             self.node.account_signer(),
             &self.crypto,
@@ -286,25 +283,16 @@ impl GroupSession {
     }
 }
 
-/// The claim a member signed; a v1 claim says only where it answers.
+/// The claim a member signed: where it answers, whether it keeps the room
+/// off Moss, and when it said so.
 fn read_claim(payload: &[u8]) -> Option<RouteClaim> {
-    if let Ok((domain, onion, off_moss, at_ms)) =
-        serde_json::from_slice::<(String, OnionAddress, bool, u64)>(payload)
-    {
-        let claim = RouteClaim {
-            onion: Some(onion),
-            off_moss,
-            at_ms,
-        };
-        return (domain == DOMAIN_V2).then_some(claim);
-    }
-    let (domain, onion): (String, OnionAddress) = serde_json::from_slice(payload).ok()?;
-    let claim = RouteClaim {
+    let (domain, onion, off_moss, at_ms): (String, OnionAddress, bool, u64) =
+        serde_json::from_slice(payload).ok()?;
+    (domain == DOMAIN).then_some(RouteClaim {
         onion: Some(onion),
-        off_moss: false,
-        at_ms: 0,
-    };
-    (domain == DOMAIN).then_some(claim)
+        off_moss,
+        at_ms,
+    })
 }
 
 #[cfg(test)]

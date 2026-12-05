@@ -62,13 +62,10 @@ impl GroupSession {
             complete: true,
             moss_room: None,
         };
-        match self
+        let sent = self
             .rooms
-            .send_to_members(&self.mesh_id, &members, channel, payload)
-        {
-            Ok(()) | Err(PublishError::NoPeers(_)) => Ok(()),
-            Err(PublishError::Other(error)) => Err(PrivateGroupError::Moss(error)),
-        }
+            .send_to_members(&self.mesh_id, &members, channel, payload);
+        delivered(sent).map(drop)
     }
 
     /// A frame that reports no delivery of its own: an empty room is not a
@@ -78,10 +75,7 @@ impl GroupSession {
         channel: &str,
         payload: &[u8],
     ) -> Result<(), PrivateGroupError> {
-        match self.publish_room(channel, payload) {
-            Ok(()) | Err(PublishError::NoPeers(_)) => Ok(()),
-            Err(PublishError::Other(error)) => Err(PrivateGroupError::Moss(error)),
-        }
+        delivered(self.publish_room(channel, payload)).map(drop)
     }
 
     /// A control frame as it goes on the wire, for a caller that needs to
@@ -155,6 +149,16 @@ pub(super) fn channel_group_id(channel: &str) -> Option<&str> {
         .strip_prefix(CONTROL_CHANNEL_PREFIX)
         .or_else(|| channel.strip_prefix(DATA_CHANNEL_PREFIX))
         .or_else(|| channel.strip_prefix(BLOB_CHANNEL_PREFIX))
+}
+
+/// Whether anyone took a frame. A room with nobody to take it is no
+/// failure, only `false`.
+pub(super) fn delivered(sent: Result<(), PublishError>) -> Result<bool, PrivateGroupError> {
+    match sent {
+        Ok(()) => Ok(true),
+        Err(PublishError::NoPeers(_)) => Ok(false),
+        Err(PublishError::Other(error)) => Err(PrivateGroupError::Moss(error)),
+    }
 }
 
 pub(super) fn group_channels(group_id: &str) -> [String; 3] {
