@@ -32,7 +32,13 @@ mailbox was registered on; Moss never dials a mailbox and no address names a
 node, so neither side learns where the other runs. The two sides never wait at
 one relay, and the side with the greater address moves when they chose the
 same one. Routes are two relays, or three of distinct self-declared operators in
-the maximum mode. DTLS-SRTP stays end to end ([ADR 0051](0051-dtls-srtp-with-mls-authenticated-fingerprints.md)).
+the maximum mode. Every relay Mosh runs declares the operator `mosh`, so a
+maximum route takes at most one of them; a relay that declares nothing is an
+operator of its own. Tags are self-declared, like Tor's relay families: they
+keep honest operators apart and prove nothing about a dishonest one, so one
+party running several untagged relays still counts as several operators,
+and a relay may claim `mosh` falsely. The header names each relay "Mosh" or
+"участник сети" by that tag and shows no other name. DTLS-SRTP stays end to end ([ADR 0051](0051-dtls-srtp-with-mls-authenticated-fingerprints.md)).
 
 A call is anonymous when either side wants it, and then never goes direct by
 itself: when the onion path cannot be built the user is asked to call directly,

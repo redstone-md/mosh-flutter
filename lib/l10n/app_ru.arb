@@ -1159,6 +1159,8 @@
   "callWaitingForVideo": "Ожидаем видео…",
   "callPathOnion": "через узлы Moss",
   "callPathOnionVia": "через узлы Moss: {relays}",
+  "callRelayMosh": "Mosh",
+  "callRelayMember": "участник сети",
   "callPathDirect": "напрямую, собеседник видит IP",
   "callPathRelayed": "через ретранслятор Moss",
   "callPathFailed": "Анонимный путь к собеседнику не сложился",

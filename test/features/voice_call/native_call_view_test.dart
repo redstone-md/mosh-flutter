@@ -102,11 +102,14 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  // Operator tags are self-declared: only Mosh's own is named, every other
+  // relay is a network member, never a bare id or a name it chose.
   testWidgets('the header names the path that carried the last packet',
       (tester) async {
     const relays = [
-      CallRelay(operatorName: 'op-a', shortId: 'aaaa1111'),
+      CallRelay(operatorName: 'mosh', shortId: 'aaaa1111'),
       CallRelay(operatorName: '', shortId: 'bbbb2222'),
+      CallRelay(operatorName: 'op-c', shortId: 'cccc3333'),
     ];
     for (final (route, path) in [
       (
@@ -116,7 +119,7 @@ void main() {
             askDirect: false,
             waits: false,
             fast: false),
-        'through Moss relays: op-a · bbbb2222'
+        'through Moss relays: Mosh · network member · network member'
       ),
       (
         const CallRoute(

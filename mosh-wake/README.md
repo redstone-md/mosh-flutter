@@ -122,7 +122,9 @@ FAST_RELAY_AUTHORITY_KEY_FILE=/path/authority.pem FAST_TOKEN_KEY_FILE=/path/toke
 ```
 
 and puts the printed `certificate` into that relay's Moss config
-(`onion_relay.fast.certificate`). The printed `authority` is what builds
+(`onion_relay.fast.certificate`). Every relay Mosh runs, fast or not, also
+sets `onion_relay.operator` to `mosh`, so a maximum-anonymity route takes at
+most one of them. The printed `authority` is what builds
 pin as `MOSH_FAST_RELAY_AUTHORITY`. A certificate covers the relay's node
 id, the token key id and its expiry, and is revoked only by expiring.
 
