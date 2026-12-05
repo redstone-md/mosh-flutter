@@ -29,19 +29,19 @@ pub(crate) mod workflow_tests;
 const GROUP_WITHOUT_INVITE: &str = "group has no invite URI";
 
 fn ensure_runtime() -> Result<MutexGuard<'static, OrgRuntime>, ConversationBridgeError> {
+    if RUNTIME.initialized().is_none() {
+        // An org is judged by its members' chats, so they are restored
+        // first; their lock is released before the org's is taken.
+        drop(super::private_dm::ensure_runtime());
+    }
     RUNTIME.lock(construct_runtime)
-}
-
-/// `act` on the runtime when something has started it; None otherwise.
-pub(crate) fn with_started<R>(act: impl FnOnce(&mut OrgRuntime) -> R) -> Option<R> {
-    RUNTIME.with_started(act)
 }
 
 fn construct_runtime() -> Result<OrgRuntime, OrgError> {
     let resources =
         crate::api::shared_runtime::ensure_shared_resources().map_err(OrgError::Moss)?;
-    let mut runtime = OrgRuntime::from_shared_node(resources.shared_node, resources.persistence);
-    runtime.follow_anonymity(super::anonymity::anonymity().settings.always_anonymous());
+    let routes = super::anonymity::routes(&resources.shared_node);
+    let mut runtime = OrgRuntime::routed(resources.shared_node, routes, resources.persistence);
     // Rehydrate saved orgs from the encrypted store; with persistence wired
     // it rebuilds joined orgs + their rosters.
     runtime.rehydrate();

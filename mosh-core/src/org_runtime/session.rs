@@ -14,6 +14,7 @@ impl OrgSession {
             dm_links: self.dm_links.clone(),
             resolved_offer_ids: self.resolved_offer_ids.clone(),
             pending_acceptances: self.pending_acceptances.clone(),
+            door: self.door.clone(),
         }
     }
 
@@ -59,11 +60,7 @@ impl OrgSession {
     /// non-fatal: the hello re-fires on every poll until we appear in the
     /// roster, which doubles as the retry loop.
     pub(super) fn publish_hello(&self) {
-        let message = OrgMessage::Hello {
-            account: self.own_account.clone(),
-            display_name: self.display_name.clone(),
-        };
-        if let Err(error) = publish_signed(self, &message) {
+        if let Err(error) = publish_signed(self, &self.hello()) {
             dlog::write(
                 LogLevel::Warn,
                 kinds::PUBLISH,
@@ -73,9 +70,9 @@ impl OrgSession {
         }
     }
 
-    /// Broadcast our verified roster bytes verbatim (self-authenticating,
-    /// travels bare — ADR 0007). Serves newcomers and lagging peers.
-    pub(super) fn publish_roster(&mut self) {
+    /// Our verified roster bytes verbatim (self-authenticating, travels bare
+    /// — ADR 0007), to the whole org, or to one member that is behind.
+    pub(super) fn send_roster(&mut self, to: Option<(&AccountId, Option<OnionAddress>)>) {
         #[cfg(test)]
         {
             self.roster_publishes += 1;
@@ -89,12 +86,14 @@ impl OrgSession {
         let Ok(payload) = serde_json::to_vec(&wire) else {
             return;
         };
-        // Room-scoped: the shared node's own room is the substrate, so a
-        // room-less publish would land where no org member listens.
-        if let Err(error) =
-            self.node
-                .publish_room_best_effort(&self.mesh_id, &self.control_channel, &payload)
-        {
+        let sent = match to {
+            Some((account, onion)) => {
+                self.answer(account, onion, &payload);
+                Ok(())
+            }
+            None => self.publish(&payload),
+        };
+        if let Err(error) = sent {
             dlog::write(
                 LogLevel::Warn,
                 kinds::PUBLISH,
@@ -118,35 +117,55 @@ impl OrgSession {
                 };
                 self.absorb_roster_bytes(persistence, &bytes);
             }
-            OrgWire::Signed {
-                payload_b64,
-                peer_id,
-                sig_b64,
-            } => {
-                let (Ok(inner), Ok(sig)) = (decode(&payload_b64), decode(&sig_b64)) else {
+            OrgWire::Signed { .. } => {
+                let Some((sender, message)) = self.verified(&wire) else {
                     return;
                 };
-                let env = OrgSigned {
-                    payload: inner,
-                    peer_id,
-                    sig,
-                };
-                if org_envelope::verify(&env, &self.ctx()).is_err() {
-                    dlog::write(
-                        LogLevel::Warn,
-                        kinds::VERIFY,
-                        &self.control_channel,
-                        "org envelope verify failed",
-                    );
-                    return;
+                if let OrgMessage::Hello { route, .. } = message {
+                    self.hear_hello(&sender, route, payload, false);
+                } else {
+                    self.handle_message(&sender, message);
                 }
-                let message: OrgMessage = match serde_json::from_slice(&env.payload) {
-                    Ok(message) => message,
-                    Err(_) => return,
-                };
-                self.handle_message(&AccountId::new(env.peer_id), message);
+            }
+            OrgWire::Hellos { hellos } => {
+                for frame in hellos.iter().filter_map(|frame| decode(frame).ok()) {
+                    let Some(wire) = serde_json::from_slice(&frame).ok() else {
+                        continue;
+                    };
+                    if let Some((sender, OrgMessage::Hello { route, .. })) = self.verified(&wire) {
+                        self.hear_hello(&sender, route, &frame, true);
+                    }
+                }
             }
         }
+    }
+
+    /// The sender and message of a signed frame whose envelope verifies.
+    fn verified(&self, wire: &OrgWire) -> Option<(AccountId, OrgMessage)> {
+        let OrgWire::Signed {
+            payload_b64,
+            peer_id,
+            sig_b64,
+        } = wire
+        else {
+            return None;
+        };
+        let env = OrgSigned {
+            payload: decode(payload_b64).ok()?,
+            peer_id: peer_id.clone(),
+            sig: decode(sig_b64).ok()?,
+        };
+        if org_envelope::verify(&env, &self.ctx()).is_err() {
+            dlog::write(
+                LogLevel::Warn,
+                kinds::VERIFY,
+                &self.control_channel,
+                "org envelope verify failed",
+            );
+            return None;
+        }
+        let message = serde_json::from_slice(&env.payload).ok()?;
+        Some((AccountId::new(env.peer_id), message))
     }
 
     /// Sender-auth rule: `Hello` is exempt from the roster gate (it is by
@@ -155,12 +174,8 @@ impl OrgSession {
     /// other message requires the verified sender to be a roster member.
     pub(super) fn handle_message(&mut self, sender: &AccountId, message: OrgMessage) {
         match message {
-            OrgMessage::Hello { .. } => {
-                if *sender != self.own_account {
-                    // Serve the roster to whoever just arrived.
-                    self.publish_roster();
-                }
-            }
+            // Heard with its frame, which members pass on.
+            OrgMessage::Hello { .. } => {}
             OrgMessage::DmOffer {
                 offer_id,
                 target,
@@ -269,7 +284,7 @@ impl OrgSession {
                 // The sender is behind — serve them our newer roster.
                 // `received == stored` is a plain duplicate broadcast and is
                 // dropped silently to avoid re-broadcast ping-pong.
-                self.publish_roster();
+                self.send_roster(None);
             }
             Err(RosterError::Rollback { .. }) => {}
             Err(error) => {

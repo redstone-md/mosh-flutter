@@ -1,78 +1,25 @@
-//! Room transport, signed org control messages and their wire formats.
+//! Signed org control messages and their wire formats.
 
 use super::*;
 
-/// Puts an org's room on the shared node and subscribes its control channel
-/// there. Wire-identical to what a node owning that room published before, so a
-/// consolidated client still talks to every already-released one.
-pub(super) fn join_org_room(node: &MossNode, mesh_id: &str) -> Result<(), OrgError> {
-    node.join_room(mesh_id)
-        .map_err(|e| OrgError::Moss(e.to_string()))?;
-    node.subscribe_room(mesh_id, &format!("{ORG_CONTROL_PREFIX}{mesh_id}"))
-        .map_err(|e| OrgError::Moss(e.to_string()))?;
-    node.announce_in(mesh_id);
-    Ok(())
-}
-
-impl OrgRuntime {
-    /// Follows "always anonymous": on, every org's room leaves Moss, as its
-    /// members need not be trusted contacts; off, the rooms come back. The
-    /// node moves after this.
-    pub fn follow_anonymity(&mut self, hidden: bool) {
-        if std::mem::replace(&mut self.rooms_hidden, hidden) == hidden {
-            return;
-        }
-        let mut rooms = std::collections::HashSet::new();
-        for (org_pubkey, session) in &self.orgs {
-            if !rooms.insert(session.mesh_id.as_str()) {
-                continue;
-            }
-            if hidden {
-                leave_org_room(&session.node, &session.mesh_id, org_pubkey);
-            } else if let Err(error) = join_org_room(&session.node, &session.mesh_id) {
-                dlog::write(LogLevel::Warn, kinds::ROOM, org_pubkey, &error.to_string());
-            }
-        }
-    }
-}
-
-/// The inverse of `join_org_room`. Unsubscribe first, then forget the key:
-/// leaving first would strand a subscription that can no longer resolve.
-pub(super) fn leave_org_room(node: &MossNode, mesh_id: &str, org_pubkey: &str) {
-    let control_channel = format!("{ORG_CONTROL_PREFIX}{mesh_id}");
-    if let Err(error) = node.unsubscribe_room(mesh_id, &control_channel) {
-        dlog::write(
-            LogLevel::Warn,
-            kinds::ROOM,
-            org_pubkey,
-            &format!("org could not unsubscribe its control channel: {error}"),
-        );
-    }
-    if let Err(error) = node.leave_room(mesh_id) {
-        dlog::write(
-            LogLevel::Warn,
-            kinds::ROOM,
-            org_pubkey,
-            &format!("org could not leave its room: {error}"),
-        );
-    }
-}
-
-pub(super) fn publish_signed(session: &OrgSession, message: &OrgMessage) -> Result<(), OrgError> {
-    let payload = serde_json::to_vec(message).map_err(|e| OrgError::Codec(e.to_string()))?;
+/// `message` signed by this member, as it goes on the wire.
+pub(super) fn signed_bytes(session: &OrgSession, message: &OrgMessage) -> Option<Vec<u8>> {
+    let payload = serde_json::to_vec(message).ok()?;
     let env = org_envelope::sign(&session.signer, &session.ctx(), &payload);
     let wire = OrgWire::Signed {
         payload_b64: encode(&env.payload),
         peer_id: env.peer_id,
         sig_b64: encode(&env.sig),
     };
-    let bytes = serde_json::to_vec(&wire).map_err(|e| OrgError::Codec(e.to_string()))?;
-    // Best-effort: an org control frame repeats on the roster cadence, so an
-    // org whose mesh has not formed yet is not a failure to hand back.
-    session
-        .node
-        .publish_room_best_effort(&session.mesh_id, &session.control_channel, &bytes)
-        .map_err(|e| OrgError::Moss(e.to_string()))
+    serde_json::to_vec(&wire).ok()
+}
+
+/// Best-effort: an org control frame repeats on the roster cadence, so an
+/// org whose members cannot be reached yet is not a failure to hand back.
+pub(super) fn publish_signed(session: &OrgSession, message: &OrgMessage) -> Result<(), OrgError> {
+    let bytes = signed_bytes(session, message)
+        .ok_or_else(|| OrgError::Codec("org message did not encode".into()))?;
+    session.publish(&bytes)
 }
 
 pub(super) fn encode(bytes: &[u8]) -> String {
@@ -123,6 +70,12 @@ pub(super) enum OrgWire {
         peer_id: String,
         sig_b64: String,
     },
+    /// Members' signed Hellos, each the `Signed` frame it came in, passed
+    /// on so every member learns where the others answer (ADR 0059). Old
+    /// clients drop the unknown variant.
+    Hellos {
+        hellos: Vec<String>,
+    },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -132,6 +85,8 @@ pub(super) enum OrgMessage {
         #[serde(rename = "moss_peer_id")]
         account: AccountId,
         display_name: String,
+        #[serde(flatten)]
+        route: super::routes::HelloRoute,
     },
     /// Roster-driven DM bootstrap (spec §4): carries a regular DM invite URI
     /// so both sides land in the existing create/accept machinery. Accepted
@@ -170,6 +125,9 @@ pub(crate) struct PersistedOrgRecord {
     pub(crate) resolved_offer_ids: std::collections::BTreeSet<String>,
     #[serde(default)]
     pub(crate) pending_acceptances: std::collections::BTreeMap<String, PendingAcceptance>,
+    /// The onion the bundle's org key signed for newcomers to knock at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) door: Option<OrgDoor>,
 }
 
 #[cfg(test)]
@@ -182,6 +140,7 @@ mod tests {
         let hello = serde_json::to_value(OrgMessage::Hello {
             account: "aa".into(),
             display_name: "Ann".into(),
+            route: Default::default(),
         })
         .unwrap();
         let offer = serde_json::to_value(OrgMessage::DmOffer {

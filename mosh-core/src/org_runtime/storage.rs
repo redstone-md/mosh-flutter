@@ -21,15 +21,20 @@ impl OrgRuntime {
             if self.orgs.contains_key(&record.org_pubkey) {
                 continue;
             }
-            let Ok(node) =
-                self.open_org_room(&record.mesh_id, record.listen_port, &record.static_peer)
-            else {
-                continue;
-            };
             let Ok(signer) = self.signing_key() else {
                 continue;
             };
-            let session = self.build_session(record, node, signer);
+            let acquired = self
+                .shared_node
+                .acquire(record.listen_port, record.static_peer.clone());
+            if acquired.is_err() {
+                continue;
+            }
+            let session = self.build_session(record, signer);
+            if session.open_room().is_err() {
+                self.close_org_room(&session);
+                continue;
+            }
             self.orgs.insert(session.org_pubkey.clone(), session);
         }
     }
@@ -37,7 +42,6 @@ impl OrgRuntime {
     pub(super) fn build_session(
         &self,
         record: PersistedOrgRecord,
-        node: Arc<MossNode>,
         signer: SigningKey,
     ) -> OrgSession {
         let own_account = AccountId::of_signer(&signer);
@@ -53,7 +57,9 @@ impl OrgRuntime {
             display_name: record.display_name,
             listen_port: record.listen_port,
             static_peer: record.static_peer,
-            node,
+            rooms: Arc::clone(&self.rooms),
+            door: record.door,
+            heard: Default::default(),
             signer,
             own_account,
             roster,

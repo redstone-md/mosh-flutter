@@ -98,14 +98,16 @@ impl Shared {
     }
 
     /// Files one inbound frame. A DM session's own channels wait for the
-    /// next drain; a group's go where Moss files a room frame, since a group
-    /// with a stranger in it reaches each member here (ADR 0059). Device and
-    /// contact frames never arrive on the DM service.
+    /// next drain; a group's or an org's go where Moss files a room frame,
+    /// since a group or org with a stranger in it reaches each member here
+    /// (ADR 0059). Device and contact frames never arrive on the DM service.
     pub(super) fn file(&self, frame: &[u8]) {
         let Some(message) = crate::stream_transport::framed_message(frame) else {
             return;
         };
-        if crate::private_group_runtime::is_group_channel(&message.channel) {
+        if crate::private_group_runtime::is_group_channel(&message.channel)
+            || crate::org_runtime::is_org_channel(&message.channel)
+        {
             crate::inbox::deliver(message);
             return;
         }
