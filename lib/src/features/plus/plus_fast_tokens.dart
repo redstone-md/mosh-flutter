@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:mosh/src/rust/api/plus.dart' as api;
 
 /// What a refill asks of mosh-core, which keeps the tokens and their
@@ -14,14 +16,17 @@ class FastTokenCommands {
 
 /// Keeps a Mosh+ device stocked with fast-relay tokens (MOSH-180). A call
 /// pays its relays from tokens fetched long before it, never at its start,
-/// so the issuer cannot tie a fetch to the call that spends it.
+/// and a refill waits a random while after the stock ran low, so the issuer
+/// cannot tie a fetch to the call that spent the tokens.
 class FastTokenRefill {
   FastTokenRefill(
       {required this.key,
       required this.post,
       this.commands = const FastTokenCommands(),
-      DateTime Function() now = DateTime.now})
-      : _now = now;
+      DateTime Function() now = DateTime.now,
+      Duration Function()? delay})
+      : _now = now,
+        _delay = delay ?? _randomDelay;
 
   /// Below this many tokens the device asks for a batch.
   static const low = 8;
@@ -29,6 +34,9 @@ class FastTokenRefill {
 
   /// How long a refill the issuer refused, or that failed, waits.
   static const retryAfter = Duration(minutes: 15);
+
+  /// The longest a refill waits after the stock ran low.
+  static const spread = Duration(minutes: 20);
 
   /// The pinned token issuer key.
   final String key;
@@ -38,17 +46,30 @@ class FastTokenRefill {
   final Future<String?> Function(String request) post;
   final FastTokenCommands commands;
   final DateTime Function() _now;
-  DateTime? _quietUntil;
+  final Duration Function() _delay;
 
-  /// Tops the stock up when it ran low.
+  /// The earliest the next refill may go out; null while none is due.
+  DateTime? _due;
+
+  /// Tops the stock up once it ran low and the refill's delay passed.
   Future<void> topUp() async {
     final now = _now();
-    if (_quietUntil case final until? when now.isBefore(until)) return;
-    if (await commands.stock() >= low) return;
-    _quietUntil = now.add(retryAfter);
+    if (_due case final due? when now.isBefore(due)) return;
+    if (await commands.stock() >= low) {
+      _due = null;
+      return;
+    }
+    if (_due == null) {
+      _due = now.add(_delay());
+      return;
+    }
+    _due = now.add(retryAfter);
     final answer = await post(await commands.prepare(key, batch));
     if (answer == null) return;
     await commands.complete(key, answer);
-    _quietUntil = null;
+    _due = null;
   }
+
+  static Duration _randomDelay() =>
+      Duration(seconds: Random.secure().nextInt(spread.inSeconds));
 }

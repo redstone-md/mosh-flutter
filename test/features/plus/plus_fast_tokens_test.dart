@@ -31,10 +31,13 @@ void main() {
   late String? answer;
   late DateTime now;
 
+  const delay = Duration(minutes: 3);
+
   FastTokenRefill refill() => FastTokenRefill(
       key: 'pinned',
       commands: wallet,
       now: () => now,
+      delay: () => delay,
       post: (request) async {
         posted.add(request);
         return answer;
@@ -46,13 +49,19 @@ void main() {
     now = DateTime.utc(2026, 12, 5);
   });
 
-  test('a low stock is topped up with one batch for the pinned key', () async {
+  test('a low stock is topped up with one batch once its delay passed',
+      () async {
     wallet = _Wallet(FastTokenRefill.low - 1);
     final tokens = refill();
 
     await tokens.topUp();
+    now = now.add(delay - const Duration(seconds: 1));
     await tokens.topUp();
+    expect(posted, isEmpty, reason: 'not right after the stock ran low');
 
+    now = now.add(const Duration(seconds: 1));
+    await tokens.topUp();
+    await tokens.topUp();
     expect(wallet.prepared, [('pinned', FastTokenRefill.batch)]);
     expect(posted, ['request-1']);
     expect(wallet.completed, ['signed']);
@@ -71,6 +80,8 @@ void main() {
     answer = null;
     final tokens = refill();
 
+    await tokens.topUp();
+    now = now.add(delay);
     await tokens.topUp();
     now = now.add(FastTokenRefill.retryAfter - const Duration(seconds: 1));
     await tokens.topUp();
