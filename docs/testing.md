@@ -95,7 +95,10 @@ installations, each with an embedded arti, exchange a DM through their
 .onion addresses. It is `#[ignore]`d as a network test and runs only on
 request, with `cargo test --test tor_dm -- --ignored --nocapture`; it prints
 how long delivery took (about 40 s from a cold start). Route policy, trust and
-the outbox are tested on the in-memory nets instead.
+the outbox are tested on the in-memory nets instead. Real-process scenarios
+that need .onion addresses between their processes start with
+`isolated_network_scenario_over_loopback_tor()`, which runs Tor on its
+loopback stand-in (`MOSH_TEST_TOR=loopback`, debug builds only).
 
 Read the log before raising a budget:
 

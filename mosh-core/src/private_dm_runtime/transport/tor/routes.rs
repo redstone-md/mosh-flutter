@@ -13,15 +13,16 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
-use futures::{Stream, StreamExt as _};
+use futures::stream::BoxStream;
+use futures::StreamExt as _;
 use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::runtime::Handle;
 use tokio::sync::mpsc;
-use tor_cell::relaycell::msg::{Connected, End, EndReason};
-use tor_hsservice::{handle_rend_requests, RendRequest, RunningOnionService};
-use tor_proto::stream::IncomingStreamRequest;
+use tokio::task::AbortHandle;
 
 use super::framing::{read_frame, write_frame};
-use super::{lock, service, Shared};
+use super::network::{Connection, Hosting, PORT};
+use super::{lock, Shared};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::moss_ffi::MossReceivedMessage;
 use crate::onion_address::OnionAddress;
@@ -42,7 +43,7 @@ type Writer = mpsc::Sender<Vec<u8>>;
 
 struct Host {
     channels: Vec<String>,
-    service: Option<Arc<RunningOnionService>>,
+    service: Option<Hosting>,
     /// Open opener streams, by stream number, with the channels each listens on.
     openers: HashMap<u64, (Vec<String>, Writer)>,
 }
@@ -51,6 +52,18 @@ struct Guest {
     onion: OnionAddress,
     channels: Vec<String>,
     writer: Option<Writer>,
+    /// The one task that keeps this guest's stream open while the engine
+    /// runs. It ends with the guest, so a route left or joined again never
+    /// has a second stream knocking the first one out.
+    dialer: Option<AbortHandle>,
+}
+
+impl Drop for Guest {
+    fn drop(&mut self) {
+        if let Some(dialer) = &self.dialer {
+            dialer.abort();
+        }
+    }
 }
 
 #[derive(Default)]
@@ -83,6 +96,7 @@ impl Routes {
                 onion,
                 channels: channels.to_vec(),
                 writer: None,
+                dialer: None,
             },
         );
     }
@@ -147,6 +161,7 @@ impl Routes {
         }
         for guest in inner.guests.values_mut() {
             guest.writer = None;
+            guest.dialer = None;
         }
     }
 
@@ -167,7 +182,7 @@ pub(super) fn launch_host(shared: &Arc<Shared>, room: &str) {
 }
 
 fn try_launch_host(shared: &Arc<Shared>, room: &str) -> Result<(), String> {
-    let client = shared.client().ok_or("tor is not running")?;
+    let network = shared.network().ok_or("tor is not running")?;
     if lock(&shared.routes.0)
         .hosts
         .get(room)
@@ -175,28 +190,21 @@ fn try_launch_host(shared: &Arc<Shared>, room: &str) -> Result<(), String> {
     {
         return Ok(());
     }
-    let (service, requests) = service::launch_service(&client, &super::keys::nickname(room)?)?;
+    let hosted = network.host(&super::keys::nickname(room)?)?;
     if let Some(host) = lock(&shared.routes.0).hosts.get_mut(room) {
-        host.service = Some(service);
+        host.service = Some(hosted.service);
     }
-    tokio::spawn(accept(Arc::downgrade(shared), room.to_string(), requests));
+    tokio::spawn(accept(
+        Arc::downgrade(shared),
+        room.to_string(),
+        hosted.incoming,
+    ));
     Ok(())
 }
 
-async fn accept(shared: Weak<Shared>, room: String, requests: impl Stream<Item = RendRequest>) {
-    let mut streams = Box::pin(handle_rend_requests(requests));
-    while let Some(request) = streams.next().await {
-        let ours = matches!(
-            request.request(),
-            IncomingStreamRequest::Begin(begin) if begin.port().get() == service::PORT
-        );
-        if !ours {
-            let _ = request.reject(End::new_with_reason(EndReason::DONE)).await;
-            continue;
-        }
-        if let Ok(stream) = request.accept(Connected::new_empty()).await {
-            tokio::spawn(serve_opener(shared.clone(), room.clone(), stream));
-        }
+async fn accept(shared: Weak<Shared>, room: String, mut incoming: BoxStream<'static, Connection>) {
+    while let Some(connection) = incoming.next().await {
+        tokio::spawn(serve_opener(shared.clone(), room.clone(), connection));
     }
 }
 
@@ -251,9 +259,22 @@ where
     }
 }
 
+/// Starts the dialer of the joined `room` on the engine's `runtime`,
+/// unless it has one.
+pub(super) fn keep_dialing(shared: &Arc<Shared>, runtime: &Handle, room: &str) {
+    let mut inner = lock(&shared.routes.0);
+    let Some(guest) = inner.guests.get_mut(room) else {
+        return;
+    };
+    if guest.dialer.is_none() {
+        let dialer = runtime.spawn(dial(Arc::downgrade(shared), room.to_string()));
+        guest.dialer = Some(dialer.abort_handle());
+    }
+}
+
 /// Keeps a stream to the host of the joined `room` open while it stays
 /// joined and the engine runs.
-pub(super) async fn dial(shared: Weak<Shared>, room: String) {
+async fn dial(shared: Weak<Shared>, room: String) {
     let mut retry = FIRST_RETRY;
     loop {
         let Some(owner) = shared.upgrade() else {
@@ -266,8 +287,8 @@ pub(super) async fn dial(shared: Weak<Shared>, room: String) {
         else {
             return;
         };
-        if let Some(client) = owner.client() {
-            match client.connect((onion.to_string(), service::PORT)).await {
+        if let Some(network) = owner.network() {
+            match network.connect(onion.to_string(), PORT).await {
                 Ok(stream) => {
                     retry = FIRST_RETRY;
                     carry(&owner, &room, channels, stream).await;
@@ -303,25 +324,30 @@ where
     if let Some(guest) = lock(&shared.routes.0).guests.get_mut(room) {
         guest.writer = Some(sender);
     }
-    loop {
-        tokio::select! {
-            frame = queued.recv() => match frame {
-                Some(frame) if write_frame(&mut writer, &frame).await.is_ok() => {}
-                _ => break,
-            },
-            frame = read_frame(&mut reader) => match frame {
-                Ok(Some(frame)) => {
-                    if let Some(message) = framed_message(&frame)
-                        .filter(|message| channels.contains(&message.channel))
-                    {
-                        shared.routes.take(message);
-                    }
-                }
-                _ => break,
-            },
+    let sending = async {
+        while let Some(frame) = queued.recv().await {
+            if write_frame(&mut writer, &frame).await.is_err() {
+                return;
+            }
         }
+    };
+    let hearing = async {
+        while let Ok(Some(frame)) = read_frame(&mut reader).await {
+            if let Some(message) =
+                framed_message(&frame).filter(|message| channels.contains(&message.channel))
+            {
+                shared.routes.take(message);
+            }
+        }
+    };
+    // Each side lives as long as the stream, so neither drops a frame it
+    // has half read or half written while the other side is busy.
+    tokio::select! {
+        () = sending => {}
+        () = hearing => {}
     }
+    drop(queued);
     if let Some(guest) = lock(&shared.routes.0).guests.get_mut(room) {
-        guest.writer = None;
+        guest.writer.take_if(|writer| writer.is_closed());
     }
 }
