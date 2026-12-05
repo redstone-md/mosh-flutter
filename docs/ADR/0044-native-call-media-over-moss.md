@@ -43,8 +43,9 @@ and the node moves after such a call as it does when trust is taken back
 "Always anonymous" never asks. The header names the path from what carried the
 last packet. Every onion packet is a 2,114-byte Sphinx packet and each relay
 carries both directions of a call within its owner's budget (256 KiB/s by
-default), so onion calls pace by packet and hold video to a low rate; faster
-relays for Plus (MOSH-180) are the seam for more.
+default), so onion calls pace by packet and hold video to a low rate. A side
+that paid every relay of its route with Mosh+ tokens paces video as a direct
+call does ([ADR 0047](0047-plus-production-periods-and-wallet-recovery.md)).
 
 For [issue 46](https://github.com/redstone-md/mosh-flutter/issues/46), use one
 established native engine for audio and video, with all network media carried
