@@ -53,14 +53,13 @@ impl PrivateDmSession {
             Some(roster) if roster.extends(identity.roster()).map_err(|_| invalid())? => roster,
             _ => identity.roster(),
         };
-        self.local_claim_signer
-            .answer_at(self.transport.local_onion());
         self.local_claim_signer.claim(
             identity,
             roster,
             &self.session_id,
             &self.crypto.signer_public(),
             &self.device_id,
+            self.transport.local_onion(),
         )
     }
 
