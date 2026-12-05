@@ -37,11 +37,6 @@ const OUTPUT_PREFIX: &str = "MOSH_TEST_JSON ";
 pub(super) const OBSERVATION_BUDGET: Duration = Duration::from_secs(90);
 
 pub use scenario::isolated_network_scenario;
-#[allow(
-    unused_imports,
-    reason = "Only the contact scenarios run Tor on the loopback stand-in"
-)]
-pub use scenario::isolated_network_scenario_over_loopback_tor;
 
 pub struct Peer {
     child: Child,

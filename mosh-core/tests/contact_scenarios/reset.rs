@@ -4,7 +4,7 @@
 //! of the old link and one of the new, so setup, attack and control stay
 //! together as ADR 0056 allows.
 use super::support::*;
-use crate::link_support::{isolated_network_scenario_over_loopback_tor, Peer};
+use crate::link_support::{isolated_network_scenario, Peer};
 
 /// An opener whose request reached the owner with one text, and its id.
 fn requested(owner: &mut Peer, link: &str, name: &str) -> (Peer, String) {
@@ -17,7 +17,7 @@ fn requested(owner: &mut Peer, link: &str, name: &str) -> (Peer, String) {
 
 #[test]
 fn a_reset_address_admits_no_one_new_while_a_waiting_request_goes_on() {
-    let _network = isolated_network_scenario_over_loopback_tor();
+    let _network = isolated_network_scenario();
     let mut owner = Peer::new_api();
     let old = address(&mut owner);
     let (mut waiting, waiting_request) = requested(&mut owner, &old, "Вера");

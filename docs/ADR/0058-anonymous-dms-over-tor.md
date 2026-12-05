@@ -110,10 +110,10 @@ starts it again from the warm state dirs with the same addresses, and
 dials again every peer and route asked for before. A sleeping phone's first
 frame may take 10 to 30 s. Desktops always allow it.
 
-Debug test runs set `MOSH_TEST_TOR=off`, so no harness worker reaches the
-live Tor network even when a scenario's contact stays silent on Moss. A
-scenario that needs onions between its processes sets
-`MOSH_TEST_TOR=loopback` instead: the transport's network seam then hosts
+Debug test runs set `MOSH_TEST_TOR=off` or `loopback`, so no harness
+worker reaches the live Tor network. Real-process scenarios set
+`MOSH_TEST_TOR=loopback`, since every chat's handshake needs onions between
+their processes: the transport's network seam then hosts
 each .onion on a loopback listener and names its port in a directory the
 scenario's processes share (`MOSH_TEST_ONION_DIR`). Release builds neither
 read the variable nor contain the stand-in. Only `mosh-core/tests/tor_dm.rs`

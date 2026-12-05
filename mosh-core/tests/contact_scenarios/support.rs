@@ -1,5 +1,5 @@
 //! Contact address commands for the scenarios, on API workers whose Tor is
-//! the loopback stand-in (`isolated_network_scenario_over_loopback_tor`).
+//! the loopback stand-in every scenario runs.
 use crate::link_support::Peer;
 use serde_json::{json, Value};
 

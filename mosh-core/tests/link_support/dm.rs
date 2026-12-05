@@ -106,7 +106,9 @@ impl Peer {
     }
 
     /// A connected chat both sides trust, the way contacts met in person
-    /// are: rooms they share may then take the direct path (ADR 0059).
+    /// are: rooms they share may then take the direct path (ADR 0059). The
+    /// handshake crosses Tor, since the invitation names no account yet;
+    /// the chat counts once neither side holds it to Tor any more.
     pub fn befriend(&mut self, right: &mut Peer) -> String {
         let invite = self.ask(json!({"action":"dm_invite"}));
         let id = invite["session_id"].as_str().unwrap().to_owned();
@@ -115,7 +117,7 @@ impl Peer {
         for peer in [&mut *self, &mut *right] {
             loop {
                 let state = peer.ask_until(json!({"action":"dm_poll","argument":id}), deadline);
-                if state["state"] == "connected" {
+                if state["state"] == "connected" && state["anonymous"] == false {
                     break;
                 }
                 assert!(Instant::now() < deadline, "DM not connected: {state}");

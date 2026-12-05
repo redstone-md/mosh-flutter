@@ -2,9 +2,9 @@
 //! bridge facade (ADR 0056).
 //!
 //! A request reaches the owner only through the address's .onion (ADR
-//! 0058). The scenarios that carry requests run Tor on its loopback
-//! stand-in (`MOSH_TEST_TOR=loopback`), where every .onion is a loopback
-//! listener of the process that hosts it; the live network is `tor_dm`'s.
+//! 0058). Scenarios run Tor on its loopback stand-in
+//! (`MOSH_TEST_TOR=loopback`), where every .onion is a loopback listener of
+//! the process that hosts it; the live network is `tor_dm`'s.
 #[allow(
     dead_code,
     reason = "Contact scenarios use the linking subset of the shared process harness"
@@ -15,9 +15,7 @@ mod reset;
 #[path = "contact_scenarios/support.rs"]
 mod support;
 
-use link_support::{
-    isolated_network_scenario, isolated_network_scenario_over_loopback_tor, peer_process, Peer,
-};
+use link_support::{isolated_network_scenario, peer_process, Peer};
 use serde_json::{json, Value};
 use support::*;
 
@@ -81,7 +79,7 @@ fn linked_devices_show_one_contact_address_through_a_restart_and_a_reset() {
 /// turns the request into a chat that holds both texts.
 #[test]
 fn a_request_reaches_the_restarted_owner_s_onion_and_so_does_its_next_text() {
-    let _network = isolated_network_scenario_over_loopback_tor();
+    let _network = isolated_network_scenario();
     let mut owner = Peer::new_api();
     let link = address(&mut owner);
     owner.restart();
@@ -139,7 +137,7 @@ fn accepted_by_a_linked_owner() -> (Peer, Peer, Peer, String) {
 /// device with the text written before Accept.
 #[test]
 fn the_accepted_chat_reaches_the_owner_s_other_device_with_its_first_text() {
-    let _network = isolated_network_scenario_over_loopback_tor();
+    let _network = isolated_network_scenario();
     let (mut first, mut second, _opener, chat) = accepted_by_a_linked_owner();
     wait_texts(&mut first, &chat, &["Привет"]);
     wait_texts(&mut second, &chat, &["Привет"]);
@@ -148,7 +146,7 @@ fn the_accepted_chat_reaches_the_owner_s_other_device_with_its_first_text() {
 /// After Accept the opener's texts reach both owner devices.
 #[test]
 fn the_opener_s_text_after_accept_reaches_the_owner_s_other_device() {
-    let _network = isolated_network_scenario_over_loopback_tor();
+    let _network = isolated_network_scenario();
     let (mut first, mut second, mut opener, chat) = accepted_by_a_linked_owner();
     send(&mut opener, &chat, "Обоим");
     wait_texts(&mut second, &chat, &["Обоим"]);
