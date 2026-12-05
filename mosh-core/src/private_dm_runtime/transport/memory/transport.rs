@@ -65,6 +65,7 @@ impl DmTransport for MemoryTransport {
         if let Some(endpoint) = state.endpoints.get_mut(&self.account) {
             endpoint.rooms_opened.push(room.to_string());
             endpoint.open_rooms.insert(room.to_string());
+            endpoint.quiet_rooms.remove(room);
         }
         Ok(())
     }
@@ -94,6 +95,13 @@ impl DmTransport for MemoryTransport {
     fn close_room(&self, room: &str, _channels: &[String], _label: &str) {
         if let Some(endpoint) = self.net.lock().endpoints.get_mut(&self.account) {
             endpoint.open_rooms.remove(room);
+            endpoint.quiet_rooms.remove(room);
+        }
+    }
+
+    fn quiet_room(&self, room: &str) {
+        if let Some(endpoint) = self.net.lock().endpoints.get_mut(&self.account) {
+            endpoint.quiet_rooms.insert(room.to_string());
         }
     }
 

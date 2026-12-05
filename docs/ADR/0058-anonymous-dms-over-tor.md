@@ -54,7 +54,8 @@ Welcome admits the joiner to, and hands it to linked devices with the chat
 (`route.rs`, `transport/routed/chats.rs`). Until it connects, a side speaks
 in the invited room and already hears in the secret one; once connected it
 speaks only in the secret room and leaves the invited one after the 30 s
-grace, so a frame racing the move still lands. A chat from a build before
+grace, so a frame racing the move still lands. During the grace it only
+hears the invited room and no longer announces its node address there. A chat from a build before
 this one has no secret and keeps meeting in the invited room until it gets
 one over itself: once connected, the member with the lowest MLS signer key
 draws a secret, saves it and offers it MLS-encrypted with each Hello,

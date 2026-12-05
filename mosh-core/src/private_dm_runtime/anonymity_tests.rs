@@ -73,6 +73,21 @@ fn a_connected_trusted_chat_is_not_heard_in_the_room_its_invitation_names() {
     assert_eq!(secret_room(ALICE_ID), secret_room(BOB_ID));
 }
 
+// The room a chat moved out of stays open for the grace only to hear a
+// frame racing the move, so the node no longer tells it where it runs: an
+// offline contact costs no announcements there.
+#[test]
+fn a_chat_that_moved_announces_itself_only_in_its_secret_room() {
+    let mut pair = Pair::new();
+    pair.trusted_chat();
+
+    let open = pair.direct.open_room_names(ALICE_ID);
+    assert!(open.iter().any(|room| room.starts_with("mesh-")));
+    let announced = pair.direct.announced_rooms(ALICE_ID);
+    assert_eq!(announced.len(), 1, "announced in {announced:?}");
+    assert!(announced[0].starts_with("dmroom-"));
+}
+
 // Tor starts only when something needs it, so a pair who trust each other
 // and meet over Moss never bring it up (MOSH-177).
 #[test]

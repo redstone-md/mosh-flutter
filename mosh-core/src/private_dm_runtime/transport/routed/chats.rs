@@ -7,6 +7,17 @@ use super::policy::{OpenRoom, Route};
 use super::{RoutedDmTransport, NO_TOR_STREAM, TRUSTED_GRACE};
 use crate::private_dm_runtime::transport::ChatRoom;
 use crate::private_dm_runtime::transport::{PeerTransport, PublishError};
+use std::collections::BTreeSet;
+
+/// The Moss rooms a chat wants open against the ones it has.
+struct ChatRoomPlan {
+    wanted: BTreeSet<String>,
+    current: BTreeSet<String>,
+    /// The room the chat's frames go to.
+    speak: Option<String>,
+    /// The invited room stays open only to hear out the grace.
+    lingering: bool,
+}
 
 impl RoutedDmTransport {
     /// A room frame, carried to the room's counterpart over Tor.
@@ -75,52 +86,64 @@ impl RoutedDmTransport {
     /// Opens and closes the chat's Moss rooms to match what its session
     /// described: none off the direct path. A chat that just moved keeps
     /// hearing the invited room for the grace, since its counterpart may
-    /// still speak there until it heard the move.
+    /// still speak there until it heard the move, but no longer tells that
+    /// room where its node runs.
     fn sync_chat_rooms(&self, room: &str, direct: bool, open: &OpenRoom) {
-        let now = (self.clock)();
-        let (wanted, speak, current) = {
-            let mut policy = self.policy();
-            let state = policy.room_mut(room);
-            let described = state
-                .counterpart
-                .as_ref()
-                .map(|counterpart| counterpart.moss.clone())
-                .unwrap_or_default();
-            if matches!(
-                (&state.chat_room, &described),
-                (ChatRoom::Moving(_) | ChatRoom::Invited, ChatRoom::Secret(_))
-            ) {
-                state.moved_at = Some(now);
-            }
-            state.chat_room = described.clone();
-            let grace = state
-                .moved_at
-                .is_some_and(|moved| now.duration_since(moved) < TRUSTED_GRACE);
-            let mut wanted = std::collections::BTreeSet::new();
-            let speak = described.speak(room).map(str::to_string);
-            if direct {
-                wanted.extend(speak.clone());
-                wanted.extend(described.hear().map(str::to_string));
-                if grace {
-                    wanted.insert(room.to_string());
-                }
-            }
-            (wanted, speak, state.chat_rooms.clone())
-        };
-        for gone in current.difference(&wanted) {
+        let plan = self.plan_chat_rooms(room, direct);
+        for gone in plan.current.difference(&plan.wanted) {
             self.direct.close_room(gone, &open.channels, "moved");
         }
-        let mut opened: std::collections::BTreeSet<String> =
-            current.intersection(&wanted).cloned().collect();
-        for name in wanted.difference(&current) {
+        let mut opened: BTreeSet<String> =
+            plan.current.intersection(&plan.wanted).cloned().collect();
+        for name in plan.wanted.difference(&plan.current) {
             if self.open_on_moss(name, open).is_ok() {
                 opened.insert(name.clone());
             }
         }
+        if plan.lingering && opened.contains(room) {
+            self.direct.quiet_room(room);
+        }
         let mut policy = self.policy();
         let state = policy.room_mut(room);
-        state.on_moss = speak.filter(|name| opened.contains(name));
+        state.on_moss = plan.speak.filter(|name| opened.contains(name));
         state.chat_rooms = opened;
+    }
+
+    /// The rooms the chat's session described, noting when it moved.
+    fn plan_chat_rooms(&self, room: &str, direct: bool) -> ChatRoomPlan {
+        let now = (self.clock)();
+        let mut policy = self.policy();
+        let state = policy.room_mut(room);
+        let described = state
+            .counterpart
+            .as_ref()
+            .map(|counterpart| counterpart.moss.clone())
+            .unwrap_or_default();
+        if matches!(
+            (&state.chat_room, &described),
+            (ChatRoom::Moving(_) | ChatRoom::Invited, ChatRoom::Secret(_))
+        ) {
+            state.moved_at = Some(now);
+        }
+        state.chat_room = described.clone();
+        let grace = state
+            .moved_at
+            .is_some_and(|moved| now.duration_since(moved) < TRUSTED_GRACE);
+        let speak = described.speak(room).map(str::to_string);
+        let mut wanted = BTreeSet::new();
+        if direct {
+            wanted.extend(speak.clone());
+            wanted.extend(described.hear().map(str::to_string));
+            if grace {
+                wanted.insert(room.to_string());
+            }
+        }
+        ChatRoomPlan {
+            lingering: direct && grace && speak.as_deref() != Some(room),
+            wanted,
+            speak,
+            current: state.chat_rooms.clone(),
+        }
     }
 
     /// A chat's frame on Moss, in the room it speaks in there. A chat off

@@ -162,6 +162,12 @@ impl DmTransport for MossDmTransport {
             .map(|node| node.announce_in(room))
     }
 
+    fn quiet_room(&self, room: &str) {
+        if let Ok(node) = self.node() {
+            node.quiet_in(room);
+        }
+    }
+
     fn close_room(&self, room: &str, channels: &[String], label: &str) {
         match self.node() {
             Ok(node) => runtime::close_room(&self.shared_node, &node, room, channels, label),

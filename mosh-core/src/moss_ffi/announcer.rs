@@ -101,13 +101,19 @@ impl MossNode {
         if listening {
             self.unsubscribe_room(room, ADDRESS_CHANNEL)?;
         }
+        self.quiet_in(room);
+        Ok(())
+    }
+
+    /// Stops telling joined `room` where this node runs while it still
+    /// hears the addresses its members announce there.
+    pub fn quiet_in(&self, room: &str) {
         self.native
             .write()
             .unwrap_or_else(|error| error.into_inner())
             .registrations
             .announced
             .remove(room);
-        Ok(())
     }
 
     fn announce(&self, told: &mut Told, answer: bool, now: u64) {

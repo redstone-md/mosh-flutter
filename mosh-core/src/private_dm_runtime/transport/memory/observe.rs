@@ -59,4 +59,29 @@ impl MemoryNet {
             .map(|endpoint| endpoint.connect_requests.clone())
             .unwrap_or_default()
     }
+
+    /// The rooms `from` has open now, in name order.
+    pub fn open_room_names(&self, from: &str) -> Vec<String> {
+        let state = self.lock();
+        let mut rooms: Vec<String> = state
+            .endpoints
+            .get(from)
+            .map(|endpoint| endpoint.open_rooms.iter().cloned().collect())
+            .unwrap_or_default();
+        rooms.sort();
+        rooms
+    }
+
+    /// The open rooms `from` tells where its node runs, in name order.
+    pub fn announced_rooms(&self, from: &str) -> Vec<String> {
+        let quiet = self
+            .lock()
+            .endpoints
+            .get(from)
+            .map(|endpoint| endpoint.quiet_rooms.clone())
+            .unwrap_or_default();
+        let mut rooms = self.open_room_names(from);
+        rooms.retain(|room| !quiet.contains(room));
+        rooms
+    }
 }

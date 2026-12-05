@@ -176,6 +176,11 @@ pub trait DmTransport: Send + Sync {
     /// in a log line.
     fn close_room(&self, room: &str, channels: &[String], label: &str);
 
+    /// Keeps open `room` hearing, but stops telling its members where this
+    /// node runs until it is opened again. Only a transport that announces
+    /// its node in rooms has anything to stop.
+    fn quiet_room(&self, _room: &str) {}
+
     /// Hand one frame to the transport. `Ok` means the transport accepted it,
     /// not that anyone received it.
     fn publish(&self, room: &str, channel: &str, payload: &[u8]) -> Result<(), PublishError>;

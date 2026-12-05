@@ -69,6 +69,8 @@ struct Endpoint {
     learned: HashMap<String, crate::node_addresses::NodeAddress>,
     since_ms: u64,
     open_rooms: std::collections::HashSet<String>,
+    /// Open rooms this endpoint does not announce itself in.
+    quiet_rooms: std::collections::HashSet<String>,
     /// Something demanded the transport. In an onion net an endpoint that
     /// was never started neither reaches anyone nor is reached.
     started: bool,
