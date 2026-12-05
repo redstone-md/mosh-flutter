@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/features/voice_call/system_call_mirror.dart';
@@ -16,6 +17,16 @@ final class IosSystemCalls implements SystemCallScreen, WakeDevice {
 
   static const _channel = MethodChannel('app.mosh/system-calls');
   void Function(SystemCallAction action)? _onAction;
+  final _woken = <String>{};
+
+  /// Whether a VoIP push woke this phone for a call that has not ended:
+  /// Tor may run for it in the background (MOSH-177).
+  final woken = ValueNotifier(false);
+
+  void _wake(String callId, {required bool awake}) {
+    awake ? _woken.add(callId) : _woken.remove(callId);
+    woken.value = _woken.isNotEmpty;
+  }
 
   @override
   void Function()? onTokens;
@@ -34,8 +45,10 @@ final class IosSystemCalls implements SystemCallScreen, WakeDevice {
           'show', {'call': callId, 'kind': kind.name, 'name': name});
 
   @override
-  Future<void> ended(String callId) =>
-      _channel.invokeMethod<void>('ended', {'call': callId});
+  Future<void> ended(String callId) {
+    _wake(callId, awake: false);
+    return _channel.invokeMethod<void>('ended', {'call': callId});
+  }
 
   @override
   Future<bool> wakeable() async => true;
@@ -66,6 +79,9 @@ final class IosSystemCalls implements SystemCallScreen, WakeDevice {
     }
     final args = call.arguments as Map;
     final id = args['call'] as String;
+    if (call.method case 'woken' || 'slept' || 'end') {
+      _wake(id, awake: call.method == 'woken');
+    }
     final action = switch (call.method) {
       'answer' => SystemCallAnswer(id),
       'end' => SystemCallEnd(id),

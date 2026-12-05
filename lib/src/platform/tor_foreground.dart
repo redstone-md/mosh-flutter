@@ -3,13 +3,15 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:mosh/src/features/background/android_waiting_owner.dart';
+import 'package:mosh/src/platform/ios_system_calls.dart';
 import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
 
 /// Lets a phone run Tor only while Mosh is on screen or handling a push
 /// (MOSH-177). Android's waiting service knows both: a push opens a wake
-/// window. An iPhone has only its lifecycle, so a push that starts the app
-/// without a window counts until the app goes to the background. Desktops
-/// never take the permission away.
+/// window. An iPhone has its lifecycle, so a push that starts the app
+/// without a window counts until the app goes to the background, and a
+/// VoIP push keeps Tor allowed in the background until its call ends.
+/// Desktops never take the permission away.
 final torForegroundProvider = Provider<void>((ref) {
   final bridge = ref.watch(bridgeFacadeProvider);
   bool? applied;
@@ -31,12 +33,19 @@ final torForegroundProvider = Provider<void>((ref) {
     ref.onDispose(() => platform.removeListener(changed));
     changed();
   } else if (defaultTargetPlatform == TargetPlatform.iOS) {
-    final lifecycle = AppLifecycleListener(
-        onStateChange: (state) => apply(_iosMayRunTor(state)));
-    ref.onDispose(lifecycle.dispose);
-    apply(_iosMayRunTor(WidgetsBinding.instance.lifecycleState));
+    final calls = ref.watch(iosSystemCallsProvider);
+    void changed() =>
+        apply(_iosOnScreen(WidgetsBinding.instance.lifecycleState) ||
+            (calls?.woken.value ?? false));
+    final lifecycle = AppLifecycleListener(onStateChange: (_) => changed());
+    calls?.woken.addListener(changed);
+    ref.onDispose(() {
+      lifecycle.dispose();
+      calls?.woken.removeListener(changed);
+    });
+    changed();
   }
 });
 
-bool _iosMayRunTor(AppLifecycleState? state) =>
+bool _iosOnScreen(AppLifecycleState? state) =>
     state != AppLifecycleState.paused && state != AppLifecycleState.hidden;
