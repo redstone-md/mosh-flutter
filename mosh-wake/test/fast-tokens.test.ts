@@ -49,7 +49,7 @@ test("the issuer signs the RFC 9578 request into the RFC's response under the RF
   assert.equal(toHex(tokens.encodedKey), rfc.pkI);
   const request = fromHex(rfc.token_request);
   assert.ok(tokens.accepts(request));
-  assert.equal(toHex(await tokens.issue(request)), rfc.token_response);
+  assert.equal(toHex(tokens.issue(request) ?? new Uint8Array()), rfc.token_response);
 });
 
 test("a Mosh+ device's refill is answered with a blind signature per request", async () => {
@@ -78,11 +78,16 @@ test("a certificate past its expiry or of another issuer buys no tokens", async 
 });
 
 test("an account takes a day's tokens at most, and more the next day", async () => {
-  const { ask, advance } = await issuer({ perDay: refill.request.requests.length });
+  const { ask, advance } = await issuer({ perDay: refill.request.requests.length + 1 });
   assert.equal((await ask(refill.request)).status, 200);
-  assert.equal((await ask(refill.request)).status, 429);
+  const again = await ask(refill.request);
+  assert.equal(again.status, 200, "a batch whose answer was lost costs nothing again");
+  assert.deepEqual(await again.json(), { responses: refill.responses });
+
+  const other = refill.second_request;
+  assert.equal((await ask(other)).status, 429, "a second batch past the day's tokens");
   advance(DAY);
-  assert.equal((await ask(refill.request)).status, 200);
+  assert.equal((await ask(other)).status, 200);
 });
 
 test("a request for another token key is refused before any check", async () => {

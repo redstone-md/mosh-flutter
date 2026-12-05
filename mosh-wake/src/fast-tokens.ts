@@ -7,7 +7,7 @@
 import type { Hono } from "hono";
 import { json } from "./http.ts";
 import { provesDevice, sha256, type Certificate, type Delegation, type PlusIssuer } from "./plus-proof.ts";
-import { concat, type Bytes, type TokenIssuer } from "./tokens.ts";
+import { concat, toHex, type Bytes, type TokenIssuer } from "./tokens.ts";
 
 /** The most requests one batch may hold (mosh-core's MAX_BATCH). */
 const MAX_BATCH = 32;
@@ -42,8 +42,11 @@ export function addFastTokenRoute(app: Hono, { tokens, plus, perDay, now }: Fast
       (await plus.current(refill.certificate, at)) &&
       (await provesDevice(account, refill.delegation, digest, refill.signature));
     if (!proven) return c.json({ error: "no current Mosh+ for this device" }, 403);
-    if (!quota.spend(account, at, refill.requests.length)) return c.json({ error: "daily tokens spent" }, 429);
-    const responses = await Promise.all(refill.requests.map((request) => tokens.issue(request)));
+    const responses = refill.requests.map((request) => tokens.issue(request));
+    if (!responses.every((response) => response !== undefined)) return c.json({ error: "invalid refill" }, 400);
+    if (!quota.spend(account, toHex(digest), at, responses.length)) {
+      return c.json({ error: "daily tokens spent" }, 429);
+    }
     return c.json({ responses: responses.map(toBase64) }, 200);
   });
 }
@@ -73,10 +76,13 @@ function toBase64(bytes: Uint8Array): string {
 /**
  * Tokens issued per account and UTC day. Kept in memory and dropped when
  * the day turns, so no list of who asked outlives the day or reaches the
- * disk; a restart forgets the counts.
+ * disk; a restart forgets the counts. A batch asked for again, as a device
+ * does when the answer was lost, is signed again without a second charge:
+ * the same blinded messages yield the same tokens.
  */
 class DailyQuota {
   private readonly issued = new Map<string, number>();
+  private readonly batches = new Set<string>();
   private readonly perDay: number;
   private day = -1;
 
@@ -84,15 +90,18 @@ class DailyQuota {
     this.perDay = perDay;
   }
 
-  spend(account: string, now: number, count: number): boolean {
+  spend(account: string, batch: string, now: number, count: number): boolean {
     const day = Math.floor(now / 86_400_000);
     if (day !== this.day) {
       this.issued.clear();
+      this.batches.clear();
       this.day = day;
     }
+    if (this.batches.has(`${account} ${batch}`)) return true;
     const spent = this.issued.get(account) ?? 0;
     if (spent + count > this.perDay) return false;
     this.issued.set(account, spent + count);
+    this.batches.add(`${account} ${batch}`);
     return true;
   }
 }
