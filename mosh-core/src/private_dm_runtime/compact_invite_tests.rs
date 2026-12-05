@@ -9,7 +9,7 @@ fn fixture(target: bool) -> (SigningKey, MlsSessionCrypto, String) {
         "mesh-0011223344556677",
         "session-8899aabbccddeeff",
         &crypto.fingerprint(),
-        Some(&hex::encode(identity.verifying_key().to_bytes())),
+        Some(&AccountId::of_key(&identity.verifying_key())),
         None,
     ))
     .unwrap();

@@ -86,11 +86,12 @@ pub fn build_invite_uri(
     mesh_id: &str,
     session_id: &str,
     fingerprint: &str,
-    moss_peer_id: Option<&str>,
+    account: Option<&AccountId>,
     onion: Option<OnionAddress>,
 ) -> String {
-    let moss = moss_peer_id
-        .map(|id| format!("&moss={id}"))
+    // The account rides under `moss`, named for the Moss id it equalled.
+    let moss = account
+        .map(|account| format!("&moss={account}"))
         .unwrap_or_default();
     let onion = onion
         .map(|onion| format!("&onion={onion}"))
@@ -132,10 +133,10 @@ mod tests {
 
     #[test]
     fn parse_roundtrips_the_creator_account() {
-        let moss_id = "ab".repeat(32);
-        let uri = build_invite_uri("mesh-1", "sess-1", FP, Some(&moss_id), None);
+        let account = AccountId::new("ab".repeat(32));
+        let uri = build_invite_uri("mesh-1", "sess-1", FP, Some(&account), None);
         let parsed = ParsedInvite::parse(&uri).expect("valid invite parses");
-        assert_eq!(parsed.peer_account, Some(moss_id.into()));
+        assert_eq!(parsed.peer_account, Some(account));
     }
 
     #[test]

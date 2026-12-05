@@ -200,10 +200,7 @@ impl PrivateDmRuntime {
             &mesh_id,
             &session_id,
             &fingerprint,
-            self.transport
-                .local_account()
-                .as_ref()
-                .map(AccountId::as_str),
+            self.transport.local_account().as_ref(),
             self.transport.local_onion(),
         );
         Ok(PrivateDmSession::new(
