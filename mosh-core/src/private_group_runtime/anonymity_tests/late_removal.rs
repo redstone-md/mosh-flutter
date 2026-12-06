@@ -75,6 +75,24 @@ impl Joining {
         panic!("Alice and Bob did not reach {count} members");
     }
 
+    /// Carol leaves while Dave joins, so Alice takes both in one turn, and
+    /// the three settle.
+    fn admit_dave_as_carol_leaves(&mut self) {
+        let (group, invite) = (&self.group.group_id, &self.group.invite_uri);
+        let [alice, bob, carol, dave] = &mut self.members;
+        carol.runtime.close(group).unwrap();
+        join(dave, invite);
+        settle(&mut [alice, bob, dave], group, three_joined);
+    }
+
+    /// The room `member` last opened on Moss.
+    fn last_room(&self, member: usize) -> Option<String> {
+        self.nets
+            .direct
+            .rooms_opened(&self.members[member].account)
+            .pop()
+    }
+
     /// Whether Dave ever sat in the room Carol knows.
     fn dave_found_carols_room(&self) -> bool {
         self.nets
@@ -91,19 +109,34 @@ fn a_contact_admitted_as_a_member_leaves_never_sits_in_the_leavers_room() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut joining = Joining::new(true);
     joining.hold_back_secrets(&joining.nets.direct);
-    let (group, invite) = (
-        joining.group.group_id.clone(),
-        joining.group.invite_uri.clone(),
-    );
-    let [alice, bob, carol, dave] = &mut joining.members;
-    carol.runtime.close(&group).unwrap();
-    join(dave, &invite);
-    settle(&mut [alice, bob, dave], &group, three_joined);
+
+    joining.admit_dave_as_carol_leaves();
 
     assert!(
         !joining.dave_found_carols_room(),
         "Dave sat in the room Carol still knows"
     );
+}
+
+// With nothing lost, the joiner learns the secret drawn after the departure
+// and sits with the others.
+#[test]
+fn a_contact_admitted_as_a_member_leaves_sits_in_the_others_new_room() {
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let mut joining = Joining::new(true);
+    joining.admit_dave_as_carol_leaves();
+
+    let group = joining.group.group_id.clone();
+    let [alice, bob, _, dave] = &mut joining.members;
+    for _ in 0..4 {
+        for member in [&mut *alice, &mut *bob, &mut *dave] {
+            member.runtime.poll(&group).unwrap();
+        }
+    }
+
+    let dave_room = joining.last_room(3);
+    assert_eq!(dave_room, joining.last_room(0));
+    assert_ne!(dave_room.as_ref(), Some(&joining.known));
 }
 
 // Dave's first look at the members comes after a commit that removed one:
