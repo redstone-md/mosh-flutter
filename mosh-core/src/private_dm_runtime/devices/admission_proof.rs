@@ -89,6 +89,7 @@ pub(in crate::private_dm_runtime::devices) fn stage_admission(
             return Err(invalid());
         }
         crypto.join_welcome(&admission.welcome, &admission.tree)?;
+        next.topology.add_admitted_clients(&admission.topology)?;
     } else {
         if crypto.epoch().and_then(|epoch| epoch.checked_add(1)) != Some(admission.epoch)
             || crypto.group_id_bytes().as_ref() != Some(&admission.group_id)

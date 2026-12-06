@@ -181,6 +181,57 @@ fn pinned_roster_rejects_rollback_and_third_user_and_checks_exact_leaf_set() {
     assert!(topology.validate("existing-dm", &signers[..1]).is_err());
 }
 
+// A device joining a chat takes in the clients its authorizer admitted after
+// the offer it answered, but only ones a user's roster authorizes, and it
+// keeps every client it was offered.
+#[test]
+fn a_joining_device_takes_in_only_admitted_clients_a_roster_authorizes() {
+    let (_root_dir, root) = identity();
+    let (_laptop_dir, mut laptop) = identity();
+    let (_contact_dir, contact) = identity();
+    let (_outsider_dir, outsider) = identity();
+    let [root_crypto, laptop_crypto, contact_crypto, outsider_crypto] =
+        [&root, &laptop, &contact, &outsider]
+            .map(|identity| MlsSessionCrypto::new(&identity.device().device_id).unwrap());
+    let offered = DmTopology {
+        own_user_id: root.roster().user_id(),
+        clients: vec![claim(&root, &root_crypto), claim(&contact, &contact_crypto)],
+        rosters: vec![root.roster().clone(), contact.roster().clone()],
+    };
+    laptop.record.roster = root
+        .roster()
+        .extend(laptop.device().clone(), &root.key())
+        .unwrap();
+    let mut admitted = offered.clone();
+    admitted.add_client(claim(&laptop, &laptop_crypto)).unwrap();
+    let signer = |crypto: &MlsSessionCrypto| hex::encode(crypto.signer_public());
+
+    let mut joined = offered.clone();
+    joined.add_admitted_clients(&admitted).unwrap();
+    let welcome = [&root_crypto, &laptop_crypto, &contact_crypto].map(signer);
+    joined.validate("existing-dm", &welcome).unwrap();
+
+    let mut outsider_added = admitted.clone();
+    outsider_added
+        .clients
+        .push(claim(&outsider, &outsider_crypto));
+    assert!(offered
+        .clone()
+        .add_admitted_clients(&outsider_added)
+        .is_err());
+    let mut flipped = admitted.clone();
+    flipped.own_user_id = contact.roster().user_id();
+    assert!(offered.clone().add_admitted_clients(&flipped).is_err());
+    let mut contact_dropped = admitted;
+    contact_dropped
+        .clients
+        .retain(|client| client.mls_signer != signer(&contact_crypto));
+    let mut joined = offered.clone();
+    joined.add_admitted_clients(&contact_dropped).unwrap();
+    let welcome = [&root_crypto, &laptop_crypto].map(signer);
+    assert!(joined.validate("existing-dm", &welcome).is_err());
+}
+
 #[test]
 fn simultaneous_identity_initializers_keep_one_stored_identity() {
     let dir = std::env::temp_dir().join(format!("mosh-dm-init-{}", rand::random::<u64>()));

@@ -69,6 +69,11 @@ sequenceDiagram
 
 Apply admission to an independent copy of local MLS state. Check that the
 result contains exactly the existing clients and the authorized new signer.
+The joining device knows only the clients of the offer it answered, and its
+authorizer may have admitted other devices since. It takes in the clients
+of the admission's topology it lacks, each checked against its user's
+roster like any admitted client, and keeps every offered one. The result
+must match the Welcome's signers exactly.
 Save the session record, admission state and MLS snapshot in one redb
 transaction before installing the transition or sending an acknowledgement.
 Retries use the same Commit and Welcome. A pending join keeps its own

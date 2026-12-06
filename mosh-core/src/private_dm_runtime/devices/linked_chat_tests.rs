@@ -107,3 +107,28 @@ fn a_contact_who_links_a_device_can_be_called_at_once() {
 
     assert!(linked.bob.runtime.call_start(&chat).is_ok());
 }
+
+// Alice's phone offers a new chat to her laptop and tablet at once. It
+// admits the laptop first, then the tablet into the epoch after, so the
+// tablet's Welcome holds more clients than the offer it answered.
+#[test]
+fn a_chat_offered_to_two_linked_devices_at_once_reaches_both() {
+    let mut linked = Linked::new("mosh-linked-third");
+    linked.link_tablet();
+    linked.step(3);
+    let chat = linked.chat(true);
+    linked.step_until("the tablet joins the chat", |linked| {
+        linked.tablet.as_ref().unwrap().members(&chat) > 3
+    });
+    linked
+        .bob
+        .runtime
+        .send_message(&chat, "Всем трём".to_string())
+        .unwrap();
+    linked.step(6);
+    let tablet = linked.tablet.as_mut().unwrap();
+    assert!(tablet.bodies(&chat).contains(&"Всем трём".to_string()));
+    for device in [&linked.alice, &linked.alice2, &linked.bob] {
+        assert_eq!(device.members(&chat), 4);
+    }
+}
