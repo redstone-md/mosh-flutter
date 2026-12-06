@@ -6,6 +6,42 @@ All notable changes to Mosh are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-06
+
+### Added
+
+- Anonymity (beta): a contact you have not met in person no longer sees your
+  IP. Chats, files, message requests and wakes with them go through Tor, and
+  calls go through Moss relays. A contact added by QR in person, or one you
+  mark trusted, keeps the faster direct path.
+- Chat and call headers show the path that really carried the last message
+  or packet: through Tor, through Moss relays, or direct with your IP visible.
+- An anonymous chat never falls back to the direct path: a message waits
+  until Tor connects, and a call asks before going direct.
+- A group or organization with a member you do not trust goes anonymous as a
+  whole.
+- Settings: "Always anonymous" sends every chat through Tor, trusted contacts
+  too, and "Maximum call anonymity" routes calls through three relays of
+  different operators.
+- Desktop: "Relay traffic for others" lets your computer pass on encrypted
+  call packets for other Mosh users. It is off by default; phones never relay.
+- Mosh+: full-quality video in anonymous calls through Mosh's fast relays,
+  paid with one-time tickets that do not tell a relay who you are.
+- Adding a contact by QR in person shows a code for both of you to compare.
+
+### Changed
+
+- Your device no longer has a fixed address in the Moss network: only your
+  contacts learn the current one, inside the encrypted chat, and contact
+  links lead to your Tor address. Mosh 0.32 and older cannot reach 0.33, so
+  update every device on both sides.
+- Phones run Tor only while Mosh is open, and on iPhone also for the whole of
+  a call.
+
+### Fixed
+
+- A new chat reaches every linked device even when two of them join at once.
+
 ## [0.32.1] - 2026-12-03
 
 ### Added

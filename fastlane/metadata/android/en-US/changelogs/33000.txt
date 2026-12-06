@@ -1,0 +1,4 @@
+• Anonymity (beta): a contact you have not met in person no longer sees your IP. Chats go through Tor, calls through Moss relays.
+• Chat and call headers show the real path: Tor, Moss relays or direct.
+• "Always anonymous" sends every chat through Tor.
+• Mosh 0.32 cannot reach 0.33: update both sides.
