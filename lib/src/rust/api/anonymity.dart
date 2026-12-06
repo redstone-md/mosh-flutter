@@ -17,7 +17,7 @@ import '../private_dm_runtime/transport/tor/status.dart';
 import 'conversation_bridge.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `account_book`, `follow_linked_devices`, `follow`, `load`, `move_node`, `open`, `save`, `store`
+// These functions are ignored because they are not marked as `pub`: `account_book`, `follow_linked_devices`, `follow`, `load`, `move_node`, `open`, `save`, `store`, `update`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AlwaysAnonymous`, `Anonymity`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
