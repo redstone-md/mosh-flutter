@@ -69,6 +69,8 @@ impl GroupSession {
         };
         let next = candidate.history_context()?;
         let binding = self.issue_admission_binding(&prior, &next, &outcome, package, joiner)?;
+        let departed = super::super::room_secret::departure(&self.crypto, &candidate);
+        self.retire_room_secret(departed);
         let room = self.room_for_joiner(&candidate);
         let replay =
             self.prepare_admission_replay(&outcome, participant, own_fp, binding.clone(), room)?;
@@ -79,6 +81,7 @@ impl GroupSession {
             &binding,
             joiner,
             super::welcome::replay_write(&replay_key, &replay)?,
+            departed.and_then(|_| self.retired_record()).as_deref(),
         )?;
         let before = std::mem::replace(&mut self.crypto, candidate);
         self.witness_merge(prior.epoch, before, &outcome.commit_bytes);
@@ -118,6 +121,8 @@ impl GroupSession {
         self.sign_application(&input, &self.control_channel)
     }
 
+    /// Stores an own admission, and with it `record`, the group record, when
+    /// the admission changes it (a rejoin replacing a leaf).
     fn persist_own_admission(
         &self,
         candidate: &MlsSessionCrypto,
@@ -125,6 +130,7 @@ impl GroupSession {
         binding: &SenderProof,
         joiner: Option<&SenderProof>,
         replay: EvidenceWrite,
+        record: Option<&[u8]>,
     ) -> Result<(), PrivateGroupError> {
         let Some(store) = self.persistence.as_deref() else {
             return Ok(());
@@ -178,6 +184,7 @@ impl GroupSession {
             GROUP_HISTORY,
             &self.group_id,
             HistoryAdmission {
+                state: record.map(|record| (self.group_id.as_str(), record)),
                 own_snapshot: Some(&candidate.snapshot()),
                 evidence: &evidence,
                 org_authority: self.org_history_guard(&self.device_fingerprint, true)?,

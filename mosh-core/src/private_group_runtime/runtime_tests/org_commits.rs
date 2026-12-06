@@ -1,4 +1,5 @@
 use super::super::org_commits::FALLBACK_COMMIT_DELAY_MS as DELAY;
+use super::super::room_secret::RoomSecret;
 use super::org_fixture::*;
 use super::*;
 
@@ -116,4 +117,60 @@ fn a_failed_roster_read_keeps_queued_commits() {
     let crypto = &org.admin(0).crypto;
     assert!(!crypto.member_identities().contains(&leaver));
     assert!(crypto.key_package_signer_is_member(&package).unwrap());
+}
+
+/// The removal commit and the retired room secret are stored together, so a
+/// crash before the next record write cannot bring the old secret back
+/// (MOSH-187).
+#[test]
+fn a_removal_is_stored_with_the_retired_room_secret() {
+    let _guard = locked();
+    let mut org = TwoAdmins::open("stored-retire", false);
+    let start = org.epoch(0);
+    for i in 0..2 {
+        let store = org.stores[i].clone();
+        org.admin(i).write_extra(&store).unwrap();
+        assert!(org
+            .stored_room_secret(i)
+            .is_some_and(|held| !held.is_stale()));
+    }
+    let departure = org.departure();
+    org.deliver(0, departure);
+    org.pump(0, 0);
+    org.relay(start);
+    assert_eq!(org.epoch(1), start + 1);
+
+    // Admin 0 committed the removal, admin 1 received it.
+    for i in 0..2 {
+        let stored = org
+            .stored_room_secret(i)
+            .expect("the record keeps a secret");
+        assert!(
+            stored.is_stale(),
+            "admin {i}'s stored secret outlived the removal"
+        );
+    }
+}
+
+/// A secret handed on as drawn in an epoch still to come would outrank every
+/// secret drawn later and outlive every removal (MOSH-187).
+#[test]
+fn a_secret_handed_on_from_a_later_epoch_does_not_outlive_a_removal() {
+    let _guard = locked();
+    let mut org = TwoAdmins::open("future-secret", false);
+    let start = org.epoch(1);
+    org.admin(0).room_secret = Some(RoomSecret::drawn("future".into(), u64::MAX));
+    let sealed = org.admin(0).share_room();
+    org.admin(1).adopt_room(sealed.as_deref());
+    let departure = org.departure();
+    org.deliver(0, departure);
+    org.pump(0, 0);
+    org.relay(start);
+    assert_eq!(org.epoch(1), start + 1);
+
+    let held = org.admin(1).fresh_room_secret();
+    assert!(
+        held.is_none_or(|held| held.bare() != b"future"),
+        "the handed-on secret outlived the removal"
+    );
 }

@@ -316,6 +316,36 @@ impl TwoAdmins {
     pub(super) fn needs_rejoin(&mut self, i: usize) -> bool {
         self.admin(i).snapshot().needs_rejoin
     }
+
+    /// The sealed room secret in the Welcome admin `i` keeps to replay for
+    /// `package`.
+    pub(super) fn welcome_room(&mut self, i: usize, package: &[u8]) -> Option<String> {
+        let key = self.admin(i).admission_replay_key(package);
+        let replay: serde_json::Value = self.stores[i]
+            .group_history_evidence(&key)
+            .unwrap()
+            .expect("the admission is kept for replay");
+        let bytes: Vec<u8> = serde_json::from_value(replay["welcome"].clone()).unwrap();
+        let signed: OrgSigned = serde_json::from_slice(&bytes).unwrap();
+        match serde_json::from_slice(&signed.payload).unwrap() {
+            ControlEnvelope::Welcome { room, .. } => room,
+            other => panic!("not a Welcome: {other:?}"),
+        }
+    }
+
+    /// The room secret in admin `i`'s stored group record.
+    pub(super) fn stored_room_secret(
+        &self,
+        i: usize,
+    ) -> Option<super::super::room_secret::RoomSecret> {
+        self.stores[i]
+            .list_conversations(crate::persistence::GROUP_HISTORY)
+            .unwrap()
+            .iter()
+            .filter_map(|bytes| serde_json::from_slice::<PersistedGroupSession>(bytes).ok())
+            .find(|record| record.group_id == self.group_id)?
+            .room_secret
+    }
 }
 
 impl Drop for TwoAdmins {

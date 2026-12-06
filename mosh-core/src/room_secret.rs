@@ -154,7 +154,7 @@ impl RoomSecret {
         if self.signers == current {
             return false;
         }
-        let left = self.signers.iter().any(|signer| !current.contains(signer));
+        let left = one_left(&self.signers, &current);
         self.stale |= left;
         self.signers = current;
         left
@@ -187,6 +187,11 @@ impl RoomSecret {
             ..Self::drawn(secret, since)
         })
     }
+}
+
+/// Whether a member of `before` is missing from `now`.
+pub(crate) fn one_left(before: &BTreeSet<String>, now: &BTreeSet<String>) -> bool {
+    !before.is_subset(now)
 }
 
 const NONCE_LEN: usize = 12;

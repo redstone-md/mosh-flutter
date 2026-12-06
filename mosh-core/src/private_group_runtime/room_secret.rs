@@ -30,10 +30,12 @@ impl super::GroupSession {
     }
 
     fn leaves(&self) -> BTreeSet<String> {
-        self.crypto.member_signers().into_iter().collect()
+        leaves_of(&self.crypto)
     }
 
     /// Keeps the room secret a Welcome sealed for this member's first epoch.
+    /// A commit that takes a leaf out after it retires it, even before this
+    /// member first looks at the members.
     pub(super) fn take_room(&mut self, sealed: Option<&str>) {
         let opened = sealed
             .and_then(|sealed| open(sealed, &self.crypto, &self.group_id))
@@ -43,6 +45,26 @@ impl super::GroupSession {
             self.room_secret = opened;
             self.record_dirty = true;
         }
+    }
+
+    /// A commit took a leaf out at epoch `departed`: the secret held from
+    /// before it is stale at once, before this member looks at the members
+    /// again. Called for every merged commit, own or received, so a member
+    /// added and removed between two looks counts too.
+    pub(super) fn retire_room_secret(&mut self, departed: Option<u64>) {
+        if let (Some(held), Some(epoch)) = (self.room_secret.as_mut(), departed) {
+            self.record_dirty |= held.retire_before(epoch);
+        }
+    }
+
+    /// The group record with the held secret retired, for the store write
+    /// of a commit that takes a leaf out: the stale mark is durable with the
+    /// commit, and a crash before the next record write cannot bring the
+    /// secret back. None while no secret is held.
+    pub(super) fn retired_record(&self) -> Option<Vec<u8>> {
+        let mut record = self.to_persisted_record();
+        record.room_secret.as_mut()?.retire_before(u64::MAX);
+        serde_json::to_vec(&record).ok()
     }
 
     /// Notices a leaf that went, and draws a new secret once the group is
@@ -84,11 +106,15 @@ impl super::GroupSession {
     }
 
     /// Takes a secret another member handed on, when it opens for this
-    /// epoch and stands over the one held.
+    /// epoch, was drawn by then and stands over the one held. One claiming a
+    /// later epoch would outrank every secret drawn after it and outlive
+    /// every removal until then.
     pub(super) fn adopt_room(&mut self, sealed: Option<&str>) {
+        let epoch = self.crypto.epoch();
         let Some(shared) = sealed
             .and_then(|sealed| open(sealed, &self.crypto, &self.group_id))
             .and_then(|plain| RoomSecret::from_shared(&plain, self.leaves()))
+            .filter(|shared| epoch.is_some_and(|epoch| shared.since() <= epoch))
         else {
             return;
         };
@@ -101,6 +127,18 @@ impl super::GroupSession {
             self.record_dirty = true;
         }
     }
+}
+
+fn leaves_of(crypto: &MlsSessionCrypto) -> BTreeSet<String> {
+    crypto.member_signers().into_iter().collect()
+}
+
+/// The epoch a commit from `before` to `after` took a leaf out at, if it
+/// did.
+pub(super) fn departure(before: &MlsSessionCrypto, after: &MlsSessionCrypto) -> Option<u64> {
+    after
+        .epoch()
+        .filter(|_| crate::room_secret::one_left(&leaves_of(before), &leaves_of(after)))
 }
 
 fn seal(plain: &[u8], crypto: &MlsSessionCrypto, group_id: &str) -> Option<String> {

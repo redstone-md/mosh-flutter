@@ -66,13 +66,18 @@ impl GroupSession {
     ) -> Result<(), PrivateGroupError> {
         self.note_org_fork(&commit_b64);
         let probe = self.merge_probe(&commit_b64);
+        let retired = self.retired_record();
+        let mut sequencing = Sequencing::new(self.persistence.as_deref(), &self.group_id)
+            .retiring(retired.as_deref());
         let outcome = sequence_commit(
             &mut self.crypto,
             &mut self.sequencer,
-            self.persistence.as_deref(),
-            &self.group_id,
+            &mut sequencing,
             &commit_b64,
-        )?;
+        );
+        let departed = sequencing.departed;
+        self.retire_room_secret(departed);
+        let outcome = outcome?;
         if let Some((epoch, before)) = probe {
             if self.crypto.epoch() > Some(epoch) {
                 self.witness_merge(epoch, before, &decode(&commit_b64)?);
@@ -158,13 +163,17 @@ impl GroupSession {
         for commit in &commits {
             self.note_org_fork(&commit.commit_b64);
         }
+        let retired = self.retired_record();
+        let mut sequencing = Sequencing::new(self.persistence.as_deref(), &self.group_id)
+            .retiring(retired.as_deref());
         let still_gapped = absorb_resync_commits(
             &mut self.crypto,
             &mut self.sequencer,
-            self.persistence.as_deref(),
-            &self.group_id,
+            &mut sequencing,
             commits,
         );
+        let departed = sequencing.departed;
+        self.retire_room_secret(departed);
         if !still_gapped {
             self.needs_rejoin = false;
             return Ok(());

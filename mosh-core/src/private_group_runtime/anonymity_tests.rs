@@ -372,3 +372,6 @@ mod mixed_trust;
 
 #[path = "anonymity_tests/room_secret.rs"]
 mod room_secret;
+
+#[path = "anonymity_tests/late_removal.rs"]
+mod late_removal;

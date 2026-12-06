@@ -368,6 +368,7 @@ mod anonymity_tests;
 
 use sequencing::{
     absorb_resync_commits, log_group_commit, sequence_commit, successor_of, SequenceOutcome,
+    Sequencing,
 };
 
 use invite::*;

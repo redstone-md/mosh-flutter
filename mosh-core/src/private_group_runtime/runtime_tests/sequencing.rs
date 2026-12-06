@@ -23,8 +23,7 @@ fn refused_buffered_successor_retries_from_the_last_accepted_own_snapshot() {
     sequence_commit(
         &mut member,
         &mut sequencer,
-        Some(&store),
-        "refused-next",
+        &mut Sequencing::new(Some(&store), "refused-next"),
         &encode(&second.commit_bytes),
     )
     .unwrap();
@@ -38,8 +37,7 @@ fn refused_buffered_successor_retries_from_the_last_accepted_own_snapshot() {
     assert!(sequence_commit(
         &mut member,
         &mut sequencer,
-        Some(&store),
-        "refused-next",
+        &mut Sequencing::new(Some(&store), "refused-next"),
         &encode(&first.commit_bytes)
     )
     .is_err());
@@ -49,8 +47,7 @@ fn refused_buffered_successor_retries_from_the_last_accepted_own_snapshot() {
     sequence_commit(
         &mut member,
         &mut sequencer,
-        Some(&store),
-        "refused-next",
+        &mut Sequencing::new(Some(&store), "refused-next"),
         &encode(&first.commit_bytes),
     )
     .unwrap();
@@ -99,15 +96,33 @@ fn sequence_commit_handles_out_of_order_duplicates_and_logs() {
 
     let mut seq = CommitSequencer::new();
     // Reordered delivery: the later commit first -> buffered + gap.
-    let out = sequence_commit(&mut member, &mut seq, Some(&p), "g-seq", &c2_b64).unwrap();
+    let out = sequence_commit(
+        &mut member,
+        &mut seq,
+        &mut Sequencing::new(Some(&p), "g-seq"),
+        &c2_b64,
+    )
+    .unwrap();
     assert_eq!(out, SequenceOutcome::Gapped);
     assert_eq!(member.member_count(), 2, "future commit must not apply");
     // The missing commit arrives -> both apply, in order.
-    let out = sequence_commit(&mut member, &mut seq, Some(&p), "g-seq", &c1_b64).unwrap();
+    let out = sequence_commit(
+        &mut member,
+        &mut seq,
+        &mut Sequencing::new(Some(&p), "g-seq"),
+        &c1_b64,
+    )
+    .unwrap();
     assert_eq!(out, SequenceOutcome::Done);
     assert_eq!(member.member_count(), 4);
     // Duplicate re-delivery is a no-op.
-    let out = sequence_commit(&mut member, &mut seq, Some(&p), "g-seq", &c1_b64).unwrap();
+    let out = sequence_commit(
+        &mut member,
+        &mut seq,
+        &mut Sequencing::new(Some(&p), "g-seq"),
+        &c1_b64,
+    )
+    .unwrap();
     assert_eq!(out, SequenceOutcome::Done);
     assert_eq!(member.member_count(), 4);
     // Both applied commits landed in the log, ascending by epoch.
@@ -140,8 +155,7 @@ fn resync_replay_bridges_gap_and_clears_rejoin() {
     let out = sequence_commit(
         &mut member,
         &mut seq,
-        None,
-        "g-rs",
+        &mut Sequencing::new(None, "g-rs"),
         &encode(&c2.commit_bytes),
     )
     .unwrap();
@@ -158,7 +172,12 @@ fn resync_replay_bridges_gap_and_clears_rejoin() {
             commit_b64: encode(&c2.commit_bytes),
         },
     ];
-    let needs_rejoin = absorb_resync_commits(&mut member, &mut seq, None, "g-rs", replay);
+    let needs_rejoin = absorb_resync_commits(
+        &mut member,
+        &mut seq,
+        &mut Sequencing::new(None, "g-rs"),
+        replay,
+    );
     assert!(!needs_rejoin);
     assert_eq!(member.member_count(), 4);
 }
@@ -183,13 +202,17 @@ fn empty_resync_replay_flags_rejoin() {
     sequence_commit(
         &mut member,
         &mut seq,
-        None,
-        "g-rj",
+        &mut Sequencing::new(None, "g-rj"),
         &encode(&c2.commit_bytes),
     )
     .unwrap();
     // Admin has nothing to replay (fresh state) -> member must rejoin.
-    let needs_rejoin = absorb_resync_commits(&mut member, &mut seq, None, "g-rj", Vec::new());
+    let needs_rejoin = absorb_resync_commits(
+        &mut member,
+        &mut seq,
+        &mut Sequencing::new(None, "g-rj"),
+        Vec::new(),
+    );
     assert!(needs_rejoin);
 }
 

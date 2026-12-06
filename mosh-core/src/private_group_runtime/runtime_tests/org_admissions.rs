@@ -68,3 +68,30 @@ fn a_rejoining_admin_is_admitted_at_once_by_the_next() {
     let own = leaves.iter().filter(|id| **id == org.peers[0]).count();
     assert_eq!(own, 1, "the stale leaf was replaced");
 }
+
+/// A joiner new to the group gets the room secret in its Welcome.
+#[test]
+fn a_new_joiner_gets_the_room_secret_in_its_welcome() {
+    let _guard = locked();
+    let mut org = TwoAdmins::open("admit-room", true);
+    let joiner = org.joiner_key.clone();
+    let (frame, package) = org.key_package(&joiner);
+    org.deliver(1, frame);
+    org.pump(1, 0);
+
+    assert!(org.welcome_room(1, &package).is_some());
+}
+
+/// A rejoin replaces the member's old leaf in the same commit: the secret
+/// that leaf knew is retired before the Welcome is sealed (MOSH-187).
+#[test]
+fn a_rejoining_member_gets_no_secret_its_replaced_leaf_knew() {
+    let _guard = locked();
+    let mut org = TwoAdmins::open("admit-rejoin-room", false);
+    assert!(org.admin(1).fresh_room_secret().is_some());
+    let rejoiner = org.keys[0].clone();
+    let (frame, package) = org.key_package(&rejoiner);
+    org.deliver(1, frame);
+
+    assert_eq!(org.welcome_room(1, &package), None);
+}

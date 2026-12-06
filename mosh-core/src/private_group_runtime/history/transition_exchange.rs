@@ -234,10 +234,15 @@ impl GroupSession {
         })
         .map_err(|e| PrivateGroupError::Codec(e.to_string()))?;
         let key = self.checkpoint_key();
+        let departed = super::super::room_secret::departure(&self.crypto, &staged.next);
+        let retired = departed.and_then(|_| self.retired_record());
         store.commit_history_admission::<GroupMessage>(
             GROUP_HISTORY,
             &self.group_id,
             HistoryAdmission {
+                state: retired
+                    .as_deref()
+                    .map(|record| (self.group_id.as_str(), record)),
                 own_snapshot: Some(&staged.next.snapshot()),
                 evidence: &[evidence],
                 checkpoint: Some((&key, &checkpoint)),
@@ -248,6 +253,7 @@ impl GroupSession {
             &[],
         )?;
         self.crypto = staged.next;
+        self.retire_room_secret(departed);
         self.recovery = Default::default();
         self.history_head = Some(head);
         self.history_dispatch.invalidate();

@@ -3,11 +3,17 @@ use super::*;
 use crate::persistence::history_admission::EvidenceWrite;
 use crate::sender_auth::SenderProof;
 use sha2::{Digest, Sha256};
+use std::borrow::Cow;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(in crate::private_group_runtime) struct AdmissionReplay {
     welcome: Vec<u8>,
     commit: Vec<u8>,
+    /// The Moss room whose secret `welcome` carries. None for a Welcome
+    /// without one, and for a record an older build stored, which may
+    /// carry one all the same.
+    #[serde(default)]
+    sealed_room: Option<String>,
     #[serde(skip)]
     last_replay: Option<std::time::Instant>,
 }
@@ -27,35 +33,29 @@ impl GroupSession {
         binding: SenderProof,
         room: Option<String>,
     ) -> Result<AdmissionReplay, PrivateGroupError> {
+        let commit = ControlEnvelope::Commit {
+            group_id: self.group_id.clone(),
+            from_fingerprint: author.clone(),
+            commit_b64: encode(&outcome.commit_bytes),
+            roster_version: self.own_roster_version(),
+            admission_binding: Some(binding.clone()),
+        };
+        let sealed_room = self.moss_room().filter(|_| room.is_some());
         let welcome = ControlEnvelope::Welcome {
             group_id: self.group_id.clone(),
             for_participant_id: participant,
-            from_fingerprint: author.clone(),
+            from_fingerprint: author,
             welcome_b64: encode(&outcome.welcome_bytes),
             tree_b64: encode(&outcome.tree_bytes),
             commit_b64: encode(&outcome.commit_bytes),
-            admission_binding: Some(binding.clone()),
+            admission_binding: Some(binding),
             member_routes: self.known_routes(),
             room,
         };
-        let commit = ControlEnvelope::Commit {
-            group_id: self.group_id.clone(),
-            from_fingerprint: author,
-            commit_b64: encode(&outcome.commit_bytes),
-            roster_version: self.own_roster_version(),
-            admission_binding: Some(binding),
-        };
-        let payload = |value| {
-            super::super::wires::control_payload(
-                &self.control_channel,
-                &self.mesh_id,
-                org_context(self.org_pubkey.as_deref(), self.org_signer.as_ref()),
-                value,
-            )
-        };
         Ok(AdmissionReplay {
-            welcome: payload(&welcome)?,
-            commit: payload(&commit)?,
+            welcome: self.control_bytes(&welcome)?,
+            commit: self.control_bytes(&commit)?,
+            sealed_room,
             last_replay: None,
         })
     }
@@ -119,11 +119,35 @@ impl GroupSession {
             .key_package_signer(package)
             .ok()
             .and_then(|signer| self.member_at(&signer));
+        let welcome = self.replay_welcome(saved)?;
         match joiner {
-            Some(joiner) => self.send_to_member(joiner, &self.control_channel, &saved.welcome)?,
-            None => self.publish_best_effort(&self.control_channel, &saved.welcome)?,
+            Some(joiner) => self.send_to_member(joiner, &self.control_channel, &welcome)?,
+            None => self.publish_best_effort(&self.control_channel, &welcome)?,
         }
         self.publish_best_effort(&self.control_channel, &saved.commit)
+    }
+
+    /// The saved Welcome, or the same one without its room secret unless
+    /// the admin still sits in the room it names: a member removed since it
+    /// was sealed may know that secret. A record that names no room never
+    /// resends one. The joiner learns the current secret from the members.
+    fn replay_welcome<'a>(
+        &self,
+        saved: &'a AdmissionReplay,
+    ) -> Result<Cow<'a, [u8]>, PrivateGroupError> {
+        if saved.sealed_room.is_some() && saved.sealed_room == self.moss_room() {
+            return Ok(Cow::Borrowed(&saved.welcome));
+        }
+        let inner = self.unwrap_control(saved.welcome.clone())?.payload;
+        let mut welcome: ControlEnvelope = decode_json(&inner)?;
+        match &mut welcome {
+            ControlEnvelope::Welcome {
+                room: room @ Some(_),
+                ..
+            } => *room = None,
+            _ => return Ok(Cow::Borrowed(&saved.welcome)),
+        }
+        Ok(Cow::Owned(self.control_bytes(&welcome)?))
     }
 
     /// The room secret sealed for a joiner `candidate` admits, while the

@@ -10,6 +10,36 @@ pub(super) enum SequenceOutcome {
     Gapped,
 }
 
+/// Where the commits sequencing applies are stored, and what they did.
+pub(super) struct Sequencing<'a> {
+    persistence: Option<&'a Persistence>,
+    group_id: &'a str,
+    /// The group record stored with a commit that takes a leaf out
+    /// (`GroupSession::retired_record`).
+    retired_record: Option<&'a [u8]>,
+    /// The latest epoch an applied commit took a leaf out at. Kept when a
+    /// later commit of the same call fails: the earlier ones stay applied.
+    pub(super) departed: Option<u64>,
+}
+
+impl<'a> Sequencing<'a> {
+    pub(super) fn new(persistence: Option<&'a Persistence>, group_id: &'a str) -> Self {
+        Self {
+            persistence,
+            group_id,
+            retired_record: None,
+            departed: None,
+        }
+    }
+
+    pub(super) fn retiring(self, retired_record: Option<&'a [u8]>) -> Self {
+        Self {
+            retired_record,
+            ..self
+        }
+    }
+}
+
 /// Node-free core of commit sequencing: classify by wire epoch, apply in
 /// order, persist applied commits, drain any buffered successors. A commit is
 /// confirmed into the dedup set ONLY after a successful apply, so a transient
@@ -19,17 +49,17 @@ pub(super) enum SequenceOutcome {
 pub(super) fn sequence_commit(
     crypto: &mut MlsSessionCrypto,
     sequencer: &mut CommitSequencer,
-    persistence: Option<&Persistence>,
-    group_id: &str,
+    sequencing: &mut Sequencing,
     commit_b64: &str,
 ) -> Result<SequenceOutcome, PrivateGroupError> {
     let Some(current) = crypto.epoch() else {
         return Ok(SequenceOutcome::Done);
     };
+    let (persistence, group_id) = (sequencing.persistence, sequencing.group_id);
     let commit_bytes = decode(commit_b64)?;
     let wire_epoch = MlsSessionCrypto::commit_epoch(&commit_bytes)?;
     if let Disposition::Apply = sequencer.offer(current, wire_epoch, commit_b64) {
-        accept_commit(crypto, persistence, group_id, &commit_bytes)?;
+        accept_commit(crypto, sequencing, &commit_bytes)?;
         sequencer.drain_ready(wire_epoch);
         sequencer.confirm(commit_b64.to_string());
         log_group_commit(persistence, group_id, wire_epoch, &commit_bytes);
@@ -40,7 +70,7 @@ pub(super) fn sequence_commit(
             break;
         };
         let next_bytes = decode(&next_b64)?;
-        accept_commit(crypto, persistence, group_id, &next_bytes)?;
+        accept_commit(crypto, sequencing, &next_bytes)?;
         sequencer.drain_ready(current);
         sequencer.confirm(next_b64);
         log_group_commit(persistence, group_id, current, &next_bytes);
@@ -55,15 +85,25 @@ pub(super) fn sequence_commit(
     })
 }
 
+/// Merges one commit. One that takes a leaf out is stored together with the
+/// record that retires the room secret, and reported in `departed`.
 fn accept_commit(
     crypto: &mut MlsSessionCrypto,
-    store: Option<&Persistence>,
-    group_id: &str,
+    sequencing: &mut Sequencing,
     bytes: &[u8],
 ) -> Result<(), PrivateGroupError> {
     let staged = crypto.stage_membership(bytes, None)?;
-    super::history::persist_membership(crypto, &staged, store, group_id, bytes)?;
+    let departed = super::room_secret::departure(crypto, &staged.next);
+    super::history::persist_membership(
+        crypto,
+        &staged,
+        sequencing.persistence,
+        sequencing.group_id,
+        bytes,
+        departed.and(sequencing.retired_record),
+    )?;
     *crypto = staged.next;
+    sequencing.departed = sequencing.departed.max(departed);
     Ok(())
 }
 
@@ -73,21 +113,18 @@ fn accept_commit(
 pub(super) fn absorb_resync_commits(
     crypto: &mut MlsSessionCrypto,
     sequencer: &mut CommitSequencer,
-    persistence: Option<&Persistence>,
-    group_id: &str,
+    sequencing: &mut Sequencing,
     commits: Vec<ResyncCommit>,
 ) -> bool {
     for commit in commits {
         // Per-commit tolerance: one malformed entry (a forged response can
         // splice one in) must not discard the rest of a genuine replay.
         // Duplicates and stale entries no-op inside the sequencer.
-        if let Err(e) =
-            sequence_commit(crypto, sequencer, persistence, group_id, &commit.commit_b64)
-        {
+        if let Err(e) = sequence_commit(crypto, sequencer, sequencing, &commit.commit_b64) {
             dlog::write(
                 LogLevel::Warn,
                 kinds::RESYNC,
-                group_id,
+                sequencing.group_id,
                 &format!("bad commit in resync replay: {e}"),
             );
         }
