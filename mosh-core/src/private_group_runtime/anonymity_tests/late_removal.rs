@@ -1,8 +1,7 @@
-//! A member removed around a contact's admission (MOSH-187, ADR 0059). The
-//! newcomer takes the room secret from its Welcome; if a member who knew
-//! that secret is gone before the newcomer first looks at the members, the
-//! newcomer must not sit in the room the leaver can still find, even before
-//! a new secret reaches it.
+//! A member removed between two of another member's looks at the members
+//! (MOSH-187, ADR 0059): around a contact's admission, or while a member is
+//! away. No member may sit in the room the leaver can still find, even
+//! before a new secret reaches it, so each test holds the new secret back.
 
 use super::*;
 
@@ -139,8 +138,8 @@ fn a_contact_admitted_as_a_member_leaves_sits_in_the_others_new_room() {
     assert_ne!(dave_room.as_ref(), Some(&joining.known));
 }
 
-// Dave's first look at the members comes after a commit that removed one:
-// the secret his Welcome carried must remember who knew it.
+// Dave's first look at the members comes after a commit that removed one,
+// so the secret his Welcome carried is stale before he ever looks.
 #[test]
 fn a_newcomer_that_hears_of_a_removal_with_its_welcome_never_sits_in_the_leavers_room() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
@@ -162,4 +161,48 @@ fn a_newcomer_that_hears_of_a_removal_with_its_welcome_never_sits_in_the_leavers
         !joining.dave_found_carols_room(),
         "Dave sat in the room Carol still knows"
     );
+}
+
+// Bob is away while Carol joins with the room's secret in her Welcome and
+// leaves again: both commits reach him in one step, so the members he sees
+// on his next look are the ones he saw before.
+#[test]
+fn a_member_away_while_another_joined_and_left_does_not_stay_in_the_leavers_room() {
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let nets = Nets::new();
+    let [mut alice, mut bob, mut carol] = [(); 3].map(|_| nets.member());
+    for (a, b) in [(&alice, &bob), (&alice, &carol), (&bob, &carol)] {
+        nets.befriend(a, b);
+    }
+    let group = create(&mut alice);
+    join(&mut bob, &group.invite_uri);
+    settle(&mut [&mut alice, &mut bob], &group.group_id, both_joined);
+    let known = nets.direct.rooms_opened(&bob.account).pop().unwrap();
+    nets.direct
+        .drop_frames(&alice.account, &bob.account, |_, bytes| {
+            bytes.windows(12).any(|word| word == b"MemberRoutes")
+        });
+
+    join(&mut carol, &group.invite_uri);
+    settle(&mut [&mut alice, &mut carol], &group.group_id, counted(3));
+    carol.runtime.close(&group.group_id).unwrap();
+    for _ in 0..4 {
+        let _ = carol.runtime.list();
+        alice.runtime.poll(&group.group_id).unwrap();
+    }
+    let snapshot = bob.runtime.poll(&group.group_id).unwrap();
+
+    assert_eq!(snapshot.member_count, 2);
+    assert!(
+        !nets.direct.open_room_names(&bob.account).contains(&known),
+        "Bob stayed in the room Carol still knows"
+    );
+}
+
+fn counted(count: usize) -> impl Fn(&[GroupSnapshot]) -> bool {
+    move |snapshots| {
+        snapshots
+            .iter()
+            .all(|snapshot| snapshot.member_count == count)
+    }
 }

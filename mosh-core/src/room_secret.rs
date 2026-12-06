@@ -109,17 +109,11 @@ impl std::fmt::Debug for RoomSecret {
 }
 
 impl RoomSecret {
-    fn drawn(secret: String, since: u64) -> Self {
-        Self::known_to(secret, since, BTreeSet::new())
-    }
-
-    /// `secret`, drawn at `since`, as `members` know it: one of them going
-    /// makes it stale.
-    pub(crate) fn known_to(secret: String, since: u64, members: BTreeSet<String>) -> Self {
+    pub(crate) fn drawn(secret: String, since: u64) -> Self {
         Self {
             secret,
             since,
-            signers: members,
+            signers: BTreeSet::new(),
             stale: false,
         }
     }
@@ -128,7 +122,10 @@ impl RoomSecret {
     pub(crate) fn mint(since: u64, members: BTreeSet<String>) -> Self {
         let mut bytes = [0u8; 32];
         rand::rngs::OsRng.fill_bytes(&mut bytes);
-        Self::known_to(hex::encode(bytes), since, members)
+        Self {
+            signers: members,
+            ..Self::drawn(hex::encode(bytes), since)
+        }
     }
 
     /// The room's name on Moss.
@@ -157,16 +154,10 @@ impl RoomSecret {
         if self.signers == current {
             return false;
         }
-        let left = self.known_beyond(&current);
+        let left = self.signers.iter().any(|signer| !current.contains(signer));
         self.stale |= left;
         self.signers = current;
         left
-    }
-
-    /// Whether a member that knew the secret when this holder last looked
-    /// is not among `members`.
-    pub(crate) fn known_beyond(&self, members: &BTreeSet<String>) -> bool {
-        self.signers.iter().any(|signer| !members.contains(signer))
     }
 
     /// A member may have left at `version`, maybe one this holder never
@@ -191,7 +182,10 @@ impl RoomSecret {
     /// Reads what [`Self::shared`] wrote, now known to `members`.
     pub(crate) fn from_shared(bytes: &[u8], members: BTreeSet<String>) -> Option<Self> {
         let (secret, since): (String, u64) = serde_json::from_slice(bytes).ok()?;
-        Some(Self::known_to(secret, since, members))
+        Some(Self {
+            signers: members,
+            ..Self::drawn(secret, since)
+        })
     }
 }
 

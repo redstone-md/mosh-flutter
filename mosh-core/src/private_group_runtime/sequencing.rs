@@ -29,7 +29,7 @@ pub(super) fn sequence_commit(
     let commit_bytes = decode(commit_b64)?;
     let wire_epoch = MlsSessionCrypto::commit_epoch(&commit_bytes)?;
     if let Disposition::Apply = sequencer.offer(current, wire_epoch, commit_b64) {
-        accept_commit(crypto, persistence, group_id, &commit_bytes)?;
+        accept_commit(crypto, sequencer, persistence, group_id, &commit_bytes)?;
         sequencer.drain_ready(wire_epoch);
         sequencer.confirm(commit_b64.to_string());
         log_group_commit(persistence, group_id, wire_epoch, &commit_bytes);
@@ -40,7 +40,7 @@ pub(super) fn sequence_commit(
             break;
         };
         let next_bytes = decode(&next_b64)?;
-        accept_commit(crypto, persistence, group_id, &next_bytes)?;
+        accept_commit(crypto, sequencer, persistence, group_id, &next_bytes)?;
         sequencer.drain_ready(current);
         sequencer.confirm(next_b64);
         log_group_commit(persistence, group_id, current, &next_bytes);
@@ -57,12 +57,16 @@ pub(super) fn sequence_commit(
 
 fn accept_commit(
     crypto: &mut MlsSessionCrypto,
+    sequencer: &mut CommitSequencer,
     store: Option<&Persistence>,
     group_id: &str,
     bytes: &[u8],
 ) -> Result<(), PrivateGroupError> {
     let staged = crypto.stage_membership(bytes, None)?;
     super::history::persist_membership(crypto, &staged, store, group_id, bytes)?;
+    if let (true, Some(epoch)) = (staged.next.lost_a_leaf_of(crypto), staged.next.epoch()) {
+        sequencer.note_departure(epoch);
+    }
     *crypto = staged.next;
     Ok(())
 }

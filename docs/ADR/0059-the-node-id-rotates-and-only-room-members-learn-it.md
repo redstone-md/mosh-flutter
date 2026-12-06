@@ -96,10 +96,12 @@ member admitted while the group was off Moss learns it once the group comes
 back. When a leaf leaves the group, the secret it knew is stale: its holder
 keeps the group off Moss and, as soon as the group is on Moss for it again,
 draws a new secret, which it hands to each member one by one, sealed for an
-epoch the leaver is not in. A Welcome never carries a secret a leaf missing
-from the joiner's epoch knew, and the joiner takes it as known to that
-epoch's leaves, so a removal it applies before it first looks at the members
-still makes the secret stale. Of two secrets the one drawn in the later epoch
+epoch the leaver is not in. The secret goes stale at the very commit that
+takes a leaf out, own or received, not at the member's next look at the
+members: so an admin never seals it into a Welcome it builds in the same
+turn, a joiner that applies a removal along with its Welcome drops it, and a
+member that was away while someone joined and left again still notices. Of
+two secrets the one drawn in the later epoch
 stands, so members that draw at once agree. A frame for one member, such as
 a KeyPackage or a Welcome, goes to that member's node where the route is
 direct and the node is known, and to its onion otherwise; it is never

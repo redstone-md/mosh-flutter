@@ -72,7 +72,9 @@ impl GroupSession {
             self.persistence.as_deref(),
             &self.group_id,
             &commit_b64,
-        )?;
+        );
+        self.retire_for_departures();
+        let outcome = outcome?;
         if let Some((epoch, before)) = probe {
             if self.crypto.epoch() > Some(epoch) {
                 self.witness_merge(epoch, before, &decode(&commit_b64)?);
@@ -165,6 +167,7 @@ impl GroupSession {
             &self.group_id,
             commits,
         );
+        self.retire_for_departures();
         if !still_gapped {
             self.needs_rejoin = false;
             return Ok(());

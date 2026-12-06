@@ -81,6 +81,7 @@ impl GroupSession {
             super::welcome::replay_write(&replay_key, &replay)?,
         )?;
         let before = std::mem::replace(&mut self.crypto, candidate);
+        self.retire_if_a_leaf_left(&before);
         self.witness_merge(prior.epoch, before, &outcome.commit_bytes);
         self.log_commit(prior.epoch, &outcome.commit_bytes);
         self.retain_admission_replay(replay_key, replay.clone());

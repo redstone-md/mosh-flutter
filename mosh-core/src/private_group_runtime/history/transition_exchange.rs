@@ -247,7 +247,8 @@ impl GroupSession {
             },
             &[],
         )?;
-        self.crypto = staged.next;
+        let before = std::mem::replace(&mut self.crypto, staged.next);
+        self.retire_if_a_leaf_left(&before);
         self.recovery = Default::default();
         self.history_head = Some(head);
         self.history_dispatch.invalidate();

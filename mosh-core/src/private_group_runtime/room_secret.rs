@@ -33,17 +33,39 @@ impl super::GroupSession {
         self.crypto.member_signers().into_iter().collect()
     }
 
-    /// Keeps the room secret a Welcome sealed for this member's first epoch,
-    /// as known to that epoch's leaves: a commit applied before this member
-    /// first looks at the members may already have removed one of them.
+    /// Keeps the room secret a Welcome sealed for this member's first epoch.
+    /// A commit that takes a leaf out after it retires it, even before this
+    /// member first looks at the members.
     pub(super) fn take_room(&mut self, sealed: Option<&str>) {
         let opened = sealed
             .and_then(|sealed| open(sealed, &self.crypto, &self.group_id))
             .and_then(|secret| String::from_utf8(secret).ok())
-            .map(|secret| RoomSecret::known_to(secret, 0, self.leaves()));
+            .map(|secret| RoomSecret::drawn(secret, 0));
         if opened.is_some() && self.joined {
             self.room_secret = opened;
             self.record_dirty = true;
+        }
+    }
+
+    /// A commit merged since `before` took a leaf out: the secret held from
+    /// before it is stale at once, before this member looks at the members
+    /// again. Called for every merged commit, own or received, so a member
+    /// added and removed between two looks counts too.
+    pub(super) fn retire_if_a_leaf_left(&mut self, before: &MlsSessionCrypto) {
+        if self.crypto.lost_a_leaf_of(before) {
+            self.retire_room_secret(self.crypto.epoch());
+        }
+    }
+
+    /// The same for the commits the sequencer applied.
+    pub(super) fn retire_for_departures(&mut self) {
+        let departed = self.sequencer.take_departure();
+        self.retire_room_secret(departed);
+    }
+
+    fn retire_room_secret(&mut self, departed: Option<u64>) {
+        if let (Some(held), Some(epoch)) = (self.room_secret.as_mut(), departed) {
+            self.record_dirty |= held.retire_before(epoch);
         }
     }
 
@@ -68,15 +90,8 @@ impl super::GroupSession {
     }
 
     /// The secret sealed for `epoch`'s members, as a Welcome carries it.
-    /// None when a leaf that knew it is not in `epoch`: a removal committed
-    /// in this turn, before this member looked at the members again.
     pub(super) fn seal_room_for(&self, epoch: &MlsSessionCrypto) -> Option<String> {
-        let held = self.fresh_room_secret()?;
-        let members = epoch.member_signers().into_iter().collect();
-        if held.known_beyond(&members) {
-            return None;
-        }
-        seal(held.bare(), epoch, &self.group_id)
+        seal(self.fresh_room_secret()?.bare(), epoch, &self.group_id)
     }
 
     /// The secret sealed for the current epoch, to go with the route claims

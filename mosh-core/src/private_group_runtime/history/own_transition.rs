@@ -50,6 +50,7 @@ impl GroupSession {
             )?;
         }
         let before = std::mem::replace(&mut self.crypto, candidate);
+        self.retire_if_a_leaf_left(&before);
         self.witness_merge(prior.epoch, before, &raw);
         self.log_commit(prior.epoch, &raw);
         self.publish_best_effort(&self.control_channel, &bytes)
