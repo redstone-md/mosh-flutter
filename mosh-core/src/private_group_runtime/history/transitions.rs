@@ -18,12 +18,15 @@ pub(super) struct NativeTransition {
     pub(super) original_signed_transition: Option<String>,
 }
 
+/// Stores a received commit's transition and its next MLS state, and with
+/// them `record`, the group record, when the commit changes it.
 pub(in crate::private_group_runtime) fn persist_membership(
     previous: &MlsSessionCrypto,
     staged: &StagedMembership,
     store: Option<&Persistence>,
     group_id: &str,
     commit: &[u8],
+    record: Option<&[u8]>,
 ) -> Result<(), PrivateGroupError> {
     let Some(store) = store else {
         return Ok(());
@@ -54,6 +57,7 @@ pub(in crate::private_group_runtime) fn persist_membership(
         GROUP_HISTORY,
         group_id,
         HistoryAdmission {
+            state: record.map(|record| (group_id, record)),
             own_snapshot: Some(&staged.next.snapshot()),
             org_authority: authority.as_ref().map(|authority| authority.guard()),
             evidence: &evidence,

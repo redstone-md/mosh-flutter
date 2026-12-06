@@ -30,7 +30,7 @@ impl super::GroupSession {
     }
 
     fn leaves(&self) -> BTreeSet<String> {
-        self.crypto.member_signers().into_iter().collect()
+        leaves_of(&self.crypto)
     }
 
     /// Keeps the room secret a Welcome sealed for this member's first epoch.
@@ -47,26 +47,24 @@ impl super::GroupSession {
         }
     }
 
-    /// A commit merged since `before` took a leaf out: the secret held from
+    /// A commit took a leaf out at epoch `departed`: the secret held from
     /// before it is stale at once, before this member looks at the members
     /// again. Called for every merged commit, own or received, so a member
     /// added and removed between two looks counts too.
-    pub(super) fn retire_if_a_leaf_left(&mut self, before: &MlsSessionCrypto) {
-        if self.crypto.lost_a_leaf_of(before) {
-            self.retire_room_secret(self.crypto.epoch());
-        }
-    }
-
-    /// The same for the commits the sequencer applied.
-    pub(super) fn retire_for_departures(&mut self) {
-        let departed = self.sequencer.take_departure();
-        self.retire_room_secret(departed);
-    }
-
-    fn retire_room_secret(&mut self, departed: Option<u64>) {
+    pub(super) fn retire_room_secret(&mut self, departed: Option<u64>) {
         if let (Some(held), Some(epoch)) = (self.room_secret.as_mut(), departed) {
             self.record_dirty |= held.retire_before(epoch);
         }
+    }
+
+    /// The group record with the held secret retired, for the store write
+    /// of a commit that takes a leaf out: the stale mark is durable with the
+    /// commit, and a crash before the next record write cannot bring the
+    /// secret back. None while no secret is held.
+    pub(super) fn retired_record(&self) -> Option<Vec<u8>> {
+        let mut record = self.to_persisted_record();
+        record.room_secret.as_mut()?.retire_before(u64::MAX);
+        serde_json::to_vec(&record).ok()
     }
 
     /// Notices a leaf that went, and draws a new secret once the group is
@@ -125,6 +123,18 @@ impl super::GroupSession {
             self.record_dirty = true;
         }
     }
+}
+
+fn leaves_of(crypto: &MlsSessionCrypto) -> BTreeSet<String> {
+    crypto.member_signers().into_iter().collect()
+}
+
+/// The epoch a commit from `before` to `after` took a leaf out at, if it
+/// did.
+pub(super) fn departure(before: &MlsSessionCrypto, after: &MlsSessionCrypto) -> Option<u64> {
+    after
+        .epoch()
+        .filter(|_| crate::room_secret::one_left(&leaves_of(before), &leaves_of(after)))
 }
 
 fn seal(plain: &[u8], crypto: &MlsSessionCrypto, group_id: &str) -> Option<String> {

@@ -213,16 +213,6 @@ impl MlsSessionCrypto {
             .unwrap_or_default()
     }
 
-    /// Whether a leaf of `earlier` is not in this state: a commit between
-    /// the two took a member out.
-    pub(crate) fn lost_a_leaf_of(&self, earlier: &Self) -> bool {
-        let now: std::collections::HashSet<String> = self.member_signers().into_iter().collect();
-        earlier
-            .member_signers()
-            .iter()
-            .any(|signer| !now.contains(signer))
-    }
-
     pub(crate) fn key_package_signer(&self, bytes: &[u8]) -> Result<String, MlsCryptoError> {
         Ok(hex::encode(
             self.decode_key_package(bytes)?

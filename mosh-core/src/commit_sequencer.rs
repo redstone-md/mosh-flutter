@@ -40,9 +40,6 @@ pub struct CommitSequencer {
     /// Future commits by wire epoch; first-writer-wins per epoch.
     buffered: BTreeMap<u64, String>,
     last_requested_epoch: Option<u64>,
-    /// The latest epoch an applied commit took a leaf out at, until the
-    /// session takes it.
-    departed_at: Option<u64>,
 }
 
 impl CommitSequencer {
@@ -87,17 +84,6 @@ impl CommitSequencer {
     /// absorbed out of band rather than applied here.
     pub fn mark_seen(&mut self, commit_b64: String) {
         self.confirm(commit_b64);
-    }
-
-    /// Record that the commit applied to reach `epoch` took a leaf out. One
-    /// call may apply several commits, an add and its removal among them.
-    pub(crate) fn note_departure(&mut self, epoch: u64) {
-        self.departed_at = self.departed_at.max(Some(epoch));
-    }
-
-    /// The latest epoch `note_departure` recorded since the last call.
-    pub(crate) fn take_departure(&mut self) -> Option<u64> {
-        self.departed_at.take()
     }
 
     /// Pop the buffered commit applicable at `current_epoch`, if any. Callers
