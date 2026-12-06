@@ -63,6 +63,11 @@ impl Engine {
         }
     }
 
+    /// Whether something wants Tor for good, beyond any hold.
+    pub(super) fn demanded(&self) -> bool {
+        lock(&self.state).wanted
+    }
+
     fn change(&self, shared: &Arc<Shared>, dirs: &TorDirs, edit: impl FnOnce(&mut State)) {
         let mut state = lock(&self.state);
         edit(&mut state);
@@ -220,5 +225,31 @@ mod tests {
         tor.set_allowed(true);
         assert_eq!(tor.status().phase, TorPhase::Idle, "nothing wants it");
         assert_eq!(starts.load(Ordering::SeqCst), 0);
+    }
+
+    // A tunnel waits out only a start it caused; a Tor that failed is let
+    // go again.
+    #[test]
+    fn a_tunnel_waits_only_for_a_tor_nothing_else_demands() {
+        let dir = TempDirectory::new("mosh-tor-engine-tunnel-wait");
+        let (tor, _) = transport(&dir);
+        tor.demand();
+        assert_eq!(tor.status().phase, TorPhase::Starting);
+        let asked = std::time::Instant::now();
+        assert!(tor.tunnel("wake.test".into(), 443).is_err());
+        assert!(
+            asked.elapsed() < std::time::Duration::from_secs(5),
+            "at once"
+        );
+
+        let dir = TempDirectory::new("mosh-tor-engine-tunnel-failed");
+        let fails: Launch =
+            Arc::new(|shared, _, _| shared.set_status(TorStatus::failed("no network".into())));
+        let tor = TorDmTransport::with_launch(TorDirs::under(dir.path()), fails);
+        assert_eq!(
+            tor.tunnel("wake.test".into(), 443),
+            Err("tor failed: no network".to_string())
+        );
+        assert_eq!(tor.status().phase, TorPhase::Idle);
     }
 }

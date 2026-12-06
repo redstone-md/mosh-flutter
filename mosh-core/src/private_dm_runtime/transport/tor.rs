@@ -187,12 +187,18 @@ impl TorDmTransport {
 
     /// A loopback port that carries one connection through Tor to
     /// `host:port`, whatever the client asks for (`tunnel`). Tor comes up
-    /// for it and is waited for if nothing else runs it, and may stop again
-    /// once the connection ends. An error means Tor may not run now, or did
-    /// not start.
+    /// for it and is waited for if nothing else needs it, and may stop
+    /// again once the connection ends. A Tor something else demanded is not
+    /// waited for: its callers retry, and each wait would hold a bridge
+    /// worker. An error means Tor may not run now, or is not running yet.
     pub fn tunnel(&self, host: String, port: u16) -> Result<u16, String> {
         let hold = self.engine.hold(&self.shared, &self.dirs);
-        self.shared.status.running_within(tunnel::START_WAIT)?;
+        let wait = if self.engine.demanded() {
+            std::time::Duration::ZERO
+        } else {
+            tunnel::START_WAIT
+        };
+        self.shared.status.running_within(wait)?;
         let runtime = self.engine.handle().ok_or("tor is not running")?;
         tunnel::open(&runtime, Arc::downgrade(&self.shared), (host, port), hold)
     }

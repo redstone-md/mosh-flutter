@@ -38,10 +38,11 @@ Future<List<WakeRequest>> takeWakeRequests() =>
 /// A loopback port that carries one connection through Tor to the build's
 /// wake service, for an anonymous wake or a fast-token refill. Dart's
 /// client takes it as its proxy and keeps TLS with the service, so the
-/// service never learns this installation's address. Tor comes up for the
-/// tunnel if nothing else runs it, this waits until it does, and Tor may
-/// stop again once the connection ends. An error means Tor may not run now
-/// (a phone in the background) or did not start.
+/// service never learns this installation's address. When nothing else
+/// needs Tor, it comes up for the tunnel, this waits until it runs, and it
+/// may stop again once the connection ends. An error means Tor may not run
+/// now (a phone in the background), failed, or is still starting for
+/// something else.
 Future<int> wakeTunnel() => RustLib.instance.api.crateApiWakeWakeTunnel();
 
 /// What this iPhone's notification extension needs to show previews: each

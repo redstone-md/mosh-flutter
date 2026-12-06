@@ -89,7 +89,7 @@ impl Reported {
             .unwrap_or_else(|error| error.into_inner());
         match status.phase {
             TorPhase::Running => Ok(()),
-            TorPhase::Starting => Err(format!("tor did not start within {limit:?}")),
+            TorPhase::Starting => Err("tor is still starting".to_string()),
             _ => Err(status.to_string()),
         }
     }
