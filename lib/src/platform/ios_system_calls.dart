@@ -17,15 +17,25 @@ final class IosSystemCalls implements SystemCallScreen, WakeDevice {
 
   static const _channel = MethodChannel('app.mosh/system-calls');
   void Function(SystemCallAction action)? _onAction;
-  final _woken = <String>{};
 
-  /// Whether a VoIP push woke this phone for a call that has not ended:
-  /// Tor may run for it in the background (MOSH-177).
-  final woken = ValueNotifier(false);
+  /// Calls a VoIP push woke this phone for, until they end or the offer
+  /// never came.
+  final _pushed = <String>{};
 
-  void _wake(String callId, {required bool awake}) {
-    awake ? _woken.add(callId) : _woken.remove(callId);
-    woken.value = _woken.isNotEmpty;
+  /// Calls on the call screen, until they end.
+  final _shown = <String>{};
+
+  /// Whether a call keeps this phone running: one on the call screen, or
+  /// one a VoIP push woke it for. CallKit keeps the app running through
+  /// either, so Tor may run for it in the background (MOSH-177).
+  final inCall = ValueNotifier(false);
+
+  void _note() => inCall.value = _pushed.isNotEmpty || _shown.isNotEmpty;
+
+  void _end(String callId) {
+    _pushed.remove(callId);
+    _shown.remove(callId);
+    _note();
   }
 
   @override
@@ -40,13 +50,16 @@ final class IosSystemCalls implements SystemCallScreen, WakeDevice {
   }
 
   @override
-  Future<void> show(String callId, SystemCallKind kind, String name) =>
-      _channel.invokeMethod<void>(
-          'show', {'call': callId, 'kind': kind.name, 'name': name});
+  Future<void> show(String callId, SystemCallKind kind, String name) {
+    _shown.add(callId);
+    _note();
+    return _channel.invokeMethod<void>(
+        'show', {'call': callId, 'kind': kind.name, 'name': name});
+  }
 
   @override
   Future<void> ended(String callId) {
-    _wake(callId, awake: false);
+    _end(callId);
     return _channel.invokeMethod<void>('ended', {'call': callId});
   }
 
@@ -79,8 +92,16 @@ final class IosSystemCalls implements SystemCallScreen, WakeDevice {
     }
     final args = call.arguments as Map;
     final id = args['call'] as String;
-    if (call.method case 'woken' || 'slept' || 'end') {
-      _wake(id, awake: call.method == 'woken');
+    switch (call.method) {
+      case 'woken':
+        _pushed.add(id);
+        _note();
+      // The offer never came; a call shown meanwhile still runs.
+      case 'slept':
+        _pushed.remove(id);
+        _note();
+      case 'end':
+        _end(id);
     }
     final action = switch (call.method) {
       'answer' => SystemCallAnswer(id),

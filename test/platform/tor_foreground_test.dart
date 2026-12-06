@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/background/android_waiting_owner.dart';
 import 'package:mosh/src/features/background/background_commands.dart';
+import 'package:mosh/src/features/voice_call/system_call_mirror.dart'
+    show SystemCallKind;
 import 'package:mosh/src/platform/android_waiting_platform.dart';
 import 'package:mosh/src/platform/ios_system_calls.dart';
 import 'package:mosh/src/platform/tor_foreground.dart';
@@ -105,5 +107,57 @@ void main() {
 
     expect(bridge.argValues<bool>(BridgeMethod.setTorAllowed, 'allowed'),
         [true, false, true, false, true, false]);
+  });
+
+  // CallKit keeps an iPhone running through any call it shows, so the
+  // call's signalling keeps Tor in the background until the call ends.
+  test('an iPhone keeps Tor through a call it placed or answered on screen',
+      () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    const channel = MethodChannel('app.mosh/system-calls');
+    binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (_) async => null);
+    addTearDown(() =>
+        binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    final calls = IosSystemCalls();
+    final bridge = ScriptableBridge();
+    final container = ProviderContainer(overrides: [
+      iosSystemCallsProvider.overrideWithValue(calls),
+      bridgeFacadeProvider.overrideWithValue(bridge),
+    ]);
+    addTearDown(container.dispose);
+    Future<void> runnerSays(String method) =>
+        binding.defaultBinaryMessenger.handlePlatformMessage(
+            channel.name,
+            const StandardMethodCodec()
+                .encodeMethodCall(MethodCall(method, {'call': 'in'})),
+            (_) {});
+    List<bool> allowed() =>
+        bridge.argValues<bool>(BridgeMethod.setTorAllowed, 'allowed');
+    void background() => [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused
+        ].forEach(binding.handleAppLifecycleStateChanged);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    container.listen(torForegroundProvider, (_, __) {});
+
+    await calls.show('out', SystemCallKind.outgoing, 'Bob');
+    background();
+    expect(allowed(), [true]);
+    await calls.ended('out');
+    expect(allowed(), [true, false]);
+
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await calls.show('in', SystemCallKind.incoming, 'Bob');
+    await calls.show('in', SystemCallKind.active, 'Bob');
+    background();
+    expect(allowed(), [true, false, true]);
+    await runnerSays('woken');
+    await runnerSays('slept');
+    expect(allowed(), [true, false, true], reason: 'the shown call runs on');
+    await runnerSays('end');
+    expect(allowed(), [true, false, true, false]);
   });
 }

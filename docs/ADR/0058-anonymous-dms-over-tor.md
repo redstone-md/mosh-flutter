@@ -103,8 +103,9 @@ through Tor. The onion addresses are read from arti's keystore without the
 network, so an invitation carries one while Tor is down.
 
 A phone also has to allow it: Android while Mosh is on screen or a push's
-wake window is open, an iPhone while Mosh is on screen or a call a VoIP push
-woke it for has not ended.
+wake window is open, an iPhone while Mosh is on screen or a call has not
+ended, as CallKit keeps the app running through it: one placed or answered
+on screen, or one a VoIP push woke it for.
 Leaving stops Tor, which closes its streams and services; coming back
 starts it again from the warm state dirs with the same addresses, and
 dials again every peer and route asked for before. A sleeping phone's first

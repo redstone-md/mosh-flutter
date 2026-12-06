@@ -10,7 +10,8 @@ import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
 /// (MOSH-177). Android's waiting service knows both: a push opens a wake
 /// window. An iPhone has its lifecycle, so a push that starts the app
 /// without a window counts until the app goes to the background, and a
-/// VoIP push keeps Tor allowed in the background until its call ends.
+/// call keeps Tor allowed in the background until it ends: one CallKit
+/// shows, placed or answered on screen, or one a VoIP push woke it for.
 /// Desktops never take the permission away.
 final torForegroundProvider = Provider<void>((ref) {
   final bridge = ref.watch(bridgeFacadeProvider);
@@ -36,12 +37,12 @@ final torForegroundProvider = Provider<void>((ref) {
     final calls = ref.watch(iosSystemCallsProvider);
     void changed() =>
         apply(_iosOnScreen(WidgetsBinding.instance.lifecycleState) ||
-            (calls?.woken.value ?? false));
+            (calls?.inCall.value ?? false));
     final lifecycle = AppLifecycleListener(onStateChange: (_) => changed());
-    calls?.woken.addListener(changed);
+    calls?.inCall.addListener(changed);
     ref.onDispose(() {
       lifecycle.dispose();
-      calls?.woken.removeListener(changed);
+      calls?.inCall.removeListener(changed);
     });
     changed();
   }
