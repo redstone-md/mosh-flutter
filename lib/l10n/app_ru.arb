@@ -109,6 +109,7 @@
   "transportNone": "пути пока нет",
   "transportMesh": "через сеть",
   "transportTor": "через Tor (бета)",
+  "transportTorStarting": "Tor запускается",
   "transportDirectExposed": "напрямую, собеседник видит IP",
   "transportDirectExposedToMembers": "напрямую, участники видят IP",
   "dmTorFailed": "Tor не запустился, сообщения ждут",

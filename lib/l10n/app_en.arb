@@ -250,6 +250,10 @@
   "@transportTor": {
     "description": "How the contact is reached: through Tor, so neither side sees the other's IP. The mode is in beta"
   },
+  "transportTorStarting": "Tor is starting",
+  "@transportTorStarting": {
+    "description": "The path of an anonymous group or organisation while Tor is still connecting"
+  },
   "transportDirectExposed": "direct, your contact sees your IP",
   "@transportDirectExposed": {
     "description": "The chat header's path for a trusted contact on a direct connection, which shows each side the other's IP address"
@@ -260,7 +264,7 @@
   },
   "dmTorFailed": "Tor did not start, messages are waiting",
   "@dmTorFailed": {
-    "description": "Chat header line for an anonymous chat while Tor failed to start"
+    "description": "The path of an anonymous chat, group or organisation while Tor failed to start"
   },
   "torFailed": "Tor did not start: {reason}",
   "@torFailed": {

@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/conversation/group_header_line.dart';
+import 'package:mosh/src/rust/private_dm_runtime/transport/tor/status.dart';
 import 'package:mosh/src/rust/private_group_runtime.dart'
     show GroupNameStatus, GroupSnapshot;
 
@@ -98,6 +99,14 @@ void main() {
 
     test('no rename off Moss', () {
       expect(groupHeaderUrgentLine(en, _group(anonymous: true)), isNull);
+    });
+
+    test('off Moss while Tor starts, in Russian', () {
+      const starting = TorStatus(phase: TorPhase.starting);
+      expect(groupHeaderLine(ru, _group(anonymous: true), tor: starting),
+          '2 участника, MLS готов, Tor запускается');
+      expect(groupHeaderUrgentLine(ru, _group(anonymous: true), tor: starting),
+          'Tor запускается');
     });
 
     test('a rename not sent yet', () {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
@@ -9,7 +10,9 @@ import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 import 'package:mosh/src/features/shared/avatar.dart';
 import 'package:mosh/src/features/shared/focus_ring.dart';
 import 'package:mosh/src/features/shared/invitation_row.dart';
+import 'package:mosh/src/features/shared/tor_route.dart';
 import 'package:mosh/src/rust/org_runtime.dart';
+import 'package:mosh/src/state/anonymity_providers.dart';
 import 'package:mosh/src/util/format.dart' show shorten;
 
 /// The Organisation card: a member of an organisation sees its people under
@@ -105,7 +108,7 @@ class OrgSection extends StatelessWidget {
 
 /// The Organisation header card: the organisation's glyph and name, and the
 /// button that leaves it.
-class _Header extends StatelessWidget {
+class _Header extends ConsumerWidget {
   const _Header({
     required this.org,
     required this.busy,
@@ -117,7 +120,7 @@ class _Header extends StatelessWidget {
   final void Function(OrgSnapshot) onLeave;
   final AppLocalizations l;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ink = MoshColors.of(context).onSurfaceMuted;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: MoshSpace.s12),
@@ -131,7 +134,8 @@ class _Header extends StatelessWidget {
               // The org's own traffic takes the route the core gives it.
               child: Tooltip(
                 message: org.anonymous
-                    ? l.transportTor
+                    ? torTrouble(l, ref.watch(torStatusProvider).value) ??
+                        l.transportTor
                     : l.transportDirectExposedToMembers,
                 child: Text(
                   org.orgName,
