@@ -8,6 +8,12 @@ use sha2::{Digest, Sha256};
 pub(in crate::private_group_runtime) struct AdmissionReplay {
     welcome: Vec<u8>,
     commit: Vec<u8>,
+    /// The Moss room whose secret `welcome` carries, if it carries one.
+    #[serde(default)]
+    sealed_room: Option<String>,
+    /// The same Welcome without the secret, sent once it is retired.
+    #[serde(default)]
+    bare_welcome: Option<Vec<u8>>,
     #[serde(skip)]
     last_replay: Option<std::time::Instant>,
 }
@@ -15,6 +21,16 @@ pub(in crate::private_group_runtime) struct AdmissionReplay {
 impl AdmissionReplay {
     pub(super) fn original_commit(&self) -> &[u8] {
         &self.commit
+    }
+
+    /// The Welcome to send while the admin sits in `room`: one that carries
+    /// a secret for any other room goes without it, as that secret may be
+    /// known to a member removed since it was sealed.
+    fn welcome_for(&self, room: Option<String>) -> &[u8] {
+        match &self.bare_welcome {
+            Some(bare) if self.sealed_room != room => bare,
+            _ => &self.welcome,
+        }
     }
 }
 
@@ -27,9 +43,16 @@ impl GroupSession {
         binding: SenderProof,
         room: Option<String>,
     ) -> Result<AdmissionReplay, PrivateGroupError> {
-        let welcome = ControlEnvelope::Welcome {
+        let commit = ControlEnvelope::Commit {
             group_id: self.group_id.clone(),
-            for_participant_id: participant,
+            from_fingerprint: author.clone(),
+            commit_b64: encode(&outcome.commit_bytes),
+            roster_version: self.own_roster_version(),
+            admission_binding: Some(binding.clone()),
+        };
+        let welcome = |room| ControlEnvelope::Welcome {
+            group_id: self.group_id.clone(),
+            for_participant_id: participant.clone(),
             from_fingerprint: author.clone(),
             welcome_b64: encode(&outcome.welcome_bytes),
             tree_b64: encode(&outcome.tree_bytes),
@@ -38,14 +61,7 @@ impl GroupSession {
             member_routes: self.known_routes(),
             room,
         };
-        let commit = ControlEnvelope::Commit {
-            group_id: self.group_id.clone(),
-            from_fingerprint: author,
-            commit_b64: encode(&outcome.commit_bytes),
-            roster_version: self.own_roster_version(),
-            admission_binding: Some(binding),
-        };
-        let payload = |value| {
+        let payload = |value: &ControlEnvelope| {
             super::super::wires::control_payload(
                 &self.control_channel,
                 &self.mesh_id,
@@ -53,8 +69,11 @@ impl GroupSession {
                 value,
             )
         };
+        let sealed = room.is_some();
         Ok(AdmissionReplay {
-            welcome: payload(&welcome)?,
+            bare_welcome: sealed.then(|| payload(&welcome(None))).transpose()?,
+            sealed_room: self.moss_room().filter(|_| sealed),
+            welcome: payload(&welcome(room))?,
             commit: payload(&commit)?,
             last_replay: None,
         })
@@ -119,9 +138,10 @@ impl GroupSession {
             .key_package_signer(package)
             .ok()
             .and_then(|signer| self.member_at(&signer));
+        let welcome = saved.welcome_for(self.moss_room());
         match joiner {
-            Some(joiner) => self.send_to_member(joiner, &self.control_channel, &saved.welcome)?,
-            None => self.publish_best_effort(&self.control_channel, &saved.welcome)?,
+            Some(joiner) => self.send_to_member(joiner, &self.control_channel, welcome)?,
+            None => self.publish_best_effort(&self.control_channel, welcome)?,
         }
         self.publish_best_effort(&self.control_channel, &saved.commit)
     }
