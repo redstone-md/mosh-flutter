@@ -134,7 +134,7 @@ pub fn take_wake_requests() -> Vec<WakeRequest> {
             .unwrap_or_default(),
     );
     let mut wakes: Vec<WakeRequest> = routed.into_iter().map(WakeRequest::from).collect();
-    let mut held = HELD.lock().unwrap_or_else(|error| error.into_inner());
+    let mut held = super::shared_runtime::held_wakes();
     if wakes.is_empty() && held.is_empty() {
         return wakes;
     }
@@ -167,15 +167,18 @@ pub fn wake_tunnel() -> Result<u16, String> {
         .tunnel(host.to_string(), port)
 }
 
-static HELD: Mutex<HeldWakes> = Mutex::new(HeldWakes(Vec::new()));
-
-/// Anonymous wakes taken while Tor was not running yet.
-struct HeldWakes(Vec<WakeRequest>);
+/// Anonymous wakes taken while Tor was not running yet, kept for the
+/// process in `shared_runtime`.
+pub(crate) struct HeldWakes(Vec<WakeRequest>);
 
 /// Wakes held past this drop the oldest: a call wake that old rings no one.
 const HELD_CAP: usize = 64;
 
 impl HeldWakes {
+    pub(crate) const fn new() -> Self {
+        Self(Vec::new())
+    }
+
     fn is_empty(&self) -> bool {
         self.0.is_empty()
     }

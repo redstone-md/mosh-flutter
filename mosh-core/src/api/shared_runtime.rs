@@ -19,6 +19,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::account_key::set_account_keystore;
 use crate::api::anonymity::Anonymity;
+use crate::api::wake::HeldWakes;
 use crate::attachment_store::AttachmentStore;
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::moss_ffi::MossFfiRuntime;
@@ -105,6 +106,9 @@ static TOR_ALLOWED: Mutex<bool> = Mutex::new(true);
 /// The one route policy chats, groups and orgs share.
 static ROUTES: OnceLock<Arc<RoutedDmTransport>> = OnceLock::new();
 
+/// Anonymous wakes waiting for Tor; they outlive any one runtime.
+static HELD_WAKES: Mutex<HeldWakes> = Mutex::new(HeldWakes::new());
+
 pub(crate) fn anonymity() -> &'static Anonymity {
     if let Some(anonymity) = ANONYMITY.get() {
         return anonymity;
@@ -113,6 +117,11 @@ pub(crate) fn anonymity() -> &'static Anonymity {
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     ANONYMITY.get_or_init(|| Anonymity::open(&resolved_data_dir(), *allowed))
+}
+
+/// The anonymous wakes waiting for Tor, for `api::wake` alone.
+pub(crate) fn held_wakes() -> std::sync::MutexGuard<'static, HeldWakes> {
+    HELD_WAKES.lock().unwrap_or_else(|error| error.into_inner())
 }
 
 /// Whether the app may run Tor now, for the transport made later too.
