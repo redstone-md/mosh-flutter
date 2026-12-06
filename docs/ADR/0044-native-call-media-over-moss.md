@@ -47,9 +47,10 @@ node only once its own user agreed, the call goes direct only once both did,
 and the node moves after such a call as it does when trust is taken back
 ([ADR 0059](0059-the-node-id-rotates-and-only-room-members-learn-it.md)).
 "Always anonymous" never asks, and turned on mid-call it takes back the
-agreement: that side tells the other, and both go back to the onion (MOSH-185).
-A node that moves takes its rendezvous with it, so its calls open them anew. The header names the path from what carried the
-last packet. Every onion packet is a 2,114-byte Sphinx packet and each relay
+agreement: that side tells the other, which stops telling its node, and both
+go back to the onion (MOSH-185). A node that moves takes its rendezvous with
+it, so its calls open them anew. The header names the path from what carried
+the last packet. Every onion packet is a 2,114-byte Sphinx packet and each relay
 carries both directions of a call within its owner's budget (256 KiB/s by
 default), so onion calls pace by packet and hold video to a low rate. That
 budget is a limit shared by everyone the relay carries: calls that meet at

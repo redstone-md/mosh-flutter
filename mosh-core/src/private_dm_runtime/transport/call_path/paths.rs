@@ -17,7 +17,7 @@ use crate::private_dm_runtime::transport::routed::Clock;
 use crate::private_dm_runtime::transport::{DmTransport, PeerTransport};
 
 /// How often a side repeats what it told, since signalling may be lost.
-const ANNOUNCE_EVERY: Duration = Duration::from_secs(5);
+pub(crate) const ANNOUNCE_EVERY: Duration = Duration::from_secs(5);
 
 /// The largest packet a rendezvous route carries over two relays and over
 /// three, as Moss's `MaxOnionRendezvousPayload` counts it. A larger one is
@@ -147,6 +147,7 @@ impl CallPaths {
                 if path.peer_node.is_none() {
                     path.announced = None;
                 }
+                path.peer_withdrawn = false;
                 path.peer_node = Some(node);
                 if let Some(node) = path.agreed_node() {
                     learn(node);
@@ -179,14 +180,17 @@ impl CallPaths {
         self.lock().values_mut().for_each(Path::restart_local);
     }
 
-    /// Forgets the call. Answers whether this side's user agreed to show
-    /// its node, which then has to move.
-    pub fn end(&self, peer: &AccountId) -> bool {
+    /// Forgets the call. When this side's user agreed to show its node,
+    /// `move_node` moves it, off this thread like the path's other
+    /// blocking work.
+    pub fn end(&self, peer: &AccountId, move_node: impl FnOnce() + Send + 'static) {
         let ended = self.lock().remove(peer);
         if let (Some(_), Some(onion)) = (&ended, &self.onion) {
             onion.close(peer);
         }
-        ended.is_some_and(|path| path.agreed)
+        if ended.is_some_and(|path| path.agreed) {
+            run(Box::new(move_node));
+        }
     }
 }
 
@@ -200,7 +204,8 @@ fn largest_onion_packet(path: &Path) -> usize {
 
 /// What to tell the other side now: this side's rendezvous and what it
 /// asks or gives in tokens while the call is anonymous, its node once its
-/// user agreed, and that it took the agreement back. Repeated now and then.
+/// user agreed unless the other side withdrew, and that it took the
+/// agreement back. Repeated now and then.
 fn announce(
     path: &mut Path,
     tokens: &dyn FastTokens,
@@ -220,7 +225,8 @@ fn announce(
     if path.anonymous {
         signals.extend(token_signals(path, tokens, now));
     }
-    if let Some(node) = path.agreed.then(local_node).flatten() {
+    let tells_node = path.agreed && !path.peer_withdrawn;
+    if let Some(node) = tells_node.then(local_node).flatten() {
         signals.push(PathSignal::Direct(node));
     }
     if path.withdrawn {

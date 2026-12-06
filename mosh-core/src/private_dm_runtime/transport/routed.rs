@@ -23,7 +23,7 @@ mod policy;
 mod route_policy;
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 use super::{
@@ -88,6 +88,8 @@ pub struct RoutedDmTransport {
     reconciling: Mutex<()>,
     clock: Clock,
     calls: CallPaths,
+    /// This transport, for the node move a call leaves to another thread.
+    this: Weak<Self>,
 }
 
 impl RoutedDmTransport {
@@ -117,7 +119,7 @@ impl RoutedDmTransport {
         clock: Clock,
         tokens: Arc<dyn FastTokens>,
     ) -> Arc<Self> {
-        Arc::new(Self {
+        Arc::new_cyclic(|this| Self {
             calls: CallPaths::new(direct.call_onion(), tokens, Arc::clone(&clock)),
             direct,
             tor,
@@ -125,6 +127,7 @@ impl RoutedDmTransport {
             policy: Mutex::new(Policy::default()),
             reconciling: Mutex::new(()),
             clock,
+            this: this.clone(),
         })
     }
 

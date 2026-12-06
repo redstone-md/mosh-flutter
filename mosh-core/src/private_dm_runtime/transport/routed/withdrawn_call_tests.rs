@@ -1,12 +1,9 @@
 //! A direct call one side takes back mid-call (MOSH-185): "always
 //! anonymous" turned on withdraws its user's agreement, the other side is
-//! told, and both carry media over the onion again.
-use std::time::Duration;
-
+//! told, and both carry media over the onion again. The node moves after
+//! a direct call, and its onion calls open their rendezvous anew.
 use super::*;
-
-/// What [`CallPaths`] waits before it repeats what a side told.
-const REPEAT: Duration = Duration::from_secs(5);
+use crate::private_dm_runtime::transport::call_path::paths::ANNOUNCE_EVERY as REPEAT;
 
 /// Strangers whose users both agreed to go direct, with Bob's media
 /// already going straight to Alice's node.
@@ -93,4 +90,45 @@ fn a_lost_withdrawal_is_told_again() {
     call.settle();
 
     assert_both_on_the_onion(&call, direct);
+}
+
+#[test]
+fn a_peer_that_withdrew_is_told_no_node_until_it_agrees_again() {
+    let call = Call::strangers();
+    call.settle();
+    direct_call(&call);
+
+    turn_always_anonymous_on(&call.alice);
+    call.settle();
+    call.wait(REPEAT);
+    let told = call.settle();
+    assert!(!told
+        .iter()
+        .any(|signal| matches!(signal, PathSignal::Direct(_))));
+
+    call.alice.settings.set_always_anonymous(false);
+    Call::paths(&call.alice).call_directly(&call.alice.peer);
+    call.settle();
+    Call::send(&call.alice).unwrap();
+    Call::send(&call.bob).unwrap();
+    assert_eq!(Call::route(&call.alice).kind, CallRouteKind::Direct);
+    assert_eq!(Call::route(&call.bob).kind, CallRouteKind::Direct);
+}
+
+// Alice's direct call with Carol ends while she is on an onion call with
+// Bob. Her node moves and takes its rendezvous with it, so the call with
+// Bob waits at a new one.
+#[test]
+fn a_node_moved_after_a_direct_call_keeps_other_calls_on_the_onion() {
+    let call = Call::strangers();
+    call.settle();
+    let carol = AccountId::new("carol");
+    let alice = Call::paths(&call.alice);
+    alice.step_call(&carol);
+    alice.call_directly(&carol);
+
+    alice.end_call(&carol);
+    call.settle();
+
+    assert_both_on_the_onion(&call, 0);
 }
