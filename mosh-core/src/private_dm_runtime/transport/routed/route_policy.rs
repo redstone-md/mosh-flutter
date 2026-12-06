@@ -65,11 +65,13 @@ impl NodeAddressing for RoutedDmTransport {
 
     /// Every room first follows its route, so a room the route no longer
     /// allows on Moss is left before the new node announces itself there.
+    /// Calls then wait at rendezvous on the new node.
     fn rotate_address(&self) {
         let rooms = self.policy().room_ids();
         for room in rooms {
             self.reconcile(&room);
         }
         self.direct.rotate_address();
+        self.calls.node_moved();
     }
 }

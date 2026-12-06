@@ -8,7 +8,9 @@ use super::{AnonymitySettings, Route, RoutedDmTransport};
 use crate::account_id::AccountId;
 use crate::moss_ffi::MossReceivedMessage;
 use crate::private_dm_runtime::transport::call_path::paths::Facts;
-use crate::private_dm_runtime::transport::{CallPackets, CallPathControl, CallRoute, PathSignal};
+use crate::private_dm_runtime::transport::{
+    CallPackets, CallPathControl, CallRoute, NodeAddressing, PathSignal,
+};
 
 impl AnonymitySettings {
     /// Anonymous calls run over three relays of distinct operators instead
@@ -58,12 +60,15 @@ impl CallPathControl for RoutedDmTransport {
     }
 
     /// A node the other side saw moves once the call is over, as it does
-    /// when trust is taken back (ADR 0059).
+    /// when trust is taken back (ADR 0059), and the way every node move
+    /// goes, so other calls open their rendezvous anew.
     fn end_call(&self, peer: &AccountId) {
-        if self.calls.end(peer) {
-            let direct = std::sync::Arc::clone(&self.direct);
-            std::thread::spawn(move || direct.rotate_address());
-        }
+        let this = self.this.clone();
+        self.calls.end(peer, move || {
+            if let Some(this) = this.upgrade() {
+                this.rotate_address();
+            }
+        });
     }
 
     fn call_route(&self, peer: &AccountId) -> CallRoute {

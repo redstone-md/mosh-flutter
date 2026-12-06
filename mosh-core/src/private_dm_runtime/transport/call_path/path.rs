@@ -61,9 +61,15 @@ pub(super) struct Path {
     pub(super) route_attempts: u8,
     /// This side's user agreed to a direct call.
     pub(super) agreed: bool,
+    /// This side's user took that agreement back, which is told until the
+    /// call ends or the user agrees again.
+    pub(super) withdrawn: bool,
     /// The other side agreed and told its node, which this side learns
     /// only once its own user agreed too.
     pub(super) peer_node: Option<NodeAddress>,
+    /// The other side took its agreement back and is told this side's
+    /// node no more, until it agrees again.
+    pub(super) peer_withdrawn: bool,
     pub(super) carrier: Option<Carrier>,
     pub(super) announced: Option<Instant>,
     /// The other side holds no tokens for its leg and is due this side's
@@ -152,6 +158,33 @@ impl Path {
                 self.route_attempts += 1;
                 self.route = Leg::Failed;
             }
+        }
+    }
+
+    /// This side's user took back the direct call it agreed to.
+    pub(super) fn withdraw(&mut self) {
+        if self.agreed {
+            (self.agreed, self.withdrawn) = (false, true);
+            self.back_to_onion();
+        }
+    }
+
+    /// The other side took back its agreement: its node carries no media,
+    /// and it learns no node of this side's.
+    pub(super) fn peer_withdrew(&mut self) {
+        self.peer_withdrawn = true;
+        if self.peer_node.take().is_some() {
+            self.back_to_onion();
+        }
+    }
+
+    /// The direct call is off: media goes over the onion again, which is
+    /// built anew when it had failed, as it usually had before a direct
+    /// call.
+    fn back_to_onion(&mut self) {
+        self.announced = None;
+        if self.failed() {
+            self.restart_local();
         }
     }
 

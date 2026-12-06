@@ -4,7 +4,8 @@
 //! after its sessions were told that node, and only while the peer still
 //! runs it; a room frame reaches only endpoints that opened the room. An
 //! endpoint can move to a new node, the way a restarted or rotated Moss node
-//! does, and whoever knew the old one loses it.
+//! does, and whoever knew the old one loses it, as the call rendezvous and
+//! routes the old node held are lost.
 
 use super::*;
 use crate::node_addresses::NodeAddress;
@@ -71,6 +72,7 @@ impl NetState {
         };
         let old = std::mem::replace(&mut endpoint.node, fresh.clone());
         endpoint.since_ms += 1;
+        self.onion.node_moved(account);
         let rename = |node: String| if node == old { fresh.clone() } else { node };
         self.links = std::mem::take(&mut self.links)
             .into_iter()
