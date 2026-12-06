@@ -142,3 +142,27 @@ fn a_door_reads_back_only_under_the_org_key_s_signature_for_its_mesh() {
     assert_eq!(ParsedOrgBundle::parse(&forged).unwrap().door, None);
     assert_eq!(ParsedOrgBundle::parse(&moved).unwrap().door, None);
 }
+
+// The bytes mosh-org's admin tool signs for a door, as its own test pins
+// them (mosh-org src/bundle.rs,
+// `the_door_is_signed_over_the_bytes_the_client_checks`). A client change
+// to the `mosh-org-door-v1` claim would drop every door the tool signed.
+#[test]
+fn a_door_mosh_org_signed_reads_back() {
+    use ed25519_dalek::Signer;
+    const ONION: &str = "pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion";
+    let key = SigningKey::from_bytes(&[7; 32]);
+    let org = hex::encode(key.verifying_key().to_bytes());
+    let account = "ab".repeat(32);
+    let claim = format!(r#"["mosh-org-door-v1","{org}","orgmesh-1","{account}","{ONION}"]"#);
+    let signature = hex::encode(key.sign(claim.as_bytes()).to_bytes());
+    let uri = format!(
+        "mosh://org?mesh=orgmesh-1&name=acme+co&door={account}&door_onion={ONION}\
+         &door_sig={signature}#org={org}"
+    );
+
+    let door = ParsedOrgBundle::parse(&uri).unwrap().door.unwrap();
+
+    assert_eq!(door.account.as_str(), account);
+    assert_eq!(door.onion.to_string(), ONION);
+}
