@@ -3,20 +3,27 @@
 //! current authenticated call.
 use super::*;
 
-#[test]
-fn stop_waits_for_admitted_call_then_releases_the_transport() {
-    let _network = isolated_network_scenario();
-    let mut caller = Peer::new_api();
-    let mut callee = Peer::new_api();
+/// A DM the caller invited the callee to, connected on both sides, each
+/// side then waiting in the foreground. Answers the session id.
+fn connected_waiting(caller: &mut Peer, callee: &mut Peer) -> String {
     let invite = caller.ask(json!({"action":"dm_invite"}));
-    let id = invite["session_id"].as_str().unwrap();
+    let id = invite["session_id"].as_str().unwrap().to_owned();
     callee.ask(json!({"action":"dm_accept","argument":invite["invite_uri"]}));
-    for peer in [&mut caller, &mut callee] {
+    for peer in [caller, callee] {
         wait(peer, json!({"action":"dm_poll","argument":id}), |s| {
             s["state"] == "connected"
         });
         peer.ask(json!({"action":"background_set","interactive":true,"waiting":true}));
     }
+    id
+}
+
+#[test]
+fn stop_waits_for_admitted_call_then_releases_the_transport() {
+    let _network = isolated_network_scenario();
+    let mut caller = Peer::new_api();
+    let mut callee = Peer::new_api();
+    let id: &str = &connected_waiting(&mut caller, &mut callee);
     let started = caller.ask(json!({"action":"call_start","argument":id}));
     assert!(started.get("error").is_none(), "{started}");
     let call = started["call_id"].as_str().unwrap();
@@ -38,15 +45,7 @@ fn authenticated_background_call_buttons_expire_and_do_not_accept_media() {
     let _network = isolated_network_scenario();
     let mut caller = Peer::new_api();
     let mut callee = Peer::new_api();
-    let invite = caller.ask(json!({"action":"dm_invite"}));
-    let id = invite["session_id"].as_str().unwrap();
-    callee.ask(json!({"action":"dm_accept","argument":invite["invite_uri"]}));
-    for peer in [&mut caller, &mut callee] {
-        wait(peer, json!({"action":"dm_poll","argument":id}), |s| {
-            s["state"] == "connected"
-        });
-        peer.ask(json!({"action":"background_set","interactive":true,"waiting":true}));
-    }
+    let id: &str = &connected_waiting(&mut caller, &mut callee);
     let stale = callee.ask(json!({"action":"background_call_action", "capability":"0".repeat(64)}));
     assert_eq!(stale["outcome"], "stale");
     let started = caller.ask(json!({"action":"call_start","argument":id}));
@@ -92,15 +91,7 @@ fn background_decline_and_active_hangup_use_the_current_authenticated_call() {
     let _network = isolated_network_scenario();
     let mut caller = Peer::new_api();
     let mut callee = Peer::new_api();
-    let invite = caller.ask(json!({"action":"dm_invite"}));
-    let id = invite["session_id"].as_str().unwrap();
-    callee.ask(json!({"action":"dm_accept","argument":invite["invite_uri"]}));
-    for peer in [&mut caller, &mut callee] {
-        wait(peer, json!({"action":"dm_poll","argument":id}), |s| {
-            s["state"] == "connected"
-        });
-        peer.ask(json!({"action":"background_set","interactive":true,"waiting":true}));
-    }
+    let id: &str = &connected_waiting(&mut caller, &mut callee);
     let started = caller.ask(json!({"action":"call_start","argument":id}));
     let call = started["call_id"].as_str().unwrap();
     let incoming = call_entry(&mut callee, call, "incoming");
