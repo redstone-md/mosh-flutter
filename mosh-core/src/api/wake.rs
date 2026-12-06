@@ -150,9 +150,12 @@ pub fn take_wake_requests() -> Vec<WakeRequest> {
 }
 
 /// A loopback port that carries one connection through Tor to the build's
-/// wake service. Dart's client takes it as its proxy for an anonymous
-/// wake and keeps TLS with the service, so the service never learns this
-/// installation's address. An error means Tor is not running here now.
+/// wake service, for an anonymous wake or a fast-token refill. Dart's
+/// client takes it as its proxy and keeps TLS with the service, so the
+/// service never learns this installation's address. Tor comes up for the
+/// tunnel if nothing else runs it, this waits until it does, and Tor may
+/// stop again once the connection ends. An error means Tor may not run now
+/// (a phone in the background) or did not start.
 pub fn wake_tunnel() -> Result<u16, String> {
     let service = setup()
         .service

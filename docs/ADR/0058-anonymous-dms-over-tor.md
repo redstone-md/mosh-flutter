@@ -99,8 +99,11 @@ needs it: a room routed through Tor, a contact route (an address hosted or a
 request sent), "always anonymous", and a trusted room whose counterpart has
 not been heard over Moss for 30 s since it was described, or whose Moss
 publish found no peer, as trust is one-sided and the other side may route
-through Tor. The onion addresses are read from arti's keystore without the
-network, so an invitation carries one while Tor is down.
+through Tor. A request through the wake tunnel, an anonymous wake or a
+Mosh+ fast-token refill, holds Tor only until its connection ends, so a
+trusted-only installation runs Tor just for that while. The onion addresses
+are read from arti's keystore without the network, so an invitation carries
+one while Tor is down.
 
 A phone also has to allow it: Android while Mosh is on screen or a push's
 wake window is open, an iPhone while Mosh is on screen or a call has not

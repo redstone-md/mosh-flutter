@@ -6,17 +6,56 @@
 //!
 //! A tunnel takes one connection on 127.0.0.1 within a short deadline and
 //! carries it to the address it was opened for, whatever the client names,
-//! so it is not an open proxy.
+//! so it is not an open proxy. It holds Tor until that connection ends, so
+//! a fast-token refill on an installation nothing else needs Tor on brings
+//! Tor up for itself and lets it stop after.
 
 use std::future::Future;
+use std::sync::Weak;
 use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
+use tokio::runtime::Handle;
+
+use super::engine::Hold;
+use super::Shared;
 
 const ACCEPT_DEADLINE: Duration = Duration::from_secs(30);
+/// How long opening a tunnel waits for Tor to start: past arti's own start
+/// deadline (`service`), which reports a failure first.
+pub(super) const START_WAIT: Duration = Duration::from_secs(150);
 /// A proxy request head longer than this is not one Dart's client sends.
 const HEAD_LIMIT: usize = 8 * 1024;
 const HEAD_END: &[u8] = b"\r\n\r\n";
+
+/// Listens on a fresh loopback port for one connection to carry to
+/// `host:port` through Tor on `runtime`, keeping `hold` until it ends.
+pub(super) fn open(
+    runtime: &Handle,
+    shared: Weak<Shared>,
+    (host, port): (String, u16),
+    hold: Hold,
+) -> Result<u16, String> {
+    let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+        .and_then(|listener| listener.set_nonblocking(true).map(|()| listener))
+        .map_err(|error| error.to_string())?;
+    let local = listener
+        .local_addr()
+        .map_err(|error| error.to_string())?
+        .port();
+    runtime.spawn(async move {
+        let _hold = hold;
+        serve(listener, async move {
+            let network = shared
+                .upgrade()
+                .and_then(|shared| shared.network())
+                .ok_or("tor is not running")?;
+            super::dialing::connect(&*network, host, port).await
+        })
+        .await;
+    });
+    Ok(local)
+}
 
 /// Takes the tunnel's one connection and relays it.
 pub(super) async fn serve<T, F>(listener: std::net::TcpListener, remote: F)

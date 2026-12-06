@@ -67,7 +67,7 @@ const INBOX_CAP: usize = 512;
 
 /// State the transport shares with its tasks. It outlives the engine.
 pub(super) struct Shared {
-    status: Mutex<TorStatus>,
+    status: status::Reported,
     network: Mutex<Option<Arc<dyn network::Network>>>,
     inbox: Mutex<Vec<MossReceivedMessage>>,
     links: links::Links,
@@ -77,7 +77,7 @@ pub(super) struct Shared {
 impl Shared {
     fn new() -> Self {
         Self {
-            status: Mutex::new(TorStatus::of(TorPhase::Idle)),
+            status: status::Reported::new(),
             network: Mutex::new(None),
             inbox: Mutex::new(Vec::new()),
             links: links::Links::default(),
@@ -86,11 +86,11 @@ impl Shared {
     }
 
     pub(super) fn set_status(&self, status: TorStatus) {
-        *lock(&self.status) = status;
+        self.status.set(status);
     }
 
     pub(super) fn status(&self) -> TorStatus {
-        lock(&self.status).clone()
+        self.status.get()
     }
 
     /// The network Tor runs on, while the engine runs.
@@ -151,7 +151,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 pub struct TorDmTransport {
     dirs: TorDirs,
     shared: Arc<Shared>,
-    engine: engine::Engine,
+    engine: Arc<engine::Engine>,
     onion: OnceLock<OnionAddress>,
 }
 
@@ -170,7 +170,7 @@ impl TorDmTransport {
         Arc::new(Self {
             dirs,
             shared: Arc::new(Shared::new()),
-            engine: engine::Engine::new(launch),
+            engine: Arc::new(engine::Engine::new(launch)),
             onion: OnceLock::new(),
         })
     }
@@ -186,25 +186,15 @@ impl TorDmTransport {
     }
 
     /// A loopback port that carries one connection through Tor to
-    /// `host:port`, whatever the client asks for (`tunnel`).
+    /// `host:port`, whatever the client asks for (`tunnel`). Tor comes up
+    /// for it and is waited for if nothing else runs it, and may stop again
+    /// once the connection ends. An error means Tor may not run now, or did
+    /// not start.
     pub fn tunnel(&self, host: String, port: u16) -> Result<u16, String> {
+        let hold = self.engine.hold(&self.shared, &self.dirs);
+        self.shared.status.running_within(tunnel::START_WAIT)?;
         let runtime = self.engine.handle().ok_or("tor is not running")?;
-        let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
-            .and_then(|listener| listener.set_nonblocking(true).map(|()| listener))
-            .map_err(|error| error.to_string())?;
-        let local = listener
-            .local_addr()
-            .map_err(|error| error.to_string())?
-            .port();
-        let shared = Arc::downgrade(&self.shared);
-        runtime.spawn(tunnel::serve(listener, async move {
-            let network = shared
-                .upgrade()
-                .and_then(|shared| shared.network())
-                .ok_or("tor is not running")?;
-            dialing::connect(&*network, host, port).await
-        }));
-        Ok(local)
+        tunnel::open(&runtime, Arc::downgrade(&self.shared), (host, port), hold)
     }
 
     fn spawn<F>(&self, task: impl FnOnce(std::sync::Weak<Shared>) -> F)

@@ -99,7 +99,9 @@ enum RequestOutcome { accepted, retired, failed }
 const _timeout = Duration(seconds: 10);
 
 /// Opens a loopback tunnel through Tor to the build's wake service and
-/// gives its port (`wake_tunnel` in mosh-core/src/api/wake.rs).
+/// gives its port (`wake_tunnel` in mosh-core/src/api/wake.rs). Tor comes
+/// up for the tunnel and is waited for, so a token refill needs nothing
+/// else to run Tor.
 typedef WakeTunnel = Future<int> Function();
 
 /// Whether "always anonymous" is on (`always_anonymous` in

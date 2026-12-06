@@ -1,4 +1,8 @@
-//! Whether Tor works on this installation, as the UI reads it.
+//! Whether Tor works on this installation, as the UI reads it and as a
+//! user that needs Tor now waits for it.
+
+use std::sync::{Condvar, Mutex};
+use std::time::Duration;
 
 use flutter_rust_bridge::frb;
 use serde::Serialize;
@@ -47,6 +51,46 @@ impl std::fmt::Display for TorStatus {
         match (&self.phase, &self.failure) {
             (TorPhase::Failed, Some(reason)) => write!(formatter, "tor failed: {reason}"),
             (phase, _) => write!(formatter, "tor is {phase:?}"),
+        }
+    }
+}
+
+/// The status as last reported, for readers and for those waiting out a
+/// start.
+pub(super) struct Reported {
+    status: Mutex<TorStatus>,
+    changed: Condvar,
+}
+
+impl Reported {
+    pub(super) fn new() -> Self {
+        Self {
+            status: Mutex::new(TorStatus::of(TorPhase::Idle)),
+            changed: Condvar::new(),
+        }
+    }
+
+    pub(super) fn set(&self, status: TorStatus) {
+        *super::lock(&self.status) = status;
+        self.changed.notify_all();
+    }
+
+    pub(super) fn get(&self) -> TorStatus {
+        super::lock(&self.status).clone()
+    }
+
+    /// Waits out a start for at most `limit`: fine once Tor runs, else why
+    /// it does not.
+    pub(super) fn running_within(&self, limit: Duration) -> Result<(), String> {
+        let status = super::lock(&self.status);
+        let (status, _) = self
+            .changed
+            .wait_timeout_while(status, limit, |status| status.phase == TorPhase::Starting)
+            .unwrap_or_else(|error| error.into_inner());
+        match status.phase {
+            TorPhase::Running => Ok(()),
+            TorPhase::Starting => Err(format!("tor did not start within {limit:?}")),
+            _ => Err(status.to_string()),
         }
     }
 }

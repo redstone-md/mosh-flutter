@@ -2,7 +2,9 @@
 //! use the network for it.
 //!
 //! Nothing starts Tor until it is demanded: an anonymous chat, a contact
-//! route or the "always anonymous" switch. A phone also allows it only
+//! route or the "always anonymous" switch. A user that needs Tor only for a
+//! while, such as a wake tunnel, holds it instead, and Tor that nothing
+//! demanded stops once the last hold is let go. A phone also allows it only
 //! while Mosh is on screen or handling a push; leaving the foreground stops
 //! it, and coming back starts it again from the warm state dirs with the
 //! same onion addresses. Stopping drops the tokio runtime, which takes
@@ -21,6 +23,7 @@ pub(super) type Launch = Arc<dyn Fn(Arc<Shared>, TorDirs, &Handle) + Send + Sync
 struct State {
     runtime: Option<Runtime>,
     wanted: bool,
+    holds: usize,
     allowed: bool,
 }
 
@@ -35,6 +38,7 @@ impl Engine {
             state: Mutex::new(State {
                 runtime: None,
                 wanted: false,
+                holds: 0,
                 allowed: true,
             }),
             launch,
@@ -42,14 +46,26 @@ impl Engine {
     }
 
     pub(super) fn demand(&self, shared: &Arc<Shared>, dirs: &TorDirs) {
-        let mut state = lock(&self.state);
-        state.wanted = true;
-        self.apply(&mut state, shared, dirs);
+        self.change(shared, dirs, |state| state.wanted = true);
     }
 
     pub(super) fn allow(&self, allowed: bool, shared: &Arc<Shared>, dirs: &TorDirs) {
+        self.change(shared, dirs, |state| state.allowed = allowed);
+    }
+
+    /// Wants Tor until the returned hold is dropped.
+    pub(super) fn hold(self: &Arc<Self>, shared: &Arc<Shared>, dirs: &TorDirs) -> Hold {
+        self.change(shared, dirs, |state| state.holds += 1);
+        Hold {
+            engine: Arc::clone(self),
+            shared: Arc::clone(shared),
+            dirs: dirs.clone(),
+        }
+    }
+
+    fn change(&self, shared: &Arc<Shared>, dirs: &TorDirs, edit: impl FnOnce(&mut State)) {
         let mut state = lock(&self.state);
-        state.allowed = allowed;
+        edit(&mut state);
         self.apply(&mut state, shared, dirs);
     }
 
@@ -62,7 +78,7 @@ impl Engine {
     }
 
     fn apply(&self, state: &mut State, shared: &Arc<Shared>, dirs: &TorDirs) {
-        let run = state.wanted && state.allowed && !isolated_test_run();
+        let run = (state.wanted || state.holds > 0) && state.allowed && !isolated_test_run();
         match (run, state.runtime.take()) {
             (true, None) => match build_runtime() {
                 Ok(runtime) => {
@@ -79,6 +95,20 @@ impl Engine {
             }
             (_, kept) => state.runtime = kept,
         }
+    }
+}
+
+/// Keeps Tor wanted while it lives ([`Engine::hold`]).
+pub(super) struct Hold {
+    engine: Arc<Engine>,
+    shared: Arc<Shared>,
+    dirs: TorDirs,
+}
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        self.engine
+            .change(&self.shared, &self.dirs, |state| state.holds -= 1);
     }
 }
 
@@ -159,5 +189,36 @@ mod tests {
         assert_eq!(tor.status().phase, TorPhase::Starting);
         assert_eq!(starts.load(Ordering::SeqCst), 2);
         assert_eq!(tor.local_onion(), onion, "the same address after a restart");
+    }
+
+    // A tunnel needs Tor only while its connection lasts.
+    #[test]
+    fn a_hold_runs_tor_only_while_it_lives_and_never_stops_a_demanded_one() {
+        let dir = TempDirectory::new("mosh-tor-engine-hold");
+        let (tor, starts) = transport(&dir);
+        let hold = tor.engine.hold(&tor.shared, &tor.dirs);
+        assert_eq!(tor.status().phase, TorPhase::Starting);
+        drop(hold);
+        assert_eq!(tor.status().phase, TorPhase::Idle);
+
+        let hold = tor.engine.hold(&tor.shared, &tor.dirs);
+        tor.demand();
+        drop(hold);
+        assert_eq!(tor.status().phase, TorPhase::Starting, "still demanded");
+        assert_eq!(starts.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_hold_in_the_background_starts_nothing() {
+        let dir = TempDirectory::new("mosh-tor-engine-hold-background");
+        let (tor, starts) = transport(&dir);
+        tor.set_allowed(false);
+        let hold = tor.engine.hold(&tor.shared, &tor.dirs);
+        assert_eq!(tor.status().phase, TorPhase::Idle);
+        assert!(tor.tunnel("wake.test".into(), 443).is_err());
+        drop(hold);
+        tor.set_allowed(true);
+        assert_eq!(tor.status().phase, TorPhase::Idle, "nothing wants it");
+        assert_eq!(starts.load(Ordering::SeqCst), 0);
     }
 }

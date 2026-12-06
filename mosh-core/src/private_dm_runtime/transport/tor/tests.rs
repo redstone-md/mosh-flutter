@@ -4,7 +4,7 @@ use ed25519_dalek::SigningKey;
 
 use super::framing::{read_frame, write_frame};
 use super::keys::{nickname, Keys};
-use super::{Shared, TorDirs, TorDmTransport};
+use super::{Shared, TorDirs, TorDmTransport, TorPhase, TorStatus};
 use crate::onion_address::OnionAddress;
 use crate::private_dm_runtime::transport::DmTransport;
 use crate::stream_transport::{frame_for_channel, MAX_FRAMED_BYTES};
@@ -135,16 +135,16 @@ fn a_retired_contact_route_takes_its_onion_keys_along() {
     );
 }
 
-// The wake tunnel on a real loopback socket: no tunnel while Tor is down,
-// and a Bad Gateway, never a direct connection, while it has no circuit.
+// The wake tunnel on a real loopback socket: a Bad Gateway, never a direct
+// connection, while Tor runs without a circuit.
 #[test]
 fn a_wake_tunnel_without_a_tor_circuit_answers_bad_gateway() {
     use std::io::{Read as _, Write as _};
     let dir = TempDirectory::new("mosh-tor-tunnel");
-    let tor = TorDmTransport::with_launch(TorDirs::under(dir.path()), Arc::new(|_, _, _| {}));
-    assert!(tor.tunnel("wake.invalid".to_string(), 443).is_err());
+    let runs_without_circuit: super::engine::Launch =
+        Arc::new(|shared, _, _| shared.set_status(TorStatus::of(TorPhase::Running)));
+    let tor = TorDmTransport::with_launch(TorDirs::under(dir.path()), runs_without_circuit);
 
-    tor.demand();
     let port = tor.tunnel("wake.invalid".to_string(), 443).unwrap();
     let mut client = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
     client
