@@ -15,10 +15,10 @@ fn owner_stalls_longer_than_the_packet_age_lose_no_outgoing_video() {
     let mut planes = vec![0; 1280 * 720 * 3 / 2];
     let emitted = Arc::new(AtomicUsize::new(0));
     let counting = Box::new(Counting {
-        wire: sending.link("b", &[9; 16]),
+        wire: sending.link(&"b".into(), &[9; 16]),
         sent: emitted.clone(),
     });
-    let (mut caller, mut callee) = pair(false, counting, returning.link("a", &[9; 16]));
+    let (mut caller, mut callee) = pair(false, counting, returning.link(&"a".into(), &[9; 16]));
     let started = Instant::now();
     let mut tick = 0;
     while started.elapsed() < Duration::from_secs(8) {
@@ -55,8 +55,8 @@ fn owner_stalls_do_not_hold_back_inbound_video() {
     let (_net, sending, returning) = direct_senders();
     let (mut caller, mut callee) = pair(
         false,
-        sending.link("b", &[9; 16]),
-        returning.link("a", &[9; 16]),
+        sending.link(&"b".into(), &[9; 16]),
+        returning.link(&"a".into(), &[9; 16]),
     );
     let mut planes = vec![0; 640 * 360 * 3 / 2];
     pattern(&mut planes, 0);

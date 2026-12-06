@@ -28,7 +28,7 @@ fn presenting() -> State {
             caller: true,
             caller_signer: "a".into(),
             callee_signer: Some("b".into()),
-            peer: "b".into(),
+            peer: Some("b".into()),
         }),
         prepared: true,
         ..Default::default()
@@ -86,8 +86,8 @@ fn a_thumbnail_preview_still_sends_the_whole_camera() {
     let (sending, returning) = (Sender::new(a), Sender::new(b));
     let (mut caller, mut callee) = pair(
         false,
-        sending.link("b", &[9; 16]),
-        returning.link("a", &[9; 16]),
+        sending.link(&"b".into(), &[9; 16]),
+        returning.link(&"a".into(), &[9; 16]),
     );
     let mut state = presenting();
     state.surfaces[0] = THUMBNAIL;
@@ -126,8 +126,8 @@ fn a_frame_the_encoder_refuses_is_not_live_camera_video() {
     let (sending, returning) = (Sender::new(a), Sender::new(b));
     let (caller, _callee) = pair(
         false,
-        sending.link("b", &[9; 16]),
-        returning.link("a", &[9; 16]),
+        sending.link(&"b".into(), &[9; 16]),
+        returning.link(&"a".into(), &[9; 16]),
     );
     let mut state = presenting();
     // No engine takes a frame whose planes do not match its size.

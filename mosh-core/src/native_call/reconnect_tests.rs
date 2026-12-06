@@ -21,7 +21,7 @@ impl Side {
             caller,
             caller_signer: "caller".into(),
             callee_signer: Some("callee".into()),
-            peer: peer.into(),
+            peer: Some(peer.into()),
         };
         let state = State {
             context: Some(context),
