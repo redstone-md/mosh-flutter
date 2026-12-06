@@ -68,8 +68,15 @@ impl super::GroupSession {
     }
 
     /// The secret sealed for `epoch`'s members, as a Welcome carries it.
+    /// None when a leaf that knew it is not in `epoch`: a removal committed
+    /// in this turn, before this member looked at the members again.
     pub(super) fn seal_room_for(&self, epoch: &MlsSessionCrypto) -> Option<String> {
-        seal(self.fresh_room_secret()?.bare(), epoch, &self.group_id)
+        let held = self.fresh_room_secret()?;
+        let members = epoch.member_signers().into_iter().collect();
+        if held.known_beyond(&members) {
+            return None;
+        }
+        seal(held.bare(), epoch, &self.group_id)
     }
 
     /// The secret sealed for the current epoch, to go with the route claims

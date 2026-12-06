@@ -84,6 +84,28 @@ impl Joining {
     }
 }
 
+// The admin may take a departure and a joiner's KeyPackage in one turn,
+// before it looked at the members again.
+#[test]
+fn a_contact_admitted_as_a_member_leaves_never_sits_in_the_leavers_room() {
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let mut joining = Joining::new(true);
+    joining.hold_back_secrets(&joining.nets.direct);
+    let (group, invite) = (
+        joining.group.group_id.clone(),
+        joining.group.invite_uri.clone(),
+    );
+    let [alice, bob, carol, dave] = &mut joining.members;
+    carol.runtime.close(&group).unwrap();
+    join(dave, &invite);
+    settle(&mut [alice, bob, dave], &group, three_joined);
+
+    assert!(
+        !joining.dave_found_carols_room(),
+        "Dave sat in the room Carol still knows"
+    );
+}
+
 // Dave's first look at the members comes after a commit that removed one:
 // the secret his Welcome carried must remember who knew it.
 #[test]

@@ -157,10 +157,16 @@ impl RoomSecret {
         if self.signers == current {
             return false;
         }
-        let left = self.signers.iter().any(|signer| !current.contains(signer));
+        let left = self.known_beyond(&current);
         self.stale |= left;
         self.signers = current;
         left
+    }
+
+    /// Whether a member that knew the secret when this holder last looked
+    /// is not among `members`.
+    pub(crate) fn known_beyond(&self, members: &BTreeSet<String>) -> bool {
+        self.signers.iter().any(|signer| !members.contains(signer))
     }
 
     /// A member may have left at `version`, maybe one this holder never
