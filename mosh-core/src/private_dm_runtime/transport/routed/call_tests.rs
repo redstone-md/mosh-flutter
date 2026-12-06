@@ -263,6 +263,27 @@ fn always_anonymous_never_asks_to_go_direct() {
     assert_eq!(call.net.direct_call_packets(ALICE), 0);
 }
 
+// Both users agreed to go direct, then one turned "always anonymous" on:
+// from then on that side's media leaves the direct path.
+#[test]
+fn always_anonymous_turned_on_mid_call_takes_the_call_off_the_direct_path() {
+    let call = Call::strangers();
+    call.settle();
+    for side in [&call.alice, &call.bob] {
+        Call::paths(side).call_directly(&side.peer);
+    }
+    call.settle();
+    Call::send(&call.alice).unwrap();
+    let direct = call.net.direct_call_packets(ALICE);
+    assert_eq!(direct, 1);
+
+    call.alice.settings.set_always_anonymous(true);
+    call.settle();
+    let _ = Call::send(&call.alice);
+
+    assert_eq!(call.net.direct_call_packets(ALICE), direct);
+}
+
 #[test]
 fn the_indicator_shows_what_carried_the_last_packet() {
     let anonymous = Call::new(false, false);

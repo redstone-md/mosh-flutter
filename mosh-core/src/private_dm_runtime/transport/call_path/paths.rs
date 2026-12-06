@@ -70,6 +70,9 @@ impl CallPaths {
             let path = paths.entry(peer.clone()).or_default();
             path.anonymous |= facts.anonymous;
             (path.max, path.may_ask) = (facts.max, facts.may_ask);
+            // "Always anonymous" turned on mid-call takes back a direct
+            // call the user agreed to.
+            path.agreed &= facts.may_ask;
             if path.anonymous && !path.direct() {
                 jobs.extend(self.open_missing(peer, path));
             }
