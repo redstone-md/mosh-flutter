@@ -100,3 +100,32 @@ fn a_lone_node_opens_no_rendezvous_and_names_no_route() {
     assert!(node.onion_route_relays(&route).is_empty());
     assert!(node.send_onion(&route, b"packet").is_err());
 }
+
+// The owner took relay consent back after the node was born with it: a
+// node that moves to a new network id is told so before it starts, so it
+// never relays without consent.
+#[test]
+fn a_moved_node_starts_with_the_consent_given_last() {
+    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let mut runtime = MossFfiRuntime::load_default().unwrap();
+    runtime.record_onion_relay();
+    runtime.record_starts();
+    let config = MossNodeConfig {
+        listen_port: dual_protocol_port(),
+        onion_relay: OnionRelay::consent(true, false).unwrap(),
+        ..MossNodeConfig::default()
+    };
+    let node = Arc::new(runtime)
+        .init_default_node("onion-relay-moved", &config)
+        .unwrap();
+    node.start().unwrap();
+    node.set_onion_relay(OnionRelay::OFF).unwrap();
+    take_native_steps();
+
+    node.rotate_network_id();
+
+    assert_eq!(
+        take_native_steps(),
+        [NativeStep::Relay(false), NativeStep::Start]
+    );
+}

@@ -194,10 +194,12 @@ impl MossNode {
         for id in &registrations.streams {
             self.register_stream_handler(*id)?;
         }
-        self.start()?;
+        // The consent given last goes in before the node starts, so a node
+        // born with consent the owner took back never relays.
         if let Some(relay) = registrations.onion_relay {
             self.set_onion_relay(relay)?;
         }
+        self.start()?;
         for room in &registrations.rooms {
             self.join_room(room)?;
         }

@@ -153,14 +153,29 @@ impl Drop for TestPublicKeyUnavailableGuard {
     }
 }
 
-/// The relay consents handed to Moss since the last take, in order.
-static ONION_RELAY_CALLS: Mutex<Vec<bool>> = Mutex::new(Vec::new());
+/// What a recording runtime's nodes were told since the last take, in order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NativeStep {
+    Start,
+    Relay(bool),
+}
 
-unsafe extern "C" fn record_onion_relay(_handle: MossHandle, enabled: i32, _kbps: i32) -> i32 {
-    ONION_RELAY_CALLS
+static NATIVE_STEPS: Mutex<Vec<NativeStep>> = Mutex::new(Vec::new());
+
+fn note_step(step: NativeStep) {
+    NATIVE_STEPS
         .lock()
         .unwrap_or_else(|error| error.into_inner())
-        .push(enabled == 1);
+        .push(step);
+}
+
+unsafe extern "C" fn record_onion_relay(_handle: MossHandle, enabled: i32, _kbps: i32) -> i32 {
+    note_step(NativeStep::Relay(enabled == 1));
+    MOSS_OK
+}
+
+unsafe extern "C" fn record_start(_handle: MossHandle) -> i32 {
+    note_step(NativeStep::Start);
     MOSS_OK
 }
 
@@ -187,14 +202,30 @@ impl MossFfiRuntime {
     /// handing it to Moss. Hold `MOSS_TEST_LOCK` while reading the record.
     pub(crate) fn record_onion_relay(&mut self) {
         self.set_onion_relay = Some(record_onion_relay);
-        take_onion_relay_calls();
+        take_native_steps();
+    }
+
+    /// Record every start instead of starting the native node, in the same
+    /// record as the relay consents.
+    pub(crate) fn record_starts(&mut self) {
+        self.start = record_start;
     }
 }
 
-pub(crate) fn take_onion_relay_calls() -> Vec<bool> {
+pub(crate) fn take_native_steps() -> Vec<NativeStep> {
     std::mem::take(
-        &mut *ONION_RELAY_CALLS
+        &mut *NATIVE_STEPS
             .lock()
             .unwrap_or_else(|error| error.into_inner()),
     )
+}
+
+pub(crate) fn take_onion_relay_calls() -> Vec<bool> {
+    take_native_steps()
+        .into_iter()
+        .filter_map(|step| match step {
+            NativeStep::Relay(enabled) => Some(enabled),
+            NativeStep::Start => None,
+        })
+        .collect()
 }
