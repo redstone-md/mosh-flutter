@@ -72,7 +72,9 @@ impl CallPaths {
             (path.max, path.may_ask) = (facts.max, facts.may_ask);
             // "Always anonymous" turned on mid-call takes back a direct
             // call the user agreed to.
-            path.agreed &= facts.may_ask;
+            if !facts.may_ask {
+                path.withdraw();
+            }
             if path.anonymous && !path.direct() {
                 jobs.extend(self.open_missing(peer, path));
             }
@@ -153,6 +155,7 @@ impl CallPaths {
             PathSignal::Onion(_) => {}
             PathSignal::NeedTokens => hear_ask(path, self.tokens.as_ref()),
             PathSignal::Gift(tokens) => accept_gift(path, tokens, self.tokens.as_ref()),
+            PathSignal::Withdraw => path.peer_withdrew(),
         }
     }
 
@@ -163,7 +166,7 @@ impl CallPaths {
         let Some(path) = paths.get_mut(peer) else {
             return;
         };
-        path.agreed = true;
+        (path.agreed, path.withdrawn) = (true, false);
         path.announced = None;
         if let Some(node) = path.agreed_node() {
             learn(node);
@@ -191,7 +194,7 @@ fn largest_onion_packet(path: &Path) -> usize {
 
 /// What to tell the other side now: this side's rendezvous and what it
 /// asks or gives in tokens while the call is anonymous, its node once its
-/// user agreed. Repeated now and then.
+/// user agreed, and that it took the agreement back. Repeated now and then.
 fn announce(
     path: &mut Path,
     tokens: &dyn FastTokens,
@@ -213,6 +216,9 @@ fn announce(
     }
     if let Some(node) = path.agreed.then(local_node).flatten() {
         signals.push(PathSignal::Direct(node));
+    }
+    if path.withdrawn {
+        signals.push(PathSignal::Withdraw);
     }
     if !signals.is_empty() {
         path.announced = Some(now);

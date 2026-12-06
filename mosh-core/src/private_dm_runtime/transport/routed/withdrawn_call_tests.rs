@@ -1,0 +1,88 @@
+//! A direct call one side takes back mid-call (MOSH-185): "always
+//! anonymous" turned on withdraws its user's agreement, the other side is
+//! told, and both carry media over the onion again.
+use std::time::Duration;
+
+use super::*;
+
+/// What [`CallPaths`] waits before it repeats what a side told.
+const REPEAT: Duration = Duration::from_secs(5);
+
+/// Strangers whose users both agreed to go direct, with Bob's media
+/// already going straight to Alice's node.
+fn direct_call(call: &Call) {
+    for side in [&call.alice, &call.bob] {
+        Call::paths(side).call_directly(&side.peer);
+    }
+    call.settle();
+    Call::send(&call.bob).unwrap();
+    assert_eq!(Call::route(&call.bob).kind, CallRouteKind::Direct);
+    Call::received(&call.alice);
+}
+
+/// Both sides send once: each packet arrives, none of it direct, and both
+/// headers show the onion.
+fn assert_both_on_the_onion(call: &Call, direct: usize) {
+    Call::send(&call.alice).unwrap();
+    Call::send(&call.bob).unwrap();
+    assert_eq!(
+        call.direct_packets(),
+        direct,
+        "nothing goes direct any more"
+    );
+    assert_eq!(Call::received(&call.bob), 1);
+    assert_eq!(Call::received(&call.alice), 1);
+    for side in [&call.alice, &call.bob] {
+        let route = Call::route(side);
+        assert_eq!(route.kind, CallRouteKind::Onion);
+        assert!(!route.ask_direct);
+    }
+}
+
+#[test]
+fn a_withdrawn_direct_call_moves_both_sides_to_the_onion() {
+    let call = Call::strangers();
+    call.settle();
+    direct_call(&call);
+    let direct = call.direct_packets();
+
+    call.alice.settings.set_always_anonymous(true);
+    call.settle();
+
+    assert_both_on_the_onion(&call, direct);
+}
+
+// A direct call usually follows an onion that failed: withdrawing it builds
+// the onion anew on both sides rather than leaving them with no path.
+#[test]
+fn a_withdrawn_call_builds_the_onion_that_had_failed() {
+    let call = Call::strangers();
+    call.net.break_onion(true);
+    call.settle();
+    direct_call(&call);
+    let direct = call.direct_packets();
+    call.net.break_onion(false);
+
+    call.alice.settings.set_always_anonymous(true);
+    call.settle();
+
+    assert_both_on_the_onion(&call, direct);
+}
+
+#[test]
+fn a_lost_withdrawal_is_told_again() {
+    let call = Call::strangers();
+    call.settle();
+    direct_call(&call);
+
+    call.alice.settings.set_always_anonymous(true);
+    call.settle_losing(|signal| matches!(signal, PathSignal::Withdraw));
+    let direct = call.direct_packets() + 1;
+    Call::send(&call.bob).unwrap();
+    assert_eq!(call.direct_packets(), direct, "bob has not heard yet");
+    Call::received(&call.alice);
+    call.wait(REPEAT);
+    call.settle();
+
+    assert_both_on_the_onion(&call, direct);
+}

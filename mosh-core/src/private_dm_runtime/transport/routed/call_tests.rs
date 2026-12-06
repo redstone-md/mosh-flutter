@@ -15,6 +15,8 @@ use fast_call_tests::Wallet;
 
 #[path = "fast_call_tests.rs"]
 mod fast_call_tests;
+#[path = "withdrawn_call_tests.rs"]
+mod withdrawn_call_tests;
 
 const ALICE: &str = "alice";
 const BOB: &str = "bob";

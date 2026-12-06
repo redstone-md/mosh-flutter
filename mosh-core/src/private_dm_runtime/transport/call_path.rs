@@ -8,7 +8,8 @@
 //! address names a node, so neither side can find the other's IP with what
 //! it learned. A call is anonymous when either side wants it; it goes direct
 //! only once both users agreed, each side telling its node only after its
-//! own user did.
+//! own user did, and goes back to the onion on both sides once either takes
+//! that back.
 
 mod fast;
 mod jobs;
@@ -82,13 +83,16 @@ pub enum PathSignal {
     NeedTokens,
     /// Mosh+ tokens for your leg of this call, one per relay.
     Gift(Vec<FastToken>),
+    /// My user took back the direct call: send my media to my rendezvous
+    /// again, never to the node I told (MOSH-185).
+    Withdraw,
 }
 
 impl PathSignal {
     /// Whether the signal is of a size a call carries.
     pub fn bounded(&self) -> bool {
         match self {
-            Self::Onion(_) | Self::NeedTokens => true,
+            Self::Onion(_) | Self::NeedTokens | Self::Withdraw => true,
             Self::Direct(node) => node.node.len() <= 128,
             Self::Gift(tokens) => tokens.len() == fast::FAST_RELAYS,
         }
