@@ -109,11 +109,17 @@ impl std::fmt::Debug for RoomSecret {
 }
 
 impl RoomSecret {
-    pub(crate) fn drawn(secret: String, since: u64) -> Self {
+    fn drawn(secret: String, since: u64) -> Self {
+        Self::known_to(secret, since, BTreeSet::new())
+    }
+
+    /// `secret`, drawn at `since`, as `members` know it: one of them going
+    /// makes it stale.
+    pub(crate) fn known_to(secret: String, since: u64, members: BTreeSet<String>) -> Self {
         Self {
             secret,
             since,
-            signers: BTreeSet::new(),
+            signers: members,
             stale: false,
         }
     }
@@ -122,10 +128,7 @@ impl RoomSecret {
     pub(crate) fn mint(since: u64, members: BTreeSet<String>) -> Self {
         let mut bytes = [0u8; 32];
         rand::rngs::OsRng.fill_bytes(&mut bytes);
-        Self {
-            signers: members,
-            ..Self::drawn(hex::encode(bytes), since)
-        }
+        Self::known_to(hex::encode(bytes), since, members)
     }
 
     /// The room's name on Moss.
@@ -182,10 +185,7 @@ impl RoomSecret {
     /// Reads what [`Self::shared`] wrote, now known to `members`.
     pub(crate) fn from_shared(bytes: &[u8], members: BTreeSet<String>) -> Option<Self> {
         let (secret, since): (String, u64) = serde_json::from_slice(bytes).ok()?;
-        Some(Self {
-            signers: members,
-            ..Self::drawn(secret, since)
-        })
+        Some(Self::known_to(secret, since, members))
     }
 }
 

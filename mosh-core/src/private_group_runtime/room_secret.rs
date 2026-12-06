@@ -33,12 +33,14 @@ impl super::GroupSession {
         self.crypto.member_signers().into_iter().collect()
     }
 
-    /// Keeps the room secret a Welcome sealed for this member's first epoch.
+    /// Keeps the room secret a Welcome sealed for this member's first epoch,
+    /// as known to that epoch's leaves: a commit applied before this member
+    /// first looks at the members may already have removed one of them.
     pub(super) fn take_room(&mut self, sealed: Option<&str>) {
         let opened = sealed
             .and_then(|sealed| open(sealed, &self.crypto, &self.group_id))
             .and_then(|secret| String::from_utf8(secret).ok())
-            .map(|secret| RoomSecret::drawn(secret, 0));
+            .map(|secret| RoomSecret::known_to(secret, 0, self.leaves()));
         if opened.is_some() && self.joined {
             self.room_secret = opened;
             self.record_dirty = true;
