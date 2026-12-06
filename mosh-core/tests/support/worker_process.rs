@@ -7,7 +7,7 @@ use mosh_core::account_key::set_account_keystore;
 use mosh_core::attachment_store::AttachmentStore;
 use mosh_core::moss_ffi::{MossFfiRuntime, MossNode};
 use mosh_core::persistence::Persistence;
-use mosh_core::private_dm_runtime::PrivateDmRuntime;
+use mosh_core::private_dm_runtime::{MossDmTransport, PrivateDmRuntime};
 use mosh_core::shared_node::SharedMossNode;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -53,8 +53,12 @@ pub fn start() -> Started {
     let shared = SharedMossNode::new(moss);
     let node = shared.acquire(0, None).unwrap();
     let attachments = Arc::new(AttachmentStore::new(test_dir()).unwrap());
-    let mut runtime =
-        PrivateDmRuntime::from_shared_node(shared.clone(), attachments, Some(store.clone()));
+    let mut runtime = PrivateDmRuntime::from_shared_node(
+        shared.clone(),
+        MossDmTransport::new(shared.clone()),
+        attachments,
+        Some(store.clone()),
+    );
     runtime.rehydrate();
     let dm = Arc::new(Mutex::new(runtime));
     let service = dm.clone();

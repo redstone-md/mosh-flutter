@@ -190,19 +190,6 @@ impl PrivateDmSession {
 }
 
 impl PrivateDmRuntime {
-    /// The app's runtime: Moss for trusted contacts and own devices, Tor
-    /// for everyone else, picked per conversation by the route policy that
-    /// groups share (`routes`). `from_shared_node` has no anonymous path and
-    /// serves the Moss loopback suites.
-    pub fn anonymous(
-        shared_node: Arc<SharedMossNode>,
-        attachment_store: Arc<AttachmentStore>,
-        persistence: Option<Arc<Persistence>>,
-        routes: Arc<RoutedDmTransport>,
-    ) -> Self {
-        Self::on_node(shared_node, routes, attachment_store, persistence)
-    }
-
     /// Moves this installation's node once every chat left the direct path
     /// its route no longer allows (ADR 0059).
     pub fn move_node(&self) {

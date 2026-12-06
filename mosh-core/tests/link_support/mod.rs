@@ -23,7 +23,7 @@ use mosh_core::chat_names::{ChatNameError, ChatNameSnapshot};
 use mosh_core::device_link::DeviceLinkRuntime;
 use mosh_core::moss_ffi::MossFfiRuntime;
 use mosh_core::persistence::Persistence;
-use mosh_core::private_dm_runtime::PrivateDmRuntime;
+use mosh_core::private_dm_runtime::{MossDmTransport, PrivateDmRuntime};
 use mosh_core::shared_node::SharedMossNode;
 use serde_json::{json, Value};
 
@@ -308,7 +308,12 @@ fn dm_runtime(
     dir: PathBuf,
 ) -> Arc<Mutex<PrivateDmRuntime>> {
     let attachments = Arc::new(AttachmentStore::new(dir.clone()).unwrap());
-    let mut dm = PrivateDmRuntime::from_shared_node(shared, attachments, Some(store));
+    let mut dm = PrivateDmRuntime::from_shared_node(
+        shared.clone(),
+        MossDmTransport::new(shared),
+        attachments,
+        Some(store),
+    );
     dm.rehydrate();
     let dm = Arc::new(Mutex::new(dm));
     let dm_service = dm.clone();

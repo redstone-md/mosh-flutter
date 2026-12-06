@@ -6,7 +6,7 @@ use crate::device_link::identity::DeviceIdentity;
 use crate::moss_ffi::{MossFfiRuntime, MOSS_TEST_LOCK};
 use crate::persistence::Persistence;
 use crate::private_dm_runtime::tests::fresh_store;
-use crate::private_dm_runtime::PrivateDmRuntime;
+use crate::private_dm_runtime::{MossDmTransport, PrivateDmRuntime};
 use crate::shared_node::SharedMossNode;
 use crate::test_temp_directory::TempDirectory;
 use std::sync::Arc;
@@ -33,8 +33,12 @@ mod from_shared_node {
         let store = linked_store(&directory);
         let attachments = Arc::new(AttachmentStore::new(directory.path()).unwrap());
         let shared = shared_node();
-        let mut runtime =
-            PrivateDmRuntime::from_shared_node(shared.clone(), attachments, Some(store));
+        let mut runtime = PrivateDmRuntime::from_shared_node(
+            shared.clone(),
+            MossDmTransport::new(shared.clone()),
+            attachments,
+            Some(store),
+        );
 
         runtime.list_sessions().unwrap();
         assert!(shared.current().is_some());

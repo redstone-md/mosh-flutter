@@ -21,6 +21,7 @@ impl Fixture {
         let shared = SharedMossNode::new(Arc::new(MossFfiRuntime::load_default().unwrap()));
         let runtime = PrivateDmRuntime::from_shared_node(
             shared.clone(),
+            MossDmTransport::new(shared.clone()),
             attachments.clone(),
             Some(store.clone()),
         );
@@ -56,6 +57,7 @@ impl Fixture {
         assert!(self.shared.current().is_none());
         self.runtime = PrivateDmRuntime::from_shared_node(
             self.shared.clone(),
+            MossDmTransport::new(self.shared.clone()),
             self.attachments.clone(),
             Some(self.store.clone()),
         );
@@ -125,6 +127,7 @@ fn targeted_invitation_policy_is_durable_and_a_refused_save_retains_the_manual_i
         .is_err());
     fixture.runtime = PrivateDmRuntime::from_shared_node(
         fixture.shared.clone(),
+        MossDmTransport::new(fixture.shared.clone()),
         fixture.attachments.clone(),
         Some(fixture.store.clone()),
     );
@@ -280,11 +283,11 @@ fn app_runtime(directory: &TempDirectory) -> (PrivateDmRuntime, Arc<SharedMossNo
         tor.endpoint("tor"),
         AnonymitySettings::new(false),
     );
-    let runtime = PrivateDmRuntime::anonymous(
+    let runtime = PrivateDmRuntime::from_shared_node(
         shared.clone(),
+        routes,
         Arc::new(AttachmentStore::new(directory.path()).unwrap()),
         Some(store),
-        routes,
     );
     (runtime, shared)
 }

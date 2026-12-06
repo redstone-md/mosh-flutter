@@ -260,7 +260,12 @@ fn sessions_share_one_node_and_close_releases_it() {
 
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
     let holder = SharedMossNode::new(runtime);
-    let mut alice = PrivateDmRuntime::from_shared_node(Arc::clone(&holder), temp_store(), None);
+    let mut alice = PrivateDmRuntime::from_shared_node(
+        Arc::clone(&holder),
+        MossDmTransport::new(Arc::clone(&holder)),
+        temp_store(),
+        None,
+    );
     let first = alice
         .create_invite(StartSessionRequest {
             display_name: "Alice".to_string(),

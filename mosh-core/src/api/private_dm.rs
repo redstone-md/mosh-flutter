@@ -46,11 +46,11 @@ fn construct_runtime() -> Result<PrivateDmRuntime, PrivateDmRuntimeError> {
     let resources = crate::api::shared_runtime::ensure_shared_resources()
         .map_err(PrivateDmRuntimeError::Moss)?;
     let routes = super::shared_runtime::routes(&resources.shared_node);
-    let mut runtime = PrivateDmRuntime::anonymous(
+    let mut runtime = PrivateDmRuntime::from_shared_node(
         resources.shared_node,
+        routes,
         resources.attachment_store,
         resources.persistence,
-        routes,
     );
     // Rehydrate saved conversations from the encrypted store; with
     // persistence wired it now rebuilds sessions + history instead of the

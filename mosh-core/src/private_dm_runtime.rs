@@ -219,23 +219,19 @@ impl PrivateDmRuntime {
         attachment_store: Arc<AttachmentStore>,
         persistence: Option<Arc<Persistence>>,
     ) -> Self {
-        Self::from_shared_node(SharedMossNode::new(moss), attachment_store, persistence)
+        let shared_node = SharedMossNode::new(moss);
+        let transport = MossDmTransport::new(shared_node.clone());
+        Self::from_shared_node(shared_node, transport, attachment_store, persistence)
     }
 
     /// The constructor a real client uses: every runtime in the process is
     /// handed the SAME holder, so DMs, channels, groups and orgs all end up on
-    /// one node. `from_shared` mints a private holder instead, which is what
-    /// tests running two peers over real moss in one process need.
+    /// one node. The app's `transport` is the routed one: Moss for trusted
+    /// contacts and own devices, Tor for everyone else (`RoutedDmTransport`);
+    /// the Moss loopback suites pass `MossDmTransport` alone. `from_shared`
+    /// mints a private holder instead, which is what tests running two peers
+    /// over real moss in one process need.
     pub fn from_shared_node(
-        shared_node: Arc<SharedMossNode>,
-        attachment_store: Arc<AttachmentStore>,
-        persistence: Option<Arc<Persistence>>,
-    ) -> Self {
-        let transport = MossDmTransport::new(shared_node.clone());
-        Self::on_node(shared_node, transport, attachment_store, persistence)
-    }
-
-    pub(super) fn on_node(
         shared_node: Arc<SharedMossNode>,
         transport: Arc<dyn DmTransport>,
         attachment_store: Arc<AttachmentStore>,
