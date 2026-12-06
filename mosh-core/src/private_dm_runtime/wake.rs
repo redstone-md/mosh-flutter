@@ -107,7 +107,7 @@ impl PrivateDmSession {
             return Ok(());
         }
         self.wake.devices.heard(&signer);
-        self.note_authenticated_frame("");
+        self.note_authenticated();
         let announcement: WakeAnnouncement = decode_json(&body)?;
         let withdrawn = announcement.wake_address.withdrawn();
         if let Some(changed) = self.wake.devices.accept(signer_hex, announcement) {

@@ -86,10 +86,17 @@ impl PrivateDmSession {
         self.last_hello_send_ms = 0;
     }
 
-    /// A frame decrypted, so the counterpart is alive and holds the group.
-    /// This is the only way into `Connected`.
+    /// A frame from `from_device` decrypted: [`Self::note_authenticated`]
+    /// under the name it carries.
     pub(super) fn note_authenticated_frame(&mut self, from_device: &str) {
         self.note_peer_name(from_device);
+        self.note_authenticated();
+    }
+
+    /// The counterpart is alive and holds the group: a frame of it
+    /// decrypted, or the counterpart's own admission to its epoch arrived.
+    /// This is the only way into `Connected`.
+    pub(super) fn note_authenticated(&mut self) {
         if self.crypto.is_ready() {
             self.peer_joined = true;
             let before = self.state;

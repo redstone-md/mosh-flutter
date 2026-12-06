@@ -111,7 +111,7 @@ impl PrivateDmSession {
         if self.devices_live() {
             return self.accept_device_receipt(&message_id, &signer);
         }
-        self.note_authenticated_frame("");
+        self.note_authenticated();
         // The peer's runtime holds the message: settle it as
         // Delivered and stop the auto-resend loop. Unknown ids (ack
         // for an attempt a restart already dropped) are ignored.

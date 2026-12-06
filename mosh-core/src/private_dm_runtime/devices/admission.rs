@@ -204,7 +204,7 @@ impl PrivateDmRuntime {
             // The counterpart wrote this epoch, so it holds it: its signed
             // admission is the evidence a frame of the epoch would be, and
             // its frames may have come first and failed to decrypt.
-            self.session_mut(&session_id)?.note_authenticated_frame("");
+            self.session_mut(&session_id)?.note_authenticated();
         }
         self.send_admission_ack(identity, sender, &admission)
     }
