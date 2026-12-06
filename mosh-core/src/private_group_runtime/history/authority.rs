@@ -132,7 +132,7 @@ impl OriginalAuthority {
             || !roster
                 .members
                 .iter()
-                .any(|member| member.account_id == signed.peer_id && member.role == "admin")
+                .any(|member| member.account_id == signed.peer_id && member.is_admin())
         {
             return Err(PrivateGroupError::Codec(
                 "original org commit authority differs".into(),
@@ -197,7 +197,7 @@ pub(super) fn retained(
         author
             .as_ref()
             .is_some_and(|author| member.account_id == *author)
-            && member.role == "admin"
+            && member.is_admin()
     }) || !roster
         .members
         .iter()

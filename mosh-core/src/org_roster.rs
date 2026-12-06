@@ -11,6 +11,17 @@ pub struct RosterMember {
     pub role: String,
 }
 
+/// The role a roster grants its admins. Roles stay strings on the signed
+/// wire, so a role this build does not know still verifies.
+const ADMIN_ROLE: &str = "admin";
+
+impl RosterMember {
+    /// Whether the roster makes this member an admin.
+    pub fn is_admin(&self) -> bool {
+        self.role == ADMIN_ROLE
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Roster {
     pub org_pubkey: String,

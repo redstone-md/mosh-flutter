@@ -94,11 +94,19 @@ impl OrgSession {
             .map(|secret| secret.moss_room(RoomKind::Org))
     }
 
-    fn roster_accounts(&self) -> BTreeSet<String> {
+    fn roster_accounts(&self) -> BTreeSet<AccountId> {
         self.roster
             .iter()
             .flat_map(|roster| &roster.members)
-            .map(|member| member.account_id.to_string())
+            .map(|member| member.account_id.clone())
+            .collect()
+    }
+
+    /// The roster's accounts as the room secret names its members.
+    fn roster_signers(&self) -> BTreeSet<String> {
+        self.roster_accounts()
+            .into_iter()
+            .map(AccountId::into_string)
             .collect()
     }
 
@@ -106,7 +114,7 @@ impl OrgSession {
         self.roster
             .iter()
             .flat_map(|roster| &roster.members)
-            .any(|member| member.account_id == self.own_account && member.role == "admin")
+            .any(|member| member.account_id == self.own_account && member.is_admin())
     }
 
     /// Each turn: notices a member that left, and draws a secret when none
@@ -119,7 +127,7 @@ impl OrgSession {
         let Some(version) = self.roster.as_ref().map(|roster| roster.version) else {
             return false;
         };
-        let current = self.roster_accounts();
+        let current = self.roster_signers();
         let on_moss = !self.rooms.tor_only(&self.mesh_id);
         let admin = self.is_admin();
         let room = &mut self.room;
@@ -184,7 +192,6 @@ impl OrgSession {
         let members = RoomMembers::each(
             self.roster_accounts()
                 .into_iter()
-                .map(AccountId::new)
                 .filter(|account| *account != self.own_account)
                 .map(|account| self.member(&account)),
         );
@@ -214,7 +221,7 @@ impl OrgSession {
             .get(&self.own_account)
             .and_then(|sealed| decode(sealed).ok())
             .and_then(|sealed| crate::account_key::open_with(&self.signer, SEAL_INFO, &sealed).ok())
-            .and_then(|plain| RoomSecret::from_shared(&plain, self.roster_accounts()))
+            .and_then(|plain| RoomSecret::from_shared(&plain, self.roster_signers()))
             .filter(|shared| (removed_at..=version).contains(&shared.since().max(roster)))
         else {
             return;

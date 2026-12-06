@@ -213,7 +213,7 @@ impl GroupSession {
                     identity
                         .as_ref()
                         .is_some_and(|identity| m.account_id == *identity)
-                        && m.role == "admin"
+                        && m.is_admin()
                 })
             } else {
                 signer
