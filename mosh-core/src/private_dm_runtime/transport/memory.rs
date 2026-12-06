@@ -12,6 +12,7 @@ mod authentication;
 mod contact_routes;
 mod observe;
 mod onion;
+mod streams;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
