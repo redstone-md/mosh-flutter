@@ -148,6 +148,31 @@ fn a_closed_qr_meets_nobody() {
     assert_eq!(owner.runtime.contact_meeting(&qr), Meeting::Ended);
 }
 
+// The user confirms the code and the app stops before the next service
+// step: the chat comes back trusted.
+#[test]
+fn a_confirmed_meeting_stays_trusted_across_a_restart() {
+    let dir = TempDirectory::new("mosh-contact-meeting-restart");
+    let net = MemoryNet::new();
+    let mut owner = installation(&net, &dir, 1);
+    let mut opener = installation(&net, &dir, 2);
+    net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
+    let qr = owner.runtime.contact_address_qr("Аня").unwrap();
+    opener
+        .runtime
+        .open_contact_address(&qr, "Боря", true)
+        .unwrap();
+    service(&mut [&mut owner, &mut opener]);
+
+    let accepted = owner.runtime.confirm_contact_meeting(&qr).unwrap();
+    let mut owner = super::tests::restarted(&net, owner);
+    net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
+    service(&mut [&mut owner, &mut opener]);
+
+    let chat = accepted.chat_session_id.expect("accepted into a chat");
+    assert!(owner.runtime.poll_session(&chat).unwrap().trusted);
+}
+
 /// The opener opens `link` and the owner takes its request: confirming the
 /// meeting of `link` when `confirms` and it is a QR that names this
 /// request, else accepting it plainly. Whether each side then trusts the

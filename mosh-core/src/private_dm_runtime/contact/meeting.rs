@@ -42,7 +42,11 @@ impl PrivateDmRuntime {
             .and_then(|secret| self.contact.meetings.confirm(&secret, now_ms()))
             .ok_or(ContactAddressError::MissingRequest)?;
         self.contact.met.insert(id);
-        self.accept_contact_request(&hex::encode(id))
+        let accepted = self.accept_contact_request(&hex::encode(id))?;
+        // Trusted now rather than on the next step, which a closing app
+        // may never take: the choice is stored, the set above is not.
+        self.trust_met_chats(now_ms());
+        Ok(accepted)
     }
 
     /// The QR closed or the user said the scanner is someone else: the
