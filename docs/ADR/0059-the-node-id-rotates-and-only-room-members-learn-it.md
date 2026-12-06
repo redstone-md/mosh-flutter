@@ -104,8 +104,11 @@ it builds in the same turn, a joiner that applies a removal along with its
 Welcome drops it, a member that was away while someone joined and left
 again still notices, and a crash cannot bring the secret back. A Welcome
 replayed to a joiner that lost it carries the secret only while it is still
-the admin's current one. Of two secrets the one drawn in the later epoch
-stands, so members that draw at once agree. A frame for one member, such as
+the admin's current one, and one saved before the admin noted which secret
+it carried goes without it. Of two secrets the one drawn in the later epoch
+stands, so members that draw at once agree; a member refuses one handed on
+as drawn after the epoch it was sealed for, which would outrank every later
+secret and outlive the removals in between. A frame for one member, such as
 a KeyPackage or a Welcome, goes to that member's node where the route is
 direct and the node is known, and to its onion otherwise; it is never
 published in a room.

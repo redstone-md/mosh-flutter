@@ -201,9 +201,9 @@ fn a_member_away_while_another_joined_and_left_does_not_stay_in_the_leavers_room
 
 // Dave's Welcome is lost, Carol leaves, and Dave asks again: the admission
 // Alice replays must not hand him the secret Carol knows. He takes the
-// Welcome, for an epoch Carol was still in, before he hears of her removal.
-#[test]
-fn a_replayed_welcome_never_carries_a_secret_retired_since() {
+// Welcome, for an epoch Carol was still in, before he hears of her removal,
+// and he is in the group.
+fn replay_after_a_removal(saved_by_an_older_build: bool) {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut joining = Joining::new(true);
     joining.hold_back(&joining.nets.direct, &[ALICE], DAVE, WELCOME);
@@ -212,9 +212,15 @@ fn a_replayed_welcome_never_carries_a_secret_retired_since() {
     joining.close(CAROL);
     joining.settle(&[ALICE, BOB], three_joined);
     joining.hold_back(&joining.nets.direct, &[ALICE], DAVE, b"");
+    let group = joining.group.group_id.clone();
+    if saved_by_an_older_build {
+        let alice = joining.members[ALICE].runtime.groups.get_mut(&group);
+        for saved in alice.unwrap().admission_replays.values_mut() {
+            *saved = as_older_build(saved);
+        }
+    }
 
     // The wait before Dave asks again passes.
-    let group = joining.group.group_id.clone();
     let dave = &mut joining.members[DAVE].runtime;
     dave.groups.get_mut(&group).unwrap().join_retry = Default::default();
     joining.settle(&[ALICE, DAVE], |snapshots| snapshots[1].member_count > 0);
@@ -223,4 +229,22 @@ fn a_replayed_welcome_never_carries_a_secret_retired_since() {
         !joining.found_carols_room(DAVE),
         "Dave sat in the room Carol still knows"
     );
+}
+
+/// The saved admission as a build that did not record the sealed room
+/// stored it.
+fn as_older_build<T: serde::Serialize + serde::de::DeserializeOwned>(saved: &T) -> T {
+    let mut fields = serde_json::to_value(saved).unwrap();
+    fields.as_object_mut().unwrap().remove("sealed_room");
+    serde_json::from_value(fields).unwrap()
+}
+
+#[test]
+fn a_replayed_welcome_never_carries_a_secret_retired_since() {
+    replay_after_a_removal(false);
+}
+
+#[test]
+fn a_replay_saved_by_an_older_build_never_carries_a_secret_retired_since() {
+    replay_after_a_removal(true);
 }
