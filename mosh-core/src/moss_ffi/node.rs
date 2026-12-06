@@ -1,6 +1,7 @@
 //! Node lifecycle and room operations. Publish refusals keep their existing classification.
 use super::*;
 
+// Size exception (AGENTS.md): one FFI wrapper per room call; other calls live in sibling files.
 impl MossNode {
     pub fn subscribe(&self, channel: &str) -> Result<(), MossFfiError> {
         self.call_string("subscribe", self.runtime.subscribe, channel, |r| {
@@ -43,17 +44,6 @@ impl MossNode {
     pub fn start(&self) -> Result<(), MossFfiError> {
         let handle = self.handle()?;
         check_code("start", unsafe { (self.runtime.start)(*handle) })
-    }
-
-    /// Whether the node is in `room` on Moss.
-    #[cfg(test)]
-    pub(crate) fn in_room(&self, room: &str) -> bool {
-        self.native
-            .read()
-            .unwrap_or_else(|error| error.into_inner())
-            .registrations
-            .rooms
-            .contains(room)
     }
 
     pub fn join_room(&self, mesh_id: &str) -> Result<(), MossFfiError> {

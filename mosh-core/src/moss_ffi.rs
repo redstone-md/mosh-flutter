@@ -60,6 +60,9 @@ pub static MOSS_TEST_LOCK: Mutex<()> = Mutex::new(());
 const MOSS_OK: i32 = 0;
 /// `Moss_Stop` on a node that was never started, as one built suspended.
 const MOSS_ERR_NOT_STARTED: i32 = -3;
+/// A message too large to send (moss errors.go), as one past the ABI's
+/// `i32` length is.
+const MOSS_ERR_MESSAGE_TOO_LARGE: i32 = -5;
 const MOSS_ERR_NO_PEERS: i32 = -6;
 /// `Moss_Start` could not bind its listen port (moss errors.go).
 const MOSS_ERR_LISTEN_FAILED: i32 = -13;
