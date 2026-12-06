@@ -3,9 +3,25 @@
 //! off Moss learns it once the group comes back.
 
 use super::*;
+use crate::private_dm_runtime::transport::memory::MemoryTransport;
 
 fn last_room(nets: &Nets, member: &Member) -> Option<String> {
     nets.direct.rooms_opened(&member.account).last().cloned()
+}
+
+/// A node that knows `room`'s name, reaches `members` directly and sits in
+/// the room.
+fn listen_in(nets: &Nets, room: &str, members: [&Member; 2]) -> Arc<MemoryTransport> {
+    let listener = nets.direct.endpoint("carol-after-leaving");
+    for member in members {
+        nets.direct.link_both(
+            "carol-after-leaving",
+            &member.account,
+            PeerTransport::Direct,
+        );
+    }
+    listener.open_room(room, &[], 0, None).unwrap();
+    listener
 }
 
 #[test]
@@ -25,15 +41,7 @@ fn a_member_who_left_cannot_find_the_room_the_others_move_to() {
     let known = last_room(&nets, &carol).unwrap();
     assert_eq!(last_room(&nets, &alice).as_ref(), Some(&known));
     // Carol keeps the old name and listens there after she leaves.
-    let listener = nets.direct.endpoint("carol-after-leaving");
-    for member in [&alice, &bob] {
-        nets.direct.link_both(
-            "carol-after-leaving",
-            &member.account,
-            PeerTransport::Direct,
-        );
-    }
-    listener.open_room(&known, &[], 0, None).unwrap();
+    let listener = listen_in(&nets, &known, [&alice, &bob]);
 
     carol.runtime.close(&group.group_id).unwrap();
     let moved = |nets: &Nets, alice: &Member, bob: &Member| {

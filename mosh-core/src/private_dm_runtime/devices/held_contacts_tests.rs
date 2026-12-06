@@ -32,7 +32,7 @@ fn tells_held(payload: &[u8]) -> bool {
 fn chat_with_carol(linked: &mut Linked) -> String {
     let chat = linked.handshake_with(Contact::Carol, true);
     linked.step_until("Alice's laptop joins the chat with Carol", |linked| {
-        Linked::members(&linked.alice2, &chat) > 2
+        linked.alice2.members(&chat) > 2
     });
     linked.step(3);
     chat
@@ -54,8 +54,8 @@ fn meets_only(linked: &Linked, device: &Device, contact: &Device) {
 /// `with_bob` through Tor only.
 fn laptop_meets_carol_but_not_bob(linked: &mut Linked, with_carol: &str, with_bob: &str) {
     meets_only(linked, &linked.alice2, &linked.carol);
-    assert!(!Linked::anonymous(&mut linked.alice2, with_carol));
-    assert!(Linked::anonymous(&mut linked.alice2, with_bob));
+    assert!(!linked.alice2.anonymous(with_carol));
+    assert!(linked.alice2.anonymous(with_bob));
 }
 
 // Once Alice told her laptop what she holds back, it meets Bob, whom she
@@ -67,7 +67,7 @@ fn a_new_device_meets_a_trusted_contact_on_moss() {
     let chat = linked.chat(true);
     linked.step(3);
     meets_only(&linked, &linked.alice2, &linked.bob);
-    assert!(!Linked::anonymous(&mut linked.alice2, &chat));
+    assert!(!linked.alice2.anonymous(&chat));
 
     let (bob, laptop) = (&linked.bob.account, &linked.alice2.account);
     linked.tor.drop_frames(bob, laptop, |_, _| true);
@@ -78,7 +78,7 @@ fn a_new_device_meets_a_trusted_contact_on_moss() {
         .send_message(&chat, text.clone())
         .unwrap();
     linked.step(2);
-    assert!(Linked::bodies(&mut linked.alice2, &chat).contains(&text));
+    assert!(linked.alice2.bodies(&chat).contains(&text));
 }
 
 // Alice holds a chat she trusts Bob in and one she keeps from him, which
@@ -90,7 +90,7 @@ fn a_new_device_never_meets_a_contact_on_moss_another_chat_holds_back() {
     let trusted = linked.handshake(true);
     linked.handshake(false);
     linked.step_until("Alice's laptop joins the trusted chat", |linked| {
-        Linked::members(&linked.alice2, &trusted) > 2
+        linked.alice2.members(&trusted) > 2
     });
     let with_carol = chat_with_carol(&mut linked);
 
@@ -160,7 +160,7 @@ fn a_chat_its_contact_never_answers_holds_back_that_contact_alone() {
     assert!(linked.bob.runtime.tear_down_session(&unanswered.session_id));
     accept(&mut linked.alice.runtime, &unanswered);
     linked.step_until("Alice's laptop joins the trusted chat", |linked| {
-        Linked::members(&linked.alice2, &trusted) > 2
+        linked.alice2.members(&trusted) > 2
     });
     let with_carol = chat_with_carol(&mut linked);
 
@@ -188,7 +188,7 @@ fn a_device_linked_again_waits_for_its_siblings_anew() {
     linked.step(3);
 
     assert!(linked.rooms_on_moss(&linked.alice2).is_empty());
-    assert!(Linked::anonymous(&mut linked.alice2, &trusted));
+    assert!(linked.alice2.anonymous(&trusted));
 
     linked
         .direct
@@ -208,7 +208,7 @@ fn a_contact_held_back_later_leaves_moss_on_every_device() {
     let mut linked = Linked::new("mosh-linked-held-later");
     let trusted = linked.chat(true);
     linked.step(3);
-    assert!(!Linked::anonymous(&mut linked.alice2, &trusted));
+    assert!(!linked.alice2.anonymous(&trusted));
     let lost = Arc::new(AtomicBool::new(false));
     let kept = trusted.clone();
     linked.direct.drop_frames(
@@ -222,13 +222,13 @@ fn a_contact_held_back_later_leaves_moss_on_every_device() {
     );
     let untrusted = linked.handshake(false);
     linked.step(3);
-    assert!(Linked::anonymous(&mut linked.alice2, &trusted));
+    assert!(linked.alice2.anonymous(&trusted));
 
     (linked.alice.runtime)
         .set_contact_trusted(&untrusted, true)
         .unwrap();
     linked.step(3);
-    assert!(!Linked::anonymous(&mut linked.alice2, &trusted));
+    assert!(!linked.alice2.anonymous(&trusted));
 }
 
 // Alice's phone first told her laptop it holds no one back, then that it
@@ -264,7 +264,7 @@ fn an_older_word_arriving_late_never_replaces_a_newer_one() {
             channel == DEVICE_CHANNEL && offers(payload, &untrusted)
         });
     linked.step(2);
-    assert!(Linked::anonymous(&mut linked.alice2, &trusted));
+    assert!(linked.alice2.anonymous(&trusted));
 
     linked
         .direct
@@ -275,7 +275,7 @@ fn an_older_word_arriving_late_never_replaces_a_newer_one() {
     linked.step(3);
 
     assert!(linked.rooms_on_moss(&linked.alice2).is_empty());
-    assert!(Linked::anonymous(&mut linked.alice2, &trusted));
+    assert!(linked.alice2.anonymous(&trusted));
 }
 
 // Liveness: no sibling has to hand a new device every chat before it meets
@@ -295,7 +295,7 @@ fn liveness_a_new_device_meets_a_trusted_contact_while_no_sibling_can_hand_it_an
     });
     let with_bob = linked.handshake(true);
     linked.step_until("Alice lets her laptop into the chat", |linked| {
-        Linked::members(&linked.alice2, &untrusted) > 2
+        linked.alice2.members(&untrusted) > 2
     });
     let with_carol = chat_with_carol(&mut linked);
     linked.link_tablet();
@@ -310,12 +310,12 @@ fn liveness_a_new_device_meets_a_trusted_contact_while_no_sibling_can_hand_it_an
             channel == DEVICE_CHANNEL && offers(payload, &lost)
         });
     linked.step_until("the tablet joins the chat with Carol", |linked| {
-        Linked::members(linked.tablet.as_ref().unwrap(), &with_carol) > 3
+        linked.tablet.as_ref().unwrap().members(&with_carol) > 3
     });
     linked.step(3);
 
-    assert!(Linked::anonymous(&mut linked.alice, &with_bob));
+    assert!(linked.alice.anonymous(&with_bob));
     meets_only(&linked, linked.tablet.as_ref().unwrap(), &linked.carol);
     let tablet = linked.tablet.as_mut().unwrap();
-    assert!(!Linked::anonymous(tablet, &with_carol));
+    assert!(!tablet.anonymous(&with_carol));
 }

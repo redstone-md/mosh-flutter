@@ -254,7 +254,7 @@ impl PrivateDmSession {
 /// The queued messages of one session in the order they were written. The
 /// stamp is the order the user typed in; the id breaks a same-millisecond tie
 /// the same way on every run.
-pub(super) fn queued_in_order(attempts: &HashMap<String, OutboundAttemptRecord>) -> Vec<String> {
+fn queued_in_order(attempts: &HashMap<String, OutboundAttemptRecord>) -> Vec<String> {
     let mut queued: Vec<(u64, &String)> = attempts
         .iter()
         .filter(|(_, attempt)| attempt.delivery_status == MessageDeliveryStatus::Queued)
@@ -262,4 +262,40 @@ pub(super) fn queued_in_order(attempts: &HashMap<String, OutboundAttemptRecord>)
         .collect();
     queued.sort();
     queued.into_iter().map(|(_, id)| id.clone()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn queued_messages_come_out_oldest_first() {
+        let attempt =
+            |id: &str, sent_at_ms: u64, status: MessageDeliveryStatus| OutboundAttemptRecord {
+                ever_published: None,
+                conversation_id: "s".to_string(),
+                message_id: id.to_string(),
+                sent_at_ms,
+                ciphertext_bytes: 0,
+                message_json: String::new(),
+                publish_payload_b64: String::new(),
+                delivery_status: status,
+                delivery_error: None,
+                retry_count: 0,
+                auto_resends: 0,
+                last_send_ms: 0,
+            };
+        let attempts: HashMap<String, OutboundAttemptRecord> = [
+            ("late", 30, MessageDeliveryStatus::Queued),
+            ("early", 10, MessageDeliveryStatus::Queued),
+            ("sent", 5, MessageDeliveryStatus::Sent),
+            ("middle", 20, MessageDeliveryStatus::Queued),
+            ("failed", 1, MessageDeliveryStatus::Failed),
+        ]
+        .into_iter()
+        .map(|(id, at, status)| (id.to_string(), attempt(id, at, status)))
+        .collect();
+
+        assert_eq!(queued_in_order(&attempts), vec!["early", "middle", "late"]);
+    }
 }

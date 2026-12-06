@@ -131,13 +131,12 @@ impl Call {
     /// [`Self::settle`] on a net that loses what `lost` picks.
     fn settle_losing(&self, mut lost: impl FnMut(&PathSignal) -> bool) -> Vec<PathSignal> {
         let mut told = Vec::new();
-        for _ in 0..6 {
-            for (from, to) in [(&self.alice, &self.bob), (&self.bob, &self.alice)] {
-                for signal in Self::paths(from).step_call(&from.peer) {
-                    told.push(signal.clone());
-                    if !lost(&signal) {
-                        Self::paths(to).receive_call(&to.peer, signal);
-                    }
+        let turns = [(&self.alice, &self.bob), (&self.bob, &self.alice)];
+        for (from, to) in (0..6).flat_map(|_| turns) {
+            for signal in Self::paths(from).step_call(&from.peer) {
+                told.push(signal.clone());
+                if !lost(&signal) {
+                    Self::paths(to).receive_call(&to.peer, signal);
                 }
             }
         }

@@ -28,19 +28,14 @@ async fn until<T>(mut ready: impl FnMut() -> Option<T>) -> T {
     panic!("the stream tasks never got there");
 }
 
-/// An opener joined to the host's route over one in-memory stream.
-fn opener(host: &Arc<Shared>, reply: &str) -> Arc<Shared> {
+/// A guest joined to the route and listening on `reply`, carrying its
+/// frames over `stream`.
+fn carried_guest(reply: &str, stream: tokio::io::DuplexStream) -> Arc<Shared> {
     let guest = Arc::new(Shared::new());
     let listens = vec![reply.to_string()];
     guest
         .routes
         .join(ROOM, &[OnionAddress::from_bytes([7; 32])], &listens);
-    let (near, far) = tokio::io::duplex(64 * 1024);
-    tokio::spawn(routes::serve_opener(
-        Arc::downgrade(host),
-        ROOM.to_string(),
-        far,
-    ));
     let carried = Arc::clone(&guest);
     tokio::spawn(async move {
         routes::carry(
@@ -48,11 +43,22 @@ fn opener(host: &Arc<Shared>, reply: &str) -> Arc<Shared> {
             ROOM,
             OnionAddress::from_bytes([7; 32]),
             listens,
-            near,
+            stream,
         )
         .await
     });
     guest
+}
+
+/// An opener joined to the host's route over one in-memory stream.
+fn opener(host: &Arc<Shared>, reply: &str) -> Arc<Shared> {
+    let (near, far) = tokio::io::duplex(64 * 1024);
+    tokio::spawn(routes::serve_opener(
+        Arc::downgrade(host),
+        ROOM.to_string(),
+        far,
+    ));
+    carried_guest(reply, near)
 }
 
 fn texts(frames: Vec<MossReceivedMessage>) -> Vec<(String, Vec<u8>)> {
@@ -113,23 +119,8 @@ fn an_answer_split_around_an_opener_frame_still_arrives_whole() {
         .build()
         .unwrap();
     runtime.block_on(async {
-        let guest = Arc::new(Shared::new());
-        let listens = vec![channel("reply-aa")];
-        guest
-            .routes
-            .join(ROOM, &[OnionAddress::from_bytes([7; 32])], &listens);
         let (near, mut host) = tokio::io::duplex(64 * 1024);
-        let carried = Arc::clone(&guest);
-        tokio::spawn(async move {
-            routes::carry(
-                &carried,
-                ROOM,
-                OnionAddress::from_bytes([7; 32]),
-                listens,
-                near,
-            )
-            .await
-        });
+        let guest = carried_guest(&channel("reply-aa"), near);
         read_frame(&mut host)
             .await
             .unwrap()
