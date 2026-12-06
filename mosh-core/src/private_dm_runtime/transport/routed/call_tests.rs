@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::account_id::AccountId;
+use crate::private_dm_runtime::transport::call_path::RelayOperator;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::private_dm_runtime::transport::{
     call_packet_channel, AnonymitySettings, CallPackets, CallPathControl, CallRoute, CallRouteKind,
@@ -281,6 +282,10 @@ fn the_indicator_shows_what_carried_the_last_packet() {
         .collect();
     assert_eq!(operators.len(), 2);
     assert_ne!(operators[0], operators[1]);
+    assert!(
+        (route.relays.iter()).all(|r| r.operator_class == RelayOperator::Member),
+        "a name a relay chose for itself is a member's"
+    );
 
     let trusted = Call::new(true, true);
     trusted.settle();

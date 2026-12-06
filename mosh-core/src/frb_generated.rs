@@ -6281,9 +6281,14 @@ impl SseDecode for crate::private_dm_runtime::transport::call_path::CallRelay {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_operatorName = <String>::sse_decode(deserializer);
+        let mut var_operatorClass =
+            <crate::private_dm_runtime::transport::call_path::RelayOperator>::sse_decode(
+                deserializer,
+            );
         let mut var_shortId = <String>::sse_decode(deserializer);
         return crate::private_dm_runtime::transport::call_path::CallRelay {
             operator_name: var_operatorName,
+            operator_class: var_operatorClass,
             short_id: var_shortId,
         };
     }
@@ -8894,6 +8899,18 @@ impl SseDecode for crate::conversation::wake::preview::PreviewMember {
     }
 }
 
+impl SseDecode for crate::private_dm_runtime::transport::call_path::RelayOperator {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::private_dm_runtime::transport::call_path::RelayOperator::Mosh,
+            1 => crate::private_dm_runtime::transport::call_path::RelayOperator::Member,
+            _ => unreachable!("Invalid variant for RelayOperator: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::secure_storage::SecureStorageStatus {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -10478,6 +10495,7 @@ impl flutter_rust_bridge::IntoDart for crate::private_dm_runtime::transport::cal
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.operator_name.into_into_dart().into_dart(),
+            self.operator_class.into_into_dart().into_dart(),
             self.short_id.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -12514,6 +12532,31 @@ impl flutter_rust_bridge::IntoIntoDart<crate::conversation::wake::preview::Previ
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart
+    for crate::private_dm_runtime::transport::call_path::RelayOperator
+{
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Mosh => 0.into_dart(),
+            Self::Member => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::private_dm_runtime::transport::call_path::RelayOperator
+{
+}
+impl
+    flutter_rust_bridge::IntoIntoDart<
+        crate::private_dm_runtime::transport::call_path::RelayOperator,
+    > for crate::private_dm_runtime::transport::call_path::RelayOperator
+{
+    fn into_into_dart(self) -> crate::private_dm_runtime::transport::call_path::RelayOperator {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::secure_storage::SecureStorageStatus {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -13437,6 +13480,10 @@ impl SseEncode for crate::private_dm_runtime::transport::call_path::CallRelay {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.operator_name, serializer);
+        <crate::private_dm_runtime::transport::call_path::RelayOperator>::sse_encode(
+            self.operator_class,
+            serializer,
+        );
         <String>::sse_encode(self.short_id, serializer);
     }
 }
@@ -15449,6 +15496,22 @@ impl SseEncode for crate::conversation::wake::preview::PreviewMember {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.key, serializer);
         <String>::sse_encode(self.name, serializer);
+    }
+}
+
+impl SseEncode for crate::private_dm_runtime::transport::call_path::RelayOperator {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::private_dm_runtime::transport::call_path::RelayOperator::Mosh => 0,
+                crate::private_dm_runtime::transport::call_path::RelayOperator::Member => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 

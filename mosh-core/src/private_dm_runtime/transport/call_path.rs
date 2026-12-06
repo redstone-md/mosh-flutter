@@ -196,20 +196,44 @@ pub enum CallRouteKind {
     Failed,
 }
 
+/// The operator every relay Mosh runs declares (`onion_relay.operator` in
+/// its Moss config, mosh-wake/README.md).
+pub const MOSH_OPERATOR: &str = "mosh";
+
+/// Who runs a relay, as far as the operator its advert declares tells. The
+/// tag is self-declared, so no other name it chose is shown.
+#[frb(non_opaque)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+pub enum RelayOperator {
+    /// The relay declares Mosh as its operator.
+    Mosh,
+    /// A member of the network runs it.
+    #[default]
+    Member,
+}
+
 /// One relay of the route a call's media takes: the operator its advert
-/// declares (empty for none) and the start of its node id.
+/// declares (empty for none), who that makes run it, and the start of its
+/// node id.
 #[frb(non_opaque)]
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 pub struct CallRelay {
     pub operator_name: String,
+    pub operator_class: RelayOperator,
     pub short_id: String,
 }
 
 impl From<OnionHop> for CallRelay {
     fn from(hop: OnionHop) -> Self {
+        let operator_class = if hop.operator == MOSH_OPERATOR {
+            RelayOperator::Mosh
+        } else {
+            RelayOperator::Member
+        };
         Self {
             short_id: hop.id.chars().take(8).collect(),
             operator_name: hop.operator,
+            operator_class,
         }
     }
 }

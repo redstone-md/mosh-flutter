@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use super::*;
 use crate::plus::fast_tokens::{FastToken, TOKEN_SIZE};
+use crate::private_dm_runtime::transport::call_path::MOSH_OPERATOR;
 use crate::private_dm_runtime::transport::RendezvousAddress;
 
 const ISSUER: [u8; 32] = [7; 32];
@@ -60,7 +61,7 @@ fn fast_net() -> (Arc<MemoryNet>, [String; 2]) {
     let net = MemoryNet::private_addresses();
     net.add_onion_relay("op-a");
     net.add_onion_relay("op-b");
-    let fast = [(); 2].map(|()| net.add_fast_relay("mosh", ISSUER));
+    let fast = [(); 2].map(|()| net.add_fast_relay(MOSH_OPERATOR, ISSUER));
     (net, fast)
 }
 
@@ -81,7 +82,10 @@ fn sides_that_pay_their_relays_send_full_video_and_unpaid_ones_stay_capped() {
     for route in exchange(&paid) {
         assert_eq!(route.kind, CallRouteKind::Onion);
         assert!(route.fast, "a route both relays took a token for");
-        assert!(route.relays.iter().all(|r| r.operator_name == "mosh"));
+        assert!(route
+            .relays
+            .iter()
+            .all(|r| r.operator_class == RelayOperator::Mosh));
     }
     assert_eq!((alice.stock(), bob.stock()), (2, 2), "one token per relay");
 

@@ -8,10 +8,6 @@ import 'call_notice.dart';
 import 'call_view_state.dart';
 import 'call_who_line.dart';
 
-/// The operator every relay Mosh runs declares (`onion_relay.operator` in
-/// its Moss config, mosh-wake/README.md).
-const moshOperator = 'mosh';
-
 /// What a screen reader calls a call in [phase]. An answer waiting for
 /// confirmation is still the incoming call; its status says what it waits for.
 String callLabel(CallViewPhase phase, AppLocalizations l) => switch (phase) {
@@ -61,18 +57,18 @@ CallNotice? callNotice(CallViewState call, AppLocalizations l) {
 }
 
 /// Which way the media of an answered [call] goes, from the route that
-/// carried its last packet; null until one did. An onion relay is Mosh's
-/// when it declares Mosh as its operator and a network member otherwise:
-/// the tag is self-declared, so no other name it chose is shown.
+/// carried its last packet; null until one did. An onion relay is named
+/// Mosh's or a network member's, as the core classes it.
 String? callPath(CallViewState call, AppLocalizations l) {
   final route = call.media?.route;
   if (call.phase != CallViewPhase.active || route == null) return null;
   return switch (route.kind) {
     CallRouteKind.onion when route.relays.isEmpty => l.callPathOnion,
     CallRouteKind.onion => l.callPathOnionVia(route.relays
-        .map((r) => r.operatorName == moshOperator
-            ? l.callRelayMosh
-            : l.callRelayMember)
+        .map((r) => switch (r.operatorClass) {
+              RelayOperator.mosh => l.callRelayMosh,
+              RelayOperator.member => l.callRelayMember,
+            })
         .join(' · ')),
     CallRouteKind.direct => l.callPathDirect,
     CallRouteKind.relayed => l.callPathRelayed,

@@ -107,9 +107,18 @@ void main() {
   testWidgets('the header names the path that carried the last packet',
       (tester) async {
     const relays = [
-      CallRelay(operatorName: 'mosh', shortId: 'aaaa1111'),
-      CallRelay(operatorName: '', shortId: 'bbbb2222'),
-      CallRelay(operatorName: 'op-c', shortId: 'cccc3333'),
+      CallRelay(
+          operatorName: 'mosh',
+          operatorClass: RelayOperator.mosh,
+          shortId: 'aaaa1111'),
+      CallRelay(
+          operatorName: '',
+          operatorClass: RelayOperator.member,
+          shortId: 'bbbb2222'),
+      CallRelay(
+          operatorName: 'op-c',
+          operatorClass: RelayOperator.member,
+          shortId: 'cccc3333'),
     ];
     for (final (route, path) in [
       (

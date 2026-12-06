@@ -7,18 +7,22 @@ import '../../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// One relay of the route a call's media takes: the operator its advert
-/// declares (empty for none) and the start of its node id.
+/// declares (empty for none), who that makes run it, and the start of its
+/// node id.
 class CallRelay {
   final String operatorName;
+  final RelayOperator operatorClass;
   final String shortId;
 
   const CallRelay({
     required this.operatorName,
+    required this.operatorClass,
     required this.shortId,
   });
 
   @override
-  int get hashCode => operatorName.hashCode ^ shortId.hashCode;
+  int get hashCode =>
+      operatorName.hashCode ^ operatorClass.hashCode ^ shortId.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -26,6 +30,7 @@ class CallRelay {
       other is CallRelay &&
           runtimeType == other.runtimeType &&
           operatorName == other.operatorName &&
+          operatorClass == other.operatorClass &&
           shortId == other.shortId;
 }
 
@@ -93,5 +98,16 @@ enum CallRouteKind {
 
   /// The anonymous path could not be built or broke.
   failed,
+  ;
+}
+
+/// Who runs a relay, as far as the operator its advert declares tells. The
+/// tag is self-declared, so no other name it chose is shown.
+enum RelayOperator {
+  /// The relay declares Mosh as its operator.
+  mosh,
+
+  /// A member of the network runs it.
+  member,
   ;
 }
