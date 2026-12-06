@@ -45,15 +45,19 @@ impl OrgSession {
                 }
                 // Revocation is NOT event-driven off this diff: the group
                 // runtime reconciles its trees against the persisted roster
-                // (survives restarts and absorbs from any drain path).
+                // (survives restarts and absorbs from any drain path). A
+                // roster the store refused is not taken either, so it is
+                // taken, and stored, when it comes again instead of being
+                // dropped as a duplicate.
                 if let Some(p) = persistence {
                     if let Err(error) = p.put_org_roster(&self.org_pubkey, bytes) {
                         dlog::write(
                             LogLevel::Warn,
                             kinds::PERSIST,
                             &self.org_pubkey,
-                            &format!("org roster persist failed: {error}"),
+                            &format!("org roster persist failed, roster not taken: {error}"),
                         );
+                        return;
                     }
                 }
                 self.roster = Some(roster);

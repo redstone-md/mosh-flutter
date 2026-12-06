@@ -150,6 +150,45 @@ fn roster_gossip_verifies_persists_and_tracks_removals() {
     let _ = std::fs::remove_file(&path);
 }
 
+// A roster the store refused is not taken, so the member takes it again
+// when it comes again instead of dropping it as a duplicate: the group
+// runtime revokes from the stored roster, and a restart reads that one.
+#[test]
+fn a_roster_the_store_refused_is_taken_when_it_comes_again() {
+    let _guard = MOSS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    drain_received_messages();
+
+    let seed = [46u8; 32];
+    let own_peer =
+        crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&seed)).into_string();
+    let (persistence, path) = temp_persistence("roster-refused", seed);
+    let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
+    let mut runtime = OrgRuntime::from_shared(moss, Some(persistence.clone()));
+    let org = org_key_hex();
+    runtime
+        .join_org(JoinOrgRequest {
+            bundle_uri: org_bundle("orgmesh-roster-refused"),
+            display_name: "Alice".into(),
+            listen_port: 42335,
+            static_peer: None,
+        })
+        .unwrap();
+    let v1 = signed_roster(1, &[(own_peer.as_str(), "alice", "admin")]);
+
+    {
+        let _refused = persistence.refuse_org_roster_writes();
+        runtime.ingest_for_test(&org, &roster_wire(&v1));
+        assert_eq!(runtime.poll(&org).unwrap().roster_version, None);
+    }
+    runtime.ingest_for_test(&org, &roster_wire(&v1));
+
+    assert_eq!(runtime.poll(&org).unwrap().roster_version, Some(1));
+    assert_eq!(persistence.get_org_roster(&org).unwrap().unwrap(), v1);
+    let _ = std::fs::remove_file(&path);
+}
+
 #[test]
 fn hello_and_stale_roster_trigger_republish() {
     let _guard = MOSS_TEST_LOCK

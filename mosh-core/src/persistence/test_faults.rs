@@ -54,6 +54,10 @@ impl Persistence {
         self.refuse_table_writes(ORG_RECORDS)
     }
 
+    pub(crate) fn refuse_org_roster_writes(self: &Arc<Self>) -> TableFault {
+        self.refuse_table_writes(ORG_ROSTERS)
+    }
+
     pub(crate) fn refuse_chat_name_writes(self: &Arc<Self>) -> TableFault {
         self.refuse_table_writes(CHAT_NAMES)
     }
