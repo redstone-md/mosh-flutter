@@ -16,8 +16,14 @@ use sha2::{Digest, Sha256};
 pub const ISSUER_NAME: &str = "mosh-fast-relays";
 
 const TOKEN_TYPE: [u8; 2] = [0, 2];
-/// token_type || nonce || challenge_digest || token_key_id.
-const INPUT_SIZE: usize = 2 + 32 + 32 + 32;
+/// Where each part of a token's input starts: token_type || nonce ||
+/// challenge_digest || token_key_id.
+const NONCE_AT: usize = TOKEN_TYPE.len();
+const DIGEST_AT: usize = NONCE_AT + 32;
+const KEY_ID_AT: usize = DIGEST_AT + 32;
+const INPUT_SIZE: usize = KEY_ID_AT + 32;
+/// Where a token names its issuer's key id (RFC 9578).
+pub(crate) const KEY_ID: std::ops::Range<usize> = KEY_ID_AT..INPUT_SIZE;
 const KEY_SIZE: usize = 256;
 /// The size of one token on the wire.
 pub const TOKEN_SIZE: usize = INPUT_SIZE + KEY_SIZE;
@@ -60,9 +66,9 @@ impl FastTokenIssuer {
     /// Whether `token` is this issuer's for the fast relays' challenge.
     pub fn verify(&self, token: &FastToken) -> bool {
         let (input, authenticator) = token.0.split_at(INPUT_SIZE);
-        input[..2] == TOKEN_TYPE
-            && input[34..66] == challenge_digest()
-            && input[66..] == self.key_id
+        input[..NONCE_AT] == TOKEN_TYPE
+            && input[DIGEST_AT..KEY_ID_AT] == challenge_digest()
+            && input[KEY_ID] == self.key_id
             && self
                 .key
                 .verify(
