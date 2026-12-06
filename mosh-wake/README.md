@@ -27,7 +27,7 @@ quota live in memory and nothing about callers is written down.
 | `POST /v1/wake` | `{handle, kind: "message", preview?}`, `{handle, kind: "call", call}` or `{handle, kind: "request"}` | `202`, `404`, `429`, `502` |
 | `PUT /v1/devices/:handle/request` | `{secret}`, with `Authorization: Bearer <secret>` | `204`, `410` |
 | `POST /v1/requests/rotate` | `{from, to}` | `204`, `410` |
-| `POST /v1/fast-tokens` | `{certificate, delegation, signature, requests}` | `200 {responses}`, `400`, `403`, `429` |
+| `POST /v1/fast-tokens` | `{certificate, delegation, signature, requests}` | `200 {responses}`, `400`, `403`, `413`, `429` |
 
 An iPhone registers its APNs tokens in hex, with `environment` `sandbox`
 (Xcode builds) or `production` (TestFlight and the App Store). An Android

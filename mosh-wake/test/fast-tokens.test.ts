@@ -98,6 +98,12 @@ test("a request for another token key is refused before any check", async () => 
   assert.equal((await ask(body)).status, 400);
 });
 
+test("a refill larger than any batch is turned away before it is read", async () => {
+  const { ask } = await issuer();
+  const huge = { ...refill.request, requests: ["A".repeat(1 << 20)] };
+  assert.equal((await ask(huge)).status, 413);
+});
+
 test("mosh-core's Mosh+ certificates verify, on devnet and on mainnet", async () => {
   for (const [file, mainnet] of [["plus-public-vector.json", false], ["plus-mainnet-public-vector.json", true]] as const) {
     const vector = fixture(`../../mosh-core/tests/fixtures/${file}`);

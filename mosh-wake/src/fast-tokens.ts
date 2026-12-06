@@ -3,8 +3,9 @@
 // address nor, once signed, which token is whose.
 //
 //   {certificate, delegation, signature, requests: [base64 TokenRequest]}
-//     -> 200 {responses: [base64 TokenResponse]} | 400 | 403 | 429
+//     -> 200 {responses: [base64 TokenResponse]} | 400 | 403 | 413 | 429
 import type { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { digest, json } from "./http.ts";
 import { provesDevice, type Certificate, type Delegation, type PlusIssuer } from "./plus-proof.ts";
 import { concat, toHex, type Bytes, type TokenIssuer } from "./tokens.ts";
@@ -12,6 +13,12 @@ import { concat, toHex, type Bytes, type TokenIssuer } from "./tokens.ts";
 /** The most requests one batch may hold (mosh-core's MAX_BATCH). */
 const MAX_BATCH = 32;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+/**
+ * The largest refill body read. A full batch is about 12 KiB: 32 requests
+ * of 348 base64 characters, a certificate and a delegation. Anyone may
+ * ask, so a larger body is refused before it is parsed or decoded.
+ */
+const MAX_BODY = 32 * 1024;
 
 export interface FastTokenOptions {
   tokens: TokenIssuer;
@@ -30,7 +37,8 @@ interface Refill {
 
 export function addFastTokenRoute(app: Hono, { tokens, plus, perDay, now }: FastTokenOptions): void {
   const quota = new DailyQuota(perDay);
-  app.post("/v1/fast-tokens", async (c) => {
+  const limit = bodyLimit({ maxSize: MAX_BODY, onError: (c) => c.json({ error: "refill too large" }, 413) });
+  app.post("/v1/fast-tokens", limit, async (c) => {
     const refill = parseRefill(await json(c));
     if (!refill || !refill.requests.every((request) => tokens.accepts(request))) {
       return c.json({ error: "invalid refill" }, 400);
