@@ -46,12 +46,12 @@ final class LinkedDmScenario {
     final original = await control.peer('original', 'snapshot');
     expect(joined.userId, original['user_id']);
     expect(joined.ownDeviceId, before.ownDeviceId);
-    expect(joined.devices.map((d) => d.mossPeerId).toSet(), hasLength(2));
+    expect(joined.devices.map((d) => d.accountId).toSet(), hasLength(2));
     final old = before.devices.single;
     final own =
         joined.devices.firstWhere((d) => d.deviceId == joined.ownDeviceId);
     expect(own.signingPublicKey, old.signingPublicKey);
-    expect(own.mossPeerId, old.mossPeerId);
+    expect(own.accountId, old.accountId);
     debugPrint('Pairing and independent identity verified; waiting for DM.');
     await ui.eventually(() async {
       final list = await tester.runAsync(dm.listSessions);
@@ -104,7 +104,7 @@ final class LinkedDmScenario {
     await control.ask('save-phone', {
       'user': linked.userId,
       'device': own.deviceId,
-      'peer': own.mossPeerId,
+      'peer': own.accountId,
       'signing': own.signingPublicKey,
       'ids': local.messages.map((m) => m.messageId).toList(),
     });
@@ -117,7 +117,7 @@ final class LinkedDmScenario {
         linked.devices.firstWhere((d) => d.deviceId == linked.ownDeviceId);
     expect(linked.userId, saved['user']);
     expect(own.deviceId, saved['device']);
-    expect(own.mossPeerId, saved['peer']);
+    expect(own.accountId, saved['peer']);
     expect(own.signingPublicKey, saved['signing']);
     debugPrint('Cold-start identity verified; opening saved DM.');
     await ui.open();

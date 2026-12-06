@@ -58,6 +58,11 @@ pub(super) enum NameMessage {
     ContactRequest {
         after: Option<String>,
         request_id: [u8; 16],
+        /// The requester's digest. A request is asked again until its page
+        /// arrives, so a change reaches the sibling even when the
+        /// `ContactSaved` after the pull is lost. Older builds send none.
+        #[serde(default)]
+        digest: Option<String>,
     },
     ContactBatch {
         page: crate::contact_address::SyncPage,

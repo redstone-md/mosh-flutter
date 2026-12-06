@@ -48,6 +48,10 @@ class ContactRequestSnapshot {
   /// accepts, on the opener's once it joins.
   final String? chatSessionId;
 
+  /// On the opener's side of a request from a scanned QR: the code the
+  /// owner compares with its own screen before it trusts the chat.
+  final String? meetingCode;
+
   const ContactRequestSnapshot({
     required this.requestId,
     required this.incoming,
@@ -56,6 +60,7 @@ class ContactRequestSnapshot {
     required this.messages,
     required this.createdMs,
     this.chatSessionId,
+    this.meetingCode,
   });
 
   @override
@@ -66,7 +71,8 @@ class ContactRequestSnapshot {
       status.hashCode ^
       messages.hashCode ^
       createdMs.hashCode ^
-      chatSessionId.hashCode;
+      chatSessionId.hashCode ^
+      meetingCode.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -79,7 +85,8 @@ class ContactRequestSnapshot {
           status == other.status &&
           messages == other.messages &&
           createdMs == other.createdMs &&
-          chatSessionId == other.chatSessionId;
+          chatSessionId == other.chatSessionId &&
+          meetingCode == other.meetingCode;
 }
 
 /// Where a request stands (ADR 0056, "Request states").

@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::json_setting;
 use crate::network_inventory::NetworkInterfaceInfo;
 
 const FILE_NAME: &str = "vpn-bypass.json";
@@ -37,15 +38,11 @@ pub fn consent_path(config_dir: &Path) -> PathBuf {
 /// thing to the caller — nobody has answered — so the question gets asked
 /// again rather than the launch failing over a config file.
 pub fn load(config_dir: &Path) -> Option<VpnBypassConsent> {
-    let raw = fs::read(consent_path(config_dir)).ok()?;
-    serde_json::from_slice(&raw).ok()
+    json_setting::load(config_dir, FILE_NAME)
 }
 
 pub fn save(config_dir: &Path, consent: &VpnBypassConsent) -> std::io::Result<()> {
-    fs::create_dir_all(config_dir)?;
-    let body = serde_json::to_vec_pretty(consent)
-        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
-    fs::write(consent_path(config_dir), body)
+    json_setting::save(config_dir, FILE_NAME, consent)
 }
 
 /// Forgets the answer, so the question is asked again. Absent is success.

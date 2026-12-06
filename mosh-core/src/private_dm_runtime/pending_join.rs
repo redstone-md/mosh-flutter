@@ -87,6 +87,18 @@ impl PrivateDmRuntime {
         self.sessions.forget(id);
     }
 
+    /// Whether the invitation names an installation other than this one.
+    fn targets_another(&self, invite_uri: &str) -> Result<bool, PrivateDmRuntimeError> {
+        let target = invite_ownership::target_peer(invite_uri)
+            .map_err(PrivateDmRuntimeError::InvalidInvite)?;
+        let own = self.transport.local_account();
+        Ok(target.is_some_and(|target| {
+            own.as_ref().map(AccountId::as_str) != Some(&target)
+                // An offer made in a channel names our key there.
+                && !crate::channel_runtime::pseudonym::is_own(&target)
+        }))
+    }
+
     fn prepare_invitee(
         &mut self,
         request: AcceptInviteRequest,
@@ -94,6 +106,7 @@ impl PrivateDmRuntime {
         crypto: MlsSessionCrypto,
         participant_id: String,
     ) -> Result<PrivateDmSession, PrivateDmRuntimeError> {
+        let in_person = request.in_person;
         let static_peer = request.static_peer.or(invite.peer_address);
         self.open_dm_room(
             &invite.mesh_id,
@@ -101,10 +114,7 @@ impl PrivateDmRuntime {
             request.listen_port,
             static_peer.clone(),
         )?;
-        if invite_ownership::target_peer(&request.invite_uri)
-            .map_err(PrivateDmRuntimeError::InvalidInvite)?
-            .is_some_and(|target| self.transport.local_peer_id().as_deref() != Some(&target))
-        {
+        if self.targets_another(&request.invite_uri)? {
             self.transport
                 .close_room(&invite.mesh_id, &session_channels(&invite.session_id), KIND);
             return Err(PrivateDmRuntimeError::InvalidInvite(
@@ -125,7 +135,12 @@ impl PrivateDmRuntime {
             crypto,
             Arc::clone(self.sessions.attachment_store()),
         );
-        session.peer_moss_id = invite.peer_moss_id;
+        session.peer_account = invite.peer_account;
+        session.route = route::ContactRoute {
+            peer_onion: invite.onion,
+            trusted: in_person,
+            ..Default::default()
+        };
         Ok(session)
     }
 }
@@ -143,7 +158,8 @@ fn stage_admission(
         participant_id: session.participant_id.clone(),
         from_device: session.device_id.clone(),
         key_package_b64: encode(&package),
-        moss_peer_id: session.transport.local_peer_id(),
+        account: session.transport.local_account(),
+        onion: session.transport.local_onion(),
     };
     let bytes = serde_json::to_vec(&envelope)
         .map_err(|error| PrivateDmRuntimeError::Codec(error.to_string()))?;

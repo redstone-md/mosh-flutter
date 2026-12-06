@@ -1,7 +1,8 @@
 # ADR 0026: one moss node, a DM transport seam, and an outbox that never fails a text
 
 Date: 2026-09-02
-Status: Accepted
+Status: Accepted. Amended by [ADR 0057](0057-account-id-is-not-the-node-id.md):
+the seam names peers by account id and resolves their node itself.
 
 ## Context
 

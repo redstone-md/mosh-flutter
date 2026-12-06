@@ -20,7 +20,7 @@ SessionSnapshot _session({
   String peerDisplayName = 'alice',
   DmSessionState state = DmSessionState.connected,
   PeerTransport transport = PeerTransport.direct,
-  String? peerMossId = _peerId,
+  String? peerAccountId = _peerId,
   ConnectOutcome? lastConnectOutcome = ConnectOutcome.requested,
 }) =>
     SessionSnapshot(
@@ -32,7 +32,7 @@ SessionSnapshot _session({
       peerDisplayName: peerDisplayName,
       state: state,
       transport: transport,
-      peerMossId: peerMossId,
+      peerAccountId: peerAccountId,
       lastConnectOutcome: lastConnectOutcome,
       inviteUri: null,
       fingerprint: 'AABB',
@@ -111,7 +111,7 @@ void main() {
       final session = _session(
         state: DmSessionState.pending,
         transport: PeerTransport.none,
-        peerMossId: null,
+        peerAccountId: null,
         lastConnectOutcome: null,
         peerDisplayName: '',
       );
@@ -173,24 +173,26 @@ void main() {
         logPath: '/data/mosh/logs/mosh.log',
       );
       expect(
-          meshRows(_l, _mesh(), libraryInfo: info, peerMossId: 'peer-cdcd'), [
-        ..._meshDefaultRows,
-        ('Library version', 'v0.8.30'),
-        ('Peer RTT', '42 ms'),
-        ('Field log', '/data/mosh/logs/mosh.log'),
-      ]);
+          meshRows(_l, _mesh(), libraryInfo: info, peerAccountId: 'peer-cdcd'),
+          [
+            ..._meshDefaultRows,
+            ('Library version', 'v0.8.30'),
+            ('Peer RTT', '42 ms'),
+            ('Field log', '/data/mosh/logs/mosh.log'),
+          ]);
     });
 
     test('a library read with no RTT and no field log yet', () {
       const info =
           MossLibraryInfo(version: 'v0.8.30', peerRttMs: null, logPath: null);
       expect(
-          meshRows(_l, _mesh(), libraryInfo: info, peerMossId: 'peer-cdcd'), [
-        ..._meshDefaultRows,
-        ('Library version', 'v0.8.30'),
-        ('Peer RTT', 'unknown'),
-        ('Field log', '-'),
-      ]);
+          meshRows(_l, _mesh(), libraryInfo: info, peerAccountId: 'peer-cdcd'),
+          [
+            ..._meshDefaultRows,
+            ('Library version', 'v0.8.30'),
+            ('Peer RTT', 'unknown'),
+            ('Field log', '-'),
+          ]);
     });
 
     test('a library read on a panel with no peer', () {

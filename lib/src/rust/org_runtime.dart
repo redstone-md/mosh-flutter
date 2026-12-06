@@ -38,35 +38,35 @@ class JoinOrgRequest {
 }
 
 class OrgDmLink {
-  final String peerId;
+  final String accountId;
   final String? sessionId;
 
   const OrgDmLink({
-    required this.peerId,
+    required this.accountId,
     this.sessionId,
   });
 
   @override
-  int get hashCode => peerId.hashCode ^ sessionId.hashCode;
+  int get hashCode => accountId.hashCode ^ sessionId.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is OrgDmLink &&
           runtimeType == other.runtimeType &&
-          peerId == other.peerId &&
+          accountId == other.accountId &&
           sessionId == other.sessionId;
 }
 
 class OrgDmOfferView {
   final String offerId;
-  final String fromPeerId;
+  final String fromAccountId;
   final String fromName;
   final String inviteUri;
 
   const OrgDmOfferView({
     required this.offerId,
-    required this.fromPeerId,
+    required this.fromAccountId,
     required this.fromName,
     required this.inviteUri,
   });
@@ -74,7 +74,7 @@ class OrgDmOfferView {
   @override
   int get hashCode =>
       offerId.hashCode ^
-      fromPeerId.hashCode ^
+      fromAccountId.hashCode ^
       fromName.hashCode ^
       inviteUri.hashCode;
 
@@ -84,21 +84,21 @@ class OrgDmOfferView {
       other is OrgDmOfferView &&
           runtimeType == other.runtimeType &&
           offerId == other.offerId &&
-          fromPeerId == other.fromPeerId &&
+          fromAccountId == other.fromAccountId &&
           fromName == other.fromName &&
           inviteUri == other.inviteUri;
 }
 
 class OrgGroupOfferView {
   final String offerId;
-  final String fromPeerId;
+  final String fromAccountId;
   final String fromName;
   final String? groupLabel;
   final String groupInviteUri;
 
   const OrgGroupOfferView({
     required this.offerId,
-    required this.fromPeerId,
+    required this.fromAccountId,
     required this.fromName,
     this.groupLabel,
     required this.groupInviteUri,
@@ -107,7 +107,7 @@ class OrgGroupOfferView {
   @override
   int get hashCode =>
       offerId.hashCode ^
-      fromPeerId.hashCode ^
+      fromAccountId.hashCode ^
       fromName.hashCode ^
       groupLabel.hashCode ^
       groupInviteUri.hashCode;
@@ -118,20 +118,20 @@ class OrgGroupOfferView {
       other is OrgGroupOfferView &&
           runtimeType == other.runtimeType &&
           offerId == other.offerId &&
-          fromPeerId == other.fromPeerId &&
+          fromAccountId == other.fromAccountId &&
           fromName == other.fromName &&
           groupLabel == other.groupLabel &&
           groupInviteUri == other.groupInviteUri;
 }
 
 class OrgMemberView {
-  final String mossPeerId;
+  final String accountId;
   final String name;
   final String role;
   final bool isSelf;
 
   const OrgMemberView({
-    required this.mossPeerId,
+    required this.accountId,
     required this.name,
     required this.role,
     required this.isSelf,
@@ -139,14 +139,14 @@ class OrgMemberView {
 
   @override
   int get hashCode =>
-      mossPeerId.hashCode ^ name.hashCode ^ role.hashCode ^ isSelf.hashCode;
+      accountId.hashCode ^ name.hashCode ^ role.hashCode ^ isSelf.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is OrgMemberView &&
           runtimeType == other.runtimeType &&
-          mossPeerId == other.mossPeerId &&
+          accountId == other.accountId &&
           name == other.name &&
           role == other.role &&
           isSelf == other.isSelf;
@@ -156,7 +156,7 @@ class OrgSnapshot {
   final String orgPubkey;
   final String orgName;
   final String meshId;
-  final String ownPeerId;
+  final String ownAccountId;
   final String confirmationCode;
   final bool inRoster;
   final BigInt? rosterVersion;
@@ -165,11 +165,15 @@ class OrgSnapshot {
   final List<OrgGroupOfferView> groupOffers;
   final List<OrgDmLink> dmLinks;
 
+  /// The org's room goes through Tor only, so no member sees this
+  /// device's IP.
+  final bool anonymous;
+
   const OrgSnapshot({
     required this.orgPubkey,
     required this.orgName,
     required this.meshId,
-    required this.ownPeerId,
+    required this.ownAccountId,
     required this.confirmationCode,
     required this.inRoster,
     this.rosterVersion,
@@ -177,6 +181,7 @@ class OrgSnapshot {
     required this.dmOffers,
     required this.groupOffers,
     required this.dmLinks,
+    this.anonymous = false,
   });
 
   @override
@@ -184,14 +189,15 @@ class OrgSnapshot {
       orgPubkey.hashCode ^
       orgName.hashCode ^
       meshId.hashCode ^
-      ownPeerId.hashCode ^
+      ownAccountId.hashCode ^
       confirmationCode.hashCode ^
       inRoster.hashCode ^
       rosterVersion.hashCode ^
       members.hashCode ^
       dmOffers.hashCode ^
       groupOffers.hashCode ^
-      dmLinks.hashCode;
+      dmLinks.hashCode ^
+      anonymous.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -201,12 +207,13 @@ class OrgSnapshot {
           orgPubkey == other.orgPubkey &&
           orgName == other.orgName &&
           meshId == other.meshId &&
-          ownPeerId == other.ownPeerId &&
+          ownAccountId == other.ownAccountId &&
           confirmationCode == other.confirmationCode &&
           inRoster == other.inRoster &&
           rosterVersion == other.rosterVersion &&
           members == other.members &&
           dmOffers == other.dmOffers &&
           groupOffers == other.groupOffers &&
-          dmLinks == other.dmLinks;
+          dmLinks == other.dmLinks &&
+          anonymous == other.anonymous;
 }

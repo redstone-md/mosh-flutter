@@ -2,11 +2,14 @@
 use super::*;
 
 impl Persistence {
-    pub fn put_moss_identity(&self, raw: &[u8]) -> Result<(), PersistenceError> {
+    /// The account key (ADR 0059). It lives in the table Moss's node
+    /// identity once did, under the same name, so an older store keeps its
+    /// account.
+    pub fn put_account_key(&self, raw: &[u8]) -> Result<(), PersistenceError> {
         self.put(MOSS_IDENTITY, MOSS_IDENTITY_KEY, raw)
     }
 
-    pub fn get_moss_identity(&self) -> Result<Option<Vec<u8>>, PersistenceError> {
+    pub fn get_account_key(&self) -> Result<Option<Vec<u8>>, PersistenceError> {
         self.get(MOSS_IDENTITY, MOSS_IDENTITY_KEY)
     }
 
@@ -68,30 +71,13 @@ impl Persistence {
     }
 }
 
-impl crate::moss_ffi::MossKeyStore for Persistence {
-    fn load_identity(&self) -> Option<Vec<u8>> {
-        match self.get_moss_identity() {
-            Ok(value) => value,
-            Err(e) => {
-                dlog::write(
-                    LogLevel::Error,
-                    kinds::IDENTITY,
-                    "",
-                    &format!("moss identity load failed: {e}"),
-                );
-                None
-            }
-        }
+impl crate::account_key::AccountKeyStore for Persistence {
+    fn load_account_key(&self) -> Result<Option<Vec<u8>>, String> {
+        self.get_account_key().map_err(|error| error.to_string())
     }
 
-    fn save_identity(&self, bytes: &[u8]) {
-        if let Err(e) = self.put_moss_identity(bytes) {
-            dlog::write(
-                LogLevel::Error,
-                kinds::IDENTITY,
-                "",
-                &format!("moss identity save failed: {e}"),
-            );
-        }
+    fn save_account_key(&self, bytes: &[u8]) -> Result<(), String> {
+        self.put_account_key(bytes)
+            .map_err(|error| error.to_string())
     }
 }

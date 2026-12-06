@@ -21,7 +21,8 @@ fn signed_package(
         participant_id: "invitee".into(),
         from_device: "claimed name".into(),
         key_package_b64: encode(package),
-        moss_peer_id: Some(peer(seed)),
+        account: Some(AccountId::from(peer(seed))),
+        onion: None,
     })
     .unwrap();
     let proof = SenderProof::sign(
@@ -62,7 +63,7 @@ fn the_target_proves_both_keys_and_rejected_packages_do_not_change_membership_or
         assert_eq!(session.crypto.member_count(), 1);
         assert!(!session.peer_joined);
         assert!(session.peer_display_name.is_none());
-        assert!(session.peer_moss_id.is_none());
+        assert!(session.peer_account.is_none());
     }
     let genuine = signed_package(session, 7, &target, &package);
     assert_eq!(
@@ -73,7 +74,7 @@ fn the_target_proves_both_keys_and_rejected_packages_do_not_change_membership_or
     session.handle_control(genuine).unwrap();
     assert_eq!(session.crypto.member_count(), 2);
     assert_eq!(session.peer_display_name.as_deref(), Some("Mia"));
-    assert_eq!(session.peer_moss_id, Some(peer(7)));
+    assert_eq!(session.peer_account, Some(AccountId::from(peer(7))));
 }
 
 #[test]

@@ -17,12 +17,13 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use mosh_core::account_key::set_account_keystore;
 use mosh_core::attachment_store::AttachmentStore;
 use mosh_core::chat_names::{ChatNameError, ChatNameSnapshot};
 use mosh_core::device_link::DeviceLinkRuntime;
-use mosh_core::moss_ffi::{set_moss_keystore, MossFfiRuntime};
+use mosh_core::moss_ffi::MossFfiRuntime;
 use mosh_core::persistence::Persistence;
-use mosh_core::private_dm_runtime::PrivateDmRuntime;
+use mosh_core::private_dm_runtime::{MossDmTransport, PrivateDmRuntime};
 use mosh_core::shared_node::SharedMossNode;
 use serde_json::{json, Value};
 
@@ -36,11 +37,6 @@ const OUTPUT_PREFIX: &str = "MOSH_TEST_JSON ";
 pub(super) const OBSERVATION_BUDGET: Duration = Duration::from_secs(90);
 
 pub use scenario::isolated_network_scenario;
-#[allow(
-    unused_imports,
-    reason = "Only the contact address scenarios run a core."
-)]
-pub use scenario::use_anonymous_core;
 
 pub struct Peer {
     child: Child,
@@ -104,14 +100,14 @@ impl Peer {
             .env("MOSH_LINK_TEST_API", if api { "1" } else { "0" })
             .env("MOSH_DM_MANUAL_SERVICE", if manual_dm { "1" } else { "0" })
             .env("MOSH_TEST_NETWORK_SCOPE", network_scope.to_string())
+            // Scenarios run on loopback Moss; none of them may reach the
+            // live Tor network (MOSH-177).
+            .envs(scenario::tor_env(network_scope))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());
         if recording {
             command.env("MOSH_DEBUG_RECORD_DIR", &dir);
-        }
-        if let Some(core) = scenario::anonymous_core() {
-            command.env("MOSH_TEST_ANONYMOUS_ROOM_CORE", core);
         }
         let mut child = command.spawn().unwrap();
         let stdin = child.stdin.take().unwrap();
@@ -258,9 +254,8 @@ pub fn peer_process_with(extra: fn(&Persistence, &str, &Value) -> Option<Value>)
         .try_into()
         .unwrap();
     let store = Arc::new(Persistence::open_with_dek(&dir.join("history.redb"), key).unwrap());
-    set_moss_keystore(store.clone());
+    set_account_keystore(store.clone());
     let moss = Arc::new(MossFfiRuntime::load_default().unwrap());
-    moss.install_keystore().unwrap();
     let shared = SharedMossNode::new(moss);
     let node = shared.acquire(port, None).unwrap();
     let runtime = Arc::new(Mutex::new(
@@ -313,7 +308,12 @@ fn dm_runtime(
     dir: PathBuf,
 ) -> Arc<Mutex<PrivateDmRuntime>> {
     let attachments = Arc::new(AttachmentStore::new(dir.clone()).unwrap());
-    let mut dm = PrivateDmRuntime::from_shared_node(shared, attachments, Some(store));
+    let mut dm = PrivateDmRuntime::from_shared_node(
+        shared.clone(),
+        MossDmTransport::new(shared),
+        attachments,
+        Some(store),
+    );
     dm.rehydrate();
     let dm = Arc::new(Mutex::new(dm));
     let dm_service = dm.clone();

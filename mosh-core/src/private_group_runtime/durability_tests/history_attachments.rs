@@ -48,7 +48,7 @@ fn attachment(
     identity: &SigningKey,
 ) -> MossReceivedMessage {
     let session = fixture.runtime.groups.get(&fixture.id).unwrap();
-    let peer = org_signing::peer_id_hex(identity);
+    let peer = crate::account_id::AccountId::of_signer(identity).into_string();
     let mut runtime = crate::attachment_runtime::AttachmentRuntime::new();
     let mut manifest = runtime
         .prepare_outgoing(OutgoingAttachment {

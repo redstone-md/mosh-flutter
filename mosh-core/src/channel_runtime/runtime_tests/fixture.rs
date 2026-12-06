@@ -16,7 +16,7 @@ impl Fixture {
         drain_received_messages();
         let directory = TempDirectory::new("channel-fixture");
         let store = Arc::new(open_test_store(&directory.path().join("history")));
-        let _identity = crate::moss_ffi::replace_test_keystore(Some(store.clone()));
+        let _identity = crate::account_key::replace_test_keystore(Some(store.clone()));
         let mut runtime = ChannelRuntime::from_shared(
             Arc::new(MossFfiRuntime::load_default().unwrap()),
             Arc::new(AttachmentStore::new(directory.path()).unwrap()),
@@ -37,7 +37,7 @@ impl Fixture {
         }
     }
     pub(super) fn restart(&mut self) {
-        let _identity = crate::moss_ffi::replace_test_keystore(Some(self.store.clone()));
+        let _identity = crate::account_key::replace_test_keystore(Some(self.store.clone()));
         self.runtime = ChannelRuntime::from_shared(
             Arc::new(MossFfiRuntime::load_default().unwrap()),
             Arc::new(AttachmentStore::new(self.directory.path()).unwrap()),

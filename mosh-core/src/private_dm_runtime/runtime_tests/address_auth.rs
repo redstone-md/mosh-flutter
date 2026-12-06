@@ -12,19 +12,19 @@ fn a_legacy_session_recovers_its_address_only_from_an_authenticated_hello() {
         .unwrap();
     peer.join_welcome(&welcome, &tree).unwrap();
     session.peer_joined = true;
-    session.peer_moss_id = None;
+    session.peer_account = None;
     session
         .handle_control(
             serde_json::to_vec(&ControlEnvelope::PeerAnnounce {
                 session_id: id.clone(),
                 participant_id: "bystander".into(),
                 from_device: "Mallory".into(),
-                moss_peer_id: "ab".repeat(32),
+                account: AccountId::from("ab".repeat(32)),
             })
             .unwrap(),
         )
         .unwrap();
-    assert!(session.peer_moss_id.is_none());
+    assert!(session.peer_account.is_none());
     let address = "cd".repeat(32);
     session
         .handle_control(
@@ -37,6 +37,9 @@ fn a_legacy_session_recovers_its_address_only_from_an_authenticated_hello() {
             .unwrap(),
         )
         .unwrap();
-    assert_eq!(session.peer_moss_id.as_deref(), Some(address.as_str()));
+    assert_eq!(
+        session.peer_account.as_ref().map(AccountId::as_str),
+        Some(address.as_str())
+    );
     assert!(session.record_dirty);
 }

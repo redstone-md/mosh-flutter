@@ -209,10 +209,12 @@ impl GroupSession {
                 let key =
                     hex::decode(signer).map_err(|e| PrivateGroupError::Codec(e.to_string()))?;
                 let identity = self.crypto.member_identity_for_signer(&key);
-                roster
-                    .members
-                    .iter()
-                    .any(|m| Some(&m.moss_peer_id) == identity.as_ref() && m.role == "admin")
+                roster.members.iter().any(|m| {
+                    identity
+                        .as_ref()
+                        .is_some_and(|identity| m.account_id == *identity)
+                        && m.is_admin()
+                })
             } else {
                 signer
                     .to_uppercase()

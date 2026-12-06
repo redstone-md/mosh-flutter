@@ -3,6 +3,7 @@ import 'dart:io' show HttpException;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/platform/ios_system_calls.dart';
+import 'package:mosh/src/rust/api/anonymity.dart' as anonymity;
 import 'package:mosh/src/rust/api/wake.dart' as api;
 import 'package:mosh/src/state/notifications_provider.dart';
 
@@ -19,7 +20,7 @@ final wakeServiceProvider = Provider<Uri?>(
 
 /// One client for every wake call of the process, closed with it.
 final wakeClientProvider = Provider<WakeClient>((ref) {
-  final client = WakeClient();
+  final client = WakeClient(alwaysAnonymous: anonymity.alwaysAnonymous);
   ref.onDispose(client.close);
   return client;
 });

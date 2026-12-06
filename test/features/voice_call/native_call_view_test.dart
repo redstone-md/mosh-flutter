@@ -6,8 +6,25 @@ import 'package:mosh/src/features/voice_call/call_view.dart';
 import 'package:mosh/src/features/voice_call/call_view_state.dart';
 import 'package:mosh/src/app/mosh_select.dart';
 import 'package:mosh/src/features/voice_call/call_video_textures.dart';
+import 'package:mosh/src/rust/private_dm_runtime/transport/call_path.dart';
 import '../../support/native_call_fixture.dart';
 import '../../support/pump.dart';
+
+/// An onion route's relays: one of Mosh's and two of network members.
+const relays = [
+  CallRelay(
+      operatorName: 'mosh',
+      operatorClass: RelayOperator.mosh,
+      shortId: 'aaaa1111'),
+  CallRelay(
+      operatorName: '',
+      operatorClass: RelayOperator.member,
+      shortId: 'bbbb2222'),
+  CallRelay(
+      operatorName: 'op-c',
+      operatorClass: RelayOperator.member,
+      shortId: 'cccc3333'),
+];
 
 void main() {
   testWidgets(
@@ -100,12 +117,70 @@ void main() {
     }
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  // Only Mosh's own relays are named; every other relay is a network
+  // member, never a bare id or a name it chose.
+  testWidgets('the header names the path that carried the last packet',
+      (tester) async {
+    for (final (route, path) in [
+      (
+        const CallRoute(
+            kind: CallRouteKind.onion,
+            relays: relays,
+            askDirect: false,
+            waits: false,
+            fast: false),
+        'through Moss relays: Mosh · network member · network member'
+      ),
+      (
+        const CallRoute(
+            kind: CallRouteKind.direct,
+            relays: [],
+            askDirect: false,
+            waits: false,
+            fast: false),
+        'direct, they see your IP'
+      ),
+      (
+        const CallRoute(
+            kind: CallRouteKind.relayed,
+            relays: [],
+            askDirect: false,
+            waits: false,
+            fast: false),
+        'through a Moss relay'
+      ),
+    ]) {
+      await pumpScreen(tester,
+          Scaffold(body: CallView(call: _call(route: route), onAction: (_) {})),
+          settle: false);
+      expect(find.text(path), findsOneWidget);
+    }
+    await pumpScreen(
+        tester,
+        Scaffold(
+            body: CallView(
+                call: _call(
+                    route: const CallRoute(
+                        kind: CallRouteKind.connecting,
+                        relays: [],
+                        askDirect: false,
+                        waits: false,
+                        fast: false)),
+                onAction: (_) {})),
+        settle: false);
+    expect(find.textContaining('Moss'), findsNothing);
+    expect(find.textContaining('IP'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
 
-CallViewState _call() => CallViewState(
+CallViewState _call({CallRoute? route}) => CallViewState(
     sessionId: 'dm',
     callId: 'call',
     peer: 'Alice',
     phase: CallViewPhase.active,
     audioReady: true,
-    media: CallMediaView.fromSnapshot(nativeCallSnapshot()));
+    media: CallMediaView.fromSnapshot(route == null
+        ? nativeCallSnapshot()
+        : nativeCallSnapshot(route: route)));

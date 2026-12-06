@@ -30,7 +30,7 @@ const LICENSES = [
   ["Apache-2.0", /Apache License,?\s+Version 2\.0/i],
   ["BSD", /Redistribution and use in source and binary forms/i],
   ["MIT", /Permission is hereby granted, free of charge/i],
-  ["ISC", /Permission to use, copy, modify, and\/or distribute/i],
+  ["ISC", /Permission to use, copy, modify, and(\/or)? distribute/i],
   ["Zlib", /altered source versions must be plainly marked/i],
 ];
 const COPYLEFT = new Set(["AGPL", "LGPL", "GPL"]);

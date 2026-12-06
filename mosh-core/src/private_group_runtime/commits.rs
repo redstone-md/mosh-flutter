@@ -36,7 +36,7 @@ impl GroupSession {
             let incoming = self.unwrap_control(message.payload)?;
             let previous_epoch = self.crypto.epoch();
             self.incoming_org_control = incoming.original_org;
-            let result = self.handle_control(incoming.payload, incoming.sender_peer_id);
+            let result = self.handle_control(incoming.payload, incoming.sender_account);
             self.incoming_org_control = None;
             if self.crypto.epoch() != previous_epoch {
                 self.history_dispatch.invalidate();
@@ -188,5 +188,73 @@ impl GroupSession {
             epoch,
             commit_bytes,
         );
+    }
+}
+
+impl GroupSession {
+    pub(super) fn accept_admission_commit(
+        &mut self,
+        from_fingerprint: &str,
+        commit_b64: String,
+        sender: Option<&AccountId>,
+    ) -> Result<(), PrivateGroupError> {
+        if !self.commit_author_authorized(from_fingerprint, sender) {
+            return Ok(());
+        }
+        self.apply_commit_sequenced(commit_b64)
+    }
+
+    pub(super) fn accept_commit(
+        &mut self,
+        commit_b64: String,
+        roster_version: Option<u64>,
+        sender: Option<&AccountId>,
+    ) -> Result<(), PrivateGroupError> {
+        if self.org_pubkey.is_some() {
+            // Roster-derived authority incl. the lag buffer; own
+            // commits come back around but dedup as already-applied.
+            self.apply_org_commit(commit_b64, roster_version, sender)
+        } else {
+            // Plain groups: MLS and the epoch sequencer are the
+            // authority, and the sequencer also drops the echo of our own
+            // commit as stale. `from_fingerprint` is a self-claim on an
+            // unauthenticated channel, so gating on it stopped no
+            // attacker: it froze members whose admin pointer was stale,
+            // and let anyone hide a real commit by naming its recipient
+            // (ADR 0023).
+            self.apply_commit_sequenced(commit_b64)
+        }
+    }
+
+    pub(super) fn accept_resync_request(
+        &mut self,
+        from_fingerprint: String,
+        have_epoch: u64,
+        sender: Option<&AccountId>,
+    ) -> Result<(), PrivateGroupError> {
+        if !self.acting_admin() {
+            return Ok(());
+        }
+        // Org groups: never serve the commit log to a revoked or
+        // unknown peer — the envelope names the requester (spec §6).
+        if self.org_pubkey.is_some() {
+            let member = sender.is_some_and(|sender| self.roster_contains(sender));
+            if !member {
+                return Ok(());
+            }
+        }
+        self.serve_resync_request(from_fingerprint, have_epoch)
+    }
+
+    pub(super) fn accept_resync_response(
+        &mut self,
+        commits: Vec<ResyncCommit>,
+        sender: Option<&AccountId>,
+    ) -> Result<(), PrivateGroupError> {
+        // Org groups: only a roster admin may feed us commits.
+        if self.org_pubkey.is_some() && !self.commit_author_authorized("", sender) {
+            return Ok(());
+        }
+        self.absorb_resync_response(commits)
     }
 }

@@ -70,7 +70,8 @@ impl PrivateDmRuntime {
         invite_uri: &str,
     ) -> Result<(), String> {
         let target = super::super::invite_ownership::target_peer(invite_uri)?;
-        if target.is_none() || target != self.transport.local_peer_id() {
+        let own = self.transport.local_account().map(AccountId::into_string);
+        if target.is_none() || target != own {
             return Err("invitation is not for this installation".into());
         }
         let joined = self
@@ -79,6 +80,7 @@ impl PrivateDmRuntime {
                 display_name: request.intro.name.clone(),
                 listen_port: 0,
                 static_peer: None,
+                in_person: request.in_person,
             })
             .map_err(|error| error.to_string())?;
         if let Some(session) = self.sessions.get_mut(&joined.session_id) {

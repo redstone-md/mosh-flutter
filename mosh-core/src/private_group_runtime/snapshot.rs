@@ -33,8 +33,9 @@ impl GroupSession {
             dm_offers: self.dm_offers.to_vec(),
             mesh: mesh::mesh_info(&self.node),
             needs_rejoin: self.needs_rejoin || self.forked_off,
+            anonymous: self.rooms.tor_only(&self.mesh_id),
             org_pubkey: self.org_pubkey.clone(),
-            member_peer_ids: match self.org_pubkey {
+            member_account_ids: match self.org_pubkey {
                 Some(_) => self.crypto.member_identities(),
                 None => Vec::new(),
             },

@@ -243,7 +243,7 @@ fn the_shared_actions_drive_a_real_dm_session() {
     let _guard = MOSS_TEST_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let _keystore = crate::moss_ffi::preserve_test_keystore();
+    let _keystore = crate::account_key::preserve_test_keystore();
 
     let invite = crate::api::private_dm::create_invite(StartSessionRequest {
         display_name: "Bridge Dispatch".to_string(),

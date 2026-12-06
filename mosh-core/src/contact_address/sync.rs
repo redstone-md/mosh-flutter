@@ -7,9 +7,11 @@
 //! holds the invitations Accept minted.
 use super::address::AddressState;
 use super::book::AddressBook;
+use super::choices::Choice;
 use super::decisions::{Blocked, Tombstone};
 use super::generations::{address_of, Retired};
 use super::records::IncomingRequest;
+use crate::account_id::AccountId;
 use crate::persistence::PersistenceError;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -44,13 +46,22 @@ enum SyncItem {
         session_id: String,
     },
     Blocked {
-        moss_id: String,
+        #[serde(rename = "moss_id")]
+        opener: AccountId,
         blocked: Blocked,
     },
+    /// Whether a chat is trusted with the direct path (ADR 0058).
+    Trust {
+        session_id: String,
+        choice: Choice,
+    },
+    /// The "always anonymous" switch (ADR 0058).
+    AlwaysAnonymous(Choice),
     Past {
         address: String,
     },
-    Request(IncomingRequest),
+    // Boxed: a request with its texts dwarfs every other item.
+    Request(Box<IncomingRequest>),
     Tombstone {
         request_id: String,
         tombstone: Tombstone,
@@ -123,13 +134,15 @@ fn merge_item(book: &mut AddressBook, item: SyncItem, now: u64) -> Result<(), Pe
             }
             _ => Ok(()),
         },
-        SyncItem::Blocked { moss_id, blocked } => book.decisions.merge_blocked(&moss_id, blocked),
+        SyncItem::Blocked { opener, blocked } => book.decisions.merge_blocked(&opener, blocked),
+        SyncItem::Trust { session_id, choice } => book.choices.merge_trust(&session_id, choice),
+        SyncItem::AlwaysAnonymous(choice) => book.choices.merge_always(choice),
         SyncItem::Past { address } if is_address(&address) => book
             .address
             .generations
             .remember(address, current.as_deref()),
         SyncItem::Past { .. } => Ok(()),
-        SyncItem::Request(request) => book.merge_incoming(request, now).map(drop),
+        SyncItem::Request(request) => book.merge_incoming(*request, now).map(drop),
         SyncItem::Tombstone {
             request_id,
             tombstone,
@@ -178,13 +191,14 @@ fn sync_items(book: &AddressBook, now: u64) -> Vec<Keyed> {
         .admitted_chats()
         .map(|(id, session)| keyed(format!("a:{id}"), admitted(id, session)))
         .collect();
-    items.extend(book.decisions.blocked().map(|(moss_id, blocked)| {
+    items.extend(book.decisions.blocked().map(|(opener, blocked)| {
         let item = SyncItem::Blocked {
-            moss_id: moss_id.clone(),
+            opener: opener.clone(),
             blocked: blocked.clone(),
         };
-        keyed(format!("b:{moss_id}"), item)
+        keyed(format!("b:{opener}"), item)
     }));
+    items.extend(choice_items(book));
     items.extend(book.address.generations.past().map(|address| {
         let item = SyncItem::Past {
             address: address.clone(),
@@ -217,6 +231,22 @@ fn sync_items(book: &AddressBook, now: u64) -> Vec<Keyed> {
         keyed("z".into(), SyncItem::State(shared))
     }));
     items
+}
+
+/// The route choices, keyed `c:` per chat and `o` for the switch.
+fn choice_items(book: &AddressBook) -> impl Iterator<Item = Keyed> + '_ {
+    let trust = book.choices.trust_rows().map(|(session_id, choice)| {
+        let item = SyncItem::Trust {
+            session_id: session_id.clone(),
+            choice: *choice,
+        };
+        keyed(format!("c:{session_id}"), item)
+    });
+    let always = book
+        .choices
+        .always_row()
+        .map(|choice| keyed("o".into(), SyncItem::AlwaysAnonymous(choice)));
+    trust.chain(always)
 }
 
 fn request_id_of(hex_id: &str) -> Option<[u8; 16]> {
@@ -274,10 +304,10 @@ fn request_chunks(request: &IncomingRequest) -> Vec<Keyed> {
         .map(|(index, texts)| {
             keyed(
                 format!("r:{id}:{index:04}"),
-                SyncItem::Request(IncomingRequest {
+                SyncItem::Request(Box::new(IncomingRequest {
                     texts,
                     ..request.clone()
-                }),
+                })),
             )
         })
         .collect()

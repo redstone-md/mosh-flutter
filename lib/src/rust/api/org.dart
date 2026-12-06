@@ -46,13 +46,13 @@ Future<OrgSnapshot> poll({required String orgPubkey}) =>
 /// records the offer in the org runtime.
 Future<InviteCreated> sendDmOffer(
         {required String orgPubkey,
-        required String targetPeerId,
+        required String targetAccountId,
         required String displayName,
         required int listenPort,
         String? staticPeer}) =>
     RustLib.instance.api.crateApiOrgSendDmOffer(
         orgPubkey: orgPubkey,
-        targetPeerId: targetPeerId,
+        targetAccountId: targetAccountId,
         displayName: displayName,
         listenPort: listenPort,
         staticPeer: staticPeer);
@@ -86,14 +86,14 @@ Future<void> dismissDmOffer(
 Future<GroupCreated> createGroup(
         {required String orgPubkey,
         String? label,
-        required List<String> memberPeerIds,
+        required List<String> memberAccountIds,
         required String displayName,
         required int listenPort,
         String? staticPeer}) =>
     RustLib.instance.api.crateApiOrgCreateGroup(
         orgPubkey: orgPubkey,
         label: label,
-        memberPeerIds: memberPeerIds,
+        memberAccountIds: memberAccountIds,
         displayName: displayName,
         listenPort: listenPort,
         staticPeer: staticPeer);
@@ -126,6 +126,8 @@ Future<void> dismissGroupOffer(
 Future<void> groupInviteMembers(
         {required String orgPubkey,
         required String groupId,
-        required List<String> memberPeerIds}) =>
+        required List<String> memberAccountIds}) =>
     RustLib.instance.api.crateApiOrgGroupInviteMembers(
-        orgPubkey: orgPubkey, groupId: groupId, memberPeerIds: memberPeerIds);
+        orgPubkey: orgPubkey,
+        groupId: groupId,
+        memberAccountIds: memberAccountIds);

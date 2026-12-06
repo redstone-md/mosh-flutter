@@ -21,7 +21,7 @@ fn video_stall_recovery_camera_off_and_route_changes_log_once() {
             caller: true,
             caller_signer: "a".into(),
             callee_signer: Some("b".into()),
-            peer: "peer".into(),
+            peer: Some("peer".into()),
         }),
         ..Default::default()
     };

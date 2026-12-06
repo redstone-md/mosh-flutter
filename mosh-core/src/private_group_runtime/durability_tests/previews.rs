@@ -93,7 +93,7 @@ fn the_signed_offer_fits_org_wrapping_and_sender_restarts_serve_the_preview() {
         )
         .unwrap();
     let wrapped = org_envelope::sign(
-        session.node.identity_signer().unwrap(),
+        session.node.account_signer(),
         &OrgContext {
             org_pubkey: &"a".repeat(64),
             mesh_id: &session.mesh_id,

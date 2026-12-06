@@ -37,7 +37,7 @@ impl GroupRecord {
             })
             .map_err(PrivateGroupError::Codec)?;
         if hex::encode(&author.mls_signer) != self.acceptance.original_author_mls_key
-            || author.peer_id != self.acceptance.original_author_moss_key
+            || author.account != self.acceptance.original_author_moss_key
         {
             return Err(PrivateGroupError::Codec(
                 "original group author differs".into(),
@@ -64,10 +64,10 @@ impl GroupRecord {
         };
         if group_id != session.group_id
             || from_device != self.from_device
-            || from_fingerprint != author.peer_id
+            || from_fingerprint != author.account
             || sent_at_ms.is_some_and(|time| time != self.sent_at_ms)
             || !self.body.is_empty()
-            || offer.manifest.from_fingerprint != author.peer_id
+            || offer.manifest.from_fingerprint != author.account
             || offer.manifest.origin != self.acceptance.origin
             || offer
                 .manifest
@@ -94,7 +94,7 @@ impl GroupRecord {
             || envelope.message_id.as_deref() != Some(&self.message_id)
             || envelope.sent_at_ms != Some(self.sent_at_ms)
             || envelope.from_device != self.from_device
-            || envelope.from_fingerprint != author.peer_id
+            || envelope.from_fingerprint != author.account
             || envelope.origin != self.acceptance.origin
         {
             return Err(PrivateGroupError::Codec(

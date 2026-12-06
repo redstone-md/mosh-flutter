@@ -9,6 +9,8 @@ import 'package:flutter/foundation.dart' show LicenseRegistry;
 // the minimal disambiguation (vs. aliasing the lock-screen import, which
 // would force `lock.LockState` at the two call sites).
 import 'package:flutter/material.dart' hide LockState;
+import 'package:mosh/src/features/plus/plus_fast_tokens.dart'
+    show pinFastRelayAuthority;
 import 'package:mosh/src/features/plus/user_plus_badge.dart';
 
 import 'package:intl/date_symbol_data_local.dart';
@@ -48,6 +50,7 @@ import 'package:mosh/src/features/shared/media_player.dart';
 import 'package:mosh/src/features/shared/media_stream_server.dart';
 import 'package:window_manager/window_manager.dart' show windowManager;
 
+// Size exception (AGENTS.md): startup order, kept as one readable sequence.
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final relauncher = DesktopAppRelauncher(arguments: args);
@@ -71,6 +74,9 @@ void main(List<String> args) async {
   // environments without the native cdylib this throws; main() is only
   // exercised in real device/desktop runs, not in `flutter test`.
   await RustLib.init();
+  // Before anything that may start a Moss node, the Android waiting owner
+  // included: a node started earlier would trust no fast relay.
+  await pinFastRelayAuthority();
   if (Platform.isWindows || Platform.isAndroid) {
     // The owner retains the process-lifetime singleton and its observer.
     // MediaStreamLifecycleOwner.start stores the owner for this purpose.

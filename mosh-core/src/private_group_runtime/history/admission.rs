@@ -23,6 +23,7 @@ pub(super) type Association = (
     u64,
 );
 
+// Size exception (AGENTS.md): group admission and its replay, one protocol.
 impl GroupSession {
     pub(in crate::private_group_runtime) fn verify_joiner_binding(
         &self,
@@ -40,7 +41,7 @@ impl GroupSession {
             &self.to_persisted_record(),
             package,
             &self.crypto.key_package_signer(package)?,
-            &sender.peer_id,
+            sender.account.as_str(),
         )?;
         if sender.payload != expected
             || hex::encode(&sender.mls_signer) != self.crypto.key_package_signer(package)?
@@ -68,8 +69,9 @@ impl GroupSession {
         };
         let next = candidate.history_context()?;
         let binding = self.issue_admission_binding(&prior, &next, &outcome, package, joiner)?;
+        let room = self.room_for_joiner(&candidate);
         let replay =
-            self.prepare_admission_replay(&outcome, participant, own_fp, binding.clone())?;
+            self.prepare_admission_replay(&outcome, participant, own_fp, binding.clone(), room)?;
         let replay_key = self.admission_replay_key(package);
         self.persist_own_admission(
             &candidate,
@@ -82,7 +84,7 @@ impl GroupSession {
         self.witness_merge(prior.epoch, before, &outcome.commit_bytes);
         self.log_commit(prior.epoch, &outcome.commit_bytes);
         self.retain_admission_replay(replay_key, replay.clone());
-        self.publish_admission_replay(&replay)
+        self.publish_admission_replay(&replay, package)
     }
 
     fn issue_admission_binding(
@@ -252,7 +254,7 @@ impl GroupSession {
             || tree_hash != digest(tree)?
             || admitted_key != hex::encode(staged.next.signer_public())
             || sender.mls_signer != staged.author
-            || (self.org_pubkey.is_some() && sender.peer_id != staged.author_identity)
+            || (self.org_pubkey.is_some() && sender.account != staged.author_identity)
         {
             return Err(PrivateGroupError::Codec(
                 "admission association differs from pinned Welcome".into(),
@@ -272,9 +274,7 @@ pub(in crate::private_group_runtime) fn joiner_binding(
     record: &PersistedGroupSession,
     package: &[u8],
 ) -> Result<SenderProof, PrivateGroupError> {
-    let identity = node
-        .identity_signer()
-        .map_err(|e| PrivateGroupError::Moss(e.to_string()))?;
+    let identity = node.account_signer();
     let moss_key = hex::encode(identity.verifying_key().to_bytes());
     SenderProof::sign(
         identity,

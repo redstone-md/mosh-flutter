@@ -1,0 +1,135 @@
+//! Rooms with many members (groups, orgs) behind the same route policy as
+//! chats (MOSH-178, ADR 0059).
+//!
+//! A room is on Moss only while the user trusts every other member, has not
+//! asked to be anonymous with everyone, and the room has a Moss name only
+//! its members know. A room on Moss still hands a frame over Tor to a
+//! member the direct path cannot reach, since trust is one-sided: that
+//! member may hide from us. Any other room is never joined on Moss, so the
+//! node is neither announced nor seen there, and each frame goes to every
+//! member on its own: straight to its node where the route is direct, to
+//! its onion otherwise.
+
+use super::policy::{OpenRoom, Party, Route};
+use super::{framed, RoutedDmTransport, NO_TOR_STREAM, TRUSTED_GRACE};
+use crate::private_dm_runtime::transport::{
+    Counterpart, NodeAddressing, PeerTransport, PublishError, RoomMember, RoomMembers,
+};
+
+impl RoutedDmTransport {
+    pub(super) fn has_members(&self, room: &str) -> bool {
+        self.policy().members(room).is_some()
+    }
+
+    /// Records the members and follows the route they give. A room that
+    /// had to leave Moss for them moves the node, so a member that heard it
+    /// there cannot find it again.
+    pub(super) fn describe_members(&self, room: &str, members: &RoomMembers) {
+        let changed = (self.policy().room_mut(room)).describe(Party::Members(members.clone()));
+        if changed {
+            self.tell_tor(room, &members.members);
+        }
+        let left = {
+            let _serial = self.reconciling();
+            self.reconcile_members(room)
+        };
+        if left {
+            self.rotate_address();
+        }
+    }
+
+    fn tell_tor(&self, room: &str, members: &[RoomMember]) {
+        for member in members {
+            if let Some(onion) = member.onion {
+                let counterpart = Counterpart {
+                    accounts: vec![member.account.clone()],
+                    onion: Some(onion),
+                    trusted: false,
+                    ..Default::default()
+                };
+                self.tor.note_counterpart(room, &counterpart);
+            }
+        }
+    }
+
+    /// Opens or leaves the room on Moss to match its route, and dials the
+    /// members Tor has to carry it to. True when the room just left Moss.
+    pub(super) fn reconcile_members(&self, room: &str) -> bool {
+        let route = self.room_route(room);
+        let (needs_tor, members, open, on_moss) = {
+            let mut policy = self.policy();
+            let Some(members) = policy.members(room).cloned() else {
+                return false;
+            };
+            let needs_tor = policy.needs_tor(room, route, (self.clock)(), TRUSTED_GRACE);
+            let Some(state) = policy.room_mut_existing(room) else {
+                return false;
+            };
+            (
+                needs_tor,
+                members,
+                state.open.clone(),
+                state.on_moss.clone(),
+            )
+        };
+        // A member off Moss reaches us only at our onion.
+        if needs_tor || members.members.iter().any(|member| member.off_moss) {
+            self.tor.demand();
+        }
+        let wanted = members
+            .moss_room
+            .as_deref()
+            .filter(|_| route == Route::Direct);
+        self.dial_members(route, &members.members);
+        self.move_room(room, wanted, open, on_moss)
+    }
+
+    /// Tor dials every member it may have to carry a frame to: all of them
+    /// in an anonymous room, those the direct path cannot reach otherwise.
+    fn dial_members(&self, route: Route, members: &[RoomMember]) {
+        for member in members {
+            if member.onion.is_some() && self.hidden(route, member) {
+                let _ = self.tor.connect_peer(&member.account);
+            }
+        }
+    }
+
+    /// Puts the room on Moss under `wanted`, or takes it off. True when it
+    /// just left Moss.
+    fn move_room(
+        &self,
+        room: &str,
+        wanted: Option<&str>,
+        open: Option<OpenRoom>,
+        on_moss: Option<String>,
+    ) -> bool {
+        let Some(open) = open else {
+            return false;
+        };
+        if on_moss.as_deref() == wanted {
+            return false;
+        }
+        if let Some(current) = &on_moss {
+            self.direct.close_room(current, &open.channels, "anonymous");
+            self.policy().room_mut(room).on_moss = None;
+        }
+        if let Some(name) = wanted {
+            if self.open_on_moss(name, &open).is_ok() {
+                self.policy().room_mut(room).on_moss = Some(name.to_string());
+            }
+        }
+        on_moss.is_some() && wanted.is_none()
+    }
+
+    /// Whether Tor has to carry the room's frames to `member`: the room is
+    /// anonymous, the member said it keeps the room off Moss, or the direct
+    /// path cannot reach it.
+    fn hidden(&self, route: Route, member: &RoomMember) -> bool {
+        route == Route::Tor
+            || member.off_moss
+            || self.direct.reach(&member.account) == PeerTransport::None
+    }
+}
+
+#[path = "member_frames.rs"]
+mod member_frames;

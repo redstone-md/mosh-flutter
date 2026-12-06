@@ -2,7 +2,6 @@ use super::*;
 use crate::attachment_store::AttachmentStore;
 use crate::moss_ffi::{MossFfiRuntime, MossReceivedMessage};
 use crate::org_envelope::{self, OrgContext};
-use crate::org_signing;
 use crate::persistence::Persistence;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::private_dm_runtime::transport::DmTransport;
@@ -35,7 +34,7 @@ impl Fixture {
         let own_peer = seed_node_identity(&store);
         let member = SigningKey::from_bytes(&[91; 32]);
         let root_key = SigningKey::from_bytes(&[92; 32]);
-        let org_key = org_signing::peer_id_hex(&root_key);
+        let org_key = crate::account_id::AccountId::of_signer(&root_key).into_string();
         let attachments = Arc::new(AttachmentStore::new(directory.path()).unwrap());
         let shared = SharedMossNode::new(Arc::new(MossFfiRuntime::load_default().unwrap()));
         let mut org = OrgRuntime::from_shared_node(shared.clone(), Some(store.clone()));
@@ -47,7 +46,7 @@ impl Fixture {
         })
         .unwrap();
         let net = MemoryNet::new();
-        let member_peer = org_signing::peer_id_hex(&member);
+        let member_peer = crate::account_id::AccountId::of_signer(&member).into_string();
         net.endpoint(&member_peer);
         net.link(&own_peer, &member_peer, PeerTransport::Direct);
         let dm = PrivateDmRuntime::with_transport(
@@ -77,7 +76,7 @@ impl Fixture {
             "org_pubkey": self.org_key, "org_name": "work", "version": 1,
             "members": [
                 {"moss_peer_id": self.own_peer, "name": "Alice", "role": "admin"},
-                {"moss_peer_id": org_signing::peer_id_hex(&self.member), "name": "Bob", "role": "member"},
+                {"moss_peer_id": crate::account_id::AccountId::of_signer(&self.member).into_string(), "name": "Bob", "role": "member"},
                 {"moss_peer_id": self.other_peer(), "name": "Cleo", "role": "member"},
             ],
         });
@@ -129,6 +128,7 @@ impl Fixture {
             display_name: "Alice".into(),
             listen_port: 0,
             static_peer: None,
+            in_person: false,
         }
     }
 
@@ -144,7 +144,7 @@ impl Fixture {
         mesh: &str,
         session: &str,
     ) -> String {
-        let owner = org_signing::peer_id_hex(&self.member);
+        let owner = crate::account_id::AccountId::of_signer(&self.member).into_string();
         let raw = format!(
             "mosh://invite?mesh={mesh}&session={session}&moss={owner}&target={}#fp={}",
             self.own_peer,
@@ -169,12 +169,12 @@ impl Fixture {
     }
 
     pub fn other_peer(&self) -> String {
-        org_signing::peer_id_hex(&SigningKey::from_bytes(&[93; 32]))
+        crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&[93; 32])).into_string()
     }
 
     pub fn published_dm_frames(&self) -> usize {
         self.net
-            .endpoint(&org_signing::peer_id_hex(&self.member))
+            .endpoint(&crate::account_id::AccountId::of_signer(&self.member).into_string())
             .drain()
             .len()
     }
@@ -216,6 +216,6 @@ fn seed_node_identity(store: &Persistence) -> String {
     identity.extend_from_slice(&[90; 32]);
     identity.extend_from_slice(&node_key.verifying_key().to_bytes());
     identity.extend_from_slice(&[0; 64]);
-    store.put_moss_identity(&identity).unwrap();
-    org_signing::peer_id_hex(&node_key)
+    store.put_account_key(&identity).unwrap();
+    crate::account_id::AccountId::of_signer(&node_key).into_string()
 }

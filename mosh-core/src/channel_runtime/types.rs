@@ -1,6 +1,7 @@
 //! The channel wire types, persisted record shape, and error.
 
 use super::*;
+use flutter_rust_bridge::frb;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChannelMessage {
@@ -81,6 +82,7 @@ impl ConversationMessage for ChannelMessage {
     }
 }
 
+#[frb(non_opaque)]
 #[derive(Debug, Clone, Serialize)]
 pub struct ChannelSnapshot {
     pub history_sync: Option<crate::conversation::recovery::HistorySync>,
@@ -100,6 +102,10 @@ pub struct ChannelSnapshot {
     pub dm_offers: Vec<DmOffer>,
     pub mesh: Option<MeshInfo>,
     pub events: Vec<SnapshotEvent>,
+    /// "Always anonymous" keeps the channel's room off Moss, so no member
+    /// sees this device's IP; the channel is quiet meanwhile.
+    #[frb(default = false)]
+    pub anonymous: bool,
 }
 
 /// Blob-channel traffic for public channels. There is no MLS layer here,
@@ -111,9 +117,6 @@ pub struct ChannelSnapshot {
 pub(super) enum ChannelBlobEnvelope {
     History {
         frame: crate::conversation::recovery::wire::HistoryFrame,
-    },
-    PlusMetadata {
-        frame: crate::plus::PlusFrame,
     },
     MessageDeletion {
         frame: crate::message_deletion::protocol::DeletionFrame,
@@ -131,11 +134,11 @@ pub(super) enum ChannelBlobEnvelope {
         from_fingerprint: String,
         frame: ChunkFrame,
     },
-    /// A private-DM invitation aimed at one channel member.
+    /// A private-DM invitation aimed at one channel member: a signed
+    /// offer, sealed to that member's channel key, in base64.
     DmOffer {
-        offer: DmOffer,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        origin: Option<crate::message_deletion::MessageOrigin>,
+        target_fingerprint: String,
+        sealed: String,
     },
 }
 
@@ -246,6 +249,9 @@ pub struct ChannelRuntime {
     // actively harmful.
     pub(super) shared_node: Arc<SharedMossNode>,
     pub(super) channels: ConversationRuntime<ChannelSession>,
+    /// "Always anonymous" keeps every channel's room off Moss: anyone can
+    /// be in a public channel (ADR 0059).
+    pub(super) rooms_hidden: bool,
 }
 
 impl From<crate::persistence::PersistenceError> for ChannelRuntimeError {

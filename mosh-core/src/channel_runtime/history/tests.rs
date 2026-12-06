@@ -19,7 +19,7 @@ impl Fixture {
         drain_received_messages();
         let directory = TempDirectory::new("channel-recovery");
         let store = Arc::new(open_test_store(&directory.path().join("history")));
-        let _identity = crate::moss_ffi::replace_test_keystore(Some(store.clone()));
+        let _identity = crate::account_key::replace_test_keystore(Some(store.clone()));
         let runtime = ChannelRuntime::from_shared(
             Arc::new(MossFfiRuntime::load_default().unwrap()),
             Arc::new(AttachmentStore::new(directory.path()).unwrap()),
@@ -32,7 +32,7 @@ impl Fixture {
         }
     }
     pub fn restart(&mut self) {
-        let _identity = crate::moss_ffi::replace_test_keystore(Some(self.store.clone()));
+        let _identity = crate::account_key::replace_test_keystore(Some(self.store.clone()));
         self.runtime = ChannelRuntime::from_shared(
             Arc::new(MossFfiRuntime::load_default().unwrap()),
             Arc::new(AttachmentStore::new(self._directory.path()).unwrap()),
@@ -41,7 +41,7 @@ impl Fixture {
         self.runtime.rehydrate();
     }
     pub fn join(&mut self, id: &str) {
-        let _identity = crate::moss_ffi::replace_test_keystore(Some(self.store.clone()));
+        let _identity = crate::account_key::replace_test_keystore(Some(self.store.clone()));
         self.runtime
             .join(JoinChannelRequest {
                 name: id.into(),

@@ -190,7 +190,7 @@ impl GroupSession {
                 participant_id: self.participant_id.clone(),
                 request,
             };
-            let _ = publish_json(&self.node, &self.mesh_id, &self.blob_channel, &envelope);
+            let _ = publish_json(self, &self.blob_channel, &envelope);
         }
     }
 }
@@ -231,7 +231,7 @@ impl GroupSession {
                 || (self.org_pubkey.is_some()
                     && !member
                         .as_deref()
-                        .is_some_and(|peer| self.roster_contains(peer)))
+                        .is_some_and(|peer| self.roster_contains(&AccountId::new(peer))))
             {
                 return Err(PrivateGroupError::Codec(
                     "blob requester is not a current member".into(),
@@ -260,8 +260,7 @@ impl GroupSession {
             };
             let bytes = serde_json::to_vec(&chunk)
                 .map_err(|error| PrivateGroupError::Codec(error.to_string()))?;
-            self.node
-                .publish_room(&self.mesh_id, &self.blob_channel, &bytes)
+            self.publish_room(&self.blob_channel, &bytes)
                 .map_err(|error| PrivateGroupError::Moss(error.to_string()))?;
             self.transfer.chunks_published(&[frame]);
         }

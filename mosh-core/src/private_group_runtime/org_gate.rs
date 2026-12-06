@@ -5,7 +5,7 @@ use super::*;
 
 pub(super) struct VerifiedControl {
     pub(super) payload: Vec<u8>,
-    pub(super) sender_peer_id: Option<String>,
+    pub(super) sender_account: Option<AccountId>,
     pub(super) original_org: Option<Vec<u8>>,
 }
 
@@ -20,7 +20,7 @@ impl GroupSession {
         let Some(org_pubkey) = self.org_pubkey.as_deref() else {
             return Ok(VerifiedControl {
                 payload,
-                sender_peer_id: None,
+                sender_account: None,
                 original_org: None,
             });
         };
@@ -34,7 +34,7 @@ impl GroupSession {
             .map_err(|e| PrivateGroupError::Codec(format!("org envelope rejected: {e}")))?;
         Ok(VerifiedControl {
             payload: env.payload,
-            sender_peer_id: Some(env.peer_id),
+            sender_account: Some(AccountId::new(env.peer_id)),
             original_org: Some(payload),
         })
     }
@@ -68,16 +68,16 @@ impl GroupSession {
         Ok(roster)
     }
 
-    pub(super) fn roster_contains(&mut self, peer_id: &str) -> bool {
+    pub(super) fn roster_contains(&mut self, account: &AccountId) -> bool {
         self.org_roster()
-            .is_some_and(|r| r.members.iter().any(|m| m.moss_peer_id == peer_id))
+            .is_some_and(|r| r.members.iter().any(|m| m.account_id == *account))
     }
 
-    pub(super) fn roster_role_is_admin(&mut self, peer_id: &str) -> bool {
+    pub(super) fn roster_role_is_admin(&mut self, account: &AccountId) -> bool {
         self.org_roster().is_some_and(|r| {
             r.members
                 .iter()
-                .any(|m| m.moss_peer_id == peer_id && m.role == "admin")
+                .any(|m| m.account_id == *account && m.is_admin())
         })
     }
 
@@ -85,8 +85,8 @@ impl GroupSession {
         self.org_roster().map(|r| r.version)
     }
 
-    pub(super) fn own_peer_id(&self) -> Option<String> {
-        self.org_signer.as_ref().map(org_signing::peer_id_hex)
+    pub(super) fn own_account(&self) -> Option<AccountId> {
+        self.org_signer.as_ref().map(AccountId::of_signer)
     }
 
     /// May this client author membership commits? Org groups: roster role
@@ -102,12 +102,12 @@ impl GroupSession {
             return Ok(false);
         }
         if self.org_pubkey.is_some() {
-            let id = self.own_peer_id().ok_or(PrivateGroupError::NotReady)?;
+            let id = self.own_account().ok_or(PrivateGroupError::NotReady)?;
             return Ok(self
                 .org_roster_checked()?
                 .members
                 .iter()
-                .any(|member| member.moss_peer_id == id && member.role == "admin"));
+                .any(|member| member.account_id == id && member.is_admin()));
         }
         Ok(self.is_admin)
     }
@@ -152,16 +152,10 @@ impl GroupSession {
     pub(super) fn commit_author_authorized(
         &mut self,
         from_fingerprint: &str,
-        sender_peer_id: Option<&str>,
+        sender_account: Option<&AccountId>,
     ) -> bool {
         if self.org_pubkey.is_some() {
-            return match sender_peer_id {
-                Some(sender) => {
-                    let sender = sender.to_string();
-                    self.roster_role_is_admin(&sender)
-                }
-                None => false,
-            };
+            return sender_account.is_some_and(|sender| self.roster_role_is_admin(sender));
         }
         from_fingerprint == self.current_admin_fingerprint
     }
@@ -173,9 +167,9 @@ impl GroupSession {
         &mut self,
         commit_b64: String,
         author_roster_version: Option<u64>,
-        sender_peer_id: Option<&str>,
+        sender_account: Option<&AccountId>,
     ) -> Result<(), PrivateGroupError> {
-        let Some(sender) = sender_peer_id.map(str::to_string) else {
+        let Some(sender) = sender_account.cloned() else {
             return Ok(());
         };
         if self.roster_role_is_admin(&sender) {
@@ -184,7 +178,7 @@ impl GroupSession {
         match roster_lag::lag_claim(self.own_roster_version(), author_roster_version) {
             LagClaim::Buffer(claimed) => self.buffer_roster_lagged(RosterLaggedCommit {
                 roster_version: claimed,
-                sender_peer_id: sender,
+                sender_account: sender,
                 commit_b64,
             }),
             LagClaim::BeyondHorizon(claimed) => dlog::write(
@@ -234,13 +228,13 @@ impl GroupSession {
         if !self.joined || !self.acting_admin() {
             return;
         }
-        let own = self.own_peer_id();
+        let own = self.own_account();
         let revoked: Vec<String> = self
             .crypto
             .member_identities()
             .into_iter()
-            .filter(|identity| Some(identity) != own.as_ref())
-            .filter(|identity| !roster.members.iter().any(|m| m.moss_peer_id == *identity))
+            .filter(|identity| own.as_ref().is_none_or(|own| *identity != *own))
+            .filter(|identity| !roster.members.iter().any(|m| m.account_id == *identity))
             .collect();
         for peer_id in revoked {
             let target = super::org_commits::RemovalTarget::Identity(peer_id);
@@ -255,16 +249,16 @@ impl GroupSession {
     /// The designated admin admits; the others stand by (`org_commits`).
     pub(super) fn admit_org_member(
         &mut self,
-        sender_peer_id: Option<&str>,
+        sender_account: Option<&AccountId>,
         participant_id: String,
         key_package: &[u8],
         joiner_binding: Option<&crate::sender_auth::SenderProof>,
     ) -> Result<(), PrivateGroupError> {
-        let Some(sender) = sender_peer_id else {
+        let Some(sender) = sender_account else {
             return Ok(());
         };
         let identity = self.crypto.key_package_identity(key_package)?;
-        if identity != sender {
+        if identity != *sender {
             dlog::write(
                 LogLevel::Warn,
                 kinds::VERIFY,
@@ -273,7 +267,7 @@ impl GroupSession {
             );
             return Ok(());
         }
-        if !self.roster_contains(&identity) {
+        if !self.roster_contains(&AccountId::new(identity.as_str())) {
             dlog::write(
                 LogLevel::Warn,
                 kinds::VERIFY,

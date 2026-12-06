@@ -8,6 +8,7 @@ use crate::device_link::{
     roster::{public_key, DeviceRoster},
     types::DeviceDescriptor,
 };
+use crate::onion_address::OnionAddress;
 use ed25519_dalek::{Signature, Signer};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -33,6 +34,8 @@ pub(in crate::private_dm_runtime) struct LocalClaimSigner {
 }
 
 impl LocalClaimSigner {
+    /// This device's claim, naming the `onion` it answers at. The same
+    /// claim again reuses its signature.
     pub(super) fn claim(
         &mut self,
         identity: &DeviceIdentity,
@@ -40,8 +43,9 @@ impl LocalClaimSigner {
         session: &str,
         signer: &[u8],
         name: &str,
+        onion: Option<OnionAddress>,
     ) -> Result<IdentityClaim> {
-        let mut claim = IdentityClaim::unsigned(identity, roster, session, signer, name)?;
+        let mut claim = IdentityClaim::unsigned(identity, roster, session, signer, name, onion)?;
         let bytes = claim.bytes()?;
         let digest: [u8; 32] = Sha256::digest(&bytes).into();
         claim.signature = match &self.signed {
@@ -69,27 +73,36 @@ pub(super) struct IdentityClaim {
     pub device_id: String,
     pub mls_signer: String,
     pub display_name: String,
+    /// Where this device answers over Tor, so an anonymous chat reaches
+    /// every device of both users (ADR 0058).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub onion: Option<OnionAddress>,
     signature: String,
 }
 
 impl IdentityClaim {
+    /// A claim on the device's own roster that names no onion, as a device
+    /// without Tor signs it.
+    #[cfg(test)]
     pub fn create(
         identity: &DeviceIdentity,
         session: &str,
         signer: &[u8],
         name: &str,
     ) -> Result<Self> {
-        Self::create_with_roster(identity, identity.roster(), session, signer, name)
+        Self::create_answering_at(identity, identity.roster(), session, signer, name, None)
     }
 
-    pub fn create_with_roster(
+    /// A claim that names the onion this device answers at.
+    pub fn create_answering_at(
         identity: &DeviceIdentity,
         roster: &DeviceRoster,
         session: &str,
         signer: &[u8],
         name: &str,
+        onion: Option<OnionAddress>,
     ) -> Result<Self> {
-        let mut claim = Self::unsigned(identity, roster, session, signer, name)?;
+        let mut claim = Self::unsigned(identity, roster, session, signer, name, onion)?;
         claim.signature = sign_claim(identity, &claim.bytes()?);
         Ok(claim)
     }
@@ -100,6 +113,7 @@ impl IdentityClaim {
         session: &str,
         signer: &[u8],
         name: &str,
+        onion: Option<OnionAddress>,
     ) -> Result<Self> {
         if !(roster.extends(identity.roster()).map_err(|_| invalid())?
             || identity.roster().extends(roster).map_err(|_| invalid())?)
@@ -121,22 +135,27 @@ impl IdentityClaim {
             device_id: identity.device().device_id.clone(),
             mls_signer: hex::encode(signer),
             display_name: name.into(),
+            onion,
             signature: String::new(),
         })
     }
 
+    /// A claim without an onion signs the fields it always had, so claims
+    /// stored before onions keep verifying.
     fn bytes(&self) -> Result<Vec<u8>> {
-        let mut bytes = CLAIM_CONTEXT.to_vec();
-        bytes.extend(
-            serde_json::to_vec(&(
-                &self.session_id,
-                &self.roster,
-                &self.device_id,
-                &self.mls_signer,
-                &self.display_name,
-            ))
-            .map_err(|_| invalid())?,
+        let fields = (
+            &self.session_id,
+            &self.roster,
+            &self.device_id,
+            &self.mls_signer,
+            &self.display_name,
         );
+        let json = match &self.onion {
+            None => serde_json::to_vec(&fields),
+            Some(onion) => serde_json::to_vec(&(fields, onion.to_string())),
+        };
+        let mut bytes = CLAIM_CONTEXT.to_vec();
+        bytes.extend(json.map_err(|_| invalid())?);
         Ok(bytes)
     }
 

@@ -45,7 +45,6 @@ pub(crate) mod types;
 pub use types::*;
 struct ChannelSession {
     recovery: history::Recovery,
-    plus_schedule: crate::plus::PlusSchedule,
     pub(super) deletions: crate::message_deletion::DeletionBook,
     pub(super) name: String,
     pub(super) topic: String,
@@ -56,6 +55,8 @@ struct ChannelSession {
     pub(super) listen_port: u16,
     pub(super) static_peer: Option<String>,
     pub(super) node: Arc<MossNode>,
+    /// This installation's key in this channel; see [`pseudonym`].
+    pub(super) identity: ed25519_dalek::SigningKey,
     pub(super) messages: MessageLog<ChannelMessage>,
     pub(super) seen: SeenFrames,
     pub(super) transfer: Transfer,
@@ -63,6 +64,7 @@ struct ChannelSession {
     pub(super) dm_offers: DmOffers,
 }
 
+// Size exception (AGENTS.md): the channel runtime's bridge-facing commands in one place.
 impl ChannelRuntime {
     pub fn new(moss: MossFfiRuntime, attachment_store: Arc<AttachmentStore>) -> Self {
         Self::from_shared(Arc::new(moss), attachment_store, None)
@@ -91,6 +93,7 @@ impl ChannelRuntime {
         Self {
             shared_node,
             channels: ConversationRuntime::new(attachment_store, persistence, CHANNEL_HISTORY),
+            rooms_hidden: false,
         }
     }
 
@@ -121,6 +124,12 @@ impl ChannelRuntime {
         listen_port: u16,
         static_peer: Option<String>,
     ) -> Result<Arc<MossNode>, ChannelRuntimeError> {
+        if self.rooms_hidden {
+            return self
+                .shared_node
+                .acquire(listen_port, static_peer)
+                .map_err(|error| ChannelRuntimeError::Moss(error.to_string()));
+        }
         runtime::open_room(
             &self.shared_node,
             mesh_id,
@@ -219,6 +228,7 @@ impl ChannelRuntime {
     fn snapshot(&mut self, normalized: &str) -> Result<ChannelSnapshot, ChannelRuntimeError> {
         let mut snapshot = self.channel_ref(normalized)?.snapshot();
         snapshot.unread = self.channels.unread(normalized);
+        snapshot.anonymous = self.rooms_hidden;
         Ok(snapshot)
     }
 
@@ -232,6 +242,7 @@ impl ChannelRuntime {
             .collect();
         for snapshot in &mut channels {
             snapshot.unread = self.channels.unread(&snapshot.name);
+            snapshot.anonymous = self.rooms_hidden;
         }
         channels.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(ChannelListSnapshot { channels })
@@ -265,7 +276,6 @@ impl ChannelRuntime {
         for session in self.channels.values_mut() {
             session.apply_deletions()?;
             let _ = session.sync_deletions(crate::conversation::now_ms());
-            let _ = session.sync_plus(crate::conversation::now_ms());
             session.pump_attachment_requests();
         }
         if self.channels.persist_tail().is_err() {
@@ -296,13 +306,14 @@ impl ChannelRuntime {
 
 // The session's own machinery: message handling and the blob topic.
 // Both are `impl ChannelSession` on the same struct.
+mod anonymity;
 mod background;
 mod blob;
 mod deletion;
 mod history;
 mod lifecycle;
 mod offers;
-mod plus;
+pub(crate) mod pseudonym;
 mod session;
 
 pub fn normalize_name(raw: &str) -> Result<String, ChannelRuntimeError> {

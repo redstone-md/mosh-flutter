@@ -88,7 +88,7 @@ void main() {
     final gateway = ScriptableGateway(conversations: bridge.conversations);
     final offered = await bridge.sendOrgDmOffer(
       orgPubkey: 'org-1',
-      targetPeerId: 'bob',
+      targetAccountId: 'bob',
       displayName: 'alice',
       listenPort: 8765,
     );
@@ -106,7 +106,7 @@ void main() {
 
     final second = await bridge.sendOrgDmOffer(
       orgPubkey: 'org-1',
-      targetPeerId: 'carol',
+      targetAccountId: 'carol',
       displayName: 'alice',
       listenPort: 8765,
     );

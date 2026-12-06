@@ -13,15 +13,15 @@ fn org_commit_authority_follows_roster_with_lag_buffer() {
     let _ = std::fs::remove_file(&db_path);
     let persistence = Arc::new(open_test_store(&db_path));
 
-    let _identity = crate::moss_ffi::replace_test_keystore(Some(persistence.clone()));
+    let _identity = crate::account_key::replace_test_keystore(Some(persistence.clone()));
     let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
     let native = moss
         .init_default_node("org-authority-identity", &Default::default())
         .unwrap();
-    let admin_peer = native.public_key_hex().unwrap();
+    let admin_peer = native.account().into_string();
     drop(native);
     let member_b_key = SigningKey::from_bytes(&[82u8; 32]);
-    let member_b = org_signing::peer_id_hex(&member_b_key);
+    let member_b = crate::account_id::AccountId::of_signer(&member_b_key).into_string();
     let member_c = hex::encode([0x83u8; 32]);
 
     let put_roster = |version: u64, b_role: &str| {
@@ -146,15 +146,15 @@ fn roster_reconciliation_kicks_revoked_members_and_survives_restart() {
     let _ = std::fs::remove_file(&db_path);
     let persistence = Arc::new(open_test_store(&db_path));
 
-    let _identity = crate::moss_ffi::replace_test_keystore(Some(persistence.clone()));
+    let _identity = crate::account_key::replace_test_keystore(Some(persistence.clone()));
     let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
     let native = moss
         .init_default_node("org-kick-identity", &Default::default())
         .unwrap();
-    let admin_peer = native.public_key_hex().unwrap();
+    let admin_peer = native.account().into_string();
     drop(native);
     let member_b_key = SigningKey::from_bytes(&[92u8; 32]);
-    let member_b = org_signing::peer_id_hex(&member_b_key);
+    let member_b = crate::account_id::AccountId::of_signer(&member_b_key).into_string();
 
     let put_roster = |version: u64, own_role: &str, with_b: bool| {
         let mut members = vec![serde_json::json!({

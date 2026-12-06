@@ -1,5 +1,6 @@
 //! An offered invite proves the same installation owns its DM MLS key.
 use super::invite::ParsedInvite;
+use crate::account_id::AccountId;
 use crate::mls_crypto::MlsSessionCrypto;
 use crate::org_envelope::OrgContext;
 use crate::sender_auth::{SenderProof, VerifiedSender};
@@ -44,10 +45,8 @@ pub(crate) fn sign_invite(
         return Ok(compact);
     }
     let invite = ParsedInvite::parse(unsigned.as_str()).map_err(|error| error.to_string())?;
-    let peer_id = hex::encode(identity.verifying_key().to_bytes());
-    if invite.peer_moss_id.as_deref() != Some(&peer_id)
-        || invite.fingerprint != crypto.fingerprint()
-    {
+    let owner = AccountId::of_key(&identity.verifying_key());
+    if invite.peer_account.as_ref() != Some(&owner) || invite.fingerprint != crypto.fingerprint() {
         return Err("invitation is not owned by the signing installation".into());
     }
     let proof = SenderProof::sign(
@@ -81,7 +80,7 @@ pub(super) fn verify_invite_owner(
     .map_err(|error| error.to_string())?;
     let owner = proof.verify(&context(invite))?;
     if owner.payload != unsigned.as_str().as_bytes()
-        || invite.peer_moss_id.as_deref() != Some(&owner.peer_id)
+        || invite.peer_account.as_ref().map(AccountId::as_str) != Some(owner.account.as_str())
         || hex::encode_upper(&owner.mls_signer[..16]) != invite.fingerprint
     {
         return Err("invite ownership proof does not match the invitation".into());
@@ -136,13 +135,23 @@ pub(crate) fn verify_offered_invite(
     expected_peer: &str,
     expected_target: &str,
 ) -> Result<(), String> {
-    let invite = ParsedInvite::parse(raw).map_err(|error| error.to_string())?;
-    let owner = verify_invite_owner(raw, &invite)?
-        .ok_or("offered invitation requires an ownership proof")?;
-    if owner.peer_id != expected_peer || target_peer(raw)?.as_deref() != Some(expected_target) {
+    if offered_invite_owner(raw, expected_target)? != expected_peer {
         return Err("DM owner differs from the offering member".into());
     }
     Ok(())
+}
+
+/// The account that owns an offered invitation aimed at `expected_target`.
+/// A channel offer is signed by the offerer's channel key, not its account,
+/// so the caller decides whom the owner has to be.
+pub(crate) fn offered_invite_owner(raw: &str, expected_target: &str) -> Result<AccountId, String> {
+    let invite = ParsedInvite::parse(raw).map_err(|error| error.to_string())?;
+    let owner = verify_invite_owner(raw, &invite)?
+        .ok_or("offered invitation requires an ownership proof")?;
+    if target_peer(raw)?.as_deref() != Some(expected_target) {
+        return Err("offered invitation targets someone else".into());
+    }
+    Ok(owner.account)
 }
 
 #[cfg(test)]

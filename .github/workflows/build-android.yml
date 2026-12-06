@@ -111,6 +111,10 @@ jobs:
           # The only wake service this build sends wakes to.
           MOSH_WAKE_URL: ${{ secrets.MOSH_WAKE_URL }}
           SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          # Fast relays (ADR 0047): the authority that certifies them and the
+          # token key they spend; without them a build trusts no fast relay.
+          MOSH_FAST_RELAY_AUTHORITY: ${{ secrets.MOSH_FAST_RELAY_AUTHORITY }}
+          MOSH_FAST_TOKEN_KEY: ${{ secrets.MOSH_FAST_TOKEN_KEY }}
         run: |
           set -euo pipefail
           flutter build apk --release --target-platform android-arm64 \
@@ -121,6 +125,8 @@ jobs:
             "--dart-define=MOSH_PLUS_SERVER_URL=$MOSH_PLUS_SERVER_URL" \
             "--dart-define=MOSH_PLUS_ISSUER_KEY=$MOSH_PLUS_ISSUER_KEY" \
             "--dart-define=MOSH_WAKE_URL=$MOSH_WAKE_URL" \
+            "--dart-define=MOSH_FAST_RELAY_AUTHORITY=$MOSH_FAST_RELAY_AUTHORITY" \
+            "--dart-define=MOSH_FAST_TOKEN_KEY=$MOSH_FAST_TOKEN_KEY" \
             --android-project-arg=moshFcm=true
 
       # Preserve expensive native compilation even if package validation fails.

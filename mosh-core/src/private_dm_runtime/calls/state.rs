@@ -55,7 +55,8 @@ pub struct CallState {
     /// Authenticated MLS caller and selected receiving leaf identities.
     pub caller_signer: String,
     pub selected_signer: Option<String>,
-    pub remote_peer: String,
+    /// The other device's account, once an authenticated control named it.
+    pub remote_peer: Option<crate::account_id::AccountId>,
     /// The replaced outgoing call, so an already displayed cancel remains valid.
     pub merged_call_id: Option<String>,
     /// Local ring deadline starts with the caller's first offer or the callee's
@@ -92,7 +93,7 @@ impl CallState {
             remote_device,
             caller_signer: String::new(),
             selected_signer: None,
-            remote_peer: String::new(),
+            remote_peer: None,
             merged_call_id: None,
             offer_first_ms: 0,
             offer_last_ms: 0,
@@ -111,7 +112,7 @@ impl CallState {
             remote_device,
             caller_signer: String::new(),
             selected_signer: None,
-            remote_peer: String::new(),
+            remote_peer: None,
             merged_call_id: None,
             offer_first_ms: 0,
             offer_last_ms: 0,

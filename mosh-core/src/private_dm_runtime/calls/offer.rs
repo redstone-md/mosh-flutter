@@ -89,7 +89,7 @@ impl PrivateDmSession {
         let mut call = CallState::ringing(control.call_id.clone(), control.name.clone());
         call.mark_offer_sent(now_ms());
         call.caller_signer = control.signer.clone();
-        call.remote_peer = control.peer.clone();
+        call.remote_peer = Some(control.peer.clone());
         self.call_occupancy
             .admit_offer(&control.call_id, &control.signer);
         self.call = Some(call);

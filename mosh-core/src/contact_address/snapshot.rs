@@ -42,6 +42,9 @@ pub struct ContactRequestSnapshot {
     /// The chat an accepted request becomes: on the owner's side once it
     /// accepts, on the opener's once it joins.
     pub chat_session_id: Option<String>,
+    /// On the opener's side of a request from a scanned QR: the code the
+    /// owner compares with its own screen before it trusts the chat.
+    pub meeting_code: Option<String>,
 }
 
 /// What opening a contact link led to.
@@ -82,6 +85,7 @@ impl IncomingRequest {
                 .accepted
                 .as_ref()
                 .map(|accepted| accepted.session_id.clone()),
+            meeting_code: None,
         }
     }
 }
@@ -99,6 +103,18 @@ impl OutgoingRequest {
             messages: messages(&self.texts, true),
             created_ms: self.created_ms,
             chat_session_id: self.chat.clone(),
+            meeting_code: self
+                .intro
+                .met
+                .zip(self.meeting_nonce)
+                .map(|(secret, nonce)| {
+                    super::meeting::code(
+                        &secret,
+                        &nonce,
+                        &self.intro.request_id,
+                        &self.intro.request_key,
+                    )
+                }),
         }
     }
 }

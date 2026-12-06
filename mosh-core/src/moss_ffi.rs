@@ -10,13 +10,19 @@ use std::{
 };
 
 mod activity;
-mod anonymous;
+mod announcer;
 mod callbacks;
 mod config;
 mod discovery;
 mod identity;
 mod info;
 mod node;
+mod onion;
+mod onion_fast;
+pub use onion::OnionRelayInfo;
+pub(crate) use onion_fast::{unspent_tokens, UnspentTokens};
+#[cfg(test)]
+mod onion_script;
 mod packets;
 mod runtime;
 mod streams;
@@ -31,20 +37,19 @@ mod transport_owner;
 
 pub use crate::stream_transport::STREAM_INBOX_CHANNEL_PREFIX;
 pub(crate) use activity::ActivityMode;
-#[cfg(test)]
-pub use callbacks::clear_moss_keystore;
+pub use announcer::announce_while_alive;
 pub(crate) use callbacks::connected_peer_revision;
 pub use callbacks::{
-    clear_event_log, drain_received_messages, push_app_event, set_moss_keystore,
-    snapshot_event_log, wait_for_payload,
+    clear_event_log, drain_received_messages, push_app_event, snapshot_event_log, wait_for_payload,
 };
-use callbacks::{keystore_load, keystore_save, on_moss_event, on_moss_message, on_stream_payload};
-#[cfg(test)]
-pub(crate) use callbacks::{preserve_test_keystore, replace_test_keystore};
+use callbacks::{on_moss_event, on_moss_message, on_stream_payload};
 pub use config::{
-    current_bind_interface, dual_protocol_port, node_config_json, set_bind_interface,
+    current_bind_interface, dual_protocol_port, node_config_json, pin_fast_relay_authority,
+    set_bind_interface,
 };
 pub use info::library_version_once;
+#[cfg(test)]
+pub use onion_script::{onion_asked, OnionScript};
 pub use packets::PACKET_INBOX_CHANNEL_PREFIX;
 use symbols::*;
 #[cfg(test)]
@@ -55,6 +60,9 @@ pub static MOSS_TEST_LOCK: Mutex<()> = Mutex::new(());
 const MOSS_OK: i32 = 0;
 /// `Moss_Stop` on a node that was never started, as one built suspended.
 const MOSS_ERR_NOT_STARTED: i32 = -3;
+/// A message too large to send (moss errors.go), as one past the ABI's
+/// `i32` length is.
+const MOSS_ERR_MESSAGE_TOO_LARGE: i32 = -5;
 const MOSS_ERR_NO_PEERS: i32 = -6;
 /// `Moss_Start` could not bind its listen port (moss errors.go).
 const MOSS_ERR_LISTEN_FAILED: i32 = -13;
@@ -64,11 +72,6 @@ const POLL_MS: u64 = 50;
 const MOSS_PUBKEY_LEN: usize = 32;
 
 pub type MossHandle = i64;
-
-pub trait MossKeyStore: Send + Sync {
-    fn load_identity(&self) -> Option<Vec<u8>>;
-    fn save_identity(&self, bytes: &[u8]);
-}
 
 #[derive(Clone, Debug)]
 pub struct MossEvent {
@@ -118,7 +121,7 @@ impl std::fmt::Display for MossFfiError {
             Self::Operation { name, code } => write!(formatter, "Moss {name} failed: {code}"),
             Self::DeliveryTimeout => write!(formatter, "Moss delivery timed out"),
             Self::IdentityUnavailable => {
-                write!(formatter, "Moss identity signer could not be verified")
+                write!(formatter, "the node has no network id or no account key")
             }
             Self::InjectedPublishFailure(message) => write!(formatter, "{message}"),
             Self::NoPeers => write!(formatter, "no peers yet, so the message did not go out"),
@@ -148,8 +151,6 @@ pub struct MossFfiRuntime {
     unsubscribe_room: MossRoomChannel,
     publish_room: MossPublishRoom,
     set_room_peer_discovery: Option<MossRoomPeerDiscovery>,
-    host_anonymous_room: Option<MossAnonymousRoom>,
-    join_anonymous_room: Option<MossAnonymousRoom>,
     connect: MossConnect,
     connect_to_peer: MossConnect,
     publish: MossPublish,
@@ -169,6 +170,8 @@ pub struct MossFfiRuntime {
     send_to_peer: Option<MossSendToPeerFn>,
     set_packet_callback: Option<MossSetPacketCallbackFn>,
     set_activity_mode: Option<MossSetActivityModeFn>,
+    set_onion_relay: Option<MossSetOnionRelayFn>,
+    onion_calls: Option<OnionCallSymbols>,
     #[cfg(target_os = "android")]
     notify_network_changed: Option<MossNotifyNetworkChangedFn>,
 }
@@ -178,7 +181,7 @@ pub struct MossNode {
     native: RwLock<transport_owner::NativeNode>,
     mesh_id: String,
     config_json: String,
-    identity_signer: Option<ed25519_dalek::SigningKey>,
+    account_signer: ed25519_dalek::SigningKey,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -186,4 +189,5 @@ pub struct MossNodeConfig {
     pub listen_port: u16,
     pub static_peer: Option<String>,
     pub bind_interface: Option<String>,
+    pub onion_relay: crate::onion_relay::OnionRelay,
 }

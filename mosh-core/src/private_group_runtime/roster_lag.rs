@@ -43,19 +43,19 @@ impl GroupSession {
     /// can be the admin a newer roster promotes. Each member gets a few
     /// slots, and a full buffer makes the heaviest sender give one up.
     pub(super) fn buffer_roster_lagged(&mut self, entry: RosterLaggedCommit) {
-        let sender = entry.sender_peer_id.as_str();
+        let sender = entry.sender_account.as_str();
         // Control frames skip the replay set; a redelivery is already held.
         if self
             .roster_lag
             .iter()
-            .any(|held| held.sender_peer_id == sender && held.commit_b64 == entry.commit_b64)
+            .any(|held| held.sender_account == sender && held.commit_b64 == entry.commit_b64)
         {
             return;
         }
         let held = self
             .roster_lag
             .iter()
-            .filter(|held| held.sender_peer_id == sender)
+            .filter(|held| held.sender_account == sender)
             .count();
         if held >= ROSTER_LAG_PER_SENDER
             || !self
@@ -82,17 +82,17 @@ impl GroupSession {
     /// A flood thus costs its own senders, never a member with fewer claims
     /// held, and a later genuine entry still finds room.
     fn evict_heaviest_lagged(&mut self) {
-        let held = |sender: &str| {
+        let held = |sender: &AccountId| {
             self.roster_lag
                 .iter()
-                .filter(|entry| entry.sender_peer_id == sender)
+                .filter(|entry| entry.sender_account == *sender)
                 .count()
         };
         let heaviest = self
             .roster_lag
             .iter()
             .enumerate()
-            .max_by_key(|(index, entry)| (held(&entry.sender_peer_id), std::cmp::Reverse(*index)))
+            .max_by_key(|(index, entry)| (held(&entry.sender_account), std::cmp::Reverse(*index)))
             .map(|(index, _)| index);
         if let Some(index) = heaviest {
             self.roster_lag.remove(index);
@@ -110,7 +110,7 @@ impl GroupSession {
         let mine = self.own_roster_version();
         let pending = std::mem::take(&mut self.roster_lag);
         for entry in pending {
-            if self.roster_role_is_admin(&entry.sender_peer_id) {
+            if self.roster_role_is_admin(&entry.sender_account) {
                 if let Err(error) = self.apply_commit_sequenced(entry.commit_b64) {
                     dlog::write(
                         LogLevel::Warn,

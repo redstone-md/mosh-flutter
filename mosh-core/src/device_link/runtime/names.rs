@@ -156,7 +156,7 @@ impl DeviceLinkRuntime {
             }
         }
         if let Ok(packet) = names_wire::seal(&self.identity, &device.device_id, message) {
-            let _ = self.transport.send(&device.moss_peer_id, &packet);
+            let _ = self.transport.send(&device.account(), &packet);
         }
     }
 

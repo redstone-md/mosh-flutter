@@ -7,6 +7,7 @@
 //! The api facade owns the structs and constants so the bridge (ADR 0010)
 //! serializes them without touching a runtime-typed type.
 
+use crate::account_id::AccountId;
 use crate::api::shared_runtime::{database_path, ensure_shared_resources};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::frb_generated::StreamSink;
@@ -233,12 +234,12 @@ pub fn native_runtime_status() -> NativeRuntimeStatus {
 /// report carries what was running; a process-global flag holds the
 /// once-per-process guarantee rather than trusting the sink's open-file
 /// state.
-pub fn moss_library_info(peer_moss_id: Option<String>) -> MossLibraryInfo {
+pub fn moss_library_info(peer_account_id: Option<String>) -> MossLibraryInfo {
     let version =
         crate::moss_ffi::library_version_once().unwrap_or_else(|| MOSS_VERSION_UNKNOWN.to_string());
     log_version_once(&version);
     MossLibraryInfo {
-        peer_rtt_ms: peer_rtt_ms(peer_moss_id.as_deref()),
+        peer_rtt_ms: peer_rtt_ms(peer_account_id.map(AccountId::from)),
         log_path: dlog::current_log_path().map(|path| path.display().to_string()),
         version,
     }
@@ -258,14 +259,14 @@ fn log_version_once(version: &str) {
     }
 }
 
-/// The last measured RTT to `peer_id`, in whole milliseconds (ns -> ms,
+/// The last measured RTT to `peer`'s node, in whole milliseconds (ns -> ms,
 /// truncating: a sub-millisecond answer still shows as "0 ms", which is a
-/// measurement, not "unknown"). `None` when there is no peer id, no live
+/// measurement, not "unknown"). `None` when there is no peer, no live
 /// shared node, or no `Moss_PeerRTT` in the library.
-fn peer_rtt_ms(peer_moss_id: Option<&str>) -> Option<u64> {
-    let peer_moss_id = peer_moss_id?;
+fn peer_rtt_ms(peer: Option<AccountId>) -> Option<u64> {
+    let peer = peer?;
     let node = ensure_shared_resources().ok()?.shared_node.current()?;
-    let nanos = node.peer_rtt_ns(peer_moss_id)?;
+    let nanos = node.peer_rtt_ns(&node.node_of(&peer)?)?;
     Some(nanos / NANOS_PER_MS)
 }
 

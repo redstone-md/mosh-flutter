@@ -68,7 +68,10 @@ fn the_opener_request_names_its_chat_until_the_app_dismisses_it() {
 
     let chat = joined_chat(&mut opener);
     assert_eq!(
-        opener.runtime.open_contact_address(&link, "Боря").unwrap(),
+        opener
+            .runtime
+            .open_contact_address(&link, "Боря", false)
+            .unwrap(),
         ContactOpened::Chat(chat)
     );
 }
@@ -121,10 +124,7 @@ fn a_repeated_invitation_joins_one_chat_whose_id_outlives_a_restart() {
 
     let mut opener = restarted(&net, opener);
     service(&mut [&mut owner, &mut opener]);
-    assert!(
-        !net.in_anonymous_room(&opener.peer, &room),
-        "route rejoined"
-    );
+    assert!(!net.on_contact_route(&opener.peer, &room), "route rejoined");
     assert_eq!(joined_chat(&mut opener), chat[0]);
 }
 

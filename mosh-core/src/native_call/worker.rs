@@ -2,6 +2,7 @@ use super::{
     capture::{Capture, Health, Prepared, Query},
     connection::Connection,
     packets::Sender,
+    path::CallPath,
     state::State,
     types::{Choices, Context, Signal, Surface},
 };
@@ -31,6 +32,7 @@ struct Owner {
     query_after: Instant,
     negotiation_since: Option<Instant>,
     sender: Sender,
+    path: CallPath,
 }
 
 /// Steps the call on a working copy of the state, so the shared lock is
@@ -58,6 +60,7 @@ pub(super) fn run(shared: Arc<Mutex<State>>, transport: Arc<dyn DmTransport>) {
     }
 }
 
+// Size exception (AGENTS.md): the one owner of every per-call resource on the worker thread.
 impl Owner {
     fn new(transport: Arc<dyn DmTransport>) -> Self {
         Self {
@@ -75,6 +78,7 @@ impl Owner {
             query_after: Instant::now(),
             negotiation_since: None,
             sender: Sender::new(transport),
+            path: CallPath::default(),
         }
     }
 
@@ -100,6 +104,7 @@ impl Owner {
         self.surface = state.surfaces[0];
         self.mirror = state.mirror;
         self.synchronize(state);
+        self.path.step(state, transport);
         let Some(context) = state.context.clone() else {
             transport.drain_call_packets();
             return Ok(());

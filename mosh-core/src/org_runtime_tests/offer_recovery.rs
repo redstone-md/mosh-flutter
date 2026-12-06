@@ -6,7 +6,7 @@ fn revoked_members_cannot_accept_or_supply_queued_dm_offers() {
     for revoke_recipient in [false, true] {
         let mut fixture = Fixture::new();
         fixture.deliver(Resolution::AcceptDm, "revoked-offer");
-        let member = org_signing::peer_id_hex(&fixture.member);
+        let member = crate::account_id::AccountId::of_signer(&fixture.member).into_string();
         let remaining = if revoke_recipient {
             &member
         } else {
@@ -47,30 +47,27 @@ fn revoked_members_cannot_accept_or_supply_queued_dm_offers() {
 fn org_offer_persistence_refusal_prevents_publication_and_preserves_links() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
-    let target = org_signing::peer_id_hex(&fixture.member);
+    let target = crate::account_id::AccountId::of_signer(&fixture.member).into_string();
     let invite = owned_dm_invite(&SigningKey::from_bytes(&[86; 32]), &target);
     let fault = fixture.store.refuse_org_record_writes();
     let _publish = crate::moss_ffi::fail_next_test_publish("publication was attempted");
     assert!(matches!(
         fixture
             .runtime
-            .send_dm_offer(&org_key_hex(), &target, &invite),
+            .send_dm_offer(&org_key_hex(), &target.as_str().into(), &invite),
         Err(OrgError::Persistence(_))
     ));
-    assert!(fixture
-        .runtime
-        .poll(&org_key_hex())
-        .unwrap()
-        .dm_links
-        .is_empty());
+    // A list publishes nothing of its own, so the armed fault still waits
+    // for the offer.
+    assert!(fixture.runtime.list()[0].dm_links.is_empty());
     drop(fault);
     assert!(matches!(
-        fixture.runtime.send_dm_offer(&org_key_hex(), &target, &invite),
+        fixture.runtime.send_dm_offer(&org_key_hex(), &target.as_str().into(), &invite),
         Err(OrgError::Moss(message)) if message.contains("publication was attempted")
     ));
     fixture
         .runtime
-        .send_dm_offer(&org_key_hex(), &target, &invite)
+        .send_dm_offer(&org_key_hex(), &target.as_str().into(), &invite)
         .unwrap();
 }
 
@@ -99,10 +96,11 @@ impl Fixture {
         let store = Arc::new(
             Persistence::open_with_dek(&directory.path().join("history.redb"), [85; 32]).unwrap(),
         );
-        store.put_moss_identity(&identity_blob([86; 32])).unwrap();
-        let own_peer = org_signing::peer_id_hex(&SigningKey::from_bytes(&[86; 32]));
+        store.put_account_key(&identity_blob([86; 32])).unwrap();
+        let own_peer = crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&[86; 32]))
+            .into_string();
         let member = SigningKey::from_bytes(&[87; 32]);
-        let member_peer = org_signing::peer_id_hex(&member);
+        let member_peer = crate::account_id::AccountId::of_signer(&member).into_string();
         let moss = Arc::new(MossFfiRuntime::load_default().unwrap());
         let mut runtime = OrgRuntime::from_shared(moss, Some(store.clone()));
         runtime
@@ -136,13 +134,13 @@ impl Fixture {
         let message = match resolution {
             Resolution::AcceptDm | Resolution::DismissDm => OrgMessage::DmOffer {
                 offer_id: id.into(),
-                target_peer_id: self.own_peer.clone(),
+                target: self.own_peer.as_str().into(),
                 from_name: "Bob".into(),
                 invite_uri: owned_dm_invite(&self.member, &self.own_peer),
             },
             Resolution::AcceptGroup | Resolution::DismissGroup => OrgMessage::GroupOffer {
                 offer_id: id.into(),
-                target_peer_id: self.own_peer.clone(),
+                target: self.own_peer.as_str().into(),
                 from_name: "Bob".into(),
                 group_label: None,
                 group_invite_uri:
@@ -278,7 +276,7 @@ fn restored_legacy_dm_offers_cannot_bypass_ownership_checks_at_acceptance() {
     let mut fixture = Fixture::new();
     let offer = OrgDmOfferView {
         offer_id: "legacy-owner-mismatch".into(),
-        from_peer_id: org_signing::peer_id_hex(&fixture.member),
+        from_account_id: crate::account_id::AccountId::of_signer(&fixture.member).into_string(),
         from_name: "Bob".into(),
         invite_uri: owned_dm_invite(&SigningKey::from_bytes(&[88; 32]), &fixture.own_peer),
     };
@@ -314,7 +312,7 @@ fn restored_legacy_dm_offers_cannot_bypass_ownership_checks_at_acceptance() {
 fn outgoing_org_offers_require_owned_targeted_invites_before_publication() {
     let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut fixture = Fixture::new();
-    let target = org_signing::peer_id_hex(&fixture.member);
+    let target = crate::account_id::AccountId::of_signer(&fixture.member).into_string();
     let owner = SigningKey::from_bytes(&[86; 32]);
     let invalid = owned_dm_invite(&fixture.member, &target);
     let valid = owned_dm_invite(&owner, &target);
@@ -322,24 +320,24 @@ fn outgoing_org_offers_require_owned_targeted_invites_before_publication() {
     assert!(matches!(
         fixture
             .runtime
-            .send_dm_offer(&org_key_hex(), &target, &invalid),
+            .send_dm_offer(&org_key_hex(), &target.as_str().into(), &invalid),
         Err(OrgError::Codec(_))
     ));
     assert!(matches!(
         fixture
             .runtime
-            .send_dm_offer(&org_key_hex(), &fixture.own_peer, &valid),
+            .send_dm_offer(&org_key_hex(), &fixture.own_peer.as_str().into(), &valid),
         Err(OrgError::Codec(_))
     ));
     assert!(
-        matches!(fixture.runtime.send_dm_offer(&org_key_hex(), &target, &valid), Err(OrgError::Moss(message)) if message.contains("inspect valid org offer"))
+        matches!(fixture.runtime.send_dm_offer(&org_key_hex(), &target.as_str().into(), &valid), Err(OrgError::Moss(message)) if message.contains("inspect valid org offer"))
     );
     fixture
         .runtime
-        .send_dm_offer(&org_key_hex(), &target, &valid)
+        .send_dm_offer(&org_key_hex(), &target.as_str().into(), &valid)
         .unwrap();
     assert_eq!(
-        fixture.runtime.poll(&org_key_hex()).unwrap().dm_links[0].peer_id,
+        fixture.runtime.poll(&org_key_hex()).unwrap().dm_links[0].account_id,
         target
     );
 }

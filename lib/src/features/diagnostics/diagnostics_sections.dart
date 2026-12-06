@@ -112,7 +112,7 @@ class ConversationDiagnosticsSections extends StatelessWidget {
     required this.mesh,
     required this.events,
     this.libraryInfo,
-    this.peerMossId,
+    this.peerAccountId,
   });
 
   final String label;
@@ -120,7 +120,7 @@ class ConversationDiagnosticsSections extends StatelessWidget {
   final MeshInfo? mesh;
   final List<SnapshotEvent> events;
   final MossLibraryInfo? libraryInfo;
-  final String? peerMossId;
+  final String? peerAccountId;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -130,7 +130,9 @@ class ConversationDiagnosticsSections extends StatelessWidget {
           DiagnosticsGroup(label: label, rows: rows),
           const SizedBox(height: MoshSpace.s6),
           MeshDiagnostics(
-              mesh: mesh, libraryInfo: libraryInfo, peerMossId: peerMossId),
+              mesh: mesh,
+              libraryInfo: libraryInfo,
+              peerAccountId: peerAccountId),
           const SizedBox(height: MoshSpace.s6),
           EventLog(events: events),
         ],
@@ -152,7 +154,7 @@ class SessionDiagnostics extends StatelessWidget {
       mesh: session.mesh,
       events: session.events,
       libraryInfo: libraryInfo,
-      peerMossId: session.peerMossId,
+      peerAccountId: session.peerAccountId,
       rows: sessionDetailRows(l, session),
     );
   }

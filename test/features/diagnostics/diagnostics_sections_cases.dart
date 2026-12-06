@@ -25,7 +25,7 @@ const _session = SessionSnapshot(
   peerDisplayName: 'alice',
   state: DmSessionState.connected,
   transport: PeerTransport.direct,
-  peerMossId: _peerId,
+  peerAccountId: _peerId,
   lastConnectOutcome: ConnectOutcome.requested,
   inviteUri: null,
   fingerprint: 'AABB',

@@ -8,7 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `runtime`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 /// This account's contact link signed with `display_name`. The address is
 /// created on the first call and the same one is returned afterwards.
@@ -16,12 +16,36 @@ Future<String> ensureContactAddress({required String displayName}) =>
     RustLib.instance.api
         .crateApiContactAddressEnsureContactAddress(displayName: displayName);
 
+/// The text of this device's contact QR: the link and a one-time secret,
+/// so the person whose camera reads it is met in person on both sides.
+Future<String> contactAddressQr({required String displayName}) =>
+    RustLib.instance.api
+        .crateApiContactAddressContactAddressQr(displayName: displayName);
+
+/// Where the meeting of `qr`, the text [`contact_address_qr`] gave, stands.
+Future<ContactMeeting> contactMeeting({required String qr}) =>
+    RustLib.instance.api.crateApiContactAddressContactMeeting(qr: qr);
+
+/// The user saw the scanner's code on its screen: its request is accepted
+/// and its chat trusted on both sides.
+Future<ContactRequestSnapshot> confirmContactMeeting({required String qr}) =>
+    RustLib.instance.api.crateApiContactAddressConfirmContactMeeting(qr: qr);
+
+/// The QR dialog closed, or the user said the scanner is someone else: the
+/// QR's secret trusts nobody.
+Future<void> endContactMeeting({required String qr}) =>
+    RustLib.instance.api.crateApiContactAddressEndContactMeeting(qr: qr);
+
 /// Opens a `mosh://contact/` link: the chat or request that already came
-/// from it, or a new request introduced as `display_name`.
+/// from it, or a new request introduced as `display_name`. `in_person`
+/// says the link was scanned from the owner's screen, which trusts the chat
+/// it becomes with the direct path.
 Future<ContactOpenResult> openContactAddress(
-        {required String link, required String displayName}) =>
+        {required String link,
+        required String displayName,
+        required bool inPerson}) =>
     RustLib.instance.api.crateApiContactAddressOpenContactAddress(
-        link: link, displayName: displayName);
+        link: link, displayName: displayName, inPerson: inPerson);
 
 /// Writes one more text in an outgoing request.
 Future<ContactRequestSnapshot> sendContactRequestText(
@@ -63,6 +87,11 @@ Future<void> blockContactRequest({required String requestId}) =>
 Future<void> blockContactChat({required String sessionId}) =>
     RustLib.instance.api
         .crateApiContactAddressBlockContactChat(sessionId: sessionId);
+
+/// Whether this account has a contact address yet; asking creates none.
+/// Removing a device offers a reset only when there is one.
+Future<bool> hasContactAddress() =>
+    RustLib.instance.api.crateApiContactAddressHasContactAddress();
 
 /// Replaces this account's contact address with a new one under the same
 /// name and returns its link. Chats keep working and requests already
@@ -116,6 +145,48 @@ class ContactAddressFailure implements FrbException {
           runtimeType == other.runtimeType &&
           kind == other.kind &&
           message == other.message;
+}
+
+/// The meeting the QR dialog shows: who scanned it and the code their
+/// screen shows, once someone did.
+class ContactMeeting {
+  final ContactMeetingStatus status;
+  final String? name;
+  final String? code;
+
+  const ContactMeeting({
+    required this.status,
+    this.name,
+    this.code,
+  });
+
+  @override
+  int get hashCode => status.hashCode ^ name.hashCode ^ code.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ContactMeeting &&
+          runtimeType == other.runtimeType &&
+          status == other.status &&
+          name == other.name &&
+          code == other.code;
+}
+
+/// Where the in-person meeting of a QR this device shows stands.
+enum ContactMeetingStatus {
+  /// Nobody scanned the QR yet.
+  waiting,
+
+  /// Someone did: their name and code wait for the user's confirmation.
+  scanned,
+
+  /// Two people did, so the QR trusts nobody.
+  spoiled,
+
+  /// Confirmed, declined, closed or expired.
+  ended,
+  ;
 }
 
 /// What opening a link led to: exactly one of the two is set.

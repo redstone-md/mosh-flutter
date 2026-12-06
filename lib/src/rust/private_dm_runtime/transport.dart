@@ -16,5 +16,9 @@ enum PeerTransport {
 
   /// Not reachable, or the peer is not known yet.
   none,
+
+  /// Through Tor, to the counterpart's onion service. Neither side learns
+  /// the other's IP.
+  tor,
   ;
 }

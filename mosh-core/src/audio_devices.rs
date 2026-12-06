@@ -9,7 +9,6 @@
 //! here: a stale id is a valid stored answer whose resolution at use time
 //! falls back to the default device.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
@@ -18,6 +17,7 @@ use cpal::{default_host, Device, DeviceId, Host};
 use serde::{Deserialize, Serialize};
 
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
+use crate::json_setting;
 
 const FILE_NAME: &str = "audio-devices.json";
 
@@ -56,20 +56,13 @@ pub fn setting_path(config_dir: &Path) -> PathBuf {
 /// Reads the stored picks. Absent, unreadable and malformed all mean
 /// "system default" rather than a failed launch over a config file.
 pub fn load(config_dir: &Path) -> AudioDevicesSetting {
-    let raw = match fs::read(setting_path(config_dir)) {
-        Ok(raw) => raw,
-        Err(_) => return AudioDevicesSetting::default(),
-    };
-    serde_json::from_slice(&raw).unwrap_or_default()
+    json_setting::load(config_dir, FILE_NAME).unwrap_or_default()
 }
 
 /// Writes the picks down. `None` fields do not persist as keys, so a
 /// reset-to-default shrinks the file rather than storing a stale null.
 pub fn save(config_dir: &Path, setting: &AudioDevicesSetting) -> std::io::Result<()> {
-    fs::create_dir_all(config_dir)?;
-    let body = serde_json::to_vec_pretty(setting)
-        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
-    fs::write(setting_path(config_dir), body)
+    json_setting::save(config_dir, FILE_NAME, setting)
 }
 
 /// Changes the stored choices in one read and write; the rest stay.
@@ -187,6 +180,7 @@ fn log_fallback(message: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     // MOSH-117: a call setting up the iPhone's audio session reroutes a
     // ringtone that is still playing.

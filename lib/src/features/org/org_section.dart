@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_dimensions.dart';
@@ -9,7 +10,9 @@ import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 import 'package:mosh/src/features/shared/avatar.dart';
 import 'package:mosh/src/features/shared/focus_ring.dart';
 import 'package:mosh/src/features/shared/invitation_row.dart';
+import 'package:mosh/src/features/shared/tor_route.dart';
 import 'package:mosh/src/rust/org_runtime.dart';
+import 'package:mosh/src/state/anonymity_providers.dart';
 import 'package:mosh/src/util/format.dart' show shorten;
 
 /// The Organisation card: a member of an organisation sees its people under
@@ -57,7 +60,7 @@ class OrgSection extends StatelessWidget {
               leading: Avatar(
                   name: offer.fromName,
                   radius: 20,
-                  plusIdentity: offer.fromPeerId),
+                  plusIdentity: offer.fromAccountId),
               title: offer.fromName,
               detail: l.orgDmOffer,
               acceptLabel: l.orgAcceptDmAria(offer.fromName),
@@ -105,7 +108,7 @@ class OrgSection extends StatelessWidget {
 
 /// The Organisation header card: the organisation's glyph and name, and the
 /// button that leaves it.
-class _Header extends StatelessWidget {
+class _Header extends ConsumerWidget {
   const _Header({
     required this.org,
     required this.busy,
@@ -117,7 +120,7 @@ class _Header extends StatelessWidget {
   final void Function(OrgSnapshot) onLeave;
   final AppLocalizations l;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ink = MoshColors.of(context).onSurfaceMuted;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: MoshSpace.s12),
@@ -128,14 +131,21 @@ class _Header extends StatelessWidget {
           children: [
             Icon(MoshIcons.organisation, size: MoshSpace.s4, color: ink),
             Expanded(
-              child: Text(
-                org.orgName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context)
-                    .textTheme
-                    .labelLarge!
-                    .copyWith(color: ink),
+              // The org's own traffic takes the route the core gives it.
+              child: Tooltip(
+                message: org.anonymous
+                    ? torTrouble(l, ref.watch(torStatusProvider).value) ??
+                        l.transportTor
+                    : l.transportDirectExposedToMembers,
+                child: Text(
+                  org.orgName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelLarge!
+                      .copyWith(color: ink),
+                ),
               ),
             ),
             IconButton(
@@ -301,7 +311,7 @@ class _MemberRow extends StatelessWidget {
             children: [
               Avatar(
                   name: member.name,
-                  plusIdentity: member.mossPeerId,
+                  plusIdentity: member.accountId,
                   ownPlus: member.isSelf),
               Expanded(
                 child: Column(
@@ -309,7 +319,7 @@ class _MemberRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _line(name, theme.textTheme.labelLarge),
-                    _line(shorten(member.mossPeerId, 6),
+                    _line(shorten(member.accountId, 6),
                         theme.textTheme.labelSmall),
                   ],
                 ),

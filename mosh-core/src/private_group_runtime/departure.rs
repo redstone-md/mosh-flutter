@@ -49,7 +49,7 @@ impl DepartureRecord {
 
 pub(crate) struct Departure {
     record: DepartureRecord,
-    node: Arc<MossNode>,
+    room: super::session::GroupRoom,
     retry: PublishRetry,
 }
 
@@ -72,7 +72,7 @@ impl Departure {
                 left_at_ms: now_ms(),
                 notices: leave.notices,
             },
-            node: Arc::clone(&session.node),
+            room: session.room(),
             retry: PublishRetry::default(),
         }))
     }
@@ -85,13 +85,12 @@ impl Departure {
     fn publish(&self) -> Result<bool, PrivateGroupError> {
         let channel = self.control_channel();
         for notice in &self.record.notices {
-            match self
-                .node
-                .publish_room(&self.record.mesh_id, &channel, notice)
-            {
-                Ok(()) => {}
-                Err(error) if error.is_no_peers() => return Ok(false),
-                Err(error) => return Err(PrivateGroupError::Moss(error.to_string())),
+            let sent = self
+                .room
+                .rooms
+                .publish(&self.record.mesh_id, &channel, notice);
+            if !super::wires::delivered(sent)? {
+                return Ok(false);
             }
         }
         Ok(true)
@@ -209,10 +208,10 @@ impl PrivateGroupRuntime {
                 record.static_peer.clone(),
             );
             // Without its room the notice waits in the store for the next run.
-            if let Ok(node) = room {
+            if let Ok(room) = room {
                 self.departures.push(Departure {
                     record,
-                    node,
+                    room,
                     retry: PublishRetry::default(),
                 });
             }
@@ -230,7 +229,7 @@ impl PrivateGroupRuntime {
             let record = &departure.record;
             self.drop_departure_record(&record.key());
             if !closed.contains(&record.group_id) {
-                self.close_group_room(&record.group_id, &departure.node, &record.mesh_id);
+                self.close_group_room(&record.group_id, &record.mesh_id);
                 closed.push(record.group_id.clone());
             }
         }

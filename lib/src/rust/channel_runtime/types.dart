@@ -110,6 +110,10 @@ class ChannelSnapshot {
   final MeshInfo? mesh;
   final List<SnapshotEvent> events;
 
+  /// "Always anonymous" keeps the channel's room off Moss, so no member
+  /// sees this device's IP; the channel is quiet meanwhile.
+  final bool anonymous;
+
   const ChannelSnapshot({
     this.historySync,
     this.deletionSummary,
@@ -124,6 +128,7 @@ class ChannelSnapshot {
     required this.dmOffers,
     this.mesh,
     required this.events,
+    this.anonymous = false,
   });
 
   @override
@@ -140,7 +145,8 @@ class ChannelSnapshot {
       attachments.hashCode ^
       dmOffers.hashCode ^
       mesh.hashCode ^
-      events.hashCode;
+      events.hashCode ^
+      anonymous.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -159,5 +165,6 @@ class ChannelSnapshot {
           attachments == other.attachments &&
           dmOffers == other.dmOffers &&
           mesh == other.mesh &&
-          events == other.events;
+          events == other.events &&
+          anonymous == other.anonymous;
 }

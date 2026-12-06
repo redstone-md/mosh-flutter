@@ -67,7 +67,7 @@ GroupSnapshot groupSnapshot({
       events: const [],
       needsRejoin: needsRejoin,
       orgPubkey: orgCoast,
-      memberPeerIds: const [meFp, leoFp, mayaFp, priyaFp],
+      memberAccountIds: const [meFp, leoFp, mayaFp, priyaFp],
       typingMembers: [
         if (typing)
           TypingMember(

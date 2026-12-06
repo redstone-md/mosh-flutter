@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/app/distribution_channel_provider.dart';
+import 'package:mosh/src/features/wake/wake_services.dart';
 import 'package:mosh/src/platform/foreground_poller.dart';
 import 'package:mosh/src/rust/plus/types.dart';
 import 'plus_billing.dart';
 import 'plus_catalog.dart';
 import 'plus_commands.dart';
 import 'plus_config.dart';
+import 'plus_fast_tokens.dart';
 import 'plus_state.dart';
 import 'plus_mainnet_flow.dart';
 import 'plus_order_progress.dart';
@@ -34,6 +36,19 @@ final plusCatalogProvider = FutureProvider((ref) async {
   final config = ref.watch(plusConfigProvider);
   final json = await ref.watch(plusBillingProvider).catalog();
   return PlusCatalog.fromJson(json, config.issuerKey, mainnet: config.mainnet);
+});
+
+/// Keeps fast-relay tokens stocked through the build's wake service, which
+/// issues them; null in a build without a token key or a wake service.
+final plusFastTokensProvider = Provider<FastTokenRefill?>((ref) {
+  final key = ref.watch(plusConfigProvider).fastTokenKey;
+  final service = ref.watch(wakeServiceProvider);
+  if (key.isEmpty || service == null) return null;
+  final client = ref.watch(wakeClientProvider);
+  return FastTokenRefill(
+      key: key,
+      commands: ref.watch(plusCommandsProvider),
+      post: (request) => client.fastTokens(service, request));
 });
 final plusProvider =
     AsyncNotifierProvider<PlusController, PlusState>(PlusController.new);
@@ -148,6 +163,9 @@ class PlusController extends AsyncNotifier<PlusState> {
         final snapshot = await commands.snapshot();
         if (!scope.mounted) return;
         _update(scope, snapshot);
+        if (snapshot.active) {
+          scope.read(plusFastTokensProvider)?.topUp().ignore();
+        }
         if (scope.read(plusConfigProvider).mainnet) {
           if (scope.read(plusCanPurchaseProvider)) {
             await _mainnet(scope, commands)

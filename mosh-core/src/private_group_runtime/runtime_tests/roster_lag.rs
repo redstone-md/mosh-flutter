@@ -15,20 +15,23 @@ fn a_flood_of_lagged_claims_cannot_evict_a_promoted_admins_commit() {
     db_path.push(format!("mosh-org-roster-lag-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&db_path);
     let persistence = Arc::new(open_test_store(&db_path));
-    let _identity = crate::moss_ffi::replace_test_keystore(Some(persistence.clone()));
+    let _identity = crate::account_key::replace_test_keystore(Some(persistence.clone()));
     let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
     let native = moss
         .init_default_node("org-roster-lag-identity", &Default::default())
         .unwrap();
-    let admin_peer = native.public_key_hex().unwrap();
+    let admin_peer = native.account().into_string();
     drop(native);
     let member_b_key = SigningKey::from_bytes(&[84u8; 32]);
-    let member_b = org_signing::peer_id_hex(&member_b_key);
+    let member_b = crate::account_id::AccountId::of_signer(&member_b_key).into_string();
     // Four flooding members together fill every slot of the buffer.
     let flooders: Vec<SigningKey> = (0..4u8)
         .map(|i| SigningKey::from_bytes(&[90 + i; 32]))
         .collect();
-    let flooder_ids: Vec<String> = flooders.iter().map(org_signing::peer_id_hex).collect();
+    let flooder_ids: Vec<String> = flooders
+        .iter()
+        .map(|key| crate::account_id::AccountId::of_signer(key).into_string())
+        .collect();
     let member_c = hex::encode([0x85u8; 32]);
     let member_e = hex::encode([0x87u8; 32]);
     let put_roster = |version: u64, b_role: &str| {
@@ -95,7 +98,7 @@ fn a_flood_of_lagged_claims_cannot_evict_a_promoted_admins_commit() {
         let envelope = ControlEnvelope::Commit {
             admission_binding: None,
             group_id: group_id.clone(),
-            from_fingerprint: org_signing::peer_id_hex(key),
+            from_fingerprint: crate::account_id::AccountId::of_signer(key).into_string(),
             commit_b64: encode(commit),
             roster_version: Some(2),
         };

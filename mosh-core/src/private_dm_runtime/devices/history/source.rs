@@ -169,7 +169,7 @@ impl PrivateDmRuntime {
         batch.epoch = session.crypto.epoch();
         while !DevicePacket::fits_stream(
             identity,
-            &sender.moss_peer_id,
+            &sender.account_id,
             DeviceMessage::HistoryBatch(batch.clone()),
         ) {
             batch.shrink()?;
@@ -177,7 +177,7 @@ impl PrivateDmRuntime {
         send_packet(
             &self.transport,
             identity,
-            &sender.moss_peer_id,
+            &sender.account(),
             DeviceMessage::HistoryBatch(batch),
         )
     }

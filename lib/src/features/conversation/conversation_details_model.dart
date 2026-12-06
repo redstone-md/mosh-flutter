@@ -52,7 +52,7 @@ class ConversationDetailsModel {
 
   bool get knownAuthorsOnly => switch (snapshot) {
         ChannelConversation() => true,
-        GroupConversation(:final source) => source.memberPeerIds.isEmpty,
+        GroupConversation(:final source) => source.memberAccountIds.isEmpty,
         DmConversation() => false,
       };
 
@@ -67,7 +67,7 @@ class ConversationDetailsModel {
         ),
         if (source.peerDisplayName.isNotEmpty)
           (
-            identity: source.peerMossId ?? source.sessionId,
+            identity: source.peerAccountId ?? source.sessionId,
             name: source.peerDisplayName,
             authenticated: true,
             own: false
@@ -105,11 +105,11 @@ class ConversationDetailsModel {
       }
     }
     if (snapshot case GroupConversation(:final source)
-        when source.memberPeerIds.isNotEmpty) {
+        when source.memberAccountIds.isNotEmpty) {
       // An org group lists its roster; a member who wrote nothing is named
       // by their identity.
       return [
-        for (final id in source.memberPeerIds)
+        for (final id in source.memberAccountIds)
           authors[id] ??
               (
                 identity: id,

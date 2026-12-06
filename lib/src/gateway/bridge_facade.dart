@@ -1,6 +1,8 @@
 import 'package:mosh/src/rust/api/native_call.dart' as native_call_api;
+import 'package:mosh/src/rust/api/anonymity.dart' as anonymity_api;
 import 'package:mosh/src/rust/api/contact_address.dart' as contact_api;
-import 'package:mosh/src/rust/api/contact_address.dart' show ContactOpenResult;
+import 'package:mosh/src/rust/api/contact_address.dart'
+    show ContactMeeting, ContactOpenResult;
 import 'package:mosh/src/rust/contact_address/snapshot.dart'
     show ContactRequestSnapshot;
 import 'package:mosh/src/rust/native_call/types.dart' as native_media;
@@ -74,6 +76,8 @@ import 'package:mosh/src/rust/api/org.dart' as org_api
         sendDmOffer;
 import 'package:mosh/src/rust/api/network.dart' as network_api
     show listInterfaces;
+import 'package:mosh/src/rust/api/onion_relay.dart' as onion_api
+    show onionRelayEnabled, setOnionRelayEnabled;
 import 'package:mosh/src/rust/api/vpn.dart' as vpn_api
     show detectVpn, getBindInterface, getVpnBypassConsent, setVpnBypassConsent;
 import 'package:mosh/src/rust/api/vpn.dart' show VpnDetection;
@@ -81,7 +85,10 @@ import 'package:mosh/src/rust/network_inventory.dart' show NetworkInterfaceInfo;
 import 'package:mosh/src/rust/org_runtime.dart'
     show JoinOrgRequest, OrgSnapshot;
 import 'package:mosh/src/rust/vpn_consent.dart' show VpnBypassConsent;
+import 'package:mosh/src/rust/private_dm_runtime/transport/tor/status.dart'
+    show TorStatus;
 
+part 'bridge_facade_anonymity.dart';
 part 'bridge_facade_contact_address.dart';
 part 'bridge_facade_native_calls.dart';
 
@@ -92,7 +99,8 @@ part 'bridge_facade_native_calls.dart';
 /// it through `bridgeFacadeProvider` only where a screen needs canned data
 /// or a scripted failure (test/support/scriptable_bridge.dart).
 
-class BridgeFacade with NativeCallBridge, ContactAddressBridge {
+class BridgeFacade
+    with NativeCallBridge, ContactAddressBridge, AnonymityBridge {
   Future<ChatNameSnapshot> personalNames() => names_api.personalNames();
 
   // Diagnostics: app identity + native runtime readiness (S4.8).
@@ -102,10 +110,10 @@ class BridgeFacade with NativeCallBridge, ContactAddressBridge {
       api.nativeRuntimeStatus();
 
   // Diagnostics: the loaded moss library's own version + the last measured
-  // RTT to the active DM counterpart (spec #5). peerMossId is the snapshot's
-  // peer id; null asks about the library alone.
-  Future<MossLibraryInfo> mossLibraryInfo({String? peerMossId}) =>
-      api.mossLibraryInfo(peerMossId: peerMossId);
+  // RTT to the active DM counterpart (spec #5). peerAccountId is the snapshot's
+  // counterpart account; null asks about the library alone.
+  Future<MossLibraryInfo> mossLibraryInfo({String? peerAccountId}) =>
+      api.mossLibraryInfo(peerAccountId: peerAccountId);
 
   // Invite/session setup: mint an invite, accept one, read the DM list.
   // The DM list feeds the rail; the conversation's own state is a Gateway
@@ -234,14 +242,14 @@ class BridgeFacade with NativeCallBridge, ContactAddressBridge {
 
   Future<InviteCreated> sendOrgDmOffer({
     required String orgPubkey,
-    required String targetPeerId,
+    required String targetAccountId,
     required String displayName,
     required int listenPort,
     String? staticPeer,
   }) =>
       org_api.sendDmOffer(
         orgPubkey: orgPubkey,
-        targetPeerId: targetPeerId,
+        targetAccountId: targetAccountId,
         displayName: displayName,
         listenPort: listenPort,
         staticPeer: staticPeer,
@@ -269,7 +277,7 @@ class BridgeFacade with NativeCallBridge, ContactAddressBridge {
   Future<GroupCreated> createOrgGroup({
     required String orgPubkey,
     String? label,
-    required List<String> memberPeerIds,
+    required List<String> memberAccountIds,
     required String displayName,
     required int listenPort,
     String? staticPeer,
@@ -277,7 +285,7 @@ class BridgeFacade with NativeCallBridge, ContactAddressBridge {
       org_api.createGroup(
         orgPubkey: orgPubkey,
         label: label,
-        memberPeerIds: memberPeerIds,
+        memberAccountIds: memberAccountIds,
         displayName: displayName,
         listenPort: listenPort,
         staticPeer: staticPeer,
@@ -305,12 +313,12 @@ class BridgeFacade with NativeCallBridge, ContactAddressBridge {
   Future<void> orgGroupInviteMembers({
     required String orgPubkey,
     required String groupId,
-    required List<String> memberPeerIds,
+    required List<String> memberAccountIds,
   }) =>
       org_api.groupInviteMembers(
         orgPubkey: orgPubkey,
         groupId: groupId,
-        memberPeerIds: memberPeerIds,
+        memberAccountIds: memberAccountIds,
       );
 
   // Network + VPN surface (list_network_interfaces / detect_vpn /
@@ -327,6 +335,14 @@ class BridgeFacade with NativeCallBridge, ContactAddressBridge {
 
   Future<void> setVpnBypassConsent({String? interfaceName}) =>
       vpn_api.setVpnBypassConsent(interface_: interfaceName);
+
+  // The desktop's consent to relay others' onion traffic. A file read, so
+  // settings show it before the node is up; a phone always reads off and
+  // the core refuses to turn it on there.
+  Future<bool> onionRelayEnabled() => onion_api.onionRelayEnabled();
+
+  Future<void> setOnionRelayEnabled({required bool enabled}) =>
+      onion_api.setOnionRelayEnabled(enabled: enabled);
 
   // Voice-call surface. DM-only -- channels/groups have no call path.
   // callStart mints the call id + key + nonce prefix and moves the

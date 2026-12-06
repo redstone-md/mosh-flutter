@@ -1,4 +1,5 @@
 use super::*;
+use crate::account_id::AccountId;
 use crate::device_link::{roster::invalid, wire};
 
 pub(super) struct Exchange {
@@ -48,9 +49,9 @@ impl Exchange {
             || trusted != pinned
             || offered != Some(candidate)
             || !devices.contains(trusted)
-            || devices.iter().any(|d| {
-                d.device_id == candidate.device_id || d.moss_peer_id == candidate.moss_peer_id
-            })
+            || devices
+                .iter()
+                .any(|d| d.device_id == candidate.device_id || d.account_id == candidate.account_id)
         {
             return Err(invalid());
         }
@@ -87,10 +88,11 @@ impl Exchange {
         })
     }
 
-    pub(super) fn peer(&self) -> Option<&str> {
+    /// The account of the device on the other side of the exchange.
+    pub(super) fn peer(&self) -> Option<AccountId> {
         match self.role {
-            Role::Authorizing => self.joining.as_ref().map(|d| d.moss_peer_id.as_str()),
-            Role::Joining => self.trusted.as_ref().map(|d| d.moss_peer_id.as_str()),
+            Role::Authorizing => self.joining.as_ref().map(DeviceDescriptor::account),
+            Role::Joining => self.trusted.as_ref().map(DeviceDescriptor::account),
         }
     }
 }

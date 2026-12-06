@@ -133,6 +133,10 @@ jobs:
           # The only wake service this build sends wakes to (a secret: the
           # temporary host stays out of the repo).
           MOSH_WAKE_URL: ${{ secrets.MOSH_WAKE_URL }}
+          # Fast relays (ADR 0047): the authority that certifies them and the
+          # token key they spend; without them a build trusts no fast relay.
+          MOSH_FAST_RELAY_AUTHORITY: ${{ secrets.MOSH_FAST_RELAY_AUTHORITY }}
+          MOSH_FAST_TOKEN_KEY: ${{ secrets.MOSH_FAST_TOKEN_KEY }}
         # ADR 0035: the Sentry DSN (a public repo variable) enables opt-in
         # crash reporting; without it the build cannot report at all.
         run: >-
@@ -142,6 +146,8 @@ jobs:
           "--dart-define=MOSH_PLUS_SERVER_URL=$env:MOSH_PLUS_SERVER_URL"
           "--dart-define=MOSH_PLUS_ISSUER_KEY=$env:MOSH_PLUS_ISSUER_KEY"
           "--dart-define=MOSH_WAKE_URL=$env:MOSH_WAKE_URL"
+          "--dart-define=MOSH_FAST_RELAY_AUTHORITY=$env:MOSH_FAST_RELAY_AUTHORITY"
+          "--dart-define=MOSH_FAST_TOKEN_KEY=$env:MOSH_FAST_TOKEN_KEY"
 
       # windows/CMakeLists.txt writes Release PDBs under symbols/ for Sentry;
       # the bundle the installers pack must hold none of them.

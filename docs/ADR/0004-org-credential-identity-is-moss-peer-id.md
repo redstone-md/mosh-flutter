@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Superseded by [ADR 0057](0057-account-id-is-not-the-node-id.md): the
+credential identity is the account id, and the Moss peer id is only a network
+address that may change.
 
 ## Context
 

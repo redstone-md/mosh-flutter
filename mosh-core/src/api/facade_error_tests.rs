@@ -29,6 +29,7 @@ fn the_dm_actions_report_failures_by_kind() {
         display_name: "Facade".to_string(),
         listen_port: LISTEN_PORT,
         static_peer: None,
+        in_person: false,
     })
     .unwrap_err();
     assert_eq!(error.kind, ConversationBridgeErrorKind::InvalidInput);

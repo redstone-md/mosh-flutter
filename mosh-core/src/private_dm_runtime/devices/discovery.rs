@@ -3,7 +3,7 @@ use super::super::*;
 impl PrivateDmSession {
     /// Require an authenticated route for every current MLS client. Legacy
     /// address pins alone cannot establish that the recipient set is complete.
-    fn room_recipients(&self) -> Option<Vec<String>> {
+    fn room_recipients(&self) -> Option<Vec<AccountId>> {
         let membership = self.membership.as_ref()?;
         if membership.revoked || membership.is_joining() {
             return None;

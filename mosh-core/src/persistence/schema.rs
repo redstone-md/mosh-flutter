@@ -21,6 +21,8 @@ pub(super) const DEVICE_LINK: TableDefinition<&str, &[u8]> = TableDefinition::ne
 pub(super) const DEVICE_LINK_KEY: &str = "local-device-v1";
 pub(super) const CHAT_NAMES: Rows = TableDefinition::new("chat_names");
 pub(super) const PLUS_RECORDS: Rows = TableDefinition::new("plus_records");
+// One row: the contacts each of the user's other devices holds back.
+pub(super) const SIBLING_HOLDS: Rows = TableDefinition::new("sibling_holds");
 // The contact address, its requests and the opener's outgoing requests (ADR 0056).
 pub(super) const CONTACT_ADDRESS: Rows = TableDefinition::new("contact_address");
 pub(super) const BACKGROUND_DELIVERY: Rows = TableDefinition::new("background_delivery");
@@ -84,8 +86,9 @@ pub const CHANNEL_HISTORY: HistoryTables = HistoryTables {
     label: "channel",
 };
 
-pub(super) const ALL_TABLES: [Rows; 27] = [
+pub(super) const ALL_TABLES: [Rows; 28] = [
     READ_MARKS,
+    SIBLING_HOLDS,
     CONTACT_ADDRESS,
     CONVERSATION_RECOVERY,
     CONVERSATION_OCCURRENCES,

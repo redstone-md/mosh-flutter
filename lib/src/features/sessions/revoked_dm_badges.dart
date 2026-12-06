@@ -17,7 +17,7 @@ Map<String, String> computeRevokedDmBadges(List<OrgSnapshot> orgs) {
       if (link.sessionId == null) {
         continue;
       }
-      final stillMember = org.members.any((m) => m.mossPeerId == link.peerId);
+      final stillMember = org.members.any((m) => m.accountId == link.accountId);
       if (!stillMember) {
         badges[link.sessionId!] = org.orgName;
       }

@@ -17,6 +17,8 @@ use std::sync::Mutex;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 
+use crate::json_setting;
+
 const FILE_NAME: &str = "crash-reporting.json";
 /// Salt length in bytes before hex encoding.
 const SALT_BYTES: usize = 16;
@@ -37,8 +39,7 @@ pub fn consent_path(config_dir: &Path) -> PathBuf {
 /// The salt when the user opted in; `None` otherwise. Absent, unreadable
 /// and malformed all read as "off", the default.
 pub fn salt(config_dir: &Path) -> Option<String> {
-    let raw = fs::read(consent_path(config_dir)).ok()?;
-    let consent: CrashReportingConsent = serde_json::from_slice(&raw).ok()?;
+    let consent: CrashReportingConsent = json_setting::load(config_dir, FILE_NAME)?;
     (!consent.salt.is_empty()).then_some(consent.salt)
 }
 
@@ -56,10 +57,7 @@ pub fn enable(config_dir: &Path) -> std::io::Result<String> {
     let consent = CrashReportingConsent {
         salt: hex::encode(bytes),
     };
-    fs::create_dir_all(config_dir)?;
-    let body = serde_json::to_vec_pretty(&consent)
-        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
-    fs::write(consent_path(config_dir), body)?;
+    json_setting::save(config_dir, FILE_NAME, &consent)?;
     Ok(consent.salt)
 }
 

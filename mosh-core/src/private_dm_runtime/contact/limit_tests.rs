@@ -8,7 +8,7 @@ use crate::contact_address::{
     OpenerFrame, RequestIntro,
 };
 use crate::private_dm_runtime::transport::memory::{MemoryNet, MemoryTransport};
-use crate::private_dm_runtime::transport::AnonymousRooms;
+use crate::private_dm_runtime::transport::ContactRoutes;
 use crate::test_temp_directory::TempDirectory;
 use ed25519_dalek::SigningKey;
 
@@ -54,7 +54,7 @@ fn a_text_to_an_address_nothing_can_be_sealed_to_is_not_called_too_long() {
     let dir = TempDirectory::new("mosh-contact-unsealable");
     let mut opener = installation(&net, &dir, 2);
     let keys = AddressKeys::derive(&[9; 32]);
-    let link = ContactLink::render_sealed_to(&keys, [0; 32], "Аня").unwrap();
+    let link = ContactLink::render_sealed_to(&keys, [0; 32], "Аня", &["owner".into()]).unwrap();
     let request = open(&mut opener, &link, "Боря");
     let error = opener
         .runtime
@@ -80,9 +80,7 @@ impl Forged {
         let endpoint = net.authenticated_endpoint(&SigningKey::from_bytes(&[seed; 32]));
         let address = ContactLink::parse(link).unwrap();
         let route = address.route();
-        endpoint
-            .join(&route.room(), &address.host_key, &[])
-            .unwrap();
+        endpoint.join(&route.room(), &address.hosts, &[]).unwrap();
         Self::asking(endpoint, address, seed, name)
     }
 
@@ -118,11 +116,12 @@ impl Forged {
             .sig;
         let intro = RequestIntro {
             request_id,
-            opener: endpoint.local_peer_id().unwrap(),
+            opener: endpoint.local_account().unwrap(),
             name: name.into(),
             reply_key,
             request_key,
             proof,
+            met: None,
         };
         Self {
             endpoint,

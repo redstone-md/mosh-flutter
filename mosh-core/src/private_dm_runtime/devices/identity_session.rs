@@ -26,6 +26,7 @@ impl Advertisement {
     }
 }
 
+// Size exception (AGENTS.md): the device-identity side of one DM session.
 impl PrivateDmSession {
     pub(super) fn current_device_claim(
         &mut self,
@@ -59,6 +60,7 @@ impl PrivateDmSession {
             &self.session_id,
             &self.crypto.signer_public(),
             &self.device_id,
+            self.transport.local_onion(),
         )
     }
 
@@ -193,7 +195,10 @@ impl PrivateDmSession {
         Ok(())
     }
 
-    pub(super) fn device_packets(&self, identity: &DeviceIdentity) -> Vec<(String, DeviceMessage)> {
+    pub(super) fn device_packets(
+        &self,
+        identity: &DeviceIdentity,
+    ) -> Vec<(AccountId, DeviceMessage)> {
         let Some(membership) = &self.membership else {
             return Vec::new();
         };
@@ -236,7 +241,7 @@ impl PrivateDmSession {
                     .iter()
                     .any(|client| client.device_id == device.device_id)
             })
-            .map(|device| (device.moss_peer_id, DeviceMessage::Offer(offer.clone())))
+            .map(|device| (device.account(), DeviceMessage::Offer(offer.clone())))
             .collect();
         packets.extend(self.history_request());
         packets
@@ -252,6 +257,7 @@ impl PrivateDmSession {
             own_name: self.device_id.clone(),
             peer_name: self.peer_display_name.clone().unwrap_or_default(),
             topology: membership.topology.clone(),
+            route: self.route,
         }
     }
 }

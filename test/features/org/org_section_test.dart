@@ -1,9 +1,11 @@
 // Tests for `OrgSection` (lib/src/features/org/org_section.dart).
 // Asserts the header + pending block, DM/group offer rows + accept/dismiss
 // callbacks, the admin new-group form, and the member list (avatar, you
-// badge, admin crown, self disabled).
+// badge, admin crown, self disabled), and the Tor state an anonymous
+// organisation's route reads.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
@@ -11,7 +13,10 @@ import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/app/mosh_theme.dart' show MoshColors;
 import 'package:mosh/src/features/org/org_section.dart';
 import 'package:mosh/src/rust/org_runtime.dart';
+import 'package:mosh/src/rust/private_dm_runtime/transport/tor/status.dart';
+import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
 import '../../support/pump.dart';
+import '../../support/scriptable_bridge.dart';
 
 OrgSnapshot _org({
   String name = 'Acme',
@@ -20,18 +25,20 @@ OrgSnapshot _org({
   List<OrgMemberView> members = const [],
   List<OrgDmOfferView> dmOffers = const [],
   List<OrgGroupOfferView> groupOffers = const [],
+  bool anonymous = false,
 }) =>
     OrgSnapshot(
       orgPubkey: 'pk',
       orgName: name,
       meshId: 'm',
-      ownPeerId: 'me',
+      ownAccountId: 'me',
       confirmationCode: code,
       inRoster: inRoster,
       members: members,
       dmOffers: dmOffers,
       groupOffers: groupOffers,
       dmLinks: const [],
+      anonymous: anonymous,
     );
 
 OrgMemberView _member({
@@ -41,7 +48,7 @@ OrgMemberView _member({
   String peerId = 'peer1234567890',
 }) =>
     OrgMemberView(
-      mossPeerId: peerId,
+      accountId: peerId,
       name: name,
       role: role,
       isSelf: isSelf,
@@ -55,9 +62,10 @@ Future<void> _pump(
   WidgetTester tester, {
   required OrgSection section,
   bool settle = true,
+  List<Override> overrides = const [],
 }) =>
     pumpScreen(tester, Scaffold(body: SingleChildScrollView(child: section)),
-        settle: settle);
+        settle: settle, overrides: overrides);
 
 void main() {
   testWidgets(
@@ -125,7 +133,7 @@ void main() {
       final org = _org(dmOffers: [
         OrgDmOfferView(
           offerId: 'o1',
-          fromPeerId: 'p1',
+          fromAccountId: 'p1',
           fromName: 'Bob',
           inviteUri: 'mosh://dm/x',
         ),
@@ -169,7 +177,7 @@ void main() {
         org: _org(dmOffers: [
           const OrgDmOfferView(
             offerId: 'o1',
-            fromPeerId: 'p1',
+            fromAccountId: 'p1',
             fromName: 'Bob',
             inviteUri: 'mosh://dm/x',
           ),
@@ -201,7 +209,7 @@ void main() {
       final org = _org(groupOffers: [
         OrgGroupOfferView(
           offerId: 'g1',
-          fromPeerId: 'p1',
+          fromAccountId: 'p1',
           fromName: 'Carol',
           groupLabel: 'Eng',
           groupInviteUri: 'mosh://group/x',
@@ -347,5 +355,29 @@ void main() {
       ),
     );
     expect(ring, findsOneWidget);
+  });
+
+  testWidgets('an anonymous organisation says Tor did not start',
+      (tester) async {
+    final bridge = ScriptableBridge()
+      ..seedTorStatus(
+          const TorStatus(phase: TorPhase.failed, failure: 'no network'));
+    await _pump(tester,
+        overrides: [bridgeFacadeProvider.overrideWithValue(bridge)],
+        section: OrgSection(
+          org: _org(anonymous: true),
+          busy: false,
+          onMember: (_, __) {},
+          onAcceptDmOffer: (_, __) {},
+          onDismissDmOffer: (_, __) {},
+          onAcceptGroupOffer: (_, __) {},
+          onDismissGroupOffer: (_, __) {},
+          onCreateGroup: (_, __) {},
+          onLeave: (_) {},
+          l: await _l(),
+        ));
+    expect(find.byTooltip('Tor did not start, messages are waiting'),
+        findsOneWidget);
+    expect(find.byTooltip('through Tor (beta)'), findsNothing);
   });
 }

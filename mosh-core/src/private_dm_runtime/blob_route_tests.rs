@@ -14,7 +14,11 @@ const CHUNKS: usize = 3;
 
 /// Alice sends a three-chunk file and Bob downloads it, polling both sides
 /// until Bob holds it. Returns whether the download finished.
-fn transfer(alice: &mut PrivateDmRuntime, bob: &mut PrivateDmRuntime, session_id: &str) -> bool {
+pub(super) fn transfer(
+    alice: &mut PrivateDmRuntime,
+    bob: &mut PrivateDmRuntime,
+    session_id: &str,
+) -> bool {
     let bytes: Vec<u8> = (0..CHUNK_SIZE as usize * CHUNKS)
         .map(|index| (index % 251) as u8)
         .collect();

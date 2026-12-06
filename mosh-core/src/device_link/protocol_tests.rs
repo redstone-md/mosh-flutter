@@ -142,7 +142,7 @@ fn v2_confirmation_binds_the_whole_joining_descriptor() {
     renamed.name = "A different installation name".into();
     assert_ne!(code, qr.code("base-roster", &trusted, &renamed).unwrap());
     let mut readdressed = joining.clone();
-    readdressed.moss_peer_id = "f".repeat(64);
+    readdressed.account_id = "f".repeat(64);
     assert_ne!(
         code,
         qr.code("base-roster", &trusted, &readdressed).unwrap()

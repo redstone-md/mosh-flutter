@@ -35,7 +35,7 @@ ConversationSnapshot _group({bool admin = false}) => GroupConversation(
         messages: [],
         label: 'Design team',
         isAdmin: admin,
-        memberPeerIds: const ['me', 'peer'],
+        memberAccountIds: const ['me', 'peer'],
         creatorFingerprint: _fingerprint));
 
 ConversationSnapshot _channel() => ChannelConversation(

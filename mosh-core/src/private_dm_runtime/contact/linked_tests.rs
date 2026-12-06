@@ -11,17 +11,7 @@ use crate::test_temp_directory::TempDirectory;
 
 /// One sync round each way, every page of it.
 pub(super) fn sync(first: &Installation, second: &Installation) {
-    let books = [first, second].map(|device| shared_book(&device.store).unwrap());
-    for (into, from) in [(0, 1), (1, 0)] {
-        let mut after = None;
-        loop {
-            let page = lock(&books[from]).export_sync(after.as_deref(), now_ms());
-            match lock(&books[into]).merge_sync(page, now_ms()).unwrap() {
-                Some(next) => after = Some(next),
-                None => break,
-            }
-        }
-    }
+    crate::contact_address::tests::sync_books(&first.store, &second.store);
 }
 
 /// Pulls `from`'s pages into `into` as the device-link runtime does, with
@@ -47,10 +37,19 @@ struct Account {
     link: String,
 }
 
-/// Two linked owner devices showing one address, both hosting its route.
+/// Two linked owner devices showing one address, both hosting its route,
+/// each at its own onion. The roster names both, as the device-link
+/// runtime tells each book.
 fn account(net: &Arc<MemoryNet>, dir: &TempDirectory) -> Account {
     let mut first = installation(net, dir, 1);
     let mut second = installation(net, dir, 2);
+    let roster = [first.peer.clone(), second.peer.clone()];
+    for device in [&mut first, &mut second] {
+        let mut book = device.runtime.contact_book().unwrap();
+        book.bind_account("account", &roster).unwrap();
+        // The sibling answered the first pull with no address yet.
+        book.heard_from_sibling();
+    }
     let link = first.runtime.ensure_contact_address("Аня").unwrap();
     sync(&first, &second);
     assert_eq!(second.runtime.ensure_contact_address("Аня").unwrap(), link);
@@ -330,4 +329,64 @@ fn a_withdrawal_reaches_the_device_holding_the_request_through_its_sibling() {
     sync(&first, &second);
     service(&mut [&mut first, &mut second]);
     assert!(pending_ids(&mut second).is_empty());
+}
+
+/// Each owner device hosts the address at its own onion and the link names
+/// both, so the device that accepts need not be the one the request came
+/// through: the second device was offline at intake, learns the request
+/// from its sibling and its Accept still reaches the opener.
+#[test]
+fn a_device_that_never_held_the_opener_s_stream_accepts_the_request() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-linked-other-onion");
+    let Account {
+        mut first,
+        second,
+        link,
+    } = account(&net, &dir);
+    let mut opener = installation(&net, &dir, 3);
+    net.take_offline(&second.peer);
+    let request = open(&mut opener, &link, "Боря");
+    service(&mut [&mut first, &mut opener]);
+    assert_eq!(pending_ids(&mut first), [request.as_str()]);
+
+    net.take_offline(&first.peer);
+    let mut second = restarted(&net, second);
+    sync(&first, &second);
+    net.link_both(&second.peer, &opener.peer, PeerTransport::Direct);
+    let chat = accept(&mut second, &request);
+    service(&mut [&mut second, &mut opener]);
+    let chats = opener.runtime.list_sessions().unwrap().sessions;
+    assert_eq!(
+        chats.len(),
+        1,
+        "the opener took the second device's invitation"
+    );
+    assert_eq!(chats[0].session_id, chat);
+}
+
+/// A device linked after the link was shared is not named in it, so the
+/// opener never reaches it; its Accept travels to a named sibling through
+/// the book, and that sibling hands the invitation to the opener.
+#[test]
+fn a_device_the_link_does_not_name_accepts_through_a_named_sibling() {
+    let net = MemoryNet::new();
+    let dir = TempDirectory::new("mosh-contact-linked-unnamed");
+    let Account {
+        mut first, link, ..
+    } = account(&net, &dir);
+    let mut later = installation(&net, &dir, 4);
+    let mut opener = installation(&net, &dir, 3);
+    let request = open(&mut opener, &link, "Боря");
+    service(&mut [&mut first, &mut later, &mut opener]);
+    let requests_channel = ContactLink::parse(&link).unwrap().route().request_channel();
+    assert_eq!(net.room_frames_received(&later.peer, &requests_channel), 0);
+    sync(&first, &later);
+    net.link_both(&later.peer, &opener.peer, PeerTransport::Direct);
+    let chat = accept(&mut later, &request);
+    sync(&first, &later);
+    service(&mut [&mut first, &mut later, &mut opener]);
+    let chats = opener.runtime.list_sessions().unwrap().sessions;
+    assert_eq!(chats.len(), 1, "the named sibling relayed the invitation");
+    assert_eq!(chats[0].session_id, chat);
 }

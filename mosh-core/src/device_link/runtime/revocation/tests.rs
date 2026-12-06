@@ -1,6 +1,7 @@
 use super::*;
+use crate::account_key::set_account_keystore;
 use crate::device_link::wire::{self, LinkMessage};
-use crate::moss_ffi::{set_moss_keystore, MossFfiRuntime};
+use crate::moss_ffi::MossFfiRuntime;
 
 #[test]
 fn fresh_approval_completes_after_an_early_roster_notice() {
@@ -40,9 +41,8 @@ fn early_roster_notice_process() {
     std::fs::create_dir_all(&dir).unwrap();
     let store =
         Arc::new(Persistence::open_with_dek(&dir.join("own.redb"), rand::random()).unwrap());
-    set_moss_keystore(store.clone());
+    set_account_keystore(store.clone());
     let moss = Arc::new(MossFfiRuntime::load_default().unwrap());
-    moss.install_keystore().unwrap();
     let shared = SharedMossNode::new(moss);
     let mut rt = DeviceLinkRuntime::open(shared.clone(), store.clone()).unwrap();
     let key = ed25519_dalek::SigningKey::generate(&mut rand::rngs::OsRng);
@@ -63,9 +63,10 @@ fn early_roster_notice_process() {
     trusted.adopt_roster(removed).unwrap();
     let removal_notice = RosterNotice::seal(
         &trusted,
-        &rt.identity.device().moss_peer_id,
+        &rt.identity.device().account_id,
         trusted.roster().clone(),
         false,
+        None,
     )
     .unwrap();
 
@@ -104,11 +105,18 @@ fn early_roster_notice_process() {
         &trusted.key(),
         LinkMessage::Approved {
             roster: roster.clone(),
+            devices_room: None,
         },
     )
     .unwrap();
-    let notice =
-        RosterNotice::seal(&trusted, &rt.identity.device().moss_peer_id, roster, false).unwrap();
+    let notice = RosterNotice::seal(
+        &trusted,
+        &rt.identity.device().account_id,
+        roster,
+        false,
+        None,
+    )
+    .unwrap();
     rt.receive(&notice).unwrap();
     assert!(
         !rt.identity.can_join().unwrap(),
@@ -129,15 +137,16 @@ fn early_roster_notice_process() {
         // DM can commit the newer removal before its duplicate notice is handled.
         if owner == "dm" {
             let mut dm_owner =
-                DeviceIdentity::open(store, &rt.identity.device().moss_peer_id).unwrap();
+                DeviceIdentity::open(store, &rt.identity.device().account_id).unwrap();
             dm_owner.adopt_roster(revoked.clone()).unwrap();
             rt.service().unwrap();
         }
         let notice = RosterNotice::seal(
             &trusted,
-            &rt.identity.device().moss_peer_id,
+            &rt.identity.device().account_id,
             revoked.clone(),
             false,
+            None,
         )
         .unwrap();
         rt.receive(&notice).unwrap();
@@ -167,8 +176,14 @@ fn early_roster_notice_process() {
         .revoke(&rt.identity.device().device_id, &trusted.key())
         .unwrap();
     trusted.adopt_roster(roster.clone()).unwrap();
-    let notice =
-        RosterNotice::seal(&trusted, &rt.identity.device().moss_peer_id, roster, false).unwrap();
+    let notice = RosterNotice::seal(
+        &trusted,
+        &rt.identity.device().account_id,
+        roster,
+        false,
+        None,
+    )
+    .unwrap();
     rt.receive(&notice).unwrap();
     rt.receive(&approved).unwrap();
     assert!(

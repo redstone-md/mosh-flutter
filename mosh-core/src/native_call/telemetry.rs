@@ -1,10 +1,12 @@
 use super::{
     diagnostics::Longest,
     library::Engine,
-    packets::{capacity, Sender},
+    packets::{capacity, Carrier, Sender},
     state::State,
+    types::Snapshot,
 };
-use crate::private_dm_runtime::transport::{DmTransport, PeerTransport};
+use crate::account_id::AccountId;
+use crate::private_dm_runtime::transport::{CallRoute, CallRouteKind, DmTransport, PeerTransport};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 
@@ -17,6 +19,8 @@ pub(super) struct Reporter {
     /// list; only iOS reports one.
     audio_route: Value,
     disconnected: Option<Instant>,
+    /// Since when an anonymous call has been waiting for its path.
+    path_wait: Option<Instant>,
     /// ICE was failed at the last statistics.
     ice_failed_last: bool,
     /// ICE has failed since the owner last asked.
@@ -35,6 +39,7 @@ impl Reporter {
             devices_at: None,
             audio_route: Value::Null,
             disconnected: None,
+            path_wait: None,
             ice_failed_last: false,
             ice_failure_pending: false,
             budget: 0,
@@ -77,19 +82,26 @@ impl Reporter {
         std::mem::take(&mut self.ice_failure_pending)
     }
 
+    /// A failure is told once when ICE turns Failed, not while it stays so.
+    fn note_ice(&mut self, connection: &Value) {
+        let ice_failed = connection == "Failed";
+        self.ice_failure_pending |= ice_failed && !self.ice_failed_last;
+        self.ice_failed_last = ice_failed;
+    }
+
     pub fn update(
         &mut self,
         engine: &mut Engine,
-        peer: &str,
+        peer: Option<&AccountId>,
         ready: bool,
         transport: &dyn DmTransport,
         sender: &Sender,
         state: &mut State,
     ) -> Result<(), String> {
-        let route = transport.reach(peer);
-        let relayed = route != PeerTransport::Direct;
-        sender.relayed(relayed);
-        let budget = capacity(relayed).encoder_bits_per_second;
+        let route = peer.map_or(PeerTransport::None, |peer| transport.reach(peer));
+        let carrier = carrier(&state.snapshot.route, route);
+        sender.carrier(carrier);
+        let budget = capacity(carrier).encoder_bits_per_second;
         if self.budget != budget {
             engine.ask(json!({"action":"budget","max_bps":budget}))?;
             self.budget = budget;
@@ -102,27 +114,21 @@ impl Reporter {
         let mut snapshot = engine.ask(json!({"action":"snapshot"}))?;
         snapshot["audio_route"] = self.audio_route.clone();
         state.snapshot.packets_dropped = sender.dropped();
-        let ice_failed = snapshot["connection"] == "Failed";
-        self.ice_failure_pending |= ice_failed && !self.ice_failed_last;
-        self.ice_failed_last = ice_failed;
+        self.note_ice(&snapshot["connection"]);
         let connected = matches!(
             snapshot["connection"].as_str(),
             Some("Connected" | "Completed")
-        ) && route != PeerTransport::None;
+        ) && (route != PeerTransport::None
+            || matches!(carrier, Carrier::Onion | Carrier::FastOnion));
         state.snapshot.ready = ready && connected;
         self.connected_once |= connected;
         state.snapshot.reconnecting = self.connected_once && !state.snapshot.ready;
+        let now = Instant::now();
+        let waiting = state.snapshot.route.waits;
+        let held = super::recovery::held(&mut self.path_wait, waiting, now);
         state.snapshot.failed =
-            super::recovery::expired(&mut self.disconnected, connected, Instant::now());
-        let encoder = &snapshot["encoder"];
-        state.snapshot.encoder = encoder["implementation"]
-            .as_str()
-            .filter(|s| !s.is_empty())
-            .map(str::to_string);
-        state.snapshot.codec = encoder["codec"].as_str().map(str::to_string);
-        state.snapshot.video_width = encoder["width"].as_u64().unwrap_or(0) as u32;
-        state.snapshot.video_height = encoder["height"].as_u64().unwrap_or(0) as u32;
-        state.snapshot.video_fps = encoder["fps"].as_f64().unwrap_or(0.0);
+            super::recovery::expired(&mut self.disconnected, connected || held, now);
+        read_encoder(&mut state.snapshot, &snapshot["encoder"]);
         let mut stalls = std::mem::take(&mut state.stalls);
         stalls.drain = Longest(engine.take_longest_pass_gap());
         let pipeline = super::diagnostics::Pipeline {
@@ -133,6 +139,35 @@ impl Reporter {
         Ok(())
     }
 }
+
+/// The encoder as the engine's snapshot reports it.
+fn read_encoder(snapshot: &mut Snapshot, encoder: &Value) {
+    snapshot.encoder = encoder["implementation"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    snapshot.codec = encoder["codec"].as_str().map(str::to_string);
+    snapshot.video_width = encoder["width"].as_u64().unwrap_or(0) as u32;
+    snapshot.video_height = encoder["height"].as_u64().unwrap_or(0) as u32;
+    snapshot.video_fps = encoder["fps"].as_f64().unwrap_or(0.0);
+}
+
+/// What carries the packets: the route the call's last packet took, or
+/// while none did, how the peer is reached.
+pub(super) fn carrier(route: &CallRoute, reach: PeerTransport) -> Carrier {
+    match (route.kind, reach) {
+        (CallRouteKind::Onion, _) if route.fast => Carrier::FastOnion,
+        (CallRouteKind::Onion, _) => Carrier::Onion,
+        (CallRouteKind::Direct, _) => Carrier::Direct,
+        (CallRouteKind::Relayed, _) => Carrier::Relayed,
+        (_, PeerTransport::Direct) => Carrier::Direct,
+        _ => Carrier::Relayed,
+    }
+}
+
+#[cfg(test)]
+#[path = "carrier_tests.rs"]
+mod carrier_tests;
 
 #[cfg(all(test, feature = "native-media-tests"))]
 #[path = "telemetry_tests.rs"]

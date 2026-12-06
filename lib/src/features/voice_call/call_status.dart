@@ -2,6 +2,7 @@ import 'dart:ui' show FontFeature;
 
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/shared/mosh_notice.dart' show MoshNoticeTone;
+import 'package:mosh/src/rust/private_dm_runtime/transport/call_path.dart';
 import 'call_clock.dart';
 import 'call_notice.dart';
 import 'call_view_state.dart';
@@ -48,8 +49,36 @@ CallNotice? callNotice(CallViewState call, AppLocalizations l) {
       call.media?.microphoneAvailable == false) {
     return CallNotice.warning(l.callMicrophoneUnavailable);
   }
+  if (call.phase == CallViewPhase.active &&
+      call.media?.route.kind == CallRouteKind.failed) {
+    return CallNotice.warning(l.callPathFailed);
+  }
   return null;
 }
+
+/// Which way the media of an answered [call] goes, from the route that
+/// carried its last packet; null until one did. An onion relay is named
+/// Mosh's or a network member's, as the core classes it.
+String? callPath(CallViewState call, AppLocalizations l) {
+  final route = call.media?.route;
+  if (call.phase != CallViewPhase.active || route == null) return null;
+  return switch (route.kind) {
+    CallRouteKind.onion when route.relays.isEmpty => l.callPathOnion,
+    CallRouteKind.onion => l.callPathOnionVia(route.relays
+        .map((r) => switch (r.operatorClass) {
+              RelayOperator.mosh => l.callRelayMosh,
+              RelayOperator.member => l.callRelayMember,
+            })
+        .join(' · ')),
+    CallRouteKind.direct => l.callPathDirect,
+    CallRouteKind.relayed => l.callPathRelayed,
+    CallRouteKind.connecting || CallRouteKind.failed => null,
+  };
+}
+
+/// Whether [call] waits for its user to say if it may go direct.
+bool asksToGoDirect(CallViewState call) =>
+    call.phase == CallViewPhase.active && call.media?.route.askDirect == true;
 
 /// What a minimized call says beside the name: a warning or an error in
 /// place of how the call is going, since it has one line for both.

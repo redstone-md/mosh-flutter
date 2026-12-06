@@ -33,14 +33,14 @@ mixin _BridgeOrganizations on _ScriptableBridgeState {
   @override
   Future<InviteCreated> sendOrgDmOffer({
     required String orgPubkey,
-    required String targetPeerId,
+    required String targetAccountId,
     required String displayName,
     required int listenPort,
     String? staticPeer,
   }) =>
       runScripted(BridgeMethod.sendOrgDmOffer, {
         'orgPubkey': orgPubkey,
-        'targetPeerId': targetPeerId,
+        'targetAccountId': targetAccountId,
         'displayName': displayName,
         'listenPort': listenPort,
         'staticPeer': staticPeer,
@@ -103,7 +103,7 @@ mixin _BridgeOrganizations on _ScriptableBridgeState {
   Future<GroupCreated> createOrgGroup({
     required String orgPubkey,
     String? label,
-    required List<String> memberPeerIds,
+    required List<String> memberAccountIds,
     required String displayName,
     required int listenPort,
     String? staticPeer,
@@ -113,7 +113,7 @@ mixin _BridgeOrganizations on _ScriptableBridgeState {
           {
             'orgPubkey': orgPubkey,
             'label': label,
-            'memberPeerIds': memberPeerIds,
+            'memberAccountIds': memberAccountIds,
             'displayName': displayName,
             'listenPort': listenPort,
             'staticPeer': staticPeer,
@@ -166,14 +166,14 @@ mixin _BridgeOrganizations on _ScriptableBridgeState {
   Future<void> orgGroupInviteMembers({
     required String orgPubkey,
     required String groupId,
-    required List<String> memberPeerIds,
+    required List<String> memberAccountIds,
   }) =>
       runScripted(
           BridgeMethod.orgGroupInviteMembers,
           {
             'orgPubkey': orgPubkey,
             'groupId': groupId,
-            'memberPeerIds': memberPeerIds,
+            'memberAccountIds': memberAccountIds,
           },
           () {});
 }

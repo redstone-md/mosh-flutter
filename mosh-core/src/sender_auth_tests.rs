@@ -45,7 +45,7 @@ fn proof_binds_both_full_keys_and_the_exact_payload_to_its_context() {
     let proof: SenderProof = serde_json::from_slice(&serde_json::to_vec(&proof).unwrap()).unwrap();
     let verified = proof.verify(&context()).unwrap();
     assert_eq!(
-        verified.peer_id,
+        verified.account,
         hex::encode(identity().verifying_key().to_bytes())
     );
     assert_eq!(verified.mls_signer.len(), 32);

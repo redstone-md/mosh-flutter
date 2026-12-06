@@ -34,15 +34,16 @@ impl GroupSession {
             .roster_cache
             .as_ref()
             .ok_or(PrivateGroupError::NotReady)?;
-        let own = self.own_peer_id();
-        let permitted = roster.members.iter().any(|member| {
-            member.moss_peer_id == author && (!require_admin || member.role == "admin")
-        });
+        let own = self.own_account();
+        let permitted = roster
+            .members
+            .iter()
+            .any(|member| member.account_id == author && (!require_admin || member.is_admin()));
         if !permitted
             || !roster
                 .members
                 .iter()
-                .any(|member| Some(member.moss_peer_id.as_str()) == own.as_deref())
+                .any(|member| own.as_ref() == Some(&member.account_id))
         {
             return Err(PrivateGroupError::NotReady);
         }

@@ -5,6 +5,8 @@ use super::*;
 
 #[path = "identity_tests.rs"]
 mod identity;
+#[path = "onion_tests.rs"]
+mod onion;
 #[path = "packet_tests.rs"]
 mod packets;
 
@@ -38,40 +40,6 @@ fn absent_room_discovery_symbol_preserves_legacy_startup() {
         .unwrap();
     node.set_room_known_peers("legacy-discovery", &[]).unwrap();
     drop(node);
-}
-
-#[test]
-fn anonymous_rooms_are_unavailable_without_their_symbols_or_pinned_cores() {
-    let _lock = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-    let mut legacy = MossFfiRuntime::load_default().unwrap();
-    legacy.host_anonymous_room = None;
-    legacy.join_anonymous_room = None;
-    let node = Arc::new(legacy)
-        .init_node("legacy-anonymous", &node_config(0, None))
-        .unwrap();
-    node.start().unwrap();
-    assert!(!node.anonymous_rooms_supported());
-    assert!(matches!(
-        node.host_anonymous_room("contact-room", &[1; 32]),
-        Err(MossFfiError::Symbol(_))
-    ));
-    assert!(matches!(
-        node.join_anonymous_room("contact-room", &[2; 32]),
-        Err(MossFfiError::Symbol(_))
-    ));
-    drop(node);
-    let node = Arc::new(MossFfiRuntime::load_default().unwrap())
-        .init_node("unpinned-anonymous", &node_config(0, None))
-        .unwrap();
-    node.start().unwrap();
-    assert!(node.anonymous_rooms_supported());
-    assert!(matches!(
-        node.host_anonymous_room("contact-room", &[1; 32]),
-        Err(MossFfiError::Operation {
-            name: "host_anonymous_room",
-            ..
-        })
-    ));
 }
 
 const TEST_MESH: &str = "mosh-runtime-smoke";
@@ -145,7 +113,7 @@ fn node_config_debug_plane_is_env_gated() {
     let config = MossNodeConfig {
         listen_port: 42424,
         static_peer: None,
-        bind_interface: None,
+        ..MossNodeConfig::default()
     };
     std::env::remove_var("MOSH_DEBUG_RECORD_DIR");
     let plain = node_config_json(&config);

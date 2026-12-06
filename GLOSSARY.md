@@ -37,6 +37,33 @@ It does not restore the old account, keys or chat history. One additional issuan
 per paid order is available; genuine old certificates retain their original expiry.
 _Avoid_: account recovery, instant revocation.
 
+**Fast relay** (быстрый узел):
+A Moss onion relay run by Mosh that takes fast-relay tokens. A route that paid
+each of its relays one carries the call's video as a direct call would; any
+other onion route keeps the onion's cap. See ADR 0047.
+_Avoid_: premium node, paid relay, Mosh+ server.
+
+**Fast-relay token** (обезличенный билет):
+A one-time Privacy Pass token a Mosh+ device fetches in batches ahead of its
+calls; a fast relay spends one per route and refuses it twice. It is signed
+blind, so it names neither the account nor the device that holds it.
+_Avoid_: PLUS certificate, credit, session ticket.
+
+## Identity
+
+**Account id** (идентификатор аккаунта):
+The durable public name of one installation in conversations: the hex public
+key of its account key, which never reaches Moss (ADR 0059). DMs, calls, contact requests, linked devices,
+orgs and groups name people by it. Linked devices of one Mosh user each have
+their own. See ADR 0057.
+_Avoid_: peer id, node id, Mosh account (the Mosh user behind Mosh+).
+
+**Node id**:
+The network address of an installation's Moss node, new with every node. Only
+a transport resolves an account id to it, through the address book, which
+learns it from trusted contacts and fellow room members (ADR 0059).
+_Avoid_: identity, member id.
+
 ## Personal chats
 
 **Contact address** (контактный адрес):

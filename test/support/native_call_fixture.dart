@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/voice_call/call_video_textures.dart';
 import 'package:mosh/src/rust/native_call/types.dart' as native;
+import 'package:mosh/src/rust/private_dm_runtime/transport/call_path.dart';
 import 'package:mosh/src/state/native_call_owner_provider.dart';
 
 native.Snapshot nativeCallSnapshot(
@@ -17,8 +18,13 @@ native.Snapshot nativeCallSnapshot(
           native.Device(id: 'mic', name: 'Microphone', stable: true)
         ],
         native.Surface localVideo = const native.Surface(width: 0, height: 0),
-        native.Surface remoteVideo =
-            const native.Surface(width: 0, height: 0)}) =>
+        native.Surface remoteVideo = const native.Surface(width: 0, height: 0),
+        CallRoute route = const CallRoute(
+            kind: CallRouteKind.connecting,
+            relays: [],
+            askDirect: false,
+            waits: false,
+            fast: false)}) =>
     native.Snapshot(
         sessionId: sessionId,
         callId: callId,
@@ -41,7 +47,8 @@ native.Snapshot nativeCallSnapshot(
         outputs: const [],
         cameras: const [],
         localVideo: localVideo,
-        remoteVideo: remoteVideo);
+        remoteVideo: remoteVideo,
+        route: route);
 
 /// The platform's call video plugin: texture ids 7 and 8, exported at two
 /// addresses.

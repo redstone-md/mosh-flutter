@@ -17,11 +17,12 @@ fn request(id: u8, address: &str) -> IncomingRequest {
     IncomingRequest {
         intro: RequestIntro {
             request_id: [id; 16],
-            opener: format!("opener-{id}"),
+            opener: format!("opener-{id}").into(),
             name: "Боря".into(),
             reply_key: [1; 32],
             request_key: [2; 32],
             proof: Vec::new(),
+            met: None,
         },
         texts: Vec::new(),
         received_ms: 1,
@@ -97,5 +98,39 @@ fn devices_that_differ_past_the_limits_pull_again_only_after_a_change() {
     assert_eq!(
         with_book(&pair.right, |book| book.show("Аня")).unwrap(),
         reset
+    );
+}
+
+/// A choice made on one device reaches the other even when the word that
+/// it changed is lost, as when the other device's node moved while it was
+/// told (MOSH-178).
+#[test]
+fn a_change_reaches_the_other_device_when_the_word_that_it_changed_is_lost() {
+    let mut pair = Pair::new();
+    pair.settle();
+    pair.left.reload_contact().unwrap();
+    pair.right.reload_contact().unwrap();
+    pair.settle_contact();
+    let now = crate::conversation::now_ms();
+    with_book(&pair.left, |book| {
+        book.choices.choose_trust("chat", false, now)
+    })
+    .unwrap();
+
+    pair.left.contact_sync.last_pull = None;
+    pair.left.sync_contact().unwrap();
+    for packet in std::mem::take(&mut pair.left.transport.sent_packets) {
+        pair.right.receive(&packet).unwrap();
+    }
+    for packet in std::mem::take(&mut pair.right.transport.sent_packets) {
+        pair.left.receive(&packet).unwrap();
+    }
+    let lost = std::mem::take(&mut pair.left.transport.sent_packets);
+    assert_eq!(lost.len(), 1, "left tells right what it saved");
+    pair.settle_contact();
+
+    assert_eq!(
+        with_book(&pair.right, |book| book.choices.trusted("chat")),
+        Some(false)
     );
 }

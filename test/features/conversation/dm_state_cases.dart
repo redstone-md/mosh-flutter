@@ -45,9 +45,14 @@ void main() {
 
   group('dmHeaderLine', () {
     test('connected names the transport next to it', () {
+      // A direct path shows the contact the user's IP, so it says so.
       expect(
         dmHeaderLine(en, DmSessionState.connected, PeerTransport.direct),
-        'Connected, direct',
+        'Connected, direct, your contact sees your IP',
+      );
+      expect(
+        dmHeaderLine(ru, DmSessionState.connected, PeerTransport.tor),
+        'Подключено, через Tor (бета)',
       );
       expect(
         dmHeaderLine(en, DmSessionState.connected, PeerTransport.relayed),
@@ -69,6 +74,24 @@ void main() {
       expect(
         dmHeaderLine(ru, DmSessionState.connected, PeerTransport.none),
         'Подключено, через сеть',
+      );
+    });
+  });
+
+  group('dmHeaderLine for an anonymous chat', () {
+    test('no Tor path is not the mesh: the chat waits', () {
+      expect(
+        dmHeaderLine(en, DmSessionState.connected, PeerTransport.none,
+            anonymous: true),
+        'Connected, no path yet',
+      );
+    });
+
+    test('a failed Tor is said instead of the state', () {
+      expect(
+        dmHeaderLine(ru, DmSessionState.handshaking, PeerTransport.none,
+            anonymous: true, torFailed: true),
+        'Tor не запустился, сообщения ждут',
       );
     });
   });

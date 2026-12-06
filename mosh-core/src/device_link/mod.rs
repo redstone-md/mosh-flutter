@@ -2,6 +2,7 @@
 pub mod identity;
 mod names_wire;
 mod qr;
+mod rooms;
 pub mod roster;
 mod runtime;
 pub mod transport;
@@ -16,6 +17,8 @@ mod identity_tests;
 mod identity_verification_tests;
 #[cfg(test)]
 mod protocol_tests;
+#[cfg(test)]
+mod rooms_tests;
 
 pub(crate) mod account_certificate;
 #[cfg(test)]

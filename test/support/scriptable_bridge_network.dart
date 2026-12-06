@@ -26,4 +26,14 @@ mixin _BridgeNetwork on _ScriptableBridgeState {
             ? null
             : VpnBypassConsent(interface_: name, index: 0);
       });
+
+  @override
+  Future<bool> onionRelayEnabled() => runScripted(
+      BridgeMethod.onionRelayEnabled, const {}, () => _onionRelayEnabled);
+
+  @override
+  Future<void> setOnionRelayEnabled({required bool enabled}) => runScripted(
+      BridgeMethod.setOnionRelayEnabled,
+      {'enabled': enabled},
+      () => _onionRelayEnabled = enabled);
 }

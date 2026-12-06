@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::account_id::AccountId;
+
 /// Routing, identity and action are all inside the authenticated MLS message.
 #[derive(Clone, Serialize, Deserialize)]
 pub(super) struct CallControl {
@@ -7,7 +9,8 @@ pub(super) struct CallControl {
     pub call_id: String,
     pub signer: String,
     pub sequence: u64,
-    pub peer: String,
+    /// The sending device's account.
+    pub peer: AccountId,
     pub name: String,
     pub action: CallAction,
     /// The sender's media engine protocol. Peers on different protocols

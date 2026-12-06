@@ -14,7 +14,7 @@ fn a_node_born_suspended_comes_up_and_resumes() {
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let directory = TempDirectory::new("shared-node-suspended");
     let store = Arc::new(open_test_store(&directory.path().join("store")));
-    let _identity = crate::moss_ffi::replace_test_keystore(Some(store));
+    let _identity = crate::account_key::replace_test_keystore(Some(store));
     let moss = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
     let shared = SharedMossNode::new(moss);
     shared.start_suspended_if_idle(true);

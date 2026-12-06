@@ -96,6 +96,27 @@ pub(crate) struct Wake {
     pub purpose: WakePurpose,
 }
 
+/// A wake taken for Dart, marked `through_tor` when the wake service must
+/// not learn this device's address from it: its chat goes through Tor, or
+/// it is a message request's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RoutedWake {
+    pub wake: Wake,
+    pub through_tor: bool,
+}
+
+impl RoutedWake {
+    /// Each of the `due` wakes, marked as `through_tor` says.
+    pub(crate) fn mark(due: Vec<Wake>, through_tor: impl Fn(&Wake) -> bool) -> Vec<Self> {
+        due.into_iter()
+            .map(|wake| Self {
+                through_tor: through_tor(&wake),
+                wake,
+            })
+            .collect()
+    }
+}
+
 /// The frame body. Its field names keep it from reading as any other body.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct WakeAnnouncement {

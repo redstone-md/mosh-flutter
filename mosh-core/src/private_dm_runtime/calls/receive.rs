@@ -60,7 +60,7 @@ impl PrivateDmSession {
         } else {
             Some(call.caller_signer.as_str())
         };
-        if remote != Some(&control.signer) || call.remote_peer != control.peer {
+        if remote != Some(&control.signer) || call.remote_peer.as_ref() != Some(&control.peer) {
             return;
         }
         if let crate::native_call::types::Signal::Description(description) = &signal {
@@ -121,7 +121,7 @@ impl PrivateDmSession {
         )?;
         let call = self.call.as_mut().expect("call remains installed");
         call.selected_signer = Some(control.signer.clone());
-        call.remote_peer = control.peer.clone();
+        call.remote_peer = Some(control.peer.clone());
         call.remote_device = control.name.clone();
         call.become_active(now_ms());
         self.note_authenticated_frame(&control.name);

@@ -49,8 +49,8 @@ impl Fixture {
         let store = fresh_store(&dir.join("receiver.redb"), rand::random());
         let node = MemoryNet::new()
             .authenticated_endpoint(&ed25519_dalek::SigningKey::generate(&mut rand::rngs::OsRng));
-        let peer = node.local_peer_id().unwrap();
-        let mut receiver = DeviceIdentity::open(store.clone(), &peer).unwrap();
+        let peer = node.local_account().unwrap();
+        let mut receiver = DeviceIdentity::open(store.clone(), peer.as_str()).unwrap();
         let mut source = identity(&dir, "source.redb");
         let contact = identity(&dir, "contact.redb");
         let outsider = identity(&dir, "outsider.redb");
@@ -166,7 +166,7 @@ impl Fixture {
     }
 
     fn packet(&self, signer: &DeviceIdentity, message: DeviceMessage) -> Vec<u8> {
-        DevicePacket::seal(signer, &self.receiver.device().moss_peer_id, message).unwrap()
+        DevicePacket::seal(signer, &self.receiver.device().account_id, message).unwrap()
     }
 
     fn snapshot(&mut self) -> SessionSnapshot {

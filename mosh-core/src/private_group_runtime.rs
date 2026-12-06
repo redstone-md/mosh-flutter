@@ -1,8 +1,10 @@
+use flutter_rust_bridge::frb;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+use crate::account_id::AccountId;
 use crate::attachment_runtime::{OutgoingAttachment, StreamRange, VoiceMeta};
 use crate::attachment_store::AttachmentStore;
 use crate::commit_sequencer::{CommitSequencer, Disposition};
@@ -16,7 +18,7 @@ use crate::conversation::mesh::{self, MeshInfo, SnapshotEvent};
 use crate::conversation::message_log::{ConversationMessage, LogError, MessageLog};
 use crate::conversation::outbound::{OnSent, Outbox, Prepared};
 use crate::conversation::previews::{AttachmentInput, AttachmentOffer};
-use crate::conversation::runtime::{self, ConversationRuntime, ConversationSession};
+use crate::conversation::runtime::{ConversationRuntime, ConversationSession};
 use crate::conversation::transfer::{Transfer, TransferError};
 use crate::conversation::{decode, encode, now_ms};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
@@ -25,9 +27,9 @@ use crate::mls_crypto::{AddOutcome, MlsCryptoError, MlsSessionCrypto};
 use crate::moss_ffi::{MossFfiRuntime, MossNode, MossReceivedMessage};
 use crate::org_envelope::{self, OrgContext, OrgSigned};
 use crate::org_roster::{self, Roster};
-use crate::org_signing;
 use crate::outbound_delivery::{MessageDeliveryMeta, MessageDeliveryStatus, OutboundAttemptRecord};
 use crate::persistence::{Persistence, GROUP_HISTORY};
+use crate::private_dm_runtime::{DmTransport, MossDmTransport, PublishError};
 use crate::shared_node::SharedMossNode;
 use ed25519_dalek::SigningKey;
 
@@ -36,6 +38,8 @@ pub(crate) const KIND: &str = "group";
 const CONTROL_CHANNEL_PREFIX: &str = "group-control/";
 const DATA_CHANNEL_PREFIX: &str = "group-data/";
 const BLOB_CHANNEL_PREFIX: &str = "group-blob/";
+/// Directed history for one member of a group off Moss, carried over Tor.
+const HISTORY_CHANNEL_PREFIX: &str = "group-history/";
 
 // The typing cadence, expiry window, and pinned event code live in
 // `conversation::typing`, shared with the DM side.
@@ -44,14 +48,26 @@ use crate::conversation::typing::{self as typing_shared, TypingGate};
 /// The group's own inbound queue, claimed once for the process.
 fn group_inbox() -> &'static inbox::Inbox {
     static INBOX: std::sync::OnceLock<inbox::Inbox> = std::sync::OnceLock::new();
-    INBOX.get_or_init(|| {
-        inbox::register(|channel| {
-            channel.starts_with(CONTROL_CHANNEL_PREFIX)
-                || channel.starts_with(DATA_CHANNEL_PREFIX)
-                || channel.starts_with(BLOB_CHANNEL_PREFIX)
-        })
-    })
+    INBOX.get_or_init(|| inbox::register(is_group_channel))
 }
+
+/// Whether `channel` is one of a group's own, whatever path carried it.
+pub(crate) fn is_group_channel(channel: &str) -> bool {
+    channel.starts_with(CONTROL_CHANNEL_PREFIX)
+        || channel.starts_with(DATA_CHANNEL_PREFIX)
+        || channel.starts_with(BLOB_CHANNEL_PREFIX)
+}
+
+/// Whether `channel` carries directed history over Tor. Moss never files
+/// it: there a history frame must come from its signer's node.
+pub(crate) fn is_history_channel(channel: &str) -> bool {
+    channel.starts_with(HISTORY_CHANNEL_PREFIX)
+}
+/// The channel directed history for one member of `group_id` takes over Tor.
+fn history_channel(group_id: &str) -> String {
+    format!("{HISTORY_CHANNEL_PREFIX}{group_id}")
+}
+
 pub(crate) const INVITE_PREFIX: &str = "mosh://group";
 pub(crate) const MAX_LABEL_LEN: usize = 64;
 pub(crate) const INVITE_FINGERPRINT_LEN: usize = 32;
@@ -184,6 +200,7 @@ impl ConversationMessage for GroupMessage {
     }
 }
 
+#[frb(non_opaque)]
 #[derive(Debug, Clone, Serialize)]
 pub struct GroupSnapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -212,11 +229,15 @@ pub struct GroupSnapshot {
     pub events: Vec<SnapshotEvent>,
     /// A commit gap could not be bridged by resync; the member must rejoin.
     pub needs_rejoin: bool,
+    /// Every frame of the group goes over Tor, the route its sends take,
+    /// so no member sees its IP.
+    #[frb(default = false)]
+    pub anonymous: bool,
     /// Some = org-bound group (ADR 0008).
     pub org_pubkey: Option<String>,
-    /// Leaf credential identities; on org groups these are moss peer-ids,
+    /// Leaf credential identities; on org groups these are account ids,
     /// letting the UI diff the roster against group membership.
-    pub member_peer_ids: Vec<String>,
+    pub member_account_ids: Vec<String>,
     /// Members currently typing, one entry each with the deadline the
     /// receiver stamped. Empty when nobody is.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -255,7 +276,7 @@ use session::GroupSession;
 
 struct RosterLaggedCommit {
     roster_version: u64,
-    sender_peer_id: String,
+    sender_account: AccountId,
     commit_b64: String,
 }
 
@@ -268,37 +289,6 @@ pub(crate) const ROSTER_LAG_PER_SENDER: usize = 4;
 pub(crate) const ROSTER_LAG_HORIZON: u64 = 64;
 
 impl PrivateGroupRuntime {
-    /// Test/probe constructor shape kept for symmetry with the DM runtime's
-    /// `from_shared`; the api facade builds groups through `from_shared_node`.
-    #[allow(dead_code)]
-    pub fn from_shared(
-        moss: Arc<MossFfiRuntime>,
-        attachment_store: Arc<AttachmentStore>,
-        persistence: Option<Arc<Persistence>>,
-    ) -> Self {
-        Self::from_shared_node(SharedMossNode::new(moss), attachment_store, persistence)
-    }
-
-    /// The constructor a real client uses: every runtime in the process is
-    /// handed the SAME holder, so groups share their node with DMs, channels
-    /// and orgs. `from_shared` mints a private holder, which is what tests
-    /// running two peers in one process need.
-    pub fn from_shared_node(
-        shared_node: Arc<SharedMossNode>,
-        attachment_store: Arc<AttachmentStore>,
-        persistence: Option<Arc<Persistence>>,
-    ) -> Self {
-        // Claim the group channels before any node of ours can start; see
-        // `crate::inbox`.
-        group_inbox();
-        Self {
-            shared_node,
-            groups: ConversationRuntime::new(attachment_store, persistence, GROUP_HISTORY),
-            wake: Default::default(),
-            departures: Vec::new(),
-        }
-    }
-
     /// Reaching for one open group, the way every facade method starts.
     fn group_mut(&mut self, group_id: &str) -> Result<&mut GroupSession, PrivateGroupError> {
         self.groups
@@ -341,6 +331,7 @@ impl PrivateGroupRuntime {
 // The session's own machinery, split by concern: publishing, org authority,
 // commits, channels, snapshot. All `impl GroupSession` on the same struct.
 mod commits;
+mod construct;
 mod control;
 mod data;
 mod deletion;
@@ -354,7 +345,9 @@ mod pending_join;
 mod plus;
 mod publish_retry;
 mod rehydrate;
+mod room_secret;
 mod roster_lag;
+mod routes;
 mod snapshot;
 mod wires;
 
@@ -369,6 +362,10 @@ mod durability_tests;
 #[cfg(test)]
 pub(crate) mod test_store;
 
+#[cfg(test)]
+#[path = "private_group_runtime/anonymity_tests.rs"]
+mod anonymity_tests;
+
 use sequencing::{
     absorb_resync_commits, log_group_commit, sequence_commit, successor_of, SequenceOutcome,
 };
@@ -376,6 +373,7 @@ use sequencing::{
 use invite::*;
 
 mod actions;
+mod admission;
 mod authentication;
 mod close;
 mod invite;

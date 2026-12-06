@@ -66,7 +66,7 @@ impl ChannelSession {
                 manifest,
                 total,
                 deletion_digest,
-                &self.device_fingerprint,
+                self.node.account().as_str(),
                 &self.deletions.context,
             )
             .map_err(ChannelRuntimeError::Codec)?

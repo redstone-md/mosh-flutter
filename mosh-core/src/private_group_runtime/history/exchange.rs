@@ -93,11 +93,47 @@ impl GroupSession {
                 proof,
             })
             .map_err(|e| PrivateGroupError::Codec(e.to_string()))?;
-            transport::enqueue(self.node.clone(), recipient, bytes, permit)
+            if self.rooms.tor_only(&self.mesh_id) {
+                return self.send_history_over_tor(recipient.into(), &bytes, permit);
+            }
+            transport::enqueue(self.node.clone(), recipient.into(), bytes, permit)
                 .map_err(PrivateGroupError::Codec)
         } else {
             self.publish_control(&envelope)
         }
+    }
+
+    /// A reply in a group that hides the node goes to the recipient's onion
+    /// only, even when the recipient is a trusted contact (ADR 0059).
+    fn send_history_over_tor(
+        &self,
+        recipient: AccountId,
+        bytes: &[u8],
+        permit: transport::DispatchPermit,
+    ) -> Result<(), PrivateGroupError> {
+        let Some(member) = self.member_with_account(&recipient) else {
+            return Ok(());
+        };
+        // Not complete, so the route can never judge it trusted: Tor only.
+        let members = crate::private_dm_runtime::RoomMembers {
+            complete: false,
+            ..crate::private_dm_runtime::RoomMembers::each([member])
+        };
+        let channel = super::super::history_channel(&self.group_id);
+        let sent = transport::hand_over(permit, || {
+            self.rooms
+                .send_to_members(&self.mesh_id, &members, &channel, bytes)
+                .map_err(|error| error.to_string())
+        });
+        if let Err(error) = sent {
+            dlog::write_repeating(
+                LogLevel::Info,
+                kinds::FRAME,
+                &self.group_id,
+                &format!("group history over tor deferred: {error}"),
+            );
+        }
+        Ok(())
     }
 
     /// One history body sealed by this device for `recipient`, or for the
@@ -122,12 +158,7 @@ impl GroupSession {
             signature: String::new(),
         };
         frame
-            .seal_payload(
-                self.node
-                    .identity_signer()
-                    .map_err(|e| PrivateGroupError::Moss(e.to_string()))?,
-                body,
-            )
+            .seal_payload(self.node.account_signer(), body)
             .map_err(PrivateGroupError::Codec)?;
         Ok(ControlEnvelope::History {
             group_id: self.group_id.clone(),

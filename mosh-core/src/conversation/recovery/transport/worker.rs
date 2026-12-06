@@ -1,5 +1,6 @@
 //! The native send can block for five seconds; it never runs on a runtime owner.
 use super::{bounded::Bounded, DispatchPermit, PREFIX};
+use crate::account_id::AccountId;
 use crate::moss_ffi::MossNode;
 use std::{
     sync::{Arc, Condvar, Mutex, OnceLock},
@@ -8,7 +9,7 @@ use std::{
 
 struct Job {
     node: Arc<MossNode>,
-    recipient: String,
+    recipient: AccountId,
     carrier: Vec<u8>,
     queued: Instant,
     permit: DispatchPermit,
@@ -22,11 +23,11 @@ static SENDER: OnceLock<Result<Arc<Sender>, String>> = OnceLock::new();
 /// Acceptance reserves bounded work only; delivery requires an authenticated reply.
 pub(crate) fn enqueue(
     node: Arc<MossNode>,
-    recipient: String,
+    recipient: AccountId,
     payload: Vec<u8>,
     permit: DispatchPermit,
 ) -> Result<(), String> {
-    if !crate::conversation::recovery::manifest::canonical_hex(&recipient, 64)
+    if !crate::conversation::recovery::manifest::canonical_hex(recipient.as_str(), 64)
         || payload.len().saturating_add(PREFIX.len()) > crate::conversation::MAX_PUBLISH_BYTES
         || !permit.is_current()
     {
@@ -37,7 +38,7 @@ pub(crate) fn enqueue(
         .as_ref()
         .map_err(Clone::clone)?;
     let mut queue = sender.queue.lock().unwrap_or_else(|p| p.into_inner());
-    let bytes = PREFIX.len() + payload.len() + recipient.len();
+    let bytes = PREFIX.len() + payload.len() + recipient.as_str().len();
     if !queue.has_room(bytes) {
         return Err("history send queue is full".into());
     }
@@ -96,7 +97,13 @@ fn dispatch(job: Job) {
         return;
     };
     // Generation locks were released by claim; only this isolated worker may block.
-    if job.node.send_to_peer(&job.recipient, &job.carrier).is_err() {
+    // A recipient whose node this installation was never told is not
+    // dialled; recovery retries once one is known (ADR 0059).
+    let sent = job
+        .node
+        .node_of(&job.recipient)
+        .is_some_and(|route| job.node.send_to_peer(&route, &job.carrier).is_ok());
+    if !sent {
         crate::diagnostics_log::write(
             crate::diagnostics_log::LogLevel::Warn,
             crate::diagnostics_log::kinds::FRAME,

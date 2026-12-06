@@ -3,6 +3,7 @@
 //! `contact_address` table; it never calls into the DM or device-link owners.
 mod address;
 mod book;
+mod choices;
 mod decisions;
 mod frames;
 mod generations;
@@ -10,6 +11,7 @@ mod keyring;
 mod keys;
 mod limits;
 mod link;
+mod meeting;
 mod records;
 mod sent;
 mod shared;
@@ -23,9 +25,11 @@ pub(crate) use frames::{
     open_opener, open_owner, proof_context, proof_payload, seal_opener, seal_owner, verify_intro,
     verify_opener, OpenerFrame, OwnerFrame, RequestIntro, RequestText, WITHDRAW_FRAME_ID,
 };
-pub(crate) use keys::{reply_key_pair, AddressKeys};
+pub(crate) use keys::{open as hpke_open, reply_key_pair, seal as hpke_seal, AddressKeys};
 pub(crate) use limits::{admits_text, RequestBucket, FRAMES_PER_STEP, FRAME_BYTES_MAX};
 pub(crate) use link::{truncate_name, ContactLink};
+pub(crate) use meeting::{on_screen as meeting_qr, split as split_meeting};
+pub(crate) use meeting::{Meeting, MeetingSecret, Meetings, Redemption};
 pub(crate) use records::{Accepted, Backoff, IncomingRequest, OutgoingRequest, OwnerWakes};
 pub(crate) use shared::{lock, shared_book, SharedBook};
 pub use snapshot::{
@@ -42,8 +46,8 @@ pub(crate) mod tests;
 /// Why a contact address action failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ContactAddressError {
-    /// This build's Moss has no anonymous rooms; one-time invitations still
-    /// work.
+    /// This transport carries no contact routes (no Tor); one-time
+    /// invitations still work.
     Unavailable,
     /// The link is damaged, forged or not a contact link.
     InvalidLink,

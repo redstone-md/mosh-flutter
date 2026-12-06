@@ -1,4 +1,5 @@
 use super::*;
+use crate::account_id::AccountId;
 use crate::private_dm_runtime::PrivateDmRuntime;
 use crate::private_group_runtime::PrivateGroupRuntime;
 
@@ -6,16 +7,16 @@ pub(super) fn create_and_offer_dm(
     org: &mut OrgRuntime,
     dm: &mut PrivateDmRuntime,
     org_pubkey: &str,
-    target_peer_id: &str,
+    target: &AccountId,
     request: StartSessionRequest,
 ) -> Result<InviteCreated, ConversationBridgeError> {
-    let invite = dm.create_targeted_invite(request, target_peer_id)?;
-    if let Err(error) = org.send_dm_offer(org_pubkey, target_peer_id, &invite.invite_uri) {
+    let invite = dm.create_targeted_invite(request, target.as_str())?;
+    if let Err(error) = org.send_dm_offer(org_pubkey, target, &invite.invite_uri) {
         let _ = dm.close_session(&invite.session_id);
         return Err(error.into());
     }
     // Publication succeeded: subsequent persistence errors must leave the invite usable.
-    org.link_dm(org_pubkey, target_peer_id, &invite.session_id)?;
+    org.link_dm(org_pubkey, target, &invite.session_id)?;
     Ok(invite)
 }
 
@@ -58,7 +59,7 @@ pub(super) fn create_and_offer_group(
     org: &mut OrgRuntime,
     groups: &mut PrivateGroupRuntime,
     org_pubkey: &str,
-    targets: &[String],
+    targets: &[AccountId],
     request: CreateGroupRequest,
 ) -> Result<GroupCreated, ConversationBridgeError> {
     org.validate_group_targets(org_pubkey, targets)?;
@@ -77,8 +78,8 @@ pub(super) fn create_and_offer_group(
 /// Creation is durable before publication; retain its result and try every peer.
 pub(super) fn offer_created_group(
     org_pubkey: &str,
-    targets: &[String],
-    mut publish: impl FnMut(&str) -> Result<(), OrgError>,
+    targets: &[AccountId],
+    mut publish: impl FnMut(&AccountId) -> Result<(), OrgError>,
 ) {
     for target in targets {
         if let Err(error) = publish(target) {
@@ -133,12 +134,12 @@ mod tests {
 
         #[test]
         fn a_refused_first_recipient() {
-            let targets = vec!["bob".to_string(), "cleo".to_string()];
+            let targets = vec![AccountId::from("bob"), AccountId::from("cleo")];
             let mut attempts = Vec::new();
 
             offer_created_group("org", &targets, |target| {
                 attempts.push(target.to_string());
-                match target {
+                match target.as_str() {
                     "bob" => Err(OrgError::Moss("first invitation refused".into())),
                     _ => Ok(()),
                 }

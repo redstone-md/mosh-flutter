@@ -2,6 +2,27 @@
 use super::*;
 
 static BIND_INTERFACE: RwLock<Option<String>> = RwLock::new(None);
+// Beside BIND_INTERFACE, not in api/shared_runtime: every node config,
+// below the api layer, reads it.
+static FAST_RELAY_AUTHORITY: RwLock<Option<String>> = RwLock::new(None);
+
+/// Pins the build's fast relay authority (MOSH-180), base64 of its raw
+/// Ed25519 public key, for every node started from now on: Moss counts a
+/// relay as fast only with that key's certificate, and with no pin trusts
+/// none. A key that is not one is refused, since Moss would refuse to start.
+pub fn pin_fast_relay_authority(key_b64: &str) -> Result<(), String> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    let key = STANDARD
+        .decode(key_b64)
+        .map_err(|_| "invalid fast relay authority")?;
+    if key.len() != 32 {
+        return Err("invalid fast relay authority".into());
+    }
+    *FAST_RELAY_AUTHORITY
+        .write()
+        .unwrap_or_else(|error| error.into_inner()) = Some(key_b64.to_owned());
+    Ok(())
+}
 
 pub fn set_bind_interface(value: Option<String>) {
     let mut guard = BIND_INTERFACE
@@ -18,12 +39,6 @@ pub fn current_bind_interface() -> Option<String> {
         .clone()
 }
 
-/// The cores every installation pins for anonymous rooms (ADR 0056). Moss
-/// matches seed addresses as strings, so this stays an IP literal, and every
-/// build must ship the same list. Debug test runs replace it with the
-/// scenario's local core or none (`test_network`).
-pub const ANONYMOUS_ROOM_CORES: &[&str] = &["87.58.197.134:4001"];
-
 pub fn node_config_json(config: &MossNodeConfig) -> String {
     let config = shipping_config_json(config);
     #[cfg(debug_assertions)]
@@ -39,7 +54,6 @@ pub(super) fn shipping_config_json(config: &MossNodeConfig) -> String {
         "announce_interval_sec": 15,
         "bootstrap_timeout_sec": 12,
         "explicit_retry_max_sec": 30,
-        "anonymous_room_cores": ANONYMOUS_ROOM_CORES,
         "lan_discovery_enabled": true,
         "gossipsub": { "heartbeat_ms": 250 },
         "nat": {
@@ -54,6 +68,17 @@ pub(super) fn shipping_config_json(config: &MossNodeConfig) -> String {
         .or_else(current_bind_interface)
     {
         value["bind_interface"] = bind.into();
+    }
+    // Moss keeps relaying off when the key is absent and picks the budget.
+    if config.onion_relay.enabled() {
+        value["onion_relay"] = serde_json::json!({ "enabled": true });
+    }
+    let authority = FAST_RELAY_AUTHORITY
+        .read()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone();
+    if let Some(authority) = authority {
+        value["onion_fast_authority"] = authority.into();
     }
     // Host-requested debug recordings stay off in shipping defaults.
     if let Some(dir) = std::env::var("MOSH_DEBUG_RECORD_DIR")

@@ -262,12 +262,19 @@ extension SystemCalls: PKPushRegistryDelegate {
     NSLog("mosh: VoIP push for call %@", id)
     let known = calls[id] != nil
     reportIncoming(id, update: Self.update(""), confirmed: false, completion: completion)
+    // Tor may run for the call while the app stays in the background.
+    send("woken", ["call": id])
     guard !known else { return }
     let wait = payload.dictionaryPayload["call"] == nil ? 0 : Self.offerWait
     DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
-      guard let self = self, let call = self.calls[id], !call.confirmed else { return }
-      self.calls[id] = nil
-      self.provider.reportCall(with: call.uuid, endedAt: nil, reason: .unanswered)
+      guard let self = self else { return }
+      if let call = self.calls[id] {
+        guard !call.confirmed else { return }
+        self.calls[id] = nil
+        self.provider.reportCall(with: call.uuid, endedAt: nil, reason: .unanswered)
+      }
+      // Also when CallKit refused the call: Tor must not stay allowed.
+      self.send("slept", ["call": id])
     }
   }
 }

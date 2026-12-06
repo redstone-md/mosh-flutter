@@ -22,9 +22,9 @@ impl PrivateDmRuntime {
         self.leave_route(address);
         let rooms = self
             .transport
-            .anonymous_rooms()
+            .contact_routes()
             .ok_or(ContactAddressError::Unavailable)?;
-        rooms.join(&address.route().room(), &address.host_key, &channels)?;
+        rooms.join(&address.route().room(), &address.hosts, &channels)?;
         self.contact.joined.insert(
             key,
             Guest {
@@ -50,7 +50,7 @@ impl PrivateDmRuntime {
         else {
             return;
         };
-        if let Some(rooms) = self.transport.anonymous_rooms() {
+        if let Some(rooms) = self.transport.contact_routes() {
             rooms.leave(&address.route().room(), &guest.channels);
         }
     }

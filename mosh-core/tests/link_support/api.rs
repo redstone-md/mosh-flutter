@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use mosh_core::api::{conversation, device_link, private_dm};
+use mosh_core::api::{anonymity, conversation, device_link, private_dm};
 use mosh_core::private_dm_runtime::{AcceptInviteRequest, StartSessionRequest};
 use serde_json::{json, Value};
 
@@ -10,6 +10,8 @@ mod attachments;
 mod background;
 #[path = "calls.rs"]
 mod calls;
+#[path = "contact.rs"]
+mod contact;
 #[path = "plus.rs"]
 mod plus;
 
@@ -37,6 +39,9 @@ fn answer(action: &str, command: &Value) -> Value {
     if action.starts_with("dm_") {
         return dm_command(action, argument, command);
     }
+    if action.starts_with("contact_") {
+        return contact::command(action, command);
+    }
     if matches!(action, "names" | "name_set" | "name_reset") {
         return names_command(action, &argument, command);
     }
@@ -60,21 +65,25 @@ fn answer(action: &str, command: &Value) -> Value {
 
 fn dm_command(action: &str, argument: String, command: &Value) -> Value {
     match action {
-        "dm_invite" => serde_json::to_value(
-            private_dm::create_invite(StartSessionRequest {
+        "dm_invite" => {
+            let invite = private_dm::create_invite(StartSessionRequest {
                 display_name: "Original desktop".into(),
                 listen_port: 0,
                 static_peer: None,
             })
-            .unwrap(),
-        )
-        .unwrap(),
+            .unwrap();
+            // These scenarios test the Moss path: both sides trust each
+            // other, the way contacts met in person do (MOSH-175).
+            anonymity::set_contact_trusted(invite.session_id.clone(), true).unwrap();
+            serde_json::to_value(invite).unwrap()
+        }
         "dm_accept" => serde_json::to_value(
             private_dm::accept_invite(AcceptInviteRequest {
                 display_name: "Counterpart".into(),
                 invite_uri: argument,
                 listen_port: 0,
                 static_peer: None,
+                in_person: true,
             })
             .unwrap(),
         )
@@ -93,6 +102,18 @@ fn dm_command(action: &str, argument: String, command: &Value) -> Value {
             json!({})
         }
         "dm_receipts" | "dm_viewed" => receipt_command(action, argument, command),
+        "dm_trust" => serde_json::to_value(
+            anonymity::set_contact_trusted(argument, command["trusted"].as_bool().unwrap())
+                .unwrap(),
+        )
+        .unwrap(),
+        // Sets the switch when the command names `enabled`; answers it.
+        "dm_always_anonymous" => {
+            if let Some(enabled) = command["enabled"].as_bool() {
+                anonymity::set_always_anonymous(enabled).unwrap();
+            }
+            json!({"enabled": anonymity::always_anonymous()})
+        }
         _ => panic!("unknown bridge DM command"),
     }
 }

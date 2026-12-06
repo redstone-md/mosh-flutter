@@ -6,12 +6,15 @@ const MIT = "MIT License\n\nPermission is hereby granted, free of charge, to any
 // MPL-2.0 names the GPL family as "Secondary Licenses" in its own text.
 const MPL = "Mozilla Public License Version 2.0\n==================================\n1.12. \"Secondary License\" means either the GNU General Public License, Version 2.0, the GNU Lesser General Public License, Version 2.1, the GNU Affero General Public License, Version 3.0";
 const GPL = "                    GNU GENERAL PUBLIC LICENSE\n                       Version 3, 29 June 2007";
+// The ISC text btcsuite and decred ship says "and distribute", not "and/or".
+const ISC_OLD = "ISC License\n\nPermission to use, copy, modify, and distribute this software for any\npurpose with or without fee is hereby granted";
 const LGPL = "                   GNU LESSER GENERAL PUBLIC LICENSE\n                       Version 2.1, February 1999";
 
 test("permissive and MPL-2.0 packages pass", () => {
   assert.deepEqual(audit([
     { id: "dart:riverpod", texts: [MIT] },
     { id: "go:github.com/anacrolix/torrent", texts: [MPL] },
+    { id: "go:github.com/btcsuite/btclog", texts: [ISC_OLD] },
   ]), []);
 });
 

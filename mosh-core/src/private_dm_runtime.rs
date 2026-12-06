@@ -14,9 +14,9 @@ mod outbox;
 pub(crate) mod transport;
 mod wire;
 
-use std::collections::HashMap;
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
+use crate::account_id::AccountId;
 pub use crate::attachment_runtime::VoiceMeta;
 use crate::attachment_runtime::{OutgoingAttachment, StreamRange};
 use crate::attachment_store::AttachmentStore;
@@ -30,6 +30,7 @@ use crate::conversation::transfer::Transfer;
 use crate::conversation::{decode, encode, now_ms};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::mls_crypto::MlsSessionCrypto;
+use crate::onion_address::OnionAddress;
 use crate::outbound_delivery::OutboundAttemptRecord;
 use crate::persistence::{Persistence, DM_HISTORY};
 use crate::read_receipts::ReadReceiptsSetting;
@@ -42,8 +43,12 @@ pub use contracts::{
     SessionListSnapshot, SessionSnapshot, SnapshotEvent, StartSessionRequest, TypingBody,
 };
 use invite::{build_invite_uri, listen_address, ParsedInvite};
-use transport::PublishError;
-pub use transport::{DmTransport, MossDmTransport, PeerTransport};
+pub use transport::PublishError;
+use transport::SiblingHolds;
+pub use transport::{
+    AnonymitySettings, Counterpart, DmTransport, MossDmTransport, PeerTransport, RoomMember,
+    RoomMembers, RoutedDmTransport, TorDirs, TorDmTransport, TorPhase, TorStatus,
+};
 use wire::{
     blob_channel, channel_session_id, control_channel, data_channel, decode_json, BlobEnvelope,
     ChannelKind, ControlEnvelope, DataEnvelope,
@@ -71,42 +76,8 @@ const CALL_RESEND_MS: u64 = 2_000;
 use crate::conversation::read_events::push_read_event;
 use crate::conversation::typing::{self as typing_shared, TypingGate};
 use contracts::{prune_read_ids, READ_HISTORY_KEEP};
-
-/// What moved a session's state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SessionEvent {
-    /// The counterpart's KeyPackage or Welcome arrived.
-    HandshakeFrame,
-    /// A frame that MLS-decrypted, so only the counterpart can have sent it.
-    AuthenticatedFrame,
-    /// The counterpart stayed out of the transport's reachable set for the
-    /// whole lost window.
-    CounterpartLost,
-}
-
-/// The session state machine. `Connected` is only ever reached on evidence
-/// from the other side, and only ever left when that side goes away.
-fn next_state(current: DmSessionState, event: SessionEvent) -> DmSessionState {
-    match (current, event) {
-        (DmSessionState::Pending, SessionEvent::HandshakeFrame) => DmSessionState::Handshaking,
-        (_, SessionEvent::AuthenticatedFrame) => DmSessionState::Connected,
-        (DmSessionState::Connected, SessionEvent::CounterpartLost) => DmSessionState::Handshaking,
-        (other, _) => other,
-    }
-}
-
-/// The queued messages of one session in the order they were written. The
-/// stamp is the order the user typed in; the id breaks a same-millisecond tie
-/// the same way on every run.
-fn queued_in_order(attempts: &HashMap<String, OutboundAttemptRecord>) -> Vec<String> {
-    let mut queued: Vec<(u64, &String)> = attempts
-        .iter()
-        .filter(|(_, attempt)| attempt.delivery_status == MessageDeliveryStatus::Queued)
-        .map(|(id, attempt)| (attempt.sent_at_ms, id))
-        .collect();
-    queued.sort();
-    queued.into_iter().map(|(_, id)| id.clone()).collect()
-}
+use liveness::{next_state, SessionEvent};
+use session::SessionRole;
 
 use crate::moss_ffi::{MossFfiRuntime, MossReceivedMessage};
 use crate::shared_node::SharedMossNode;
@@ -138,8 +109,8 @@ struct PrivateDmSession {
     membership: Option<devices::DeviceMembership>,
     device_signer: Option<ed25519_dalek::SigningKey>,
     store: Option<Arc<Persistence>>,
-    device_connect_requested: std::collections::HashSet<String>,
-    room_discovery_peers: Option<Vec<String>>,
+    device_connect_requested: std::collections::HashSet<AccountId>,
+    room_discovery_peers: Option<Vec<AccountId>>,
     // The last identity claim sent; it holds back an unchanged one, never
     // stands for trust.
     last_identity_advertisement: Option<devices::Advertisement>,
@@ -163,9 +134,14 @@ struct PrivateDmSession {
     // Persisted: nothing relearns this after the handshake completes
     // (pump_handshake only resends while !peer_joined), and losing it makes the
     // session unable to tell whether the counterpart is reachable at all.
-    peer_moss_id: Option<String>,
+    peer_account: Option<AccountId>,
+    // How the counterpart may be reached: its onion and whether it is
+    // trusted with the direct path. Persisted with the record.
+    route: route::ContactRoute,
+    // The node this session last told a trusted counterpart.
+    address: node_address::AddressAdvertisement,
     // Set when a persisted field changed after the record was last written, so
-    // persist_session_tail rewrites a record it already finalized. peer_moss_id
+    // persist_session_tail rewrites a record it already finalized. peer_account
     // is the only such field: it can arrive, or change on a peer re-handshake,
     // long after the MLS group exists.
     record_dirty: bool,
@@ -176,7 +152,7 @@ struct PrivateDmSession {
     // The peer id last handed to the transport as an explicit connect target.
     // moss retries a registered target on its own, so each id value needs
     // exactly one call; a re-handshake under a fresh id re-registers.
-    connect_requested_for: Option<String>,
+    connect_requested_for: Option<AccountId>,
     // What the last connect request answered, for the diagnostics card.
     last_connect_outcome: Option<ConnectOutcome>,
     // The path to the counterpart in the last mesh report. The field log
@@ -237,31 +213,30 @@ struct PrivateDmSession {
     sent_read_ids: Vec<String>,
 }
 
-#[derive(Clone, Copy)]
-enum SessionRole {
-    Alice,
-    Bob,
-}
-
 impl PrivateDmRuntime {
     pub fn from_shared(
         moss: Arc<MossFfiRuntime>,
         attachment_store: Arc<AttachmentStore>,
         persistence: Option<Arc<Persistence>>,
     ) -> Self {
-        Self::from_shared_node(SharedMossNode::new(moss), attachment_store, persistence)
+        let shared_node = SharedMossNode::new(moss);
+        let transport = MossDmTransport::new(shared_node.clone());
+        Self::from_shared_node(shared_node, transport, attachment_store, persistence)
     }
 
     /// The constructor a real client uses: every runtime in the process is
     /// handed the SAME holder, so DMs, channels, groups and orgs all end up on
-    /// one node. `from_shared` mints a private holder instead, which is what
-    /// tests running two peers over real moss in one process need.
+    /// one node. The app's `transport` is the routed one: Moss for trusted
+    /// contacts and own devices, Tor for everyone else (`RoutedDmTransport`);
+    /// the Moss loopback suites pass `MossDmTransport` alone. `from_shared`
+    /// mints a private holder instead, which is what tests running two peers
+    /// over real moss in one process need.
     pub fn from_shared_node(
         shared_node: Arc<SharedMossNode>,
+        transport: Arc<dyn DmTransport>,
         attachment_store: Arc<AttachmentStore>,
         persistence: Option<Arc<Persistence>>,
     ) -> Self {
-        let transport = MossDmTransport::new(shared_node.clone());
         match persistence {
             Some(store) => Self::with_device_node(
                 transport,
@@ -347,15 +322,6 @@ pub(crate) mod wake_preview;
 #[path = "private_dm_runtime/write_coherence_tests.rs"]
 mod write_coherence_tests;
 
-impl SessionRole {
-    fn as_str(self) -> &'static str {
-        match self {
-            SessionRole::Alice => "alice",
-            SessionRole::Bob => "bob",
-        }
-    }
-}
-
 /// The three channels one DM subscribes to inside its room.
 fn session_channels(session_id: &str) -> [String; 3] {
     [
@@ -381,6 +347,13 @@ mod durability_tests;
 mod blob_route_tests;
 
 #[cfg(test)]
+#[path = "private_dm_runtime/anonymity_tests.rs"]
+mod anonymity_tests;
+#[cfg(test)]
+#[path = "private_dm_runtime/node_address_tests.rs"]
+mod node_address_tests;
+
+#[cfg(test)]
 #[path = "private_dm_runtime/field_log_tests.rs"]
 mod field_log_tests;
 #[cfg(test)]
@@ -395,8 +368,11 @@ mod tests;
 
 mod actions;
 mod lifecycle;
+mod node_address;
 mod pending_join;
 mod resend;
+mod room_offer;
+mod route;
 mod service;
 mod session_transport;
 mod storage;

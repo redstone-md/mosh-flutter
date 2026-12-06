@@ -2,6 +2,7 @@
 //! requests in both directions and the owner's decisions, each a part that
 //! owns its rows.
 use super::address::Address;
+use super::choices::Choices;
 use super::decisions::Decisions;
 use super::keys::AddressKeys;
 use super::records::{Accepted, IncomingRequest, Requests};
@@ -20,6 +21,7 @@ pub(crate) struct AddressBook {
     pub requests: Requests,
     pub sent: Sent,
     pub decisions: Decisions,
+    pub choices: Choices,
     pub(super) siblings: Siblings,
 }
 
@@ -30,12 +32,14 @@ impl AddressBook {
             requests: Requests::new(store.clone()),
             sent: Sent::new(store.clone()),
             decisions: Decisions::new(store.clone()),
+            choices: Choices::new(store.clone()),
             siblings: Default::default(),
             store: store.clone(),
         };
         for (key, row) in store.contact_address_rows()? {
             if !book.address.load(&key, &row)?
                 && !book.decisions.load(&key, &row)?
+                && !book.choices.load(&key, &row)?
                 && !book.requests.load(&key, &row)?
             {
                 book.sent.load(&key, &row)?;
@@ -44,10 +48,20 @@ impl AddressBook {
         Ok(book)
     }
 
+    /// This installation's account id, whose key hosts the address here.
+    pub fn installation(&self) -> &str {
+        self.siblings.installation()
+    }
+
     /// The link to show for `name`; the address is created on its first
     /// show, for the account this installation belongs to.
     pub fn show(&mut self, name: &str) -> Result<String, ContactAddressError> {
         self.address.show(name, self.siblings.account())
+    }
+
+    /// Whether the account has an address yet; asking creates none.
+    pub fn exists(&self) -> bool {
+        self.address.name().is_some()
     }
 
     /// Replaces the address with a new one under the same name and returns

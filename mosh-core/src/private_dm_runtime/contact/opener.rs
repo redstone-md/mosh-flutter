@@ -4,12 +4,12 @@
 use super::*;
 use crate::contact_address::{
     admits_text, open_owner, proof_context, proof_payload, reply_key_pair, seal_opener,
-    truncate_name, ContactLink, ContactOpened, OpenerFrame, OutgoingRequest, OwnerFrame,
-    RequestIntro, FRAME_BYTES_MAX,
+    split_meeting, truncate_name, ContactLink, ContactOpened, MeetingSecret, OpenerFrame,
+    OutgoingRequest, OwnerFrame, RequestIntro, FRAME_BYTES_MAX,
 };
-use crate::private_dm_runtime::transport::AnonymousRooms;
 use ed25519_dalek::SigningKey;
 
+// Size exception (AGENTS.md): the opener side of a contact request, one protocol.
 impl PrivateDmRuntime {
     /// Opens a contact link: the existing chat or request from this address,
     /// or a new request to it.
@@ -17,8 +17,9 @@ impl PrivateDmRuntime {
         &mut self,
         link: &str,
         name: &str,
+        in_person: bool,
     ) -> Result<ContactOpened, ContactAddressError> {
-        let link = link.trim();
+        let (link, met) = split_meeting(link.trim());
         let address = ContactLink::parse(link).map_err(|_| ContactAddressError::InvalidLink)?;
         let (outgoing, chat) = {
             let book = self.contact_book()?;
@@ -36,10 +37,21 @@ impl PrivateDmRuntime {
         if let Some(chat) = chat.filter(|chat| self.sessions.holds(chat)) {
             return Ok(ContactOpened::Chat(chat));
         }
-        if let Some(request) = outgoing {
-            return Ok(ContactOpened::Request(request.snapshot()));
+        // Only a camera that read the owner's screen hands its secret back.
+        let met = met.filter(|_| in_person);
+        // A request sent without the QR's secret, as from a pasted link, is
+        // asked again with it once the camera read the QR. The owner takes
+        // the newer request in place of the older one, so its texts go along.
+        let earlier = match outgoing {
+            Some(request) if met.is_none() || request.intro.met.is_some() => {
+                return Ok(ContactOpened::Request(request.snapshot()));
+            }
+            earlier => earlier,
+        };
+        let mut request = self.new_request(link, &address, name, in_person, met)?;
+        if let Some(earlier) = earlier {
+            request.texts = earlier.texts;
         }
-        let request = self.new_request(link, &address, name)?;
         self.contact_book()?.sent.save_outgoing(request.clone())?;
         self.join_route(&address)?;
         self.repeat_outgoing(now_ms());
@@ -95,14 +107,15 @@ impl PrivateDmRuntime {
         link: &str,
         address: &ContactLink,
         name: &str,
+        in_person: bool,
+        met: Option<MeetingSecret>,
     ) -> Result<OutgoingRequest, ContactAddressError> {
-        let rooms = self
-            .transport
-            .anonymous_rooms()
-            .ok_or(ContactAddressError::Unavailable)?;
+        if self.transport.contact_routes().is_none() {
+            return Err(ContactAddressError::Unavailable);
+        }
         let opener = self
             .transport
-            .local_peer_id()
+            .local_account()
             .ok_or_else(|| failed("Moss identity unavailable"))?;
         let name = truncate_name(name.trim()).to_string();
         let request_id: [u8; 16] = rand::random();
@@ -118,8 +131,9 @@ impl PrivateDmRuntime {
             reply_key,
             request_key,
             proof: Vec::new(),
+            met,
         };
-        intro.proof = prove(rooms, address, &intro)?;
+        intro.proof = prove(self.transport.as_ref(), address, &intro)?;
         Ok(OutgoingRequest {
             link: link.to_string(),
             intro,
@@ -130,6 +144,8 @@ impl PrivateDmRuntime {
             created_ms: now_ms(),
             chat: None,
             owner_wakes: Default::default(),
+            in_person,
+            meeting_nonce: None,
         })
     }
 
@@ -245,8 +261,11 @@ impl PrivateDmRuntime {
             guest.answered = true;
         }
         match frame {
-            OwnerFrame::Ack { frame_id, .. } => {
-                if request.acked.insert(frame_id) {
+            OwnerFrame::Ack { frame_id, met, .. } => {
+                let nonce = met.filter(|_| request.intro.met.is_some());
+                let new_nonce = nonce.is_some() && nonce != request.meeting_nonce;
+                request.meeting_nonce = nonce.or(request.meeting_nonce);
+                if request.acked.insert(frame_id) || new_nonce {
                     // An owner device is online: its phones need no wake.
                     request.owner_wakes = Default::default();
                     self.contact_book()
@@ -264,9 +283,9 @@ impl PrivateDmRuntime {
 }
 
 /// This installation's signature over `intro` for `address`, so the owner
-/// learns a Moss id the opener holds.
+/// learns an account the opener holds.
 fn prove(
-    rooms: &dyn AnonymousRooms,
+    transport: &dyn DmTransport,
     address: &ContactLink,
     intro: &RequestIntro,
 ) -> Result<Vec<u8>, ContactAddressError> {
@@ -278,7 +297,7 @@ fn prove(
         &intro.name,
     );
     let room = address.route().room();
-    let signed = rooms
+    let signed = transport
         .sign_as_installation(&proof_context(&room), &payload)
         .map_err(failed)?;
     Ok(signed.sig)

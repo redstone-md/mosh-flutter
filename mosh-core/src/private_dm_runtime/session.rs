@@ -51,7 +51,12 @@ impl PrivateDmSession {
             session_id,
             mesh_id,
             fingerprint,
-            peer_moss_id: None,
+            peer_account: None,
+            route: match role {
+                SessionRole::Alice => route::ContactRoute::drawn(),
+                SessionRole::Bob => Default::default(),
+            },
+            address: Default::default(),
             connect_requested_for: None,
             last_connect_outcome: None,
             logged_reach: PeerTransport::None,
@@ -151,7 +156,12 @@ impl PrivateDmSession {
             group_id: self.crypto.group_id_bytes().unwrap_or_default(),
             listen_port: self.listen_port,
             static_peer: self.static_peer.clone(),
-            peer_moss_id: self.peer_moss_id.clone(),
+            peer_account: self.peer_account.clone(),
+            peer_onion: self.route.peer_onion,
+            trusted: self.route.trusted,
+            moss_room: self.route.room,
+            moss_room_settled: self.route.settled,
+            moss_room_offered: self.route.offered,
             // Only ids of our own messages the peer read survive a restart:
             // the ids of the messages WE receipted are re-derivable from the
             // rehydrated history (the counterpart re-asks only when its
@@ -174,5 +184,20 @@ impl PrivateDmSession {
     /// drain — the runtime persists these rows.
     pub(super) fn take_dirty_outbound(&mut self) -> Vec<String> {
         std::mem::take(&mut self.dirty_outbound)
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum SessionRole {
+    Alice,
+    Bob,
+}
+
+impl SessionRole {
+    pub(super) fn as_str(self) -> &'static str {
+        match self {
+            SessionRole::Alice => "alice",
+            SessionRole::Bob => "bob",
+        }
     }
 }

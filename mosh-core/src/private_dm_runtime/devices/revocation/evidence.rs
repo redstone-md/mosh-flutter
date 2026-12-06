@@ -20,7 +20,7 @@ pub(in crate::private_dm_runtime::devices) struct RemovalRecord {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(in crate::private_dm_runtime::devices) struct RemovalJournal {
     pub evidence: RemovalRecord,
-    pub waiting: Vec<String>,
+    pub waiting: Vec<AccountId>,
 }
 
 impl RemovalRecord {
@@ -166,7 +166,7 @@ impl DeviceMembership {
             .clients
             .iter()
             .filter(|c| c.device_id != local && c.device_id != evidence.author)
-            .map(|c| Ok(c.device()?.moss_peer_id))
+            .map(|c| Ok(c.device()?.account()))
             .collect::<Result<Vec<_>>>()?;
         self.removals.push(RemovalJournal { evidence, waiting });
         Ok(())

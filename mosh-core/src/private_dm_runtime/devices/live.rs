@@ -148,7 +148,7 @@ impl PrivateDmSession {
             if client.mls_signer == own_signer {
                 continue;
             }
-            let peer = client.device()?.moss_peer_id;
+            let peer = client.device()?.account();
             if self.transport.reach(&peer) != PeerTransport::None
                 && self.transport.send_to_peer_frame(&peer, &frame).is_ok()
             {
@@ -172,71 +172,5 @@ impl PrivateDmSession {
         let (record, snapshot) = self.transition()?;
         store.put_dm_transition(&self.session_id, &record, &snapshot)?;
         Ok(())
-    }
-
-    pub(in crate::private_dm_runtime) fn connect_devices(&mut self) {
-        let Some(membership) = &self.membership else {
-            return;
-        };
-        let local = hex::encode(self.crypto.signer_public());
-        for client in &membership.topology.clients {
-            if client.mls_signer == local {
-                continue;
-            }
-            if let Ok(device) = client.device() {
-                if !self.device_connect_requested.contains(&device.moss_peer_id)
-                    && self.transport.connect_peer(&device.moss_peer_id).is_ok()
-                {
-                    dlog::write(
-                        LogLevel::Info,
-                        kinds::CONNECT,
-                        &self.session_id,
-                        &format!("connect_peer requested for {}", device.moss_peer_id),
-                    );
-                    self.device_connect_requested.insert(device.moss_peer_id);
-                }
-            }
-        }
-    }
-
-    /// The best path to any of the counterpart's devices, by `reach`.
-    pub(in crate::private_dm_runtime) fn peer_device_reach(
-        &self,
-        reach: &impl Fn(&str) -> PeerTransport,
-    ) -> Option<PeerTransport> {
-        let membership = self
-            .membership
-            .as_ref()
-            .filter(|membership| membership.live())?;
-        let reaches = membership
-            .topology
-            .clients
-            .iter()
-            .filter(|client| !membership.topology.own(&client.mls_signer))
-            .filter_map(|client| client.device().ok())
-            .map(|device| reach(&device.moss_peer_id));
-        Some(
-            reaches.fold(PeerTransport::None, |best, reach| match (best, reach) {
-                (PeerTransport::Direct, _) | (_, PeerTransport::Direct) => PeerTransport::Direct,
-                (PeerTransport::Relayed, _) | (_, PeerTransport::Relayed) => PeerTransport::Relayed,
-                _ => PeerTransport::None,
-            }),
-        )
-    }
-
-    pub(in crate::private_dm_runtime) fn device_outbox_ready(&self) -> bool {
-        if self
-            .membership
-            .as_ref()
-            .is_some_and(|m| m.revoked || m.pending_removal())
-        {
-            return false;
-        }
-        !self.devices_live()
-            || (self.state == DmSessionState::Connected
-                && self
-                    .membership
-                    .as_ref()
-                    .is_some_and(|membership| membership.delivery.is_none()))
     }
 }

@@ -9,12 +9,16 @@ import 'package:mosh/src/routing/app_router.dart';
 /// Route frame for manual or deep-link invite intake: the start menu's
 /// join step on its own page. Back opens the start menu.
 class InvitePasteScreen extends StatelessWidget {
-  const InvitePasteScreen({super.key, this.initialInviteUri});
+  const InvitePasteScreen(
+      {super.key, this.initialInviteUri, this.inPerson = false});
 
   /// Optional URI string to pre-fill into the invite field. The S2-3
   /// deep-link intake passes the incoming `mosh://` URI here via the /join
   /// route's `extra`. Null for in-app navigation (manual paste).
   final String? initialInviteUri;
+
+  /// The link came off a camera scan; see [OnboardJoinStep.inPerson].
+  final bool inPerson;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +32,8 @@ class InvitePasteScreen extends StatelessWidget {
               title: l.onboardTileJoinTitle,
               subtitle: l.onboardJoinStepBody,
               onBack: () => context.go(AppRoutes.chat),
-              child: OnboardJoinStep(initialInviteUri: initialInviteUri),
+              child: OnboardJoinStep(
+                  initialInviteUri: initialInviteUri, inPerson: inPerson),
             ),
           ),
         ),

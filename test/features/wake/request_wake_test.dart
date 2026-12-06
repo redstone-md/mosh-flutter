@@ -18,7 +18,7 @@ void main() {
 
   setUp(() async {
     service = await WakeServiceStub.start();
-    client = WakeClient();
+    client = WakeClient(alwaysAnonymous: () async => false);
     secret = 'secret-1';
     stored = null;
     pending = [];
@@ -195,6 +195,7 @@ void main() {
     final handed = <String>[];
     var waiting = [
       WakeRequest(
+          anonymous: false,
           service: service.uri.toString(),
           handle: 'request-handle',
           kind: WakeKind.request),

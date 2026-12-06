@@ -38,7 +38,10 @@ void main() {
 
   Finder button(String label) => find.widgetWithText(OutlinedButton, label);
 
-  testWidgets('Copy and the QR carry the same full link', (tester) async {
+  // Only the QR carries the one-time secret of an in-person meeting
+  // (MOSH-175); a copied link is shared and makes nobody trusted.
+  testWidgets('Copy gives the link and the QR adds a one-time secret',
+      (tester) async {
     final copied = captureClipboard(tester);
     final l = await pumpCreateStep(tester);
 
@@ -51,7 +54,8 @@ void main() {
     await tester.tap(button(l.contactAddressQr));
     await tester.pumpAndSettle();
     expect(find.text(l.contactAddressQrTitle), findsOneWidget);
-    expect(tester.widget<DeviceLinkQr>(find.byType(DeviceLinkQr)).uri, _link);
+    expect(tester.widget<DeviceLinkQr>(find.byType(DeviceLinkQr)).uri,
+        '$_link#met=AAAA');
   });
 
   testWidgets('Reset happens only after confirmation', (tester) async {
@@ -75,8 +79,8 @@ void main() {
 
     await tester.tap(button(l.contactAddressQr));
     await tester.pumpAndSettle();
-    expect(
-        tester.widget<DeviceLinkQr>(find.byType(DeviceLinkQr)).uri, _resetLink);
+    expect(tester.widget<DeviceLinkQr>(find.byType(DeviceLinkQr)).uri,
+        startsWith(_resetLink));
   });
 
   testWidgets(

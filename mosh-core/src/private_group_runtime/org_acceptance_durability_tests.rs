@@ -49,6 +49,8 @@ fn prepare_welcome(
     let package = session.pending_join_package.as_ref().unwrap();
     let outcome = admin.add_members(&[package.as_slice()]).unwrap();
     let envelope = ControlEnvelope::Welcome {
+        member_routes: Vec::new(),
+        room: None,
         admission_binding: None,
         group_id: id.into(),
         for_participant_id: session.participant_id.clone(),
@@ -92,7 +94,7 @@ fn a_saved_welcome_retires_the_offer_before_immediate_close_and_stale_org_rewrit
     // rewrite must merge the durable retirement instead of resurrecting it.
     fixture
         .org
-        .link_dm(&fixture.org_key, "unrelated-peer", "unrelated-dm")
+        .link_dm(&fixture.org_key, &"unrelated-peer".into(), "unrelated-dm")
         .unwrap();
     fixture.restart();
     assert!(fixture

@@ -154,7 +154,7 @@ fn refused_name_transaction_preserves_name_history_and_restart() {
 }
 
 pub(super) fn create_org_group(fixture: &mut Fixture, org: &str, display_name: &str) {
-    let _identity = crate::moss_ffi::replace_test_keystore(Some(fixture.store.clone()));
+    let _identity = crate::account_key::replace_test_keystore(Some(fixture.store.clone()));
     let transport = SigningKey::from_bytes(&[17; 32]);
     let mut blob = vec![1];
     blob.extend_from_slice(&transport.to_bytes());
@@ -164,7 +164,7 @@ pub(super) fn create_org_group(fixture: &mut Fixture, org: &str, display_name: &
     blob.extend_from_slice(
         &hex::decode("7b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f13").unwrap(),
     );
-    fixture.store.put_moss_identity(&blob).unwrap();
+    fixture.store.put_account_key(&blob).unwrap();
     fixture.id = fixture
         .runtime
         .create_group(CreateGroupRequest {
@@ -228,7 +228,7 @@ fn verified_org_role_overrides_creator_flag_and_demoted_pending_name_rolls_back(
     let org = hex::encode(key.verifying_key().as_bytes());
     create_org_group(&mut fixture, &org, "Alice");
     let session = fixture.runtime.groups.get_mut(&fixture.id).unwrap();
-    let peer = session.own_peer_id().unwrap();
+    let peer = session.own_account().unwrap();
     let bob_peer = hex::encode(SigningKey::from_bytes(&[72; 32]).verifying_key().as_bytes());
     let mut bob = MlsSessionCrypto::new(&bob_peer).unwrap();
     let admission = session

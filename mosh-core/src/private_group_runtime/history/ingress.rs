@@ -31,7 +31,7 @@ impl GroupSession {
         carrier: &crate::sender_auth::VerifiedSender,
     ) -> Result<(), PrivateGroupError> {
         let checked = self.check_history(frame)?;
-        if checked.sender.peer_id != carrier.peer_id
+        if checked.sender.account != carrier.account
             || checked.sender.mls_signer != carrier.mls_signer
         {
             return Err(PrivateGroupError::Codec(
@@ -72,7 +72,7 @@ impl GroupSession {
             ));
         }
         let sender = self.history_carrier_member(&body)?;
-        if sender.peer_id != frame.sender_key {
+        if sender.account != frame.sender_key {
             return Err(PrivateGroupError::Codec(
                 "group history member differs".into(),
             ));
@@ -161,45 +161,56 @@ impl GroupSession {
 impl PrivateGroupRuntime {
     pub(in crate::private_group_runtime) fn drain_directed_history(&mut self) {
         for packet in transport::drain() {
-            let Ok(directed) = decode_json::<DirectedHistory>(&packet.payload) else {
-                continue;
+            self.receive_directed_history(packet.claimed_peer.as_deref(), &packet.payload);
+        }
+    }
+
+    /// One directed history frame. `node` is the Moss node that carried
+    /// it, which must be the signer's; Tor names no sender, so a frame from
+    /// it is bound by its signed sender and recipient keys alone.
+    pub(in crate::private_group_runtime) fn receive_directed_history(
+        &mut self,
+        node: Option<&str>,
+        payload: &[u8],
+    ) {
+        let Ok(directed) = decode_json::<DirectedHistory>(payload) else {
+            return;
+        };
+        let Some(session) = self.groups.get_mut(&directed.group_id) else {
+            return;
+        };
+        let result = (|| {
+            let sender = directed
+                .proof
+                .verify(&OrgContext {
+                    org_pubkey: session.org_pubkey.as_deref().unwrap_or(""),
+                    mesh_id: &session.mesh_id,
+                    channel_kind: &session.control_channel,
+                })
+                .map_err(PrivateGroupError::Codec)?;
+            let ControlEnvelope::History { group_id, frame } = decode_json(&sender.payload)? else {
+                return Err(PrivateGroupError::Codec(
+                    "invalid directed group history".into(),
+                ));
             };
-            let Some(session) = self.groups.get_mut(&directed.group_id) else {
-                continue;
-            };
-            let result = (|| {
-                let sender = directed
-                    .proof
-                    .verify(&OrgContext {
-                        org_pubkey: session.org_pubkey.as_deref().unwrap_or(""),
-                        mesh_id: &session.mesh_id,
-                        channel_kind: &session.control_channel,
-                    })
-                    .map_err(PrivateGroupError::Codec)?;
-                let ControlEnvelope::History { group_id, frame } = decode_json(&sender.payload)?
-                else {
-                    return Err(PrivateGroupError::Codec(
-                        "invalid directed group history".into(),
-                    ));
-                };
-                if group_id != session.group_id
-                    || frame.sender_key != sender.peer_id
-                    || packet.claimed_peer != sender.peer_id
-                {
-                    return Err(PrivateGroupError::Codec(
-                        "directed group carrier differs".into(),
-                    ));
-                }
-                session.queue_history(frame, true, &sender)
-            })();
-            if let Err(error) = result {
-                dlog::write_repeating(
-                    LogLevel::Warn,
-                    kinds::FRAME,
-                    &session.group_id,
-                    &format!("dropping directed group history: {error}"),
-                );
+            let carrier_differs = node.is_some_and(|node| {
+                session.node.account_of(node).as_ref() != Some(&sender.account)
+            });
+            if group_id != session.group_id || frame.sender_key != sender.account || carrier_differs
+            {
+                return Err(PrivateGroupError::Codec(
+                    "directed group carrier differs".into(),
+                ));
             }
+            session.queue_history(frame, true, &sender)
+        })();
+        if let Err(error) = result {
+            dlog::write_repeating(
+                LogLevel::Warn,
+                kinds::FRAME,
+                &session.group_id,
+                &format!("dropping directed group history: {error}"),
+            );
         }
     }
 }

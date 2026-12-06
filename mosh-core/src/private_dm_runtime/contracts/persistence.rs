@@ -21,14 +21,30 @@ pub struct PersistedSession {
     pub group_id: Vec<u8>,
     pub listen_port: u16,
     pub static_peer: Option<String>,
-    /// The counterpart's moss peer id, learned from its KeyPackage/Welcome.
+    /// The counterpart's account, learned from its KeyPackage/Welcome.
     /// Persisted because it is the ONLY thing separating our peer from the
     /// unrelated world peers on the shared substrate: a restored session
     /// without it cannot tell whether the counterpart is online, cannot dial
     /// it, and cannot address a relayed send. Defaulted so records written
-    /// before this field existed still load.
+    /// before this field existed still load; stored under its old name.
+    #[serde(default, rename = "peer_moss_id")]
+    pub peer_account: Option<AccountId>,
+    /// The counterpart's onion address, pinned at admission (MOSH-175).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) peer_onion: Option<crate::onion_address::OnionAddress>,
+    /// Whether the user lets this counterpart have the direct path. Only an
+    /// in-person contact starts trusted.
     #[serde(default)]
-    pub peer_moss_id: Option<String>,
+    pub(crate) trusted: bool,
+    /// The secret the chat's Moss room is named after (ADR 0058).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) moss_room: Option<[u8; 32]>,
+    /// The chat connected and meets only in that room.
+    #[serde(default)]
+    pub(crate) moss_room_settled: bool,
+    /// This device offered the secret and waits for a member to confirm it.
+    #[serde(default)]
+    pub(crate) moss_room_offered: bool,
     /// Message ids the counterpart has authenticated a read of, persisted so
     /// a restart does not re-ask (a re-asked receipt is a frame the peer has
     /// to answer again for something it already told us). Defaulted so

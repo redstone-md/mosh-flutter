@@ -95,11 +95,12 @@ fn a_roster_near_the_version_ceiling_rejects_an_unreachable_claim() {
 
     let admin_seed = [101u8; 32];
     persistence
-        .put_moss_identity(&identity_blob(admin_seed))
+        .put_account_key(&identity_blob(admin_seed))
         .unwrap();
-    let admin_peer = org_signing::peer_id_hex(&SigningKey::from_bytes(&admin_seed));
+    let admin_peer =
+        crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&admin_seed)).into_string();
     let member_b_key = SigningKey::from_bytes(&[102u8; 32]);
-    let member_b = org_signing::peer_id_hex(&member_b_key);
+    let member_b = crate::account_id::AccountId::of_signer(&member_b_key).into_string();
 
     // A roster pinned near the ceiling: `own + HORIZON` overflows, which used
     // to panic in debug builds and wrap the horizon backwards in release

@@ -25,6 +25,7 @@ impl GroupSession {
         participant: String,
         author: String,
         binding: SenderProof,
+        room: Option<String>,
     ) -> Result<AdmissionReplay, PrivateGroupError> {
         let welcome = ControlEnvelope::Welcome {
             group_id: self.group_id.clone(),
@@ -34,6 +35,8 @@ impl GroupSession {
             tree_b64: encode(&outcome.tree_bytes),
             commit_b64: encode(&outcome.commit_bytes),
             admission_binding: Some(binding.clone()),
+            member_routes: self.known_routes(),
+            room,
         };
         let commit = ControlEnvelope::Commit {
             group_id: self.group_id.clone(),
@@ -96,23 +99,44 @@ impl GroupSession {
             {
                 return Ok(());
             }
-            self.publish_admission_replay(&saved)?;
+            self.publish_admission_replay(&saved, package)?;
             saved.last_replay = Some(std::time::Instant::now());
             self.retain_admission_replay(key, saved);
         }
         Ok(())
     }
 
+    /// The Welcome goes to the joiner alone, as it is not in the room yet;
+    /// the commit goes to the room. A joiner whose claim is unknown is
+    /// looked for in the room.
     pub(in crate::private_group_runtime) fn publish_admission_replay(
         &self,
         saved: &AdmissionReplay,
+        package: &[u8],
     ) -> Result<(), PrivateGroupError> {
-        for bytes in [&saved.welcome, &saved.commit] {
-            self.node
-                .publish_room_best_effort(&self.mesh_id, &self.control_channel, bytes)
-                .map_err(|error| PrivateGroupError::Moss(error.to_string()))?;
+        let joiner = self
+            .crypto
+            .key_package_signer(package)
+            .ok()
+            .and_then(|signer| self.member_at(&signer));
+        match joiner {
+            Some(joiner) => self.send_to_member(joiner, &self.control_channel, &saved.welcome)?,
+            None => self.publish_best_effort(&self.control_channel, &saved.welcome)?,
         }
-        Ok(())
+        self.publish_best_effort(&self.control_channel, &saved.commit)
+    }
+
+    /// The room secret sealed for a joiner `candidate` admits, while the
+    /// group, joiner included, stays on Moss for this admin. Anyone else
+    /// is never told where the room is (ADR 0059).
+    pub(super) fn room_for_joiner(&self, candidate: &MlsSessionCrypto) -> Option<String> {
+        self.fresh_room_secret()?;
+        self.rooms
+            .note_members(&self.mesh_id, &self.members_at(candidate));
+        if self.rooms.tor_only(&self.mesh_id) {
+            return None;
+        }
+        self.seal_room_for(candidate)
     }
 }
 

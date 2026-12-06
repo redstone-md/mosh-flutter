@@ -6,9 +6,7 @@ impl GroupSession {
         if !self.joined || !self.crypto.is_ready() || !self.plus_schedule.due(now) {
             return Ok(());
         }
-        let Some(peer) = self.node.public_key_hex() else {
-            return Ok(());
-        };
+        let peer = self.node.account().into_string();
         let context = &self.deletions.context;
         let author = hex::encode(self.crypto.signer_public());
         let Some(frame) = crate::plus::global::frame(
@@ -46,7 +44,10 @@ impl GroupSession {
         let frame = crate::plus::open_mls(&self.crypto, context, sealed)
             .map_err(PrivateGroupError::Codec)?;
         let author = hex::encode(sender.mls_signer);
-        let aliases = [format!("{context}:{}", sender.peer_id), sender.peer_id];
+        let aliases = [
+            format!("{context}:{}", sender.account),
+            sender.account.into_string(),
+        ];
         crate::plus::global::accept(&frame, context, &author, &aliases, now_ms())
             .map_err(PrivateGroupError::Codec)
     }

@@ -5,6 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::account_id::AccountId;
 use crate::conversation::{decode, encode};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::moss_ffi::MossReceivedMessage;
@@ -76,14 +77,27 @@ fn deframe(payload: &[u8]) -> Option<(String, Vec<u8>)> {
 /// Packet and stream carriers reuse the same frame. Only recognized DM/device
 /// channels enter that owner; untrusted packet sender keys grant no MLS access.
 pub(crate) fn directed_message(payload: &[u8]) -> Option<MossReceivedMessage> {
+    framed_message(payload).filter(|message| {
+        crate::private_dm_runtime::transport::is_directed_dm_channel(&message.channel)
+    })
+}
+
+/// A group's frame handed to this node alone: an admission or a frame of a
+/// group that is not on Moss (ADR 0059). It goes where a room frame of the
+/// group would.
+pub(crate) fn group_message(payload: &[u8]) -> Option<MossReceivedMessage> {
+    framed_message(payload)
+        .filter(|message| crate::private_group_runtime::is_group_channel(&message.channel))
+}
+
+/// Any frame within the size limits, whatever its channel. Its owner
+/// decides which channels it takes.
+pub(crate) fn framed_message(payload: &[u8]) -> Option<MossReceivedMessage> {
     if payload.len() > MAX_FRAMED_BYTES || payload.first() != Some(&b'{') {
         return None;
     }
     let (channel, payload) = deframe(payload)?;
-    if channel.len() > 256
-        || payload.len() > crate::conversation::MAX_PUBLISH_BYTES
-        || !crate::private_dm_runtime::transport::is_directed_dm_channel(&channel)
-    {
+    if channel.len() > 256 || payload.len() > crate::conversation::MAX_PUBLISH_BYTES {
         return None;
     }
     Some(MossReceivedMessage { channel, payload })
@@ -105,7 +119,7 @@ pub enum Carrier {
 /// see an error. The answer names the wire that took the frame, so a caller
 /// that offered a stream can tell the stream just failed.
 pub fn send_chunk(
-    stream: Option<(&dyn DmTransport, &str)>,
+    stream: Option<(&dyn DmTransport, &AccountId)>,
     room: impl FnOnce(&[u8]) -> Result<(), String>,
     blob_channel: &str,
     payload: &[u8],

@@ -1,4 +1,5 @@
 use super::{invalid, proof::IdentityClaim, DM_USERS, INITIAL_CLIENTS};
+use crate::account_id::AccountId;
 use crate::device_link::roster::DeviceRoster;
 use crate::private_dm_runtime::PrivateDmRuntimeError;
 use serde::{Deserialize, Serialize};
@@ -141,11 +142,12 @@ impl DeviceMembership {
         self.topology.own(signer)
     }
 
-    pub(in crate::private_dm_runtime) fn call_peer(&self, signer: &str) -> Option<String> {
+    /// The account of the authorized device behind an MLS signer.
+    pub(in crate::private_dm_runtime) fn call_peer(&self, signer: &str) -> Option<AccountId> {
         let client = self.topology.client(signer)?;
         let device = client.device().ok()?;
         self.authorized(&device, &client.roster.user_id())
-            .then_some(device.moss_peer_id)
+            .then(|| device.account())
     }
 
     /// An authorized sibling belongs to our user and cannot consume a DM
@@ -153,6 +155,16 @@ impl DeviceMembership {
     /// before its encrypted identity claim has reached this installation.
     pub(crate) fn has_counterpart(&self, signers: &[String]) -> bool {
         signers.iter().any(|signer| !self.topology.own(signer))
+    }
+
+    /// The accounts of the counterpart's linked devices, which take the
+    /// counterpart's route.
+    pub(in crate::private_dm_runtime) fn counterpart_accounts(&self) -> Vec<AccountId> {
+        (self.topology.clients.iter())
+            .filter(|client| !self.topology.own(&client.mls_signer))
+            .filter_map(|client| client.device().ok())
+            .map(|device| device.account())
+            .collect()
     }
 
     pub(crate) fn is_joining(&self) -> bool {
@@ -185,6 +197,10 @@ pub(super) struct DmOffer {
     pub own_name: String,
     pub peer_name: String,
     pub topology: DmTopology,
+    /// The chat's onion and trust, so the new device takes the path the
+    /// user chose for this contact (ADR 0058).
+    #[serde(default)]
+    pub route: crate::private_dm_runtime::route::ContactRoute,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -197,7 +213,7 @@ pub(super) struct JoinRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct PendingJoin {
     pub request: JoinRequest,
-    pub authorizer_peer: String,
+    pub authorizer_peer: AccountId,
     pub group_id: Vec<u8>,
 }
 
@@ -217,7 +233,7 @@ pub(super) struct Admission {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct AdmissionJournal {
     pub admission: Admission,
-    pub waiting: Vec<String>,
+    pub waiting: Vec<AccountId>,
 }
 
 impl AdmissionJournal {
@@ -225,13 +241,13 @@ impl AdmissionJournal {
     // client must also save its Welcome; other clients recover retained commits.
     pub fn accepted(&self) -> Result<bool> {
         let joining = self.admission.request.claim.device()?;
-        if self.waiting.contains(&joining.moss_peer_id) {
+        if self.waiting.contains(&joining.account()) {
             return Ok(false);
         }
         let user = self.admission.request.claim.roster.user_id();
         for client in &self.admission.topology.clients {
             if client.roster.user_id() != user
-                && !self.waiting.contains(&client.device()?.moss_peer_id)
+                && !self.waiting.contains(&client.device()?.account())
             {
                 return Ok(true);
             }
@@ -248,7 +264,7 @@ impl AdmissionJournal {
             .collect::<Result<Vec<_>>>()?
             .into_iter()
             .filter(|device| device.device_id != local_device)
-            .map(|device| device.moss_peer_id)
+            .map(|device| device.account())
             .collect();
         Ok(Self { admission, waiting })
     }
@@ -278,6 +294,13 @@ pub(super) enum DeviceMessage {
         request_id: String,
         epoch: u64,
     },
+    /// The contacts the sender's own chats hold back, numbered by the
+    /// sender and told to a sibling until it says it took them
+    /// (`sibling_holds.rs`).
+    HeldContacts(crate::persistence::HeldSet),
+    /// The counter of the sender's newest `HeldContacts` from the
+    /// receiver; `None` asks for them.
+    HeldContactsTaken(Option<u64>),
 }
 
 impl DeviceMembership {

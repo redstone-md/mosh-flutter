@@ -35,7 +35,7 @@ impl MossNode {
         let handle = self.handle()?;
         let length = i32::try_from(payload.len()).map_err(|_| MossFfiError::Operation {
             name: "send_to_peer",
-            code: -5,
+            code: MOSS_ERR_MESSAGE_TOO_LARGE,
         })?;
         // SAFETY: CString and payload live through the call, which copies the bytes.
         check_code("send_to_peer", unsafe {
@@ -58,7 +58,9 @@ unsafe extern "C" fn on_packet_payload(sender: *const u8, data: *const u8, lengt
         // SAFETY: nonempty native buffers are nonnull and live through this callback.
         unsafe { std::slice::from_raw_parts(data, length as usize) }
     };
-    if let Some(message) = crate::stream_transport::directed_message(payload) {
+    if let Some(message) = crate::stream_transport::directed_message(payload)
+        .or_else(|| crate::stream_transport::group_message(payload))
+    {
         crate::inbox::deliver(message);
         return;
     }

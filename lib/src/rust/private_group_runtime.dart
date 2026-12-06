@@ -236,12 +236,16 @@ class GroupSnapshot {
   /// A commit gap could not be bridged by resync; the member must rejoin.
   final bool needsRejoin;
 
+  /// Every frame of the group goes over Tor, the route its sends take,
+  /// so no member sees its IP.
+  final bool anonymous;
+
   /// Some = org-bound group (ADR 0008).
   final String? orgPubkey;
 
-  /// Leaf credential identities; on org groups these are moss peer-ids,
+  /// Leaf credential identities; on org groups these are account ids,
   /// letting the UI diff the roster against group membership.
-  final List<String> memberPeerIds;
+  final List<String> memberAccountIds;
 
   /// Members currently typing, one entry each with the deadline the
   /// receiver stamped. Empty when nobody is.
@@ -268,8 +272,9 @@ class GroupSnapshot {
     this.mesh,
     required this.events,
     required this.needsRejoin,
+    this.anonymous = false,
     this.orgPubkey,
-    required this.memberPeerIds,
+    required this.memberAccountIds,
     required this.typingMembers,
   });
 
@@ -295,8 +300,9 @@ class GroupSnapshot {
       mesh.hashCode ^
       events.hashCode ^
       needsRejoin.hashCode ^
+      anonymous.hashCode ^
       orgPubkey.hashCode ^
-      memberPeerIds.hashCode ^
+      memberAccountIds.hashCode ^
       typingMembers.hashCode;
 
   @override
@@ -324,8 +330,9 @@ class GroupSnapshot {
           mesh == other.mesh &&
           events == other.events &&
           needsRejoin == other.needsRejoin &&
+          anonymous == other.anonymous &&
           orgPubkey == other.orgPubkey &&
-          memberPeerIds == other.memberPeerIds &&
+          memberAccountIds == other.memberAccountIds &&
           typingMembers == other.typingMembers;
 }
 

@@ -1,4 +1,4 @@
-//! Openers of one address share its anonymous room, but each listens only
+//! Openers of one address share its contact route, but each listens only
 //! on its own reply channel (ADR 0056).
 use super::tests::{installation, open, service};
 use crate::contact_address::ContactLink;

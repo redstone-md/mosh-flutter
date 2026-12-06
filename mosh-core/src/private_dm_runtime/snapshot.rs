@@ -8,6 +8,7 @@ impl PrivateDmSession {
         self.snapshot_with_mesh(mesh.as_ref())
     }
 
+    // Size exception (AGENTS.md): the bridge snapshot, built field by field.
     pub(super) fn snapshot_with_mesh(&mut self, mesh: Option<&MeshInfo>) -> SessionSnapshot {
         // The poll is the heartbeat: a hint past its deadline stops being
         // carried (and files its lapse into the event ring) from here.
@@ -43,8 +44,10 @@ impl PrivateDmSession {
             display_name: self.device_id.clone(),
             peer_display_name: self.peer_display_name.clone().unwrap_or_default(),
             state: self.state,
-            transport: mesh.map_or(PeerTransport::None, |info| self.reach_in(info)),
-            peer_moss_id: self.peer_moss_id.clone(),
+            transport: mesh.map_or_else(|| self.reach(), |info| self.reach_in(info)),
+            peer_account_id: self.peer_account.clone().map(AccountId::into_string),
+            trusted: self.route.trusted,
+            anonymous: self.transport.tor_only(&self.mesh_id),
             last_connect_outcome: self.last_connect_outcome,
             invite_uri: self.invite_uri.clone(),
             invite_available: self.invite_available(),

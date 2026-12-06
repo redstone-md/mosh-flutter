@@ -33,9 +33,9 @@ Future<NativeRuntimeStatus> nativeRuntimeStatus() =>
 /// report carries what was running; a process-global flag holds the
 /// once-per-process guarantee rather than trusting the sink's open-file
 /// state.
-Future<MossLibraryInfo> mossLibraryInfo({String? peerMossId}) =>
+Future<MossLibraryInfo> mossLibraryInfo({String? peerAccountId}) =>
     RustLib.instance.api
-        .crateApiDiagnosticsMossLibraryInfo(peerMossId: peerMossId);
+        .crateApiDiagnosticsMossLibraryInfo(peerAccountId: peerAccountId);
 
 /// The crash-reporting scrub salt when the user opted in, `None` when not
 /// (ADR 0035). A file read, like `read_receipts_enabled`: the reporter asks

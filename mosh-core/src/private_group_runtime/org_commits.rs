@@ -189,7 +189,7 @@ impl GroupSession {
                 Ok(roster
                     .members
                     .iter()
-                    .any(|m| m.moss_peer_id == admission.identity))
+                    .any(|m| m.account_id == admission.identity))
             }
         }
     }
@@ -202,14 +202,16 @@ impl GroupSession {
         if !self.try_acting_admin()? {
             return Ok(None);
         }
-        let own = self.own_peer_id().ok_or(PrivateGroupError::NotReady)?;
+        let own = self.own_account().ok_or(PrivateGroupError::NotReady)?;
         let roster = self.org_roster_checked()?;
         let leaves = self.crypto.member_identities();
         let mut admins: Vec<&str> = roster
             .members
             .iter()
-            .filter(|member| member.role == "admin" && leaves.contains(&member.moss_peer_id))
-            .map(|member| member.moss_peer_id.as_str())
+            .filter(|member| {
+                member.is_admin() && leaves.iter().any(|leaf| *leaf == member.account_id)
+            })
+            .map(|member| member.account_id.as_str())
             .filter(|peer_id| Some(*peer_id) != subject)
             .collect();
         admins.sort_unstable();

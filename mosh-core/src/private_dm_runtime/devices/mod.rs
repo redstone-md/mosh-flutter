@@ -5,15 +5,19 @@ mod authorization_tests;
 mod discovery;
 #[cfg(test)]
 mod discovery_tests;
+#[cfg(test)]
+mod held_contacts_tests;
 mod history;
 mod live;
 mod node;
 mod proof;
+mod reach;
 mod receipts;
 mod recovery;
 mod rejoin;
 mod revocation;
 mod runtime;
+mod sibling_holds;
 mod types;
 
 pub(super) use identity_session::Advertisement;
@@ -42,6 +46,10 @@ mod history_metadata_tests;
 #[cfg(test)]
 mod identity_advertisement_tests;
 mod identity_session;
+#[cfg(test)]
+mod linked_chat_tests;
+#[cfg(test)]
+pub(super) mod linked_fixture;
 #[cfg(test)]
 mod local_claim_tests;
 #[cfg(test)]

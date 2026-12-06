@@ -69,6 +69,9 @@ pub(crate) struct Address {
     asked: Option<String>,
     pub generations: Generations,
     rotations: WakeRotations,
+    /// The installations that host the address, this one included: the
+    /// account's linked devices as the roster names them.
+    pub(super) installations: Vec<String>,
 }
 
 impl Address {
@@ -79,6 +82,7 @@ impl Address {
             store,
             state: None,
             asked: None,
+            installations: Vec::new(),
         }
     }
 
@@ -103,7 +107,12 @@ impl Address {
     /// The link of the address, once it exists.
     pub fn link(&self) -> Option<String> {
         let state = self.state.as_ref()?;
-        ContactLink::render(&AddressKeys::derive(&state.secret), &state.name).ok()
+        ContactLink::render(
+            &AddressKeys::derive(&state.secret),
+            &state.name,
+            &self.installations,
+        )
+        .ok()
     }
 
     /// The link to show for `name`: the address of `account` is created on

@@ -46,7 +46,7 @@ fn a_handshake_proves_both_sides_to_each_other() {
         .expect("poll should pass");
     assert_eq!(alice_view.state, DmSessionState::Connected);
     assert_eq!(alice_view.transport, PeerTransport::Direct);
-    assert_eq!(alice_view.peer_moss_id.as_deref(), Some(BOB_ID));
+    assert_eq!(alice_view.peer_account_id.as_deref(), Some(BOB_ID));
     assert_eq!(
         alice_view.last_connect_outcome,
         Some(ConnectOutcome::Requested)
@@ -55,7 +55,7 @@ fn a_handshake_proves_both_sides_to_each_other() {
         .poll_session(&invite.session_id)
         .expect("poll should pass");
     assert_eq!(bob_view.transport, PeerTransport::Direct);
-    assert_eq!(bob_view.peer_moss_id.as_deref(), Some(ALICE_ID));
+    assert_eq!(bob_view.peer_account_id.as_deref(), Some(ALICE_ID));
 }
 
 // Connected needs the other side's word, not our own handshake work: with

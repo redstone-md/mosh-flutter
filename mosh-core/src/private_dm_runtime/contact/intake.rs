@@ -59,6 +59,7 @@ impl PrivateDmRuntime {
         }
         if new {
             self.take_over_undecided(&mut request, now)?;
+            self.note_meeting(&request.intro, now);
         }
         if let OpenerFrame::Text { text, .. } = &frame {
             if !take_text(&mut request, text) {
@@ -126,6 +127,7 @@ impl PrivateDmRuntime {
             OwnerFrame::Ack {
                 request_id: request.intro.request_id,
                 frame_id: frame_id.to_string(),
+                met: self.contact.meetings.nonce_for(&request.intro.request_id),
             },
         );
         self.answer(&request, now);

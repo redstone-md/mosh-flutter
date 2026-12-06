@@ -20,6 +20,7 @@ pub fn command(dm: &mut PrivateDmRuntime, action: &str, arg: &str, command: &Val
                 display_name: "Counterpart".into(),
                 listen_port: 0,
                 static_peer: None,
+                in_person: false,
             })
             .unwrap(),
         )
@@ -99,6 +100,16 @@ impl Peer {
 impl Peer {
     #[allow(dead_code, reason = "Manual actual-carrier acceptance preflight.")]
     pub fn public_dm_route(&mut self, right: &mut Peer) -> String {
+        let id = self.befriend(right);
+        self.assert_bidirectional_dm_route(right, &id);
+        id
+    }
+
+    /// A connected chat both sides trust, the way contacts met in person
+    /// are: rooms they share may then take the direct path (ADR 0059). The
+    /// handshake crosses Tor, since the invitation names no account yet;
+    /// the chat counts once neither side holds it to Tor any more.
+    pub fn befriend(&mut self, right: &mut Peer) -> String {
         let invite = self.ask(json!({"action":"dm_invite"}));
         let id = invite["session_id"].as_str().unwrap().to_owned();
         right.ask(json!({"action":"dm_accept","argument":invite["invite_uri"]}));
@@ -106,17 +117,13 @@ impl Peer {
         for peer in [&mut *self, &mut *right] {
             loop {
                 let state = peer.ask_until(json!({"action":"dm_poll","argument":id}), deadline);
-                if state["state"] == "connected" {
+                if state["state"] == "connected" && state["anonymous"] == false {
                     break;
                 }
-                assert!(
-                    Instant::now() < deadline,
-                    "public DM preflight not connected: {state}"
-                );
+                assert!(Instant::now() < deadline, "DM not connected: {state}");
                 std::thread::sleep(Duration::from_millis(100));
             }
         }
-        self.assert_bidirectional_dm_route(right, &id);
         id
     }
 

@@ -98,7 +98,7 @@ fn chunk_serving_falls_back_to_the_room_wire_when_the_stream_refuses() {
     // The stream fast path requires a known peer id; give the session
     // one, but leave the node unmeshed so both the stream and the room
     // refuse. The transfer must still record the serve attempt.
-    session.peer_moss_id = Some("ab".repeat(32));
+    session.peer_account = Some("ab".repeat(32).into());
 
     session
         .transfer
@@ -236,6 +236,7 @@ fn private_dm_runtime_transfers_attachment_over_moss() {
         display_name: "Bob".to_string(),
         listen_port: 42133,
         static_peer: Some("127.0.0.1:42132".to_string()),
+        in_person: false,
     })
     .expect("Bob should accept invite");
 

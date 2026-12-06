@@ -20,6 +20,7 @@ fn runtime(
                         let _ = rt.service();
                     }
                 }
+                crate::api::anonymity::follow_linked_devices();
             });
         }
         Mutex::new(result)

@@ -4,12 +4,16 @@ use crate::org_envelope::{self, OrgContext, OrgSigned};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 
 pub(crate) const PREFIX: &str = "mosh://contact/";
-const VERSION: u8 = 1;
-/// The link carries a request wake handle after the host key.
+/// Version 2 names one onion per installation (ADR 0056).
+const VERSION: u8 = 2;
+/// The link carries a request wake handle after the host keys.
 const WAKE_FLAG: u8 = 1;
-/// Version, flags and the three public keys.
-const HEADER_BYTES: usize = 2 + 32 * 3;
+/// Version, flags, the address and sealing keys and the host count.
+const FIXED_BYTES: usize = 2 + 32 * 2 + 1;
 const SIGNATURE_BYTES: usize = 64;
+/// The most installations one link names (ADR 0056, "Limits"); the roster
+/// has no cap of its own, so a larger account gets no link.
+pub(crate) const MAX_HOSTS: usize = 16;
 pub(crate) const MAX_NAME_BYTES: usize = 128;
 
 /// A verified contact link.
@@ -17,7 +21,9 @@ pub(crate) const MAX_NAME_BYTES: usize = 128;
 pub(crate) struct ContactLink {
     pub address_key: [u8; 32],
     pub seal_key: [u8; 32],
-    pub host_key: [u8; 32],
+    /// The onion service key of every installation that hosts the
+    /// address, in installation order. An opener reaches each of them.
+    pub hosts: Vec<[u8; 32]>,
     /// Where an opener wakes the owner's phones; none in links from
     /// before request wakes.
     pub wake_handle: Option<[u8; 32]>,
@@ -25,10 +31,15 @@ pub(crate) struct ContactLink {
 }
 
 impl ContactLink {
-    /// The link for these keys and owner name. Signatures are deterministic,
-    /// so every device holding the same secret renders the same link.
-    pub fn render(keys: &AddressKeys, name: &str) -> Result<String, String> {
-        Self::render_sealed_to(keys, keys.seal_public, name)
+    /// The link for these keys and owner name, naming the onion of each of
+    /// `installations`. Signatures are deterministic, so every device
+    /// holding the same secret and roster renders the same link.
+    pub fn render(
+        keys: &AddressKeys,
+        name: &str,
+        installations: &[String],
+    ) -> Result<String, String> {
+        Self::render_sealed_to(keys, keys.seal_public, name, installations)
     }
 
     /// The link for these keys with `seal_key` as the key openers seal to.
@@ -37,8 +48,10 @@ impl ContactLink {
         keys: &AddressKeys,
         seal_key: [u8; 32],
         name: &str,
+        installations: &[String],
     ) -> Result<String, String> {
-        rendered(keys, seal_key, Some(keys.wake_handle()), name)
+        let hosts = hosts_of(keys, installations)?;
+        rendered(keys, seal_key, &hosts, Some(keys.wake_handle()), name)
     }
 
     pub fn parse(raw: &str) -> Result<Self, String> {
@@ -68,11 +81,29 @@ impl ContactLink {
     }
 }
 
+/// The onion service key of each installation, in a fixed order.
+pub(super) fn hosts_of(
+    keys: &AddressKeys,
+    installations: &[String],
+) -> Result<Vec<[u8; 32]>, String> {
+    let mut installations = installations.to_vec();
+    installations.sort();
+    installations.dedup();
+    if installations.is_empty() || installations.len() > MAX_HOSTS {
+        return Err("a contact link names 1 to 16 installations".into());
+    }
+    Ok(installations
+        .iter()
+        .map(|installation| keys.host_of(installation).verifying_key().to_bytes())
+        .collect())
+}
+
 /// The signed link for `keys`, carrying `wake_handle` under the flag when
 /// there is one.
 pub(super) fn rendered(
     keys: &AddressKeys,
     seal_key: [u8; 32],
+    hosts: &[[u8; 32]],
     wake_handle: Option<[u8; 32]>,
     name: &str,
 ) -> Result<String, String> {
@@ -84,7 +115,8 @@ pub(super) fn rendered(
     let mut bytes = vec![VERSION, flags];
     bytes.extend(keys.address_public());
     bytes.extend(seal_key);
-    bytes.extend(keys.host.verifying_key().to_bytes());
+    bytes.push(hosts.len() as u8);
+    bytes.extend(hosts.iter().flatten());
     bytes.extend(wake_handle.into_iter().flatten());
     bytes.push(name.len() as u8);
     bytes.extend(name.as_bytes());
@@ -94,8 +126,13 @@ pub(super) fn rendered(
 /// Reads the fields of a link payload; the signature is checked afterwards.
 fn fields(bytes: &[u8]) -> Result<ContactLink, String> {
     let flags = bytes.get(1).copied().unwrap_or(0);
-    let header = HEADER_BYTES + if flags == WAKE_FLAG { 32 } else { 0 };
-    if bytes.len() < header + 1 + SIGNATURE_BYTES || bytes[0] != VERSION || flags & !WAKE_FLAG != 0
+    let count = usize::from(bytes.get(FIXED_BYTES - 1).copied().unwrap_or(0));
+    let hosts_end = FIXED_BYTES + 32 * count;
+    let header = hosts_end + if flags == WAKE_FLAG { 32 } else { 0 };
+    if bytes.len() < header + 1 + SIGNATURE_BYTES
+        || bytes[0] != VERSION
+        || flags & !WAKE_FLAG != 0
+        || !(1..=MAX_HOSTS).contains(&count)
     {
         return Err("unsupported contact link".into());
     }
@@ -110,8 +147,8 @@ fn fields(bytes: &[u8]) -> Result<ContactLink, String> {
     Ok(ContactLink {
         address_key: key(2),
         seal_key: key(34),
-        host_key: key(66),
-        wake_handle: (flags == WAKE_FLAG).then(|| key(HEADER_BYTES)),
+        hosts: (FIXED_BYTES..hosts_end).step_by(32).map(key).collect(),
+        wake_handle: (flags == WAKE_FLAG).then(|| key(hosts_end)),
         name: String::from_utf8(name.to_vec()).map_err(|_| "contact name is not UTF-8")?,
     })
 }

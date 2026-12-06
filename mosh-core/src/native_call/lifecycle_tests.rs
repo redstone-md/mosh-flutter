@@ -1,5 +1,8 @@
 use super::*;
-use crate::private_dm_runtime::transport::{memory::MemoryNet, PeerTransport, PublishError};
+use crate::account_id::AccountId;
+use crate::private_dm_runtime::transport::{
+    memory::MemoryNet, CallPackets, PeerTransport, PublishError,
+};
 
 #[test]
 fn a_started_hub_applies_a_prepared_call() {
@@ -17,7 +20,7 @@ fn pending(id: &str) -> Context {
         caller: true,
         caller_signer: "caller".into(),
         callee_signer: None,
-        peer: String::new(),
+        peer: None,
     }
 }
 
@@ -217,13 +220,16 @@ impl DmTransport for Holding {
     fn publish(&self, _: &str, _: &str, _: &[u8]) -> Result<(), PublishError> {
         Ok(())
     }
-    fn connect_peer(&self, _: &str) -> Result<(), String> {
+    fn connect_peer(&self, _: &AccountId) -> Result<(), String> {
         Ok(())
     }
-    fn reach(&self, _: &str) -> PeerTransport {
+    fn reach(&self, _: &AccountId) -> PeerTransport {
         PeerTransport::None
     }
-    fn local_peer_id(&self) -> Option<String> {
+    fn reach_in(&self, _: &AccountId, _: &crate::conversation::mesh::MeshInfo) -> PeerTransport {
+        PeerTransport::None
+    }
+    fn local_account(&self) -> Option<AccountId> {
         None
     }
     fn mesh_info(&self) -> Option<crate::conversation::mesh::MeshInfo> {
@@ -231,6 +237,18 @@ impl DmTransport for Holding {
     }
     fn drain(&self) -> Vec<crate::moss_ffi::MossReceivedMessage> {
         Vec::new()
+    }
+    fn call_packets(&self) -> Option<&dyn CallPackets> {
+        Some(self)
+    }
+}
+
+impl CallPackets for Holding {
+    fn enable_call_packets(&self) -> Result<(), String> {
+        Ok(())
+    }
+    fn send_call_packet(&self, _: &AccountId, _: &[u8]) -> Result<(), String> {
+        Ok(())
     }
     fn drain_call_packets(&self) -> Vec<crate::moss_ffi::MossReceivedMessage> {
         if self.entered.send(()).is_ok() {

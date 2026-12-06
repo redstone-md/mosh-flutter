@@ -1,6 +1,6 @@
 //! The contact address bridge (ADR 0056). Every command runs on the DM
 //! runtime, which hosts the address and turns accepted requests into chats.
-use crate::contact_address::{ContactAddressError, ContactOpened, ContactRequestSnapshot};
+use crate::contact_address::{ContactAddressError, ContactOpened, ContactRequestSnapshot, Meeting};
 use flutter_rust_bridge::frb;
 
 /// What the caller can do about a failed contact address action.
@@ -76,14 +76,80 @@ pub fn ensure_contact_address(display_name: String) -> Result<String, ContactAdd
     Ok(runtime()?.ensure_contact_address(&display_name)?)
 }
 
+/// The text of this device's contact QR: the link and a one-time secret,
+/// so the person whose camera reads it is met in person on both sides.
+pub fn contact_address_qr(display_name: String) -> Result<String, ContactAddressFailure> {
+    Ok(runtime()?.contact_address_qr(&display_name)?)
+}
+
+/// Where the in-person meeting of a QR this device shows stands.
+#[frb(non_opaque)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContactMeetingStatus {
+    /// Nobody scanned the QR yet.
+    Waiting,
+    /// Someone did: their name and code wait for the user's confirmation.
+    Scanned,
+    /// Two people did, so the QR trusts nobody.
+    Spoiled,
+    /// Confirmed, declined, closed or expired.
+    Ended,
+}
+
+/// The meeting the QR dialog shows: who scanned it and the code their
+/// screen shows, once someone did.
+#[frb(non_opaque)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContactMeeting {
+    pub status: ContactMeetingStatus,
+    pub name: Option<String>,
+    pub code: Option<String>,
+}
+
+impl From<Meeting> for ContactMeeting {
+    fn from(meeting: Meeting) -> Self {
+        let (status, scanner) = match meeting {
+            Meeting::Waiting => (ContactMeetingStatus::Waiting, None),
+            Meeting::Scanned(scanner) => (ContactMeetingStatus::Scanned, Some(scanner)),
+            Meeting::Spoiled => (ContactMeetingStatus::Spoiled, None),
+            Meeting::Ended => (ContactMeetingStatus::Ended, None),
+        };
+        let (name, code) = scanner.map(|s| (s.name, s.code)).unzip();
+        Self { status, name, code }
+    }
+}
+
+/// Where the meeting of `qr`, the text [`contact_address_qr`] gave, stands.
+pub fn contact_meeting(qr: String) -> Result<ContactMeeting, ContactAddressFailure> {
+    Ok(runtime()?.contact_meeting(&qr).into())
+}
+
+/// The user saw the scanner's code on its screen: its request is accepted
+/// and its chat trusted on both sides.
+pub fn confirm_contact_meeting(
+    qr: String,
+) -> Result<ContactRequestSnapshot, ContactAddressFailure> {
+    Ok(runtime()?.confirm_contact_meeting(&qr)?)
+}
+
+/// The QR dialog closed, or the user said the scanner is someone else: the
+/// QR's secret trusts nobody.
+pub fn end_contact_meeting(qr: String) -> Result<(), ContactAddressFailure> {
+    runtime()?.end_contact_meeting(&qr);
+    Ok(())
+}
+
 /// Opens a `mosh://contact/` link: the chat or request that already came
-/// from it, or a new request introduced as `display_name`.
+/// from it, or a new request introduced as `display_name`. `in_person`
+/// says the link was scanned from the owner's screen, which trusts the chat
+/// it becomes with the direct path.
 pub fn open_contact_address(
     link: String,
     display_name: String,
+    in_person: bool,
 ) -> Result<ContactOpenResult, ContactAddressFailure> {
     Ok(
-        match runtime()?.open_contact_address(&link, &display_name)? {
+        match runtime()?.open_contact_address(&link, &display_name, in_person)? {
             ContactOpened::Request(request) => ContactOpenResult {
                 request: Some(request),
                 chat_session_id: None,
@@ -139,6 +205,12 @@ pub fn block_contact_request(request_id: String) -> Result<(), ContactAddressFai
 /// address again and closes the chat.
 pub fn block_contact_chat(session_id: String) -> Result<(), ContactAddressFailure> {
     Ok(runtime()?.block_contact_chat(&session_id)?)
+}
+
+/// Whether this account has a contact address yet; asking creates none.
+/// Removing a device offers a reset only when there is one.
+pub fn has_contact_address() -> Result<bool, ContactAddressFailure> {
+    Ok(runtime()?.has_contact_address()?)
 }
 
 /// Replaces this account's contact address with a new one under the same

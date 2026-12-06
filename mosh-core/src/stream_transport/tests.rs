@@ -121,15 +121,19 @@ impl DmTransport for RefusingStreamTransport {
         ))
     }
 
-    fn connect_peer(&self, _peer_moss_id: &str) -> Result<(), String> {
+    fn connect_peer(&self, _peer: &AccountId) -> Result<(), String> {
         Ok(())
     }
 
-    fn reach(&self, _peer_moss_id: &str) -> PeerTransport {
+    fn reach(&self, _peer: &AccountId) -> PeerTransport {
         PeerTransport::Direct
     }
 
-    fn local_peer_id(&self) -> Option<String> {
+    fn reach_in(&self, _peer: &AccountId, _info: &MeshInfo) -> PeerTransport {
+        PeerTransport::Direct
+    }
+
+    fn local_account(&self) -> Option<AccountId> {
         None
     }
 
@@ -137,11 +141,11 @@ impl DmTransport for RefusingStreamTransport {
         None
     }
 
-    fn send_to_peer_stream(&self, peer_id: &str, payload: &[u8]) -> Result<(), String> {
+    fn send_to_peer_stream(&self, peer: &AccountId, payload: &[u8]) -> Result<(), String> {
         self.attempts
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .push(format!("{peer_id}:{}", payload.len()));
+            .push(format!("{peer}:{}", payload.len()));
         Err(STREAM_REFUSAL.to_string())
     }
 
@@ -164,7 +168,7 @@ fn send_chunk_falls_back_to_the_room_when_the_stream_refuses() {
         Ok(())
     };
 
-    let carrier = send_chunk(Some((&transport, "peer")), room, BLOB, &payload)
+    let carrier = send_chunk(Some((&transport, &"peer".into())), room, BLOB, &payload)
         .expect("the room fallback should carry the chunk");
 
     assert_eq!(

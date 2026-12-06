@@ -148,12 +148,10 @@ fn channel_history_survives_restart_without_duplicate_tail() {
     let _ = std::fs::remove_file(&db_path);
 }
 
-// A join whose node cannot produce a public key fails — and must not leave
-// the room open behind it. On the shared node the acquired reference is what
-// keeps moss up, so bailing without closing pins the node (and its
-// subscriptions) on a channel that never became a session.
+// A channel speaks under a key of its own, never as the account or the node
+// (ADR 0059): a member holding the account id cannot pick the user out.
 #[test]
-fn a_join_without_a_public_key_closes_the_room_it_opened() {
+fn a_channel_speaks_under_its_own_key_not_the_account_or_the_node() {
     let _guard = MOSS_TEST_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -162,39 +160,23 @@ fn a_join_without_a_public_key_closes_the_room_it_opened() {
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
     let mut channels = ChannelRuntime::from_shared(runtime, temp_store(), None);
 
-    let _keyless = crate::moss_ffi::public_key_unavailable_next_node();
-    let error = channels
+    let snapshot = channels
         .join(JoinChannelRequest {
-            name: "keyless-channel".to_string(),
+            name: "account-channel".to_string(),
             display_name: "Alice".to_string(),
             listen_port: 42346,
             static_peer: None,
         })
-        .expect_err("a keyless node cannot back a channel");
-    assert!(
-        matches!(error, ChannelRuntimeError::Moss(_)),
-        "the failure is the missing public key, got {error:?}"
-    );
-    assert!(
-        channels.shared_node.current().is_none(),
-        "a join that never became a session must release the shared node"
-    );
-
-    // The slot is free again: a second join under the same name succeeds,
-    // which a pinned room reference would still allow but a wedged
-    // DuplicateChannel entry would not.
-    channels
-        .join(JoinChannelRequest {
-            name: "keyless-channel".to_string(),
-            display_name: "Alice".to_string(),
-            listen_port: 42346,
-            static_peer: None,
-        })
-        .expect("the failed join left the name free for a retry");
-    assert!(
-        channels.shared_node.current().is_some(),
-        "the retry holds the node the failed join released"
-    );
+        .expect("the account backs the channel");
+    let node = channels
+        .shared_node
+        .current()
+        .expect("the join holds the node");
+    assert_ne!(snapshot.device_fingerprint, node.account().as_str());
+    let network_id = node
+        .public_key_hex()
+        .expect("a running node has a network id");
+    assert_ne!(network_id, snapshot.device_fingerprint);
 }
 
 // One malformed frame in the inbox must not abort the drain: every valid
@@ -257,4 +239,37 @@ fn a_malformed_frame_does_not_discard_the_valid_frames_behind_it() {
     let snapshot = channels.poll("drain-channel").expect("poll should pass");
     let bodies: Vec<_> = snapshot.messages.iter().map(|m| m.body.as_str()).collect();
     assert_eq!(bodies, ["lands after the malformed frame"]);
+}
+
+// Anyone can be in a public channel, so "always anonymous" keeps its room off
+// Moss: none of its members sees the node (ADR 0059).
+#[test]
+fn always_anonymous_keeps_a_channel_room_off_moss() {
+    let _guard = MOSS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    drain_received_messages();
+    let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
+    let mut channels = ChannelRuntime::from_shared(runtime, temp_store(), None);
+    channels.follow_anonymity(true);
+    channels
+        .join(JoinChannelRequest {
+            name: "hidden".to_string(),
+            display_name: "Alice".to_string(),
+            listen_port: 0,
+            static_peer: None,
+        })
+        .expect("a channel joins while anonymous");
+    let (node, mesh) = {
+        let session = channels.channels.get("hidden").expect("joined channel");
+        (Arc::clone(&session.node), session.mesh_id.clone())
+    };
+    assert!(!node.in_room(&mesh));
+    assert!(channels.poll("hidden").unwrap().anonymous);
+
+    channels.follow_anonymity(false);
+    assert!(node.in_room(&mesh));
+    assert!(!channels.poll("hidden").unwrap().anonymous);
+    channels.follow_anonymity(true);
+    assert!(!node.in_room(&mesh));
 }

@@ -22,9 +22,7 @@ impl GroupSession {
         let payload = serde_json::to_vec(value)
             .map_err(|error| PrivateGroupError::Codec(error.to_string()))?;
         SenderProof::sign(
-            self.node
-                .identity_signer()
-                .map_err(|error| PrivateGroupError::Moss(error.to_string()))?,
+            self.node.account_signer(),
             &self.crypto,
             &self.application_context(channel),
             payload,
@@ -57,8 +55,10 @@ impl GroupSession {
         let member = self.crypto.member_identity_for_signer(&sender.mls_signer);
         if member.is_none()
             || (self.org_pubkey.is_some()
-                && (member.as_deref() != Some(&sender.peer_id)
-                    || !self.roster_contains(&sender.peer_id)))
+                && (member
+                    .as_ref()
+                    .is_none_or(|member| *member != sender.account)
+                    || !self.roster_contains(&sender.account)))
         {
             return Err(PrivateGroupError::Codec(
                 "sender is not an authorized group member".into(),
@@ -174,7 +174,7 @@ impl GroupSession {
                 let offer: AttachmentOffer =
                     serde_json::from_slice(body).map_err(|e| e.to_string())?;
                 offer.verify(&context, Some(signer))?;
-                if offer.manifest.from_fingerprint != sender.peer_id {
+                if offer.manifest.from_fingerprint != sender.account {
                     return Err("attachment author mismatch".into());
                 }
                 Ok(())
@@ -183,7 +183,7 @@ impl GroupSession {
         let offer: AttachmentOffer = decode_json(&staged.body)?;
         let message = self.attachment_history_message(
             from_device,
-            sender.peer_id.clone(),
+            sender.account.to_string(),
             &offer,
             sent_at_ms,
         );
@@ -211,7 +211,7 @@ impl GroupSession {
         if body.device != name {
             return Err(PrivateGroupError::Codec("typing name mismatch".into()));
         }
-        self.note_member_typing(sender.peer_id, name, now_ms());
+        self.note_member_typing(sender.account.into_string(), name, now_ms());
         Ok(())
     }
 
@@ -224,7 +224,7 @@ impl GroupSession {
         self.require_author(&offer.from_fingerprint, &sender)?;
         crate::private_dm_runtime::invite_ownership::verify_offered_invite(
             &offer.invite_uri,
-            &sender.peer_id,
+            sender.account.as_str(),
             &offer.target_fingerprint,
         )
         .map_err(PrivateGroupError::Codec)?;
@@ -238,7 +238,7 @@ impl GroupSession {
         claimed: &str,
         sender: &VerifiedSender,
     ) -> Result<(), PrivateGroupError> {
-        if claimed != sender.peer_id {
+        if claimed != sender.account {
             return Err(PrivateGroupError::Codec("sender identity mismatch".into()));
         }
         Ok(())

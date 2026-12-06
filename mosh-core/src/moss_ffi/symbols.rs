@@ -14,10 +14,6 @@ pub(super) type MossRoomChannel =
     unsafe extern "C" fn(MossHandle, *const c_char, *const c_char) -> i32;
 pub(super) type MossRoomPeerDiscovery =
     unsafe extern "C" fn(MossHandle, *const c_char, i32, *const c_char) -> i32;
-/// `Moss_HostAnonymousRoom` / `Moss_JoinAnonymousRoom`: room, PSK, PSK
-/// length and the 32-byte host seed or host public key.
-pub(super) type MossAnonymousRoom =
-    unsafe extern "C" fn(MossHandle, *const c_char, *const u8, u32, *const u8) -> i32;
 pub(super) type MossPublishRoom =
     unsafe extern "C" fn(MossHandle, *const c_char, *const c_char, *const u8, u32) -> i32;
 pub(super) type MossConnect = unsafe extern "C" fn(MossHandle, *const c_char) -> i32;
@@ -52,6 +48,83 @@ pub(super) type PacketCallback = unsafe extern "C" fn(*const u8, *const u8, u32)
 pub(super) type MossSetPacketCallbackFn =
     unsafe extern "C" fn(MossHandle, Option<PacketCallback>) -> i32;
 pub(super) type MossSetActivityModeFn = unsafe extern "C" fn(MossHandle, i32) -> i32;
+/// `Moss_SetOnionRelay`: handle, consent (0 or 1) and budget in KiB/s (0 = Moss default).
+pub(super) type MossSetOnionRelayFn = unsafe extern "C" fn(MossHandle, i32, i32) -> i32;
+/// `Moss_OpenOnionRendezvous`: handle, the other end's address (or NULL),
+/// distinct operators (0 or 1), timeout in ms; the address as a Moss heap
+/// string, or NULL.
+pub(super) type MossOpenOnionRendezvousFn =
+    unsafe extern "C" fn(MossHandle, *const c_char, i32, i32) -> *mut c_char;
+/// `Moss_OpenOnionRendezvousRoute`: handle, local and remote addresses,
+/// relay count (0 = 2), distinct operators (0 or 1), timeout in ms.
+pub(super) type MossOpenOnionRendezvousRouteFn =
+    unsafe extern "C" fn(MossHandle, *const c_char, *const c_char, i32, i32, i32) -> i32;
+/// `Moss_OpenOnionFastRendezvous`: as `Moss_OpenOnionRendezvous`, with the
+/// hex issuer key id of the caller's tokens before the timeout.
+pub(super) type MossOpenOnionFastRendezvousFn =
+    unsafe extern "C" fn(MossHandle, *const c_char, i32, *const c_char, i32) -> *mut c_char;
+/// `Moss_OpenOnionRendezvousRouteWithTokens`: as
+/// `Moss_OpenOnionRendezvousRoute`, with comma-separated hex tokens, one per
+/// relay, before the timeout.
+pub(super) type MossOpenOnionPaidRouteFn = unsafe extern "C" fn(
+    MossHandle,
+    *const c_char,
+    *const c_char,
+    i32,
+    i32,
+    *const c_char,
+    i32,
+) -> i32;
+/// `Moss_CloseOnionRendezvous` and `Moss_CloseOnionRoute`: handle and a name.
+pub(super) type MossCloseOnionFn = unsafe extern "C" fn(MossHandle, *const c_char) -> i32;
+/// `Moss_OnionRouteRelays`: handle and the route's name; a JSON heap string.
+pub(super) type MossOnionRouteRelaysFn =
+    unsafe extern "C" fn(MossHandle, *const c_char) -> *mut c_char;
+
+/// The rendezvous routes calls use (MOSH-179). A library has all of them or
+/// none.
+#[derive(Clone, Copy)]
+pub(super) struct OnionCallSymbols {
+    pub open_rendezvous: MossOpenOnionRendezvousFn,
+    pub close_rendezvous: MossCloseOnionFn,
+    pub open_route: MossOpenOnionRendezvousRouteFn,
+    pub send: MossSendToPeerFn,
+    pub close_route: MossCloseOnionFn,
+    pub route_relays: MossOnionRouteRelaysFn,
+    /// Routes paid with tokens at fast relays (MOSH-180), when the library
+    /// has them.
+    pub fast: Option<FastRouteSymbols>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct FastRouteSymbols {
+    pub open_rendezvous: MossOpenOnionFastRendezvousFn,
+    pub open_route: MossOpenOnionPaidRouteFn,
+}
+
+impl OnionCallSymbols {
+    pub(super) fn load(library: &Library) -> Option<Self> {
+        Some(Self {
+            open_rendezvous: try_load_symbol(library, b"Moss_OpenOnionRendezvous\0")?,
+            close_rendezvous: try_load_symbol(library, b"Moss_CloseOnionRendezvous\0")?,
+            open_route: try_load_symbol(library, b"Moss_OpenOnionRendezvousRoute\0")?,
+            send: try_load_symbol(library, b"Moss_SendOnion\0")?,
+            close_route: try_load_symbol(library, b"Moss_CloseOnionRoute\0")?,
+            route_relays: try_load_symbol(library, b"Moss_OnionRouteRelays\0")?,
+            fast: FastRouteSymbols::load(library),
+        })
+    }
+}
+
+impl FastRouteSymbols {
+    fn load(library: &Library) -> Option<Self> {
+        Some(Self {
+            open_rendezvous: try_load_symbol(library, b"Moss_OpenOnionFastRendezvous\0")?,
+            open_route: try_load_symbol(library, b"Moss_OpenOnionRendezvousRouteWithTokens\0")?,
+        })
+    }
+}
+
 #[cfg(target_os = "android")]
 pub(super) type MossNotifyNetworkChangedFn = unsafe extern "C" fn(MossHandle) -> i32;
 

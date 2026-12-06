@@ -104,15 +104,8 @@ The carrier's proof is layered:
 
 ## Maintainability exceptions
 
-The repo's file limit is 400 lines; the files below exceed it and are
-recorded here per the exception policy. They are pre-existing: this
-slice did not grow them materially, and the split is separate refactoring
-work, not a change this decision requires.
-
-| file | reason |
-|---|---|
-| `mosh-core/src/private_dm_runtime.rs` (~4.4k lines) | the DM session state machine, handshake, attachments, calls and receipts in one runtime; splitting is a dedicated refactor |
-| `mosh-core/src/private_group_runtime.rs` (~3.9k lines) | the same shape for groups |
-| `mosh-core/src/private_dm_runtime/state_tests.rs` (~1.1k lines) | one harness file per runtime keeps the test helpers beside the tests they serve |
-| `mosh-probe/src/main.rs` (~1.4k lines) | the headless probe carries all three conversation kinds in one binary |
-| `mosh-core/src/api/diagnostics.rs` (~400 lines) | at the limit; new panel fields split the file before it grows further |
+The repo's file limit is 400 lines. When this decision was taken,
+`private_dm_runtime.rs`, `private_group_runtime.rs`, the DM `state_tests.rs`,
+`mosh-probe/src/main.rs` and `api/diagnostics.rs` exceeded it and were
+recorded here as exceptions. They have since been split and are all within
+the limit, so no exception stands.

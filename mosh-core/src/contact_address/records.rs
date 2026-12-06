@@ -72,6 +72,14 @@ pub(crate) struct OutgoingRequest {
     /// acknowledgement starts it afresh.
     #[serde(default)]
     pub owner_wakes: OwnerWakes,
+    /// The link was scanned from the owner's screen in person, so the chat
+    /// it becomes starts trusted with the direct path (ADR 0058).
+    #[serde(default)]
+    pub in_person: bool,
+    /// What the owner's QR device drew for this request's meeting code,
+    /// from its acknowledgement; the code is shown once it is known.
+    #[serde(default)]
+    pub meeting_nonce: Option<[u8; 16]>,
 }
 
 /// When something repeated until the other side answers is due next: at

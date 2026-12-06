@@ -5,7 +5,7 @@ import 'package:mosh/src/rust/org_runtime.dart' show OrgSnapshot, OrgMemberView;
 String? linkedSessionId(OrgSnapshot org, OrgMemberView member) {
   for (final link in org.dmLinks) {
     final sessionId = link.sessionId;
-    if (link.peerId == member.mossPeerId &&
+    if (link.accountId == member.accountId &&
         sessionId != null &&
         sessionId.isNotEmpty) {
       return sessionId;
@@ -17,7 +17,7 @@ String? linkedSessionId(OrgSnapshot org, OrgMemberView member) {
 /// Everyone a new org group is offered to: the roster minus us.
 List<String> orgGroupInvitees(OrgSnapshot org) => org.members
     .where((m) => !m.isSelf)
-    .map((m) => m.mossPeerId)
+    .map((m) => m.accountId)
     .toList(growable: false);
 
 /// The label a new org group is created with: [label] trimmed, or none

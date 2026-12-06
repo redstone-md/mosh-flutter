@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/gateway/conversation_target.dart'
     show ConversationKind, GroupTarget;
+import 'package:mosh/src/state/anonymity_providers.dart';
 import 'package:mosh/src/state/channel_group_providers.dart';
 import 'package:mosh/src/features/conversation/conversation_chrome.dart';
 import 'package:mosh/src/features/conversation/conversation_app_bar.dart';
@@ -67,14 +68,18 @@ class _GroupScreenHeaderState extends ConsumerState<GroupScreenHeader> {
     final l = AppLocalizations.of(context)!;
     final async = ref.watch(groupSnapshotProvider(widget.groupId));
     final group = async.value;
+    // Only a group off Moss waits for Tor, so only it asks how Tor is.
+    final tor =
+        group?.anonymous == true ? ref.watch(torStatusProvider).value : null;
     return ConversationAppBar(
       chrome: widget.chrome,
       kind: ConversationKind.group,
       avatarName: group?.label ?? l.groupUntitled,
       title: ConversationHeaderTitle(
         name: group == null ? widget.groupId : group.label ?? l.groupUntitled,
-        subtitle: group == null ? '' : groupHeaderLine(l, group),
-        urgentSubtitle: group == null ? null : groupHeaderUrgentLine(l, group),
+        subtitle: group == null ? '' : groupHeaderLine(l, group, tor: tor),
+        urgentSubtitle:
+            group == null ? null : groupHeaderUrgentLine(l, group, tor: tor),
         onOpenDetails: widget.chrome.onOpenPeerStatus,
       ),
       leaveMenuLabel: l.groupLeaveLabel,

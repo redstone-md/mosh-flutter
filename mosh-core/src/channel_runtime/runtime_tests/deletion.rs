@@ -19,8 +19,9 @@ impl Fixture {
             .status
     }
     fn identity(&self) -> crate::device_link::identity::DeviceIdentity {
-        let peer = &self.runtime.channels.get(ROOM).unwrap().device_fingerprint;
-        crate::device_link::identity::DeviceIdentity::open(self.store.clone(), peer).unwrap()
+        let account = self.runtime.channels.get(ROOM).unwrap().node.account();
+        crate::device_link::identity::DeviceIdentity::open(self.store.clone(), account.as_str())
+            .unwrap()
     }
 }
 
@@ -38,12 +39,8 @@ fn text(sender: &mut Fixture, receiver: &mut Fixture) -> String {
 fn deletion(sender: &mut Fixture, receiver: &mut Fixture, message: DeletionMessage) {
     let session = sender.runtime.channels.get(ROOM).unwrap();
     for message in fragments::split(&message).unwrap() {
-        let frame = cipher::seal_channel(
-            &session.deletions.context,
-            session.node.identity_signer().unwrap(),
-            &message,
-        )
-        .unwrap();
+        let frame =
+            cipher::seal_channel(&session.deletions.context, &session.identity, &message).unwrap();
         receiver.deliver(MossReceivedMessage {
             channel: session.blob_topic.clone(),
             payload: serde_json::to_vec(&ChannelBlobEnvelope::MessageDeletion { frame }).unwrap(),
@@ -165,14 +162,8 @@ fn a_revoked_installation_reports_the_revoked_bridge_category() {
     let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let mut f = Fixture::new();
     let sent = f.runtime.send(ROOM, "retain me".into()).unwrap();
-    let peer = f
-        .runtime
-        .channels
-        .get(ROOM)
-        .unwrap()
-        .device_fingerprint
-        .clone();
-    let mut identity = DeviceIdentity::open(f.store.clone(), &peer).unwrap();
+    let account = f.runtime.channels.get(ROOM).unwrap().node.account();
+    let mut identity = DeviceIdentity::open(f.store.clone(), account.as_str()).unwrap();
     let other = ed25519_dalek::SigningKey::from_bytes(&[8; 32]);
     identity.record.roster = identity
         .roster()
@@ -265,39 +256,40 @@ fn personal_attachment_erasure_matches_an_older_own_copy_even_after_shared_erasu
     }
 }
 
+// Own devices are strangers in a channel (ADR 0059): a linked device's
+// message is its own to delete, its sibling cannot delete it, and the sibling
+// confirms the deletion as another member would.
 #[test]
-fn linked_channel_deletion_waits_for_a_certificate_and_another_account() {
+fn a_linked_device_deletes_its_own_channel_message_and_its_sibling_confirms_it() {
     let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut root, mut linked) = (Fixture::new(), Fixture::new());
     link_accounts(&root, &linked);
+    crate::device_link::test_support::certify_device(root.identity(), linked.identity());
     let id = text(&mut linked, &mut root);
-    assert!(
-        !linked.runtime.poll(ROOM).unwrap().messages[0]
+    let can_delete = |fixture: &mut Fixture| {
+        fixture.runtime.poll(ROOM).unwrap().messages[0]
             .metadata
             .as_ref()
             .unwrap()
             .can_delete_for_everyone
-    );
-    assert!(linked
-        .runtime
-        .delete_messages(ROOM, std::slice::from_ref(&id), DeleteScope::ForEveryone)
-        .is_err());
-    crate::device_link::test_support::certify_device(root.identity(), linked.identity());
+    };
+    assert!(!can_delete(&mut root));
+    assert!(can_delete(&mut linked));
+
     linked
         .runtime
         .delete_messages(ROOM, &[id], DeleteScope::ForEveryone)
         .unwrap();
     state(&mut linked, &mut root);
     state(&mut root, &mut linked);
-    assert_eq!(linked.deletion_status(), DeletionStatus::Pending);
-    let mut external = Fixture::new();
-    state(&mut linked, &mut external);
-    state(&mut external, &mut linked);
     assert_eq!(linked.deletion_status(), DeletionStatus::Confirmed);
 }
 
+// A device revoked from the account gains nothing in a channel: its key
+// there was never the sibling's, so its deletion of the sibling's message is
+// ignored.
 #[test]
-fn a_locally_revoked_channel_device_cannot_delete_an_active_own_devices_message() {
+fn a_revoked_device_cannot_delete_its_former_sibling_s_channel_message() {
     let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
     let (mut root, mut retired) = (Fixture::new(), Fixture::new());
     link_accounts(&root, &retired);
@@ -338,14 +330,7 @@ fn forged_deletion(
     target: crate::message_deletion::MessageOrigin,
 ) -> crate::message_deletion::DeletionRecord {
     use ed25519_dalek::Signer;
-    let key = sender
-        .runtime
-        .channels
-        .get(ROOM)
-        .unwrap()
-        .node
-        .identity_signer()
-        .unwrap();
+    let key = &sender.runtime.channels.get(ROOM).unwrap().identity;
     let actor = hex::encode(key.verifying_key().as_bytes());
     let mut request = crate::message_deletion::protocol::DeleteRequest {
         operation: crate::message_id::occurrence_id("delete"),
@@ -355,12 +340,7 @@ fn forged_deletion(
         moderated: false,
         epoch: 0,
         signature: String::new(),
-        ownership: crate::message_deletion::ownership::create(
-            Some(&sender.store),
-            Some(&actor),
-            &actor,
-        )
-        .unwrap(),
+        ownership: Some(crate::message_deletion::ownership::standalone(key)),
     };
     request.signature = hex::encode(key.sign(&request.input().unwrap()).to_bytes());
     shared::canonical(request, DeletionStatus::Pending, None).unwrap()

@@ -2,12 +2,16 @@
 //! (ADR 0056). The address module owns the records; this runtime hosts the
 //! route, answers and repeats frames in its service step, and on Accept
 //! turns a request into an ordinary DM.
+mod choices;
 mod decisions;
+mod hosting;
 mod intake;
 mod joining;
+mod meeting;
 mod opener;
 mod opener_withdrawal;
 mod owner;
+mod owner_replies;
 mod owner_withdrawal;
 mod replace;
 mod request_wake;
@@ -57,7 +61,7 @@ pub(super) struct ContactDesk {
     book: Option<SharedBook>,
     /// The route rooms this installation hosts, with their request channels.
     hosted: BTreeMap<String, String>,
-    /// No anonymous rooms on this transport; nothing is retried.
+    /// No contact routes on this transport; nothing is retried.
     unavailable: bool,
     host_retry_ms: u64,
     /// Routes this installation joined for its outgoing requests and
@@ -72,6 +76,11 @@ pub(super) struct ContactDesk {
     frames_opened_this_step: usize,
     /// Request wakes for Dart to send.
     request_wakes: Vec<crate::conversation::wake::Wake>,
+    /// The secrets this device's screen showed in a QR.
+    meetings: crate::contact_address::Meetings,
+    /// Requests whose meeting the user confirmed, by request id, until
+    /// their chat is trusted.
+    met: std::collections::BTreeSet<[u8; 16]>,
 }
 
 impl ContactDesk {
@@ -98,9 +107,21 @@ impl ContactDesk {
 }
 
 impl PrivateDmRuntime {
+    /// Whether the account has a contact address, without creating one.
+    pub fn has_contact_address(&mut self) -> Result<bool, ContactAddressError> {
+        Ok(self.contact_book()?.exists())
+    }
+
+    /// The book, told which installation this is: the address's onion
+    /// service here is keyed for it.
     fn contact_book(&mut self) -> Result<MutexGuard<'_, AddressBook>, ContactAddressError> {
         let store = self.sessions.persistence().cloned();
-        self.contact.book(store.as_ref())
+        let installation = self.transport.local_account();
+        let mut book = self.contact.book(store.as_ref())?;
+        if let Some(installation) = installation {
+            book.bind_installation(installation.as_str());
+        }
+        Ok(book)
     }
 
     /// Requests waiting for a decision and requests this installation sent.
@@ -152,7 +173,7 @@ impl PrivateDmRuntime {
 
     /// The contact part of a tick: host the route, repeat what the other
     /// side has not answered, finish requests whose chat was admitted and
-    /// apply what linked devices decided.
+    /// apply what linked devices decided, trust included.
     pub(super) fn pump_contacts(&mut self, now: u64) {
         if self.sessions.persistence().is_none() {
             return;
@@ -163,6 +184,8 @@ impl PrivateDmRuntime {
         self.repeat_invitations(now);
         self.finish_admitted_requests();
         self.settle_contact_requests(now);
+        self.trust_met_chats(now);
+        self.follow_trust_choices();
     }
 }
 
@@ -210,6 +233,8 @@ mod background_tests;
 mod decision_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tor_tests;
 
 #[cfg(test)]
 mod delivery_tests;
@@ -218,6 +243,8 @@ mod delivery_tests;
 mod joining_tests;
 #[cfg(test)]
 mod limit_tests;
+#[cfg(test)]
+mod meeting_tests;
 #[cfg(test)]
 mod pending_limit_tests;
 #[cfg(test)]

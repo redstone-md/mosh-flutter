@@ -199,3 +199,26 @@ fn simultaneous_identity_initializers_keep_one_stored_identity() {
         identities.0.device()
     );
 }
+
+// A device packet to a device no path reaches failed as "invalid DM device
+// authorization", so the log blamed a signature for a missing connection.
+#[test]
+fn a_packet_to_an_unreachable_device_says_it_is_unreachable() {
+    use crate::account_id::AccountId;
+    use crate::private_dm_runtime::transport::memory::MemoryNet;
+    use crate::private_dm_runtime::DmTransport;
+    let (_dir, identity) = identity();
+    let transport: std::sync::Arc<dyn DmTransport> = MemoryNet::new().endpoint("here");
+    let message = DeviceMessage::Ack {
+        session_id: "existing-dm".into(),
+        request_id: "join-1".into(),
+        epoch: 2,
+    };
+
+    let gone = AccountId::new("gone");
+    let refused = super::runtime::send_packet(&transport, &identity, &gone, message)
+        .unwrap_err()
+        .to_string();
+
+    assert!(refused.contains(super::NO_DEVICE_PEERS), "{refused}");
+}

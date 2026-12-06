@@ -45,8 +45,10 @@ pub(crate) fn ensure_runtime(
 fn construct_runtime() -> Result<PrivateDmRuntime, PrivateDmRuntimeError> {
     let resources = crate::api::shared_runtime::ensure_shared_resources()
         .map_err(PrivateDmRuntimeError::Moss)?;
+    let routes = super::shared_runtime::routes(&resources.shared_node);
     let mut runtime = PrivateDmRuntime::from_shared_node(
         resources.shared_node,
+        routes,
         resources.attachment_store,
         resources.persistence,
     );

@@ -91,7 +91,7 @@ impl NativeCheckpoint {
                 channel_kind: &self.binding_channel,
             })
             .map_err(PrivateGroupError::Codec)?;
-        if sender.peer_id != context.moss_key || hex::encode(&sender.mls_signer) != context.mls_key
+        if sender.account != context.moss_key || hex::encode(&sender.mls_signer) != context.mls_key
         {
             return Err(PrivateGroupError::Codec(
                 "membership checkpoint keys differ".into(),

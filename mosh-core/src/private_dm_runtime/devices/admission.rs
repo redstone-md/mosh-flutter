@@ -3,6 +3,7 @@ use super::types::DmOffer;
 use super::{invalid, proof::IdentityClaim, runtime::send_packet, types::*};
 use crate::device_link::{identity::DeviceIdentity, roster::DeviceRoster, types::DeviceDescriptor};
 
+// Size exception (AGENTS.md): linked-device admission, one protocol from offer to ack.
 impl PrivateDmRuntime {
     pub(super) fn receive_device_offer(
         &mut self,
@@ -35,23 +36,28 @@ impl PrivateDmRuntime {
         let mut crypto = MlsSessionCrypto::new(&identity.device().device_id)?;
         let request = JoinRequest {
             request_id: crypto.random_token(JOIN_TOKEN)?,
-            claim: IdentityClaim::create(
+            claim: IdentityClaim::create_answering_at(
                 identity,
+                identity.roster(),
                 &offer.session_id,
                 &crypto.signer_public(),
                 &offer.own_name,
+                self.transport.local_onion(),
             )?,
             key_package: crypto.key_package_bytes()?,
         };
         let mut session = self.pending_device_session(offer, crypto, request.clone(), sender)?;
         self.restore_revoked_history(&mut session)?;
         self.persist_device_session(&session)?;
+        // Its contact's trust counts at once, before the sibling's word on
+        // what it holds back reaches this device (`sibling_holds.rs`).
+        session.describe_counterpart();
         self.sessions.mark_record_final(&session.session_id);
         self.sessions.insert(session.session_id.clone(), session);
         send_packet(
             &self.transport,
             identity,
-            &sender.moss_peer_id,
+            &sender.account(),
             DeviceMessage::Join(request),
         )
     }
@@ -80,20 +86,21 @@ impl PrivateDmRuntime {
             Arc::clone(self.sessions.attachment_store()),
         );
         session.peer_display_name = Some(offer.peer_name);
-        session.peer_moss_id = offer
+        session.route = offer.route;
+        session.peer_account = offer
             .topology
             .clients
             .iter()
             .find(|client| !offer.topology.own(&client.mls_signer))
             .map(IdentityClaim::device)
             .transpose()?
-            .map(|device| device.moss_peer_id);
+            .map(|device| device.account());
         let history_import = super::history::HistoryImport::new(&request.request_id, sender);
         session.membership = Some(DeviceMembership {
             topology: offer.topology,
             joining: Some(PendingJoin {
                 request,
-                authorizer_peer: sender.moss_peer_id.clone(),
+                authorizer_peer: sender.account(),
                 group_id: offer.group_id,
             }),
             delivery: None,
@@ -188,11 +195,18 @@ impl PrivateDmRuntime {
         {
             return self.send_admission_ack(identity, sender, &admission);
         }
+        let from_counterpart = sender_roster.user_id() != membership.topology.own_user_id;
         let (crypto, mut next) = stage_admission(session, &admission)?;
         if let Some(evidence) = evidence {
             next.retain_epoch(evidence)?;
         }
         self.install_device_transition(&session_id, crypto, next)?;
+        if from_counterpart {
+            // The counterpart wrote this epoch, so it holds it: its signed
+            // admission is the evidence a frame of the epoch would be, and
+            // its frames may have come first and failed to decrypt.
+            self.session_mut(&session_id)?.note_authenticated();
+        }
         self.send_admission_ack(identity, sender, &admission)
     }
 
@@ -205,7 +219,7 @@ impl PrivateDmRuntime {
         send_packet(
             &self.transport,
             identity,
-            &sender.moss_peer_id,
+            &sender.account(),
             DeviceMessage::Ack {
                 session_id: admission.request.claim.session_id.clone(),
                 request_id: admission.request.request_id.clone(),
@@ -245,7 +259,7 @@ impl PrivateDmRuntime {
         }
         let mut next = membership.clone();
         let journal = next.delivery.as_mut().ok_or_else(invalid)?;
-        journal.waiting.retain(|peer| peer != &sender.moss_peer_id);
+        journal.waiting.retain(|peer| peer != &sender.account());
         if journal.accepted()? {
             next.delivery = None;
         }

@@ -17,6 +17,10 @@ struct RosterNotice {
     sender: String,
     recipient: String,
     ack: bool,
+    /// The own-devices room key after a revocation, only to a device still
+    /// in the roster.
+    #[serde(default)]
+    devices_room: Option<[u8; 32]>,
     signature: String,
 }
 
@@ -24,23 +28,33 @@ impl RosterNotice {
     fn bytes(&self) -> Result<Vec<u8>> {
         let mut bytes = NOTICE_CONTEXT.to_vec();
         bytes.extend(
-            serde_json::to_vec(&(&self.roster, &self.sender, &self.recipient, self.ack))
-                .map_err(|_| invalid())?,
+            serde_json::to_vec(&(
+                &self.roster,
+                &self.sender,
+                &self.recipient,
+                self.ack,
+                &self.devices_room,
+            ))
+            .map_err(|_| invalid())?,
         );
         Ok(bytes)
     }
 
+    /// The signed notice of `roster` to `recipient`, or its ack. Only a
+    /// notice to a device still in the roster carries `devices_room`.
     fn seal(
         identity: &DeviceIdentity,
         recipient: &str,
         roster: DeviceRoster,
         ack: bool,
+        devices_room: Option<[u8; 32]>,
     ) -> Result<Vec<u8>> {
         let mut notice = Self {
             roster,
             sender: identity.device().device_id.clone(),
             recipient: recipient.into(),
             ack,
+            devices_room,
             signature: String::new(),
         };
         notice.signature = hex::encode(identity.key().sign(&notice.bytes()?).to_bytes());
@@ -71,6 +85,7 @@ impl DeviceLinkRuntime {
             .filter(|d| d.device_id != self.identity.device().device_id)
             .collect();
         record.roster = roster;
+        crate::device_link::rooms::rotate(&mut record);
         self.identity.update(record)?;
         self.roster_last_send = None;
         self.snapshot()
@@ -87,11 +102,12 @@ impl DeviceLinkRuntime {
         for recipient in &self.identity.record.roster_delivery {
             if let Ok(packet) = RosterNotice::seal(
                 &self.identity,
-                &recipient.moss_peer_id,
+                &recipient.account_id,
                 self.identity.roster().clone(),
                 false,
+                crate::device_link::rooms::key_for(&self.identity.record, recipient),
             ) {
-                let _ = self.transport.send(&recipient.moss_peer_id, &packet);
+                let _ = self.transport.send(&recipient.account(), &packet);
             }
         }
         self.roster_last_send = Some(Instant::now());
@@ -105,7 +121,7 @@ impl DeviceLinkRuntime {
             return Err(invalid());
         }
         let notice: RosterNotice = serde_json::from_slice(bytes).map_err(|_| invalid())?;
-        if notice.recipient != self.identity.device().moss_peer_id {
+        if notice.recipient != self.identity.device().account_id {
             return Err(invalid());
         }
         let sender = notice
@@ -119,26 +135,57 @@ impl DeviceLinkRuntime {
             .verify_strict(&notice.bytes()?, &signature)
             .map_err(|_| invalid())?;
         if notice.ack {
-            if notice.roster.digest()? != self.identity.roster().digest()? {
-                return Err(invalid());
-            }
-            let mut record = self.identity.record.clone();
-            record
-                .roster_delivery
-                .retain(|d| d.device_id != sender.device_id);
-            self.identity.update(record)?;
+            self.roster_acknowledged(&notice, &sender)?;
         } else {
-            if !notice.roster.devices()?.contains(&sender) {
-                return Err(invalid());
-            }
-            if notice.roster.digest()? != self.identity.roster().digest()? {
-                self.identity.adopt_roster(notice.roster.clone())?;
-            }
-            self.reconcile_removal()?;
-            let ack =
-                RosterNotice::seal(&self.identity, &sender.moss_peer_id, notice.roster, true)?;
-            let _ = self.transport.send(&sender.moss_peer_id, &ack);
+            self.take_roster(notice, &sender)?;
         }
         Ok(true)
+    }
+
+    /// A sibling saved our roster: it no longer needs the notice, and
+    /// once every remaining device has the new room key the old room goes.
+    fn roster_acknowledged(
+        &mut self,
+        notice: &RosterNotice,
+        sender: &DeviceDescriptor,
+    ) -> Result<()> {
+        if notice.roster.digest()? != self.identity.roster().digest()? {
+            return Err(invalid());
+        }
+        let mut record = self.identity.record.clone();
+        record
+            .roster_delivery
+            .retain(|d| d.device_id != sender.device_id);
+        crate::device_link::rooms::settle(&mut record);
+        self.identity.update(record)
+    }
+
+    /// A sibling's roster, with the own-devices room key that goes with it.
+    fn take_roster(&mut self, notice: RosterNotice, sender: &DeviceDescriptor) -> Result<()> {
+        if !notice.roster.devices()?.contains(sender) {
+            return Err(invalid());
+        }
+        if notice.roster.digest()? != self.identity.roster().digest()? {
+            self.identity.adopt_roster(notice.roster.clone())?;
+        }
+        // The key is the one that goes with this roster; a notice of
+        // another roster says nothing about the room.
+        if notice.devices_room.is_some()
+            && notice.roster.digest()? == self.identity.roster().digest()?
+        {
+            let mut record = self.identity.record.clone();
+            crate::device_link::rooms::adopt(&mut record, notice.devices_room);
+            self.identity.update(record)?;
+        }
+        self.reconcile_removal()?;
+        let ack = RosterNotice::seal(
+            &self.identity,
+            &sender.account_id,
+            notice.roster,
+            true,
+            None,
+        )?;
+        let _ = self.transport.send(&sender.account(), &ack);
+        Ok(())
     }
 }

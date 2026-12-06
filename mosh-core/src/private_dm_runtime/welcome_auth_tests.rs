@@ -8,7 +8,9 @@ fn welcome(id: &str, outcome: &crate::mls_crypto::AddOutcome, name: &str) -> Vec
         from_device: name.into(),
         welcome_b64: encode(&outcome.welcome_bytes),
         ratchet_tree_b64: encode(&outcome.tree_bytes),
-        moss_peer_id: Some("c".repeat(64)),
+        account: Some("c".repeat(64).into()),
+        onion: None,
+        room: None,
     })
     .unwrap()
 }
@@ -73,7 +75,8 @@ fn an_offer_target_cannot_be_impersonated_by_an_unsigned_key_package() {
         participant_id: "attacker".into(),
         from_device: "intended target".into(),
         key_package_b64: encode(&attacker.key_package_bytes().unwrap()),
-        moss_peer_id: Some("a".repeat(64)),
+        account: Some("a".repeat(64).into()),
+        onion: None,
     };
     let _ = session.handle_control(serde_json::to_vec(&package).unwrap());
     assert_eq!(

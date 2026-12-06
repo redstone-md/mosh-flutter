@@ -9,10 +9,11 @@
 //! switched it on must stay on across launches, and a user who switched it
 //! off must stay off — the file stores the actual boolean either way.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+
+use crate::json_setting;
 
 const FILE_NAME: &str = "read-receipts.json";
 
@@ -31,21 +32,18 @@ pub fn setting_path(config_dir: &Path) -> PathBuf {
 /// same thing — the feature is off, its default — rather than the launch
 /// failing over a config file.
 pub fn load(config_dir: &Path) -> Option<ReadReceiptsSetting> {
-    let raw = fs::read(setting_path(config_dir)).ok()?;
-    serde_json::from_slice(&raw).ok()
+    json_setting::load(config_dir, FILE_NAME)
 }
 
 /// Writes the answer down. Both values persist: an off is a decision too.
 pub fn save(config_dir: &Path, setting: &ReadReceiptsSetting) -> std::io::Result<()> {
-    fs::create_dir_all(config_dir)?;
-    let body = serde_json::to_vec_pretty(setting)
-        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
-    fs::write(setting_path(config_dir), body)
+    json_setting::save(config_dir, FILE_NAME, setting)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     fn scratch(name: &str) -> PathBuf {
         let dir =

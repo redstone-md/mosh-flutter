@@ -36,6 +36,7 @@ pub(crate) struct Connection {
     selection: Selection,
 }
 
+// Size exception (AGENTS.md): one media connection's lifecycle as a single state machine.
 impl Connection {
     /// The engine's packets travel over a link from `sender`, never through `pump`.
     pub fn new(
@@ -57,7 +58,8 @@ impl Connection {
         {
             return Err("media description does not match the selected pair".into());
         }
-        let wire = sender.link(&context.peer, &binding.media_session);
+        let peer = context.peer.as_ref().ok_or("call has no remote account")?;
+        let wire = sender.link(peer, &binding.media_session);
         let mut engine = Engine::new(&binding, context.caller, wire)?;
         let local = parse_local(if let Some(offer) = offer {
             engine.ask(json!({"action":"remote","description":offer}))?
@@ -163,7 +165,7 @@ impl Connection {
         let measuring = Instant::now();
         self.reporter.update(
             &mut self.engine,
-            &self.context.peer,
+            self.context.peer.as_ref(),
             self.ready,
             transport,
             sender,

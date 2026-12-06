@@ -1,6 +1,7 @@
 use super::*;
+use crate::account_key::set_account_keystore;
 use crate::device_link::wire::{self, LinkMessage};
-use crate::moss_ffi::{set_moss_keystore, MossFfiRuntime};
+use crate::moss_ffi::MossFfiRuntime;
 use ed25519_dalek::SigningKey;
 
 #[test]
@@ -30,9 +31,8 @@ fn removed_authorizer_process() {
     std::fs::create_dir_all(&dir).unwrap();
     let store =
         Arc::new(Persistence::open_with_dek(&dir.join("local.redb"), rand::random()).unwrap());
-    set_moss_keystore(store.clone());
+    set_account_keystore(store.clone());
     let moss = Arc::new(MossFfiRuntime::load_default().unwrap());
-    moss.install_keystore().unwrap();
     let shared = SharedMossNode::new(moss);
     let mut runtime = DeviceLinkRuntime::open(shared, store.clone()).unwrap();
     let own = runtime.identity.device().clone();
@@ -47,7 +47,7 @@ fn removed_authorizer_process() {
     runtime.identity.update(record).unwrap();
     advance_authorization(&mut runtime);
     // A separate identity owner uses the same public CAS boundary as DM adoption.
-    let mut other_owner = DeviceIdentity::open(store, &own.moss_peer_id).unwrap();
+    let mut other_owner = DeviceIdentity::open(store, &own.account_id).unwrap();
     let removed = other_owner
         .roster()
         .revoke(&own.device_id, &root_key)

@@ -57,7 +57,7 @@ impl GroupSession {
         let Some(author) = witness.rival_author(&theirs) else {
             return;
         };
-        if self.roster_role_is_admin(&author) {
+        if self.roster_role_is_admin(&AccountId::new(author.as_str())) {
             self.forked_off = true;
             self.record_dirty = true;
             dlog::write(

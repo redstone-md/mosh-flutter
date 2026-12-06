@@ -9,12 +9,12 @@ import '../../support/pump.dart';
 const own = DeviceDescriptor(
     deviceId: 'own',
     signingPublicKey: 'own-key',
-    mossPeerId: 'own-peer',
+    accountId: 'own-peer',
     name: 'Main desktop');
 const other = DeviceDescriptor(
     deviceId: 'other',
     signingPublicKey: 'other-key',
-    mossPeerId: 'other-peer',
+    accountId: 'other-peer',
     name: 'Office desktop');
 
 void main() {

@@ -33,6 +33,11 @@ mixin NativeCallBridge {
           cameraId: cameraId,
           cameraSelection: cameraSelection);
 
+  /// The user agreed to go direct in an anonymous call (MOSH-179).
+  Future<void> nativeCallDirectly(
+          {required String sessionId, required String callId}) =>
+      native_call_api.callDirectly(sessionId: sessionId, callId: callId);
+
   Future<native_media.Snapshot?> nativeCallSnapshot(
           {required String sessionId, required String callId}) =>
       native_call_api.snapshot(sessionId: sessionId, callId: callId);

@@ -24,7 +24,7 @@ void main() {
             DeviceDescriptor(
                 deviceId: deviceId,
                 signingPublicKey: 'key',
-                mossPeerId: 'peer',
+                accountId: 'peer',
                 name: 'Desktop'),
           ],
           phase: DeviceLinkPhase.idle,

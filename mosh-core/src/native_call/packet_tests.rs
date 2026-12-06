@@ -3,18 +3,19 @@ use crate::private_dm_runtime::transport::memory::MemoryNet;
 
 #[test]
 fn maximum_packet_can_refill_depleted_budgets_before_expiring() {
-    for relayed in [false, true] {
+    for carrier in [Carrier::Direct, Carrier::Relayed, Carrier::Onion] {
         for priority in [false, true] {
             let started = Instant::now();
-            let limits = capacity(relayed);
+            let limits = capacity(carrier);
             let mut queue = Queue {
-                relayed,
+                carrier,
                 ..Default::default()
             };
-            let bytes = super::super::library::MAX_PACKET + 20;
+            let size = super::super::library::MAX_PACKET + 20;
+            let bytes = carrier.cost(size);
             queue.lane(priority).push_back(Packet {
                 peer: "remote".into(),
-                bytes: vec![1; bytes],
+                bytes: vec![1; size],
                 queued: started,
             });
             let mut total = Budget::new(limits.total_bytes_per_second, started);
@@ -44,7 +45,7 @@ fn maximum_packet_can_refill_depleted_budgets_before_expiring() {
 fn a_late_sender_wakeup_preserves_a_refilled_video_packet() {
     let started = Instant::now();
     let mut queue = Queue {
-        relayed: true,
+        carrier: Carrier::Relayed,
         ..Default::default()
     };
     queue.video.push_back(Packet {
@@ -52,7 +53,7 @@ fn a_late_sender_wakeup_preserves_a_refilled_video_packet() {
         bytes: vec![1; super::super::library::MAX_PACKET + 20],
         queued: started,
     });
-    let limits = capacity(true);
+    let limits = capacity(Carrier::Relayed);
     let mut total = Budget::new(limits.total_bytes_per_second, started);
     let mut video = Budget::new(limits.video_bytes_per_second, started);
     assert!(matches!(
@@ -65,13 +66,18 @@ fn a_late_sender_wakeup_preserves_a_refilled_video_packet() {
 #[test]
 fn video_bursts_fit_the_direct_and_relay_queue_deadlines() {
     for (relayed, credit_ms) in [(true, 0), (true, 120), (false, 0), (false, 120)] {
+        let carrier = if relayed {
+            Carrier::Relayed
+        } else {
+            Carrier::Direct
+        };
         let started = Instant::now();
         let mut now = started + Duration::from_millis(credit_ms);
-        let limits = capacity(relayed);
+        let limits = capacity(carrier);
         let mut total = Budget::new(limits.total_bytes_per_second, started);
         let mut video = Budget::new(limits.video_bytes_per_second, started);
         let mut queue = Queue {
-            relayed,
+            carrier,
             ..Default::default()
         };
         let packet_count = if relayed { 8 } else { 4 };
@@ -105,7 +111,7 @@ fn video_bursts_fit_the_direct_and_relay_queue_deadlines() {
 fn waiting_video_preserves_capacity_for_audio_and_control() {
     let started = Instant::now();
     let mut queue = Queue {
-        relayed: true,
+        carrier: Carrier::Relayed,
         ..Default::default()
     };
     let mut total = Budget::new(48_000, started);
@@ -161,7 +167,9 @@ fn packets_older_than_the_queue_deadline_are_never_sent() {
 fn transport_refusal_is_reported_without_requeueing() {
     let net = MemoryNet::new();
     let sender = Sender::new(net.endpoint("local"));
-    sender.link("missing", &[9; 16]).send(&[2; 16], true);
+    sender
+        .link(&"missing".into(), &[9; 16])
+        .send(&[2; 16], true);
     let deadline = Instant::now() + Duration::from_secs(1);
     while sender.dropped() == 0 {
         assert!(
@@ -207,15 +215,15 @@ mod native {
         net.link_both("a", "b", PeerTransport::Relayed);
         let sending = Sender::new(a.clone());
         let returning = Sender::new(b.clone());
-        sending.relayed(true);
-        returning.relayed(true);
+        sending.carrier(Carrier::Relayed);
+        returning.carrier(Carrier::Relayed);
         let mut planes = vec![0; 640 * 360 * 3 / 2];
         pattern(&mut planes, 0);
         let mut decoded_pixels = vec![0; 640 * 360 * 4];
         let (mut caller, mut callee) = pair(
             true,
-            sending.link("b", &[9; 16]),
-            returning.link("a", &[9; 16]),
+            sending.link(&"b".into(), &[9; 16]),
+            returning.link(&"a".into(), &[9; 16]),
         );
         let started = Instant::now();
         let mut trace = trace::Trace::new(started);
@@ -328,7 +336,7 @@ mod native {
             engine.ask(json!({"action":"start"})).unwrap();
             engine
                 .ask(
-                    json!({"action":"budget", "max_bps":capacity(relayed).encoder_bits_per_second}),
+                    json!({"action":"budget", "max_bps":capacity(if relayed { Carrier::Relayed } else { Carrier::Direct }).encoder_bits_per_second}),
                 )
                 .unwrap();
         }

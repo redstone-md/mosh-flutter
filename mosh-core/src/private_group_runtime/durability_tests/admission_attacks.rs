@@ -60,6 +60,8 @@ fn a_valid_signature_cannot_change_any_pinned_admission_association() {
     };
     let envelope = |binding: SenderProof| {
         serde_json::to_vec(&ControlEnvelope::Welcome {
+            member_routes: Vec::new(),
+            room: None,
             group_id: fixture.id.clone(),
             for_participant_id: session.participant_id.clone(),
             from_fingerprint: admin.fingerprint(),

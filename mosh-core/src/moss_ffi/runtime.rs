@@ -28,8 +28,6 @@ impl MossFfiRuntime {
             unsubscribe_room: load_symbol(&library, b"Moss_UnsubscribeRoom\0")?,
             publish_room: load_symbol(&library, b"Moss_PublishRoom\0")?,
             set_room_peer_discovery: try_load_symbol(&library, b"Moss_SetRoomPeerDiscovery\0"),
-            host_anonymous_room: try_load_symbol(&library, b"Moss_HostAnonymousRoom\0"),
-            join_anonymous_room: try_load_symbol(&library, b"Moss_JoinAnonymousRoom\0"),
             connect: load_symbol(&library, b"Moss_Connect\0")?,
             connect_to_peer: load_symbol(&library, b"Moss_ConnectToPeer\0")?,
             publish: load_symbol(&library, b"Moss_Publish\0")?,
@@ -49,21 +47,17 @@ impl MossFfiRuntime {
             send_to_peer: try_load_symbol(&library, b"Moss_SendToPeer\0"),
             set_packet_callback: try_load_symbol(&library, b"Moss_SetPacketCallback\0"),
             set_activity_mode: try_load_symbol(&library, b"Moss_SetActivityMode\0"),
+            set_onion_relay: try_load_symbol(&library, b"Moss_SetOnionRelay\0"),
+            onion_calls: OnionCallSymbols::load(&library),
             #[cfg(target_os = "android")]
             notify_network_changed: try_load_symbol(&library, b"Moss_NotifyNetworkChanged\0"),
             _library: ManuallyDrop::new(library),
         })
     }
 
-    /// Install the process-global identity callbacks before starting nodes.
-    pub fn install_keystore(&self) -> Result<(), MossFfiError> {
-        check_code("set_key_store", unsafe {
-            (self.set_key_store)(Some(keystore_load), Some(keystore_save))
-        })
-    }
-
-    #[cfg(test)]
-    pub fn uninstall_keystore(&self) -> Result<(), MossFfiError> {
+    /// Leaves Moss without a key store, so it generates a key for each node
+    /// and keeps none of them.
+    fn forget_node_keys(&self) -> Result<(), MossFfiError> {
         check_code("set_key_store", unsafe { (self.set_key_store)(None, None) })
     }
 
@@ -75,15 +69,17 @@ impl MossFfiRuntime {
         let room = mesh_id.to_string();
         let mesh_id = c_string(mesh_id)?;
         let config = c_string(config_json)?;
-        // Moss Init calls these context-free callbacks synchronously. Serializing
-        // Init gives each node only the key Moss actually selected for it.
-        let _init = identity::INIT_LOCK
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        self.install_keystore()?;
-        drop(identity::take_identity());
+        let account_signer = crate::account_key::load_or_create().map_err(|error| {
+            crate::diagnostics_log::write(
+                crate::diagnostics_log::LogLevel::Error,
+                crate::diagnostics_log::kinds::IDENTITY,
+                "",
+                &format!("account key unavailable: {error}"),
+            );
+            MossFfiError::IdentityUnavailable
+        })?;
+        self.forget_node_keys()?;
         let handle = unsafe { (self.init)(mesh_id.as_ptr(), std::ptr::null(), config.as_ptr()) };
-        let identity_signer = identity::take_identity();
 
         if handle <= 0 {
             return Err(MossFfiError::Operation {
@@ -97,12 +93,9 @@ impl MossFfiRuntime {
             native: RwLock::new(transport_owner::NativeNode::new(handle)),
             mesh_id: room,
             config_json: config_json.to_string(),
-            identity_signer,
+            account_signer,
         };
-        if !node.identity_signer.as_ref().is_some_and(|key| {
-            node.identity_public_key_hex().as_deref()
-                == Some(&hex::encode(key.verifying_key().to_bytes()))
-        }) {
+        if node.network_id().is_none() {
             return Err(MossFfiError::IdentityUnavailable);
         }
         Ok(node)

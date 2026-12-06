@@ -3,7 +3,8 @@ import 'package:mosh/src/rust/chat_names/types.dart';
 import 'package:mosh/src/rust/native_call/types.dart' as native_media;
 
 import 'package:mosh/src/gateway/bridge_facade.dart';
-import 'package:mosh/src/rust/api/contact_address.dart' show ContactOpenResult;
+import 'package:mosh/src/rust/api/contact_address.dart'
+    show ContactMeeting, ContactMeetingStatus, ContactOpenResult;
 import 'package:mosh/src/rust/contact_address/snapshot.dart';
 import 'package:mosh/src/rust/api/diagnostics.dart'
     show AppDiagnostics, MossLibraryInfo, NativeRuntimeStatus;
@@ -30,6 +31,7 @@ import 'package:mosh/src/rust/private_group_runtime.dart'
         GroupSnapshot,
         JoinGroupRequest;
 import 'package:mosh/src/rust/vpn_consent.dart' show VpnBypassConsent;
+import 'package:mosh/src/rust/private_dm_runtime/transport/tor/status.dart';
 
 import 'gateway_snapshots.dart';
 import 'scripted_calls.dart';
@@ -43,11 +45,16 @@ part 'scriptable_bridge_network.dart';
 part 'scriptable_bridge_calls.dart';
 part 'scriptable_bridge_native_calls.dart';
 part 'scriptable_bridge_contact_address.dart';
+part 'scriptable_bridge_anonymity.dart';
 
 /// Every method on [BridgeFacade]. Tests name a method through this enum, so
 /// a typo is a compile error instead of a call that is never scripted.
 enum BridgeMethod {
   ensureContactAddress,
+  contactAddressQr,
+  contactMeeting,
+  confirmContactMeeting,
+  endContactMeeting,
   openContactAddress,
   sendContactRequestText,
   listContactRequests,
@@ -57,6 +64,7 @@ enum BridgeMethod {
   blockContactRequest,
   blockContactChat,
   resetContactAddress,
+  hasContactAddress,
   personalNames,
   appDiagnostics,
   mossLibraryInfo,
@@ -101,15 +109,25 @@ enum BridgeMethod {
   getBindInterface,
   getVpnBypassConsent,
   setVpnBypassConsent,
+  onionRelayEnabled,
+  setOnionRelayEnabled,
   callStart,
   nativeCallPrepare,
   nativeCallChoices,
   nativeCallSnapshot,
+  nativeCallDirectly,
   nativeCallShowVideoAt,
   nativeCallShowVideoIn,
   callAccept,
   callDecline,
   callEnd,
+  torStatus,
+  setTorAllowed,
+  alwaysAnonymous,
+  setAlwaysAnonymous,
+  maxAnonymousCalls,
+  setMaxAnonymousCalls,
+  setContactTrusted,
 }
 
 /// One recorded call to the bridge facade.
@@ -125,7 +143,8 @@ class ScriptableBridge extends _ScriptableBridgeState
         _BridgeNetwork,
         _BridgeCalls,
         _BridgeNativeCalls,
-        _BridgeContactAddress {
+        _BridgeContactAddress,
+        _BridgeAnonymity {
   ScriptableBridge({super.conversations});
 }
 
@@ -150,6 +169,7 @@ abstract class _ScriptableBridgeState
   VpnDetection? _vpnDetection;
   String? _bindInterface;
   VpnBypassConsent? _vpnConsent;
+  bool _onionRelayEnabled = false;
   native_media.Snapshot? _nativeCallSnapshot;
   bool _readReceiptsEnabled = false;
   String? _crashReportingSalt;

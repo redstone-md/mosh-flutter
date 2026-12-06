@@ -80,9 +80,8 @@ fn a_new_holder_recovers_a_continuously_admitted_offline_member_after_restart() 
 fn replay_missing_membership(new_holder: bool) {
     let _network = isolated_network_scenario();
     let (mut author, mut holder, mut returning, id) = three_members();
+    let mut newcomer = newcomer(&mut [&mut author, &mut holder, &mut returning]);
     returning.stop();
-    let mut newcomer = Peer::new_api();
-    newcomer.ask(json!({"action":"background_set","interactive":true,"waiting":true}));
     let state = poll(&mut author, &id);
     newcomer.ask(json!({"action":"chat_join","kind":"group","argument":state["invite_uri"]}));
     let deadline = Instant::now() + Duration::from_secs(90);
@@ -124,8 +123,7 @@ fn a_new_member_gets_postjoin_history_without_prejoin_content() {
     author
         .ask(json!({"action":"chat_send","kind":"group","argument":id,"body":"before admission"}));
     wait_text(&mut [&mut holder, &mut existing], &id);
-    let mut newcomer = Peer::new_api();
-    newcomer.ask(json!({"action":"background_set","interactive":true,"waiting":true}));
+    let mut newcomer = newcomer(&mut [&mut author, &mut holder, &mut existing]);
     let state = poll(&mut author, &id);
     newcomer.ask(json!({"action":"chat_join","kind":"group","argument":state["invite_uri"]}));
     let deadline = Instant::now() + Duration::from_secs(90);

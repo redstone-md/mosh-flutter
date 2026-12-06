@@ -5,7 +5,8 @@ impl PrivateDmSession {
     pub(super) fn admit_invitation_package(
         &mut self,
         name: &str,
-        moss: Option<String>,
+        account: Option<AccountId>,
+        onion: Option<OnionAddress>,
         package: &str,
     ) -> Result<(), PrivateDmRuntimeError> {
         let signer = self.crypto.key_package_signer(&decode(package)?)?;
@@ -17,10 +18,12 @@ impl PrivateDmSession {
             return self.answer_key_package(package);
         }
         let previous_name = self.peer_display_name.clone();
-        let previous_moss = self.peer_moss_id.clone();
+        let previous_account = self.peer_account.clone();
+        let previous_onion = self.route.peer_onion;
         let previous_dirty = self.record_dirty;
         self.note_peer_name(name);
-        self.note_peer_moss_id(moss);
+        self.note_peer_account(account);
+        self.pin_peer_onion(onion);
         let result = self.answer_key_package(package);
         if result.is_err()
             && !self
@@ -29,7 +32,8 @@ impl PrivateDmSession {
                 .is_some_and(|invite| invite.consumed)
         {
             self.peer_display_name = previous_name;
-            self.peer_moss_id = previous_moss;
+            self.peer_account = previous_account;
+            self.route.peer_onion = previous_onion;
             self.record_dirty = previous_dirty;
         }
         result
@@ -152,7 +156,9 @@ impl PrivateDmSession {
             from_device: self.device_id.clone(),
             welcome_b64: encode(&welcome),
             ratchet_tree_b64: encode(&tree),
-            moss_peer_id: self.transport.local_peer_id(),
+            account: self.transport.local_account(),
+            onion: self.transport.local_onion(),
+            room: self.sealed_room(),
         };
         let payload = serde_json::to_vec(&envelope)
             .map_err(|error| PrivateDmRuntimeError::Codec(error.to_string()))?;

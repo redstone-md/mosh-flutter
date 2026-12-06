@@ -20,10 +20,43 @@ mixin _BridgeContactAddress on _ScriptableBridgeState {
           {'displayName': displayName}, () => contactLink);
 
   @override
+  Future<String> contactAddressQr({required String displayName}) => runScripted(
+      BridgeMethod.contactAddressQr,
+      {'displayName': displayName},
+      () => '$contactLink#met=AAAA');
+
+  /// The meeting of the shown QR. A confirmation accepts [meetingRequest]
+  /// and ends the meeting, as the native runtime does.
+  ContactMeeting contactMeetingState =
+      const ContactMeeting(status: ContactMeetingStatus.waiting);
+  String? meetingRequest;
+
+  @override
+  Future<ContactMeeting> contactMeeting({required String qr}) => runScripted(
+      BridgeMethod.contactMeeting, {'qr': qr}, () => contactMeetingState);
+
+  @override
+  Future<ContactRequestSnapshot> confirmContactMeeting({required String qr}) =>
+      runScripted(BridgeMethod.confirmContactMeeting, {'qr': qr}, () {
+        contactMeetingState =
+            const ContactMeeting(status: ContactMeetingStatus.ended);
+        return acceptContactRequest(requestId: meetingRequest!);
+      });
+
+  @override
+  Future<void> endContactMeeting({required String qr}) =>
+      runScripted(BridgeMethod.endContactMeeting, {'qr': qr}, () {
+        contactMeetingState =
+            const ContactMeeting(status: ContactMeetingStatus.ended);
+      });
+
+  @override
   Future<ContactOpenResult> openContactAddress(
-          {required String link, required String displayName}) =>
+          {required String link,
+          required String displayName,
+          required bool inPerson}) =>
       runScripted(BridgeMethod.openContactAddress,
-          {'link': link, 'displayName': displayName}, () {
+          {'link': link, 'displayName': displayName, 'inPerson': inPerson}, () {
         final opened = contactOpenResult!;
         if (opened.request case final request?) {
           contactRequests[request.requestId] = request;
@@ -104,6 +137,13 @@ mixin _BridgeContactAddress on _ScriptableBridgeState {
 
   /// Reset gives the address the next scripted link.
   String resetContactLink = 'mosh://contact/AgAB';
+
+  /// Whether the account has an address to reset.
+  bool hasAddress = true;
+
+  @override
+  Future<bool> hasContactAddress() =>
+      runScripted(BridgeMethod.hasContactAddress, const {}, () => hasAddress);
 
   @override
   Future<String> resetContactAddress() => runScripted(

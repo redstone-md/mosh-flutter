@@ -27,7 +27,7 @@ DeviceLinkSnapshot setupDeviceSnapshot({
           (index) => DeviceDescriptor(
               deviceId: 'device-$index',
               signingPublicKey: 'key-$index',
-              mossPeerId: 'peer-$index',
+              accountId: 'peer-$index',
               name: 'Desktop $index')),
     );
 

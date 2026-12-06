@@ -52,8 +52,6 @@ impl GroupSession {
         let before = std::mem::replace(&mut self.crypto, candidate);
         self.witness_merge(prior.epoch, before, &raw);
         self.log_commit(prior.epoch, &raw);
-        self.node
-            .publish_room_best_effort(&self.mesh_id, &self.control_channel, &bytes)
-            .map_err(|e| PrivateGroupError::Moss(e.to_string()))
+        self.publish_best_effort(&self.control_channel, &bytes)
     }
 }

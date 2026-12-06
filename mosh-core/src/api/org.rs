@@ -7,6 +7,7 @@ use std::sync::MutexGuard;
 
 use super::runtime_owner::RuntimeOwner;
 
+use crate::account_id::AccountId;
 use crate::api::conversation_bridge::{ConversationBridgeError, ConversationBridgeErrorKind};
 use crate::org_runtime::{JoinOrgRequest, OrgError, OrgRuntime, OrgSnapshot};
 use crate::private_dm_runtime::{
@@ -28,13 +29,19 @@ pub(crate) mod workflow_tests;
 const GROUP_WITHOUT_INVITE: &str = "group has no invite URI";
 
 fn ensure_runtime() -> Result<MutexGuard<'static, OrgRuntime>, ConversationBridgeError> {
+    if RUNTIME.initialized().is_none() {
+        // An org is judged by its members' chats, so they are restored
+        // first; their lock is released before the org's is taken.
+        drop(super::private_dm::ensure_runtime());
+    }
     RUNTIME.lock(construct_runtime)
 }
 
 fn construct_runtime() -> Result<OrgRuntime, OrgError> {
     let resources =
         crate::api::shared_runtime::ensure_shared_resources().map_err(OrgError::Moss)?;
-    let mut runtime = OrgRuntime::from_shared_node(resources.shared_node, resources.persistence);
+    let routes = super::shared_runtime::routes(&resources.shared_node);
+    let mut runtime = OrgRuntime::routed(resources.shared_node, routes, resources.persistence);
     // Rehydrate saved orgs from the encrypted store; with persistence wired
     // it rebuilds joined orgs + their rosters.
     runtime.rehydrate();
@@ -87,7 +94,7 @@ pub fn poll(org_pubkey: String) -> Result<OrgSnapshot, String> {
 /// records the offer in the org runtime.
 pub fn send_dm_offer(
     org_pubkey: String,
-    target_peer_id: String,
+    target_account_id: String,
     display_name: String,
     listen_port: u16,
     static_peer: Option<String>,
@@ -98,7 +105,7 @@ pub fn send_dm_offer(
         &mut org,
         &mut dm,
         &org_pubkey,
-        &target_peer_id,
+        &target_account_id.into(),
         StartSessionRequest {
             display_name,
             listen_port,
@@ -130,6 +137,7 @@ pub fn accept_dm_offer(
             display_name,
             listen_port,
             static_peer,
+            in_person: false,
         },
     )
 }
@@ -152,7 +160,7 @@ pub fn dismiss_dm_offer(
 pub fn create_group(
     org_pubkey: String,
     label: Option<String>,
-    member_peer_ids: Vec<String>,
+    member_account_ids: Vec<String>,
     display_name: String,
     listen_port: u16,
     static_peer: Option<String>,
@@ -163,7 +171,10 @@ pub fn create_group(
         &mut org,
         &mut groups,
         &org_pubkey,
-        &member_peer_ids,
+        &member_account_ids
+            .into_iter()
+            .map(AccountId::from)
+            .collect::<Vec<_>>(),
         CreateGroupRequest {
             label,
             display_name,
@@ -219,7 +230,7 @@ pub fn dismiss_group_offer(
 pub fn group_invite_members(
     org_pubkey: String,
     group_id: String,
-    member_peer_ids: Vec<String>,
+    member_account_ids: Vec<String>,
 ) -> Result<(), ConversationBridgeError> {
     // The "+N roster members not in group" one-click add (spec §5): poll the
     // group for its invite URI + label, then re-offer the invite to each
@@ -237,8 +248,8 @@ pub fn group_invite_members(
     };
     {
         let mut runtime = ensure_runtime()?;
-        for target in &member_peer_ids {
-            runtime.send_group_offer(&org_pubkey, target, &invite_uri, label.clone())?;
+        for target in member_account_ids.into_iter().map(AccountId::from) {
+            runtime.send_group_offer(&org_pubkey, &target, &invite_uri, label.clone())?;
         }
     }
     Ok(())

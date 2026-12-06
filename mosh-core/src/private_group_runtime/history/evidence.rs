@@ -77,12 +77,12 @@ impl NativeAcceptance {
                 &session.mesh_id,
                 message,
                 &hex::encode(&sender.mls_signer),
-                &sender.peer_id,
+                sender.account.as_str(),
                 offer.as_ref(),
             )?,
             original_sender_proof_b64: encode(proof),
             original_author_mls_key: hex::encode(&sender.mls_signer),
-            original_author_moss_key: sender.peer_id.clone(),
+            original_author_moss_key: sender.account.to_string(),
             origin: message.metadata.as_ref().and_then(|m| m.origin.clone()),
             context: session.crypto.history_context()?,
             // A verified-since checkpoint is explicitly distinct from a
@@ -90,7 +90,7 @@ impl NativeAcceptance {
             author_admission_instance: admission,
             receipt: None,
             original_org_roster_b64: session
-                .org_history_guard(&sender.peer_id, false)?
+                .org_history_guard(sender.account.as_str(), false)?
                 .map(|guard| encode(guard.roster_bytes)),
             basis: GroupAcceptanceBasis::LiveAuthenticated,
             offer,

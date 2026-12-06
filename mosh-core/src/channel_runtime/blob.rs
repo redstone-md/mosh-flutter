@@ -21,7 +21,6 @@ impl ChannelSession {
             } if from_fingerprint != self.device_fingerprint => Ok(self.transfer.ingest(&frame)?),
             _ if self.seen.seen_before(&self.blob_topic, &payload) => Ok(()),
             ChannelBlobEnvelope::MessageDeletion { frame } => self.receive_deletion_frame(frame),
-            ChannelBlobEnvelope::PlusMetadata { frame } => self.receive_plus(&frame),
             ChannelBlobEnvelope::Manifest {
                 from_device,
                 from_fingerprint,
@@ -29,18 +28,10 @@ impl ChannelSession {
             } if from_fingerprint != self.device_fingerprint => {
                 self.accept_incoming_manifest(from_device, from_fingerprint, *manifest)
             }
-            ChannelBlobEnvelope::DmOffer { mut offer, origin } => {
-                offer.authenticated = match origin {
-                    Some(proof) => {
-                        self.verify_offer(&offer, &proof)
-                            .map_err(ChannelRuntimeError::Codec)?;
-                        Some(true)
-                    }
-                    None => None,
-                };
-                self.dm_offers.receive(offer, &self.device_fingerprint);
-                Ok(())
-            }
+            ChannelBlobEnvelope::DmOffer {
+                target_fingerprint,
+                sealed,
+            } if target_fingerprint == self.device_fingerprint => self.receive_dm_offer(&sealed),
             _ => Ok(()),
         }
     }
@@ -127,13 +118,7 @@ impl ChannelSession {
         let content_hash = outgoing.manifest.content_hash.clone();
         let publication = (|| -> Result<_, ChannelRuntimeError> {
             let origin = outgoing
-                .sign(
-                    &format!("channel:{}", self.name),
-                    self.node
-                        .identity_signer()
-                        .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?,
-                    self.deletions.store.as_ref(),
-                )
+                .sign(&format!("channel:{}", self.name), &self.identity, None)
                 .map_err(ChannelRuntimeError::Codec)?;
             let envelope = ChannelBlobEnvelope::Manifest {
                 from_device: self.display_name.clone(),
@@ -206,6 +191,7 @@ impl ChannelSession {
             dm_offers: self.dm_offers.to_vec(),
             mesh: mesh::mesh_info(&self.node),
             events: mesh::snapshot_events(),
+            anonymous: false,
         }
     }
 }
@@ -216,20 +202,11 @@ impl ChannelSession {
         request: &mut crate::attachment_runtime::ChunkRequest,
     ) -> Result<(), ChannelRuntimeError> {
         let context = format!("transfer:channel:{}", self.name);
-        let key = self
-            .node
-            .identity_signer()
-            .map_err(|error| ChannelRuntimeError::Moss(error.to_string()))?;
+        let key = &self.identity;
         let author = hex::encode(key.verifying_key().as_bytes());
         request
             .sign_execution(&author, |token, bytes| {
-                crate::message_deletion::MessageOrigin::sign(
-                    &context,
-                    token,
-                    bytes,
-                    key,
-                    self.deletions.store.as_ref(),
-                )
+                crate::message_deletion::MessageOrigin::sign(&context, token, bytes, key, None)
             })
             .map_err(ChannelRuntimeError::Codec)
     }

@@ -61,8 +61,13 @@ class _DevicesSettingsSectionState
 
   Future<void> _removeDevice(DeviceDescriptor device) async {
     if (!await confirmDeviceRemoval(context, device.name) || !mounted) return;
-    await _run(
-        () => ref.read(deviceLinkProvider.notifier).revoke(device.deviceId));
+    try {
+      await ref.read(deviceLinkProvider.notifier).revoke(device.deviceId);
+    } catch (_) {
+      // The workflow shows the failure; nothing was removed to reset for.
+      return;
+    }
+    if (mounted) await offerAddressReset(context, ref);
   }
 
   @override

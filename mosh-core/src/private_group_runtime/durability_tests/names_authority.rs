@@ -15,7 +15,7 @@ fn org_pair() -> (Fixture, String, Vec<u8>, MlsSessionCrypto) {
     bob.join_welcome(&admission.welcome_bytes, &admission.tree_bytes)
         .unwrap();
     let mut doc = serde_json::json!({"org_pubkey": org, "org_name": "Org", "version": 1,
-        "members": [{"moss_peer_id": session.own_peer_id().unwrap(), "name":"Alice", "role":"admin"},
+        "members": [{"moss_peer_id": session.own_account().unwrap(), "name":"Alice", "role":"admin"},
             {"moss_peer_id": bob_peer, "name":"Bob", "role":"member"}]});
     let roster = org_roster::sign_roster(&mut doc, &root).unwrap();
     fixture.store.put_org_roster(&org, &roster).unwrap();

@@ -70,7 +70,7 @@ fn identity_blob(seed: [u8; 32]) -> Vec<u8> {
 fn owned_dm_invite(owner: &SigningKey, target: &str) -> String {
     let mut crypto = crate::mls_crypto::MlsSessionCrypto::new("DM owner").unwrap();
     crypto.create_group().unwrap();
-    let peer = org_signing::peer_id_hex(owner);
+    let peer = crate::account_id::AccountId::of_signer(owner);
     let raw = format!(
         "mosh://invite?mesh=peer&session=peer&moss={peer}&target={target}#fp={}",
         crypto.fingerprint()
@@ -83,7 +83,7 @@ fn temp_persistence(tag: &str, seed: [u8; 32]) -> (Arc<Persistence>, PathBuf) {
     path.push(format!("mosh-org-rt-{tag}-{}.redb", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let p = Persistence::open_with_dek(&path, [9u8; 32]).expect("store should open");
-    p.put_moss_identity(&identity_blob(seed)).unwrap();
+    p.put_account_key(&identity_blob(seed)).unwrap();
     (Arc::new(p), path)
 }
 
@@ -98,3 +98,6 @@ mod offers;
 
 #[path = "org_runtime_tests/offer_recovery.rs"]
 mod offer_recovery;
+
+#[path = "org_runtime_tests/anonymity.rs"]
+mod anonymity;

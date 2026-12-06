@@ -41,7 +41,7 @@ impl Original {
         let scope = session.own_history_scope().unwrap();
         let sender = scope.membership.verify_current(session).unwrap();
         let record = session
-            .retained_history_record(&row, &scope, &sender.peer_id)
+            .retained_history_record(&row, &scope, sender.account.as_str())
             .unwrap();
         session.recovery.occurrences_ready = false;
         session
@@ -59,7 +59,7 @@ impl Original {
         let mut fixture = Fixture::new();
         let (mut author, identity) =
             crate::private_group_runtime::durability_tests::history::member(&mut fixture);
-        let peer = org_signing::peer_id_hex(&identity);
+        let peer = crate::account_id::AccountId::of_signer(&identity).into_string();
         let mut outgoing = Transfer::new(Arc::clone(fixture.runtime.groups.attachment_store()));
         let mut offer = outgoing
             .prepare_offer(

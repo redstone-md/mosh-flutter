@@ -58,13 +58,13 @@ fn new_client_can_relay_its_removal_of_the_original() {
     assert!(
         packets
             .iter()
-            .all(|(peer, _)| peer != &f.contact.device().moss_peer_id),
+            .all(|(peer, _)| peer != &f.contact.device().account()),
         "the removed original must not be a recovery candidate"
     );
     let probe = packets
         .into_iter()
         .find_map(|(peer, message)| match message {
-            DeviceMessage::RecoveryProbe(probe) if peer == joining.device().moss_peer_id => {
+            DeviceMessage::RecoveryProbe(probe) if peer == joining.device().account() => {
                 Some(probe)
             }
             _ => None,
@@ -115,7 +115,7 @@ fn finish_new_relay_recovery(
             .recovery_packets(&store, now_ms())
             .unwrap()
             .iter()
-            .any(|(peer, _)| peer == &joining.device().moss_peer_id),
+            .any(|(peer, _)| peer == &joining.device().account()),
         "pull missing commits from the not-yet-replayed client"
     );
     let mut batch = f.batch(0, vec![record("surviving-copy", "after recovery")]);

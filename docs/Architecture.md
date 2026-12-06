@@ -252,8 +252,38 @@ of the earlier leaf; the room belongs to both and closes with the last of them.
 At startup a stored group signed by the notice's own leaf is a leave cut short
 and is finished; one signed by another leaf is a rejoin and stays.
 
-A DM uses `DmTransport`; production answers with `MossDmTransport`, and focused
-protocol tests use `MemoryNet`. Transport owns room membership, publication,
+A DM uses `DmTransport`; production answers with `RoutedDmTransport`, which
+sends a trusted contact through `MossDmTransport` and every other contact only
+through `TorDmTransport` (embedded arti, one onion service per installation;
+[ADR 0058](ADR/0058-anonymous-dms-over-tor.md)). Groups share that transport
+and its policy: a group is on Moss only while every other member is a known,
+trusted contact or one of our own linked devices. Otherwise each frame goes to
+every member's onion. Members prove their account and onion with claims signed
+at their MLS leaf; in a chat each linked device names its own onion in its
+signed device claim, so an anonymous chat reaches every device of both users.
+Trust and "always anonymous" are account choices that linked devices share.
+Each device tells its siblings the contacts its own chats do not trust, again
+whenever that changes (numbered, so a late set never replaces a newer one),
+until they confirm it, and trusts no contact a sibling
+holds back; a newly linked device trusts no contact at all until every device
+linked before it has told it (`devices/sibling_holds.rs`, kept in the
+`sibling_holds` table for the roster entry that linked the device). Each member of a group says whether the group is off Moss for it, so a
+sender on Moss also hands each frame over Tor to the members that are not. A
+group's Moss room is named after a secret the Welcome hands to admitted
+members, so an invitation alone leads to no room; it is handed on to members
+admitted off Moss, and drawn again when a member leaves. Orgs follow the same
+rule: members claim their onion in their Hellos, and a joiner reaches the
+door the bundle names, an onion signed with the org key.
+"Always anonymous" takes channel rooms off Moss, as they have no Tor
+carrier. The installation signs with
+an account key Moss never sees, and every Moss node gets a fresh node id.
+Dialling an account goes through the process's address book, which learns a
+node only from a trusted contact's MLS `NodeAddress` frame or from the signed
+announcement each node publishes in its channel, group, org and own-devices
+rooms and in DM rooms on the direct path; own devices meet in a
+room named after a secret they share
+([ADR 0059](ADR/0059-the-node-id-rotates-and-only-room-members-learn-it.md)). Focused protocol tests use
+`MemoryNet`. Transport owns room membership, publication,
 reachability and inbox drains. Voice media has a separate inbox/lock.
 One `SharedMossNode` serves all conversations. Opening a room rolls back its node
 reference on failure; leaving unsubscribes before releasing the room and node.
@@ -302,9 +332,10 @@ retain both ownership signatures and legacy imports. See
 
 A contact address (контактный адрес) is the account's permanent
 `mosh://contact/` link (proposed). Its secret, generation and name sync over
-roster-authenticated device metadata. Owner installations host a Moss
-anonymous room derived from the link, and openers join it as guests, so
-neither side learns the other's Moss id or IP from the room. The opener's
+roster-authenticated device metadata. The link names one onion service per
+owner installation, and openers reach every one of them over Tor, so neither
+side learns the other's Moss id or IP before Accept (ADR 0056, "Routes over
+Tor"). The opener's
 request and texts are sealed to the address and stored as a message request
 (запрос на переписку) on every owner device. Only Accept mints an invitation
 targeted at the opener's Moss id; admission then follows ADR 0042 and the
@@ -312,8 +343,8 @@ request's texts move into the new chat. Delete leaves a 30-day tombstone and
 Block also lists the opener's Moss id; the owner drops their later frames
 without an acknowledgement, so the opener is told nothing. Requests, decisions
 and the blocklist live in the `contact_address` table and sync across linked
-devices. Reset draws a new secret; the old room stays hosted only while
-requests it received wait for a decision. A new request alerts "Новый запрос
+devices. Reset draws a new secret and new .onions; the old ones stay hosted only
+while requests they received wait for a decision, then their keys are deleted. A new request alerts "Новый запрос
 на переписку" with no name or text. While Android Mosh is off screen, the
 request's first row queues that alert in the background delivery ledger in
 the same transaction, and deleting the row takes the alert with it.
@@ -491,7 +522,7 @@ records are encrypted. Security UI displays real runtime snapshots. Read
 [ADR 0011](ADR/0011-secure-storage-and-threat-model.md) for the storage threat model.
 
 Org control uses signed envelopes and roster-bound MLS credentials
-([ADR 0004](ADR/0004-org-credential-identity-is-moss-peer-id.md),
+([ADR 0057](ADR/0057-account-id-is-not-the-node-id.md),
 [ADR 0007](ADR/0007-signed-envelope-over-gossip.md)). Group text, typing,
 attachments and DM offers bind the Moss author to the full MLS sender key through
 one transcript signed by both keys. DM offers encrypt their invitation with MLS,
@@ -530,7 +561,8 @@ upload the iOS app to
 TestFlight ([code signing](../CODE_SIGNING.md)).
 
 Required checks live in [AGENTS.md](../AGENTS.md). Native runtime tests use real
-Moss and independent processes because Moss's keystore is process-global.
+Moss and independent processes, one installation each, because the address book
+and the inbox are process-global.
 `node scripts/moss-test.mjs` starts a local tracker and runs the core suite;
 `--native-ui` exercises the real Flutter linking flow. Widget tests use scripted
 adapters from `test/support/`. The [documentation index](README.md) links current

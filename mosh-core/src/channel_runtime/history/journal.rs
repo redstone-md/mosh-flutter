@@ -90,10 +90,7 @@ impl ChannelSession {
                 .validate(record, holder)
                 .map_err(ChannelRuntimeError::Codec)?;
         }
-        let key = self
-            .node
-            .identity_signer()
-            .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?;
+        let key = &self.identity;
         crate::message_deletion::DeletionContext {
             book: &mut self.deletions,
             log: &mut self.messages,

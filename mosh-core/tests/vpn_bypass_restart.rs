@@ -3,10 +3,10 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use mosh_core::api::background::{self, BackgroundMode};
 use mosh_core::api::{private_dm, shared_runtime, vpn};
 use mosh_core::moss_ffi::{self, MossNodeConfig};
 use mosh_core::network_inventory::{self, NetworkInterfaceInfo};
-use mosh_core::private_dm_runtime::StartSessionRequest;
 use mosh_core::vpn_consent;
 
 struct Installation {
@@ -160,13 +160,17 @@ fn physical_adapter() -> NetworkInterfaceInfo {
         .expect("real VPN test needs a connected physical IPv4 adapter")
 }
 
+/// Starts Moss the way the app does on launch: the installation's
+/// background owner holds the node. An invitation no longer starts one, as
+/// an untrusted chat's room is on Tor (ADR 0058).
 fn start_real_node() {
-    private_dm::create_invite(StartSessionRequest {
-        display_name: "VPN restart test".into(),
-        listen_port: 0,
-        static_peer: None,
-    })
-    .expect("public API must start a real shared Moss node");
+    let status = background::set_background_execution(true, true)
+        .expect("the launch path must start a real shared Moss node");
+    assert_eq!(
+        status.actual_mode,
+        BackgroundMode::Active,
+        "the node's transport runs: {status:?}"
+    );
 }
 
 fn assert_binding(expected: Option<String>) {
@@ -174,8 +178,7 @@ fn assert_binding(expected: Option<String>) {
     let config: serde_json::Value =
         serde_json::from_str(&moss_ffi::node_config_json(&MossNodeConfig {
             listen_port: 0,
-            static_peer: None,
-            bind_interface: None,
+            ..MossNodeConfig::default()
         }))
         .unwrap();
     assert_eq!(config["bind_interface"].as_str(), expected.as_deref());

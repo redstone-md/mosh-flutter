@@ -22,7 +22,7 @@ impl Pair {
             contact_sync: Default::default(),
             names: fixture.peer.chat_names().unwrap(),
             identity: fixture.peer,
-            transport: LinkTransport::offline(&moss_peer_id(42)),
+            transport: LinkTransport::offline(&account_id(42)),
             exchange: None,
             phase: DeviceLinkPhase::Idle,
             error: None,
@@ -130,7 +130,7 @@ fn an_existing_linked_device_obtains_and_persists_a_private_account_certificate(
     let subject = pair.right.identity.device().signing_public_key.clone();
     let proof = crate::message_deletion::ownership::create(
         Some(pair.right.identity.persistence()),
-        Some(&pair.right.identity.device().moss_peer_id),
+        Some(&pair.right.identity.device().account_id),
         &subject,
     )
     .unwrap()
@@ -139,8 +139,8 @@ fn an_existing_linked_device_obtains_and_persists_a_private_account_certificate(
         crate::message_deletion::ownership::verify(&proof, &subject).unwrap(),
         certificate.root
     );
-    assert!(!proof.contains(&pair.right.identity.device().moss_peer_id));
-    assert!(!proof.contains(&pair.left.identity.device().moss_peer_id));
+    assert!(!proof.contains(&pair.right.identity.device().account_id));
+    assert!(!proof.contains(&pair.left.identity.device().account_id));
 }
 
 #[path = "contact_sync_tests.rs"]

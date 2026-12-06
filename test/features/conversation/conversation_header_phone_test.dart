@@ -28,7 +28,7 @@ const _phone = Size(390, 844);
 /// Android one and the common one.
 const _phones = [320.0, 360.0, 390.0];
 
-List<Override> _group([GroupNameStatus? nameStatus]) => [
+List<Override> _group([GroupNameStatus? nameStatus, int members = 128]) => [
       groupSnapshotProvider('group').overrideWith((ref) async =>
           TestSnapshots.group(
               groupId: 'group',
@@ -36,12 +36,12 @@ List<Override> _group([GroupNameStatus? nameStatus]) => [
               messages: [],
               label: 'Weekend plans',
               nameStatus: nameStatus,
-              memberCount: BigInt.from(128))),
+              memberCount: BigInt.from(members))),
     ];
 
 /// Per kind: the screen, what it reads, and what the phone must show whole:
-/// the kind's longest line, or for an unsettled rename its note, which
-/// stands alone where the line does not fit.
+/// the kind's longest line, or the part of it that stands alone where the
+/// line does not fit: an unsettled rename's note, a channel's exposed IP.
 final _cases = <String, (Widget, List<Override>, Map<String, String>)>{
   'private chat over a relay': (
     const DmScreen(sessionId: 'dm'),
@@ -61,8 +61,8 @@ final _cases = <String, (Widget, List<Override>, Map<String, String>)>{
     const GroupScreen(groupId: 'group'),
     _group(),
     {
-      'en': 'Admin, 128 members, MLS ready',
-      'ru': 'Администратор, 128 участников, MLS готов',
+      'en': 'direct, members see your IP',
+      'ru': 'напрямую, участники видят IP',
     },
   ),
   'group whose rename has not been sent': (
@@ -89,8 +89,8 @@ final _cases = <String, (Widget, List<Override>, Map<String, String>)>{
               name: 'photography', deviceFingerprint: 'fp-me', messages: [])),
     ],
     {
-      'en': 'Public channel, not encrypted',
-      'ru': 'Публичный канал, без шифрования',
+      'en': 'direct, members see your IP',
+      'ru': 'напрямую, участники видят IP',
     },
   ),
 };
@@ -130,24 +130,46 @@ void main() {
   }
 
   for (final MapEntry(key: locale, value: line) in {
-    'en': 'Admin, 128 members, MLS ready, name change not sent yet',
-    'ru': 'Администратор, 128 участников, MLS готов, '
-        'название ещё не отправлено',
+    'en': 'direct, members see your IP',
+    'ru': 'напрямую, участники видят IP',
   }.entries) {
-    testWidgets('$locale, 390: a rename note stays in the line it fits',
+    testWidgets('$locale, 320: a channel too wide for the phone keeps its IP',
         (tester) async {
       tester.view
-        ..physicalSize = _phone
+        ..physicalSize = const Size(320, 844)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final (screen, overrides, _) =
-          _cases['group whose rename has not been sent']!;
+      final (screen, overrides, _) = _cases['channel']!;
       await pumpScreen(
           tester,
           Builder(
               builder: (context) => Localizations.override(
                   context: context, locale: Locale(locale), child: screen)),
           overrides: overrides);
+      expect(find.text(line), findsOneWidget);
+    });
+  }
+
+  for (final MapEntry(key: locale, value: line) in {
+    'en': 'Admin, 2 members, MLS ready, direct, members see your IP, '
+        'name change not sent yet',
+    'ru': 'Администратор, 2 участника, MLS готов, '
+        'напрямую, участники видят IP, название ещё не отправлено',
+  }.entries) {
+    testWidgets('$locale, 600: a rename note stays in the line it fits',
+        (tester) async {
+      tester.view
+        ..physicalSize = const Size(600, 932)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpScreen(
+          tester,
+          Builder(
+              builder: (context) => Localizations.override(
+                  context: context,
+                  locale: Locale(locale),
+                  child: const GroupScreen(groupId: 'group'))),
+          overrides: _group(const GroupNameStatus(pending: true), 2));
       expect(find.text(line), findsOneWidget);
     });
   }

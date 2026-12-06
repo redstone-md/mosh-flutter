@@ -7,6 +7,8 @@ import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/device_link/device_qr_scanner.dart';
 import 'package:mosh/src/features/device_link/qr_image.dart';
+import 'package:mosh/src/features/onboarding/link_joiner.dart'
+    show InPersonLink;
 import 'package:mosh/src/features/shared/conversation_action_error.dart';
 import 'package:mosh/src/features/shared/inline_error.dart';
 import 'package:mosh/src/invite/invite_detection.dart';
@@ -59,7 +61,9 @@ class _ContactQrScanState extends State<ContactQrScan> {
       }
     }
     if (!mounted || text == null || error != null) return;
-    context.go(AppRoutes.join, extra: text);
+    // The camera reads a screen held up in front of it; an image could have
+    // come from anywhere.
+    context.go(AppRoutes.join, extra: _phone ? InPersonLink(text) : text);
   }
 
   @override

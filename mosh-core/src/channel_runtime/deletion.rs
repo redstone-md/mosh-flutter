@@ -38,15 +38,13 @@ impl ChannelSession {
                     transfer: &mut self.transfer,
                 },
                 ids,
-                Some(self.device_fingerprint.as_str()),
+                // Deleting for me stays on this account's devices.
+                Some(self.node.account().as_str()),
             )
             .map_err(ChannelRuntimeError::Deletion);
         }
         let authority = self.deletion_authority()?;
-        let key = self
-            .node
-            .identity_signer()
-            .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?;
+        let key = &self.identity;
         let result = shared::admit(
             &mut DeletionContext {
                 book: &mut self.deletions,
@@ -70,33 +68,29 @@ impl ChannelSession {
         Ok(result)
     }
 
+    /// Who may delete what in this channel. Only the channel key speaks
+    /// here: an account certificate would name the account, so a channel
+    /// knows no own devices and the channel key vouches for itself.
     pub(super) fn deletion_authority(&self) -> Result<DeletionAuthority, ChannelRuntimeError> {
-        let key = self
-            .node
-            .identity_signer()
-            .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?;
-        let own = crate::message_deletion::ownership::moss_accounts(
+        crate::message_deletion::ownership::ensure_not_revoked(
             self.deletions.store.as_ref(),
-            Some(self.device_fingerprint.as_str()),
+            self.node.account().as_str(),
         )
         .map_err(ChannelRuntimeError::Deletion)?;
         Ok(DeletionAuthority {
             local: DeletionActor {
-                key: hex::encode(key.verifying_key().as_bytes()),
+                key: self.device_fingerprint.clone(),
                 name: self.display_name.clone(),
                 epoch: 0,
-                ownership: crate::message_deletion::ownership::create(
-                    self.deletions.store.as_ref(),
-                    Some(self.device_fingerprint.as_str()),
-                    &hex::encode(key.verifying_key().as_bytes()),
-                )
-                .map_err(ChannelRuntimeError::Deletion)?,
+                ownership: Some(crate::message_deletion::ownership::standalone(
+                    &self.identity,
+                )),
             },
             members: Default::default(),
             admins: Default::default(),
             accepted: self.deletions.accepted.clone(),
             accounts: Default::default(),
-            own,
+            own: Default::default(),
             public_channel: true,
         })
     }
@@ -121,10 +115,7 @@ impl ChannelSession {
         }
         let message = cipher::open_channel(&self.deletions.context, &frame)
             .map_err(ChannelRuntimeError::Codec)?;
-        let key = self
-            .node
-            .identity_signer()
-            .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?;
+        let key = &self.identity;
         let replies = DeletionContext {
             book: &mut self.deletions,
             log: &mut self.messages,
@@ -148,14 +139,8 @@ impl ChannelSession {
         for message in crate::message_deletion::fragments::split(message)
             .map_err(ChannelRuntimeError::Codec)?
         {
-            let frame = cipher::seal_channel(
-                &self.deletions.context,
-                self.node
-                    .identity_signer()
-                    .map_err(|e| ChannelRuntimeError::Moss(e.to_string()))?,
-                &message,
-            )
-            .map_err(ChannelRuntimeError::Codec)?;
+            let frame = cipher::seal_channel(&self.deletions.context, &self.identity, &message)
+                .map_err(ChannelRuntimeError::Codec)?;
             publish_json(
                 &self.node,
                 &self.mesh_id,

@@ -17,7 +17,7 @@ fn missing_offer_marks_the_call_failed_fifteen_seconds_after_selection() {
         caller: false,
         caller_signer: "caller".into(),
         callee_signer: Some("callee".into()),
-        peer: "remote".into(),
+        peer: Some("remote".into()),
     };
     let mut owner = Owner::new(MemoryNet::new().endpoint("local"));
     let mut state = State::default();
@@ -109,7 +109,7 @@ fn outgoing(call_id: &str) -> Context {
         caller: true,
         caller_signer: "caller".into(),
         callee_signer: None,
-        peer: String::new(),
+        peer: None,
     }
 }
 
@@ -123,7 +123,7 @@ fn a_new_call_counts_sender_drops_from_zero() {
     owner.synchronize(&mut state);
     // A relayed video lane drains one maximum packet per ~60 ms, so a burst
     // overflows its 96 slots before the first one leaves.
-    let mut wire = owner.sender.link("remote", &[9; 16]);
+    let mut wire = owner.sender.link(&"remote".into(), &[9; 16]);
     for _ in 0..100 {
         wire.send(&[0; MAX_PACKET], false);
     }

@@ -138,42 +138,21 @@ class CallWho extends StatelessWidget {
       required this.peer,
       required this.status,
       this.statusFontFeatures,
+      this.path,
       this.failed = false,
       this.onTap});
 
   final CallWindowForm form;
   final String peer, status;
+  final String? path;
   final List<FontFeature>? statusFontFeatures;
   final bool failed;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final colors = MoshColors.of(context);
     final flat = form == CallWindowForm.flat;
-    final lines = MergeSemantics(
-        child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment:
-                flat ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-            spacing: MoshSpace.s1,
-            children: [
-          InkWell(
-              onTap: onTap,
-              child: Text(peer,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: form == CallWindowForm.upright
-                      ? text.headlineSmall
-                      : text.headlineMedium)),
-          Text(status,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text.bodyLarge?.copyWith(
-                  color: failed ? colors.error : colors.onSurfaceVariant,
-                  fontFeatures: statusFontFeatures)),
-        ]));
+    final lines = _lines(context, flat);
     final avatar = ExcludeSemantics(child: Avatar(name: peer, radius: 32));
     return LayoutBuilder(
       builder: (context, box) => Center(
@@ -196,6 +175,40 @@ class CallWho extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Who it is, how the call is going and, when known, its path.
+  Widget _lines(BuildContext context, bool flat) {
+    final text = Theme.of(context).textTheme;
+    final colors = MoshColors.of(context);
+    return MergeSemantics(
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment:
+                flat ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+            spacing: MoshSpace.s1,
+            children: [
+          InkWell(
+              onTap: onTap,
+              child: Text(peer,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: form == CallWindowForm.upright
+                      ? text.headlineSmall
+                      : text.headlineMedium)),
+          Text(status,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.bodyLarge?.copyWith(
+                  color: failed ? colors.error : colors.onSurfaceVariant,
+                  fontFeatures: statusFontFeatures)),
+          if (path case final path?)
+            Text(path,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    text.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+        ]));
   }
 }
 

@@ -20,11 +20,16 @@ class AcceptInviteRequest {
   final int listenPort;
   final String? staticPeer;
 
+  /// The link was read from a QR on the other person's screen, in person.
+  /// Only such a contact starts trusted with the direct path (MOSH-175).
+  final bool inPerson;
+
   const AcceptInviteRequest({
     required this.inviteUri,
     required this.displayName,
     required this.listenPort,
     this.staticPeer,
+    this.inPerson = false,
   });
 
   @override
@@ -32,7 +37,8 @@ class AcceptInviteRequest {
       inviteUri.hashCode ^
       displayName.hashCode ^
       listenPort.hashCode ^
-      staticPeer.hashCode;
+      staticPeer.hashCode ^
+      inPerson.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -42,7 +48,8 @@ class AcceptInviteRequest {
           inviteUri == other.inviteUri &&
           displayName == other.displayName &&
           listenPort == other.listenPort &&
-          staticPeer == other.staticPeer;
+          staticPeer == other.staticPeer &&
+          inPerson == other.inPerson;
 }
 
 class ActiveCall {
@@ -376,8 +383,16 @@ class SessionSnapshot {
   /// How the counterpart is reachable through moss right now.
   final PeerTransport transport;
 
-  /// The counterpart's moss peer id, once a handshake frame carried it.
-  final String? peerMossId;
+  /// The counterpart's account id, once a handshake frame carried it.
+  final String? peerAccountId;
+
+  /// The user trusts this contact with the direct path. When false every
+  /// frame goes through Tor or waits.
+  final bool trusted;
+
+  /// The route policy sends this chat through Tor only, so the contact
+  /// never sees this device's IP. What the header shows.
+  final bool anonymous;
 
   /// What the last request to reach the counterpart answered.
   final ConnectOutcome? lastConnectOutcome;
@@ -416,7 +431,9 @@ class SessionSnapshot {
     required this.peerDisplayName,
     required this.state,
     required this.transport,
-    this.peerMossId,
+    this.peerAccountId,
+    this.trusted = false,
+    this.anonymous = false,
     this.lastConnectOutcome,
     this.inviteUri,
     required this.inviteAvailable,
@@ -445,7 +462,9 @@ class SessionSnapshot {
       peerDisplayName.hashCode ^
       state.hashCode ^
       transport.hashCode ^
-      peerMossId.hashCode ^
+      peerAccountId.hashCode ^
+      trusted.hashCode ^
+      anonymous.hashCode ^
       lastConnectOutcome.hashCode ^
       inviteUri.hashCode ^
       inviteAvailable.hashCode ^
@@ -476,7 +495,9 @@ class SessionSnapshot {
           peerDisplayName == other.peerDisplayName &&
           state == other.state &&
           transport == other.transport &&
-          peerMossId == other.peerMossId &&
+          peerAccountId == other.peerAccountId &&
+          trusted == other.trusted &&
+          anonymous == other.anonymous &&
           lastConnectOutcome == other.lastConnectOutcome &&
           inviteUri == other.inviteUri &&
           inviteAvailable == other.inviteAvailable &&

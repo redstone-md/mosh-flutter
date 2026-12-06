@@ -24,8 +24,8 @@ fn pulls(contact: &MemoryTransport, peer: &str) -> Vec<usize> {
 fn recovery_asks_for_the_next_batch_as_soon_as_an_answer_is_saved() {
     let mut f = Fixture::new();
     let net = MemoryNet::new();
-    let own = f.receiver.device().moss_peer_id.clone();
-    let peer = f.contact.device().moss_peer_id.clone();
+    let own = f.receiver.device().account_id.clone();
+    let peer = f.contact.device().account_id.clone();
     net.link_both(&own, &peer, PeerTransport::Direct);
     f.runtime.transport = net.endpoint(&own);
     let contact = net.endpoint(&peer);

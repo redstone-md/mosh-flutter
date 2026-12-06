@@ -3,6 +3,7 @@
 use super::*;
 use crate::stream_transport::Carrier;
 
+// Size exception (AGENTS.md): one session's attachment transfer pump, end to end.
 impl PrivateDmSession {
     pub(super) fn handle_blob(&mut self, payload: Vec<u8>) -> Result<(), PrivateDmRuntimeError> {
         let envelope: BlobEnvelope = decode_json(&payload)?;
@@ -24,11 +25,11 @@ impl PrivateDmSession {
     /// round trip (up to 5 s), and opens an unknown peer's stream with a
     /// route lookup (up to 20 s), both while this runtime is locked. A
     /// stream that just failed is left alone for the backoff window.
-    fn blob_stream_peer(&self, now_ms: u64) -> Option<String> {
+    fn blob_stream_peer(&self, now_ms: u64) -> Option<AccountId> {
         if now_ms < self.stream_backoff_until_ms || self.reach() != PeerTransport::Direct {
             return None;
         }
-        self.peer_moss_id.clone()
+        self.peer_account.clone()
     }
 
     /// The blob carrier (spec #8): a chunk rides the moss stream to
@@ -40,9 +41,10 @@ impl PrivateDmSession {
     /// "no peers" is not news.
     pub(super) fn route_blob_frame(
         &self,
-        stream_peer: Option<&str>,
+        stream_peer: Option<&AccountId>,
         bytes: &[u8],
     ) -> Result<Carrier, PrivateDmRuntimeError> {
+        self.describe_counterpart();
         let transport = Arc::clone(&self.transport);
         let stream = stream_peer.map(|peer| (&*transport as &dyn DmTransport, peer));
         crate::stream_transport::send_chunk(
@@ -131,7 +133,10 @@ impl PrivateDmSession {
                     &format!("dm:{}", self.session_id),
                     &self.crypto,
                     self.deletions.store.as_ref(),
-                    self.transport.local_peer_id().as_deref(),
+                    self.transport
+                        .local_account()
+                        .as_ref()
+                        .map(AccountId::as_str),
                 )
                 .map_err(PrivateDmRuntimeError::Codec)?;
             let manifest_ciphertext_b64 = self.crypto.encrypt_json(&outgoing.offer())?;
@@ -274,7 +279,7 @@ impl PrivateDmSession {
             };
             let bytes = serde_json::to_vec(&chunk)
                 .map_err(|error| PrivateDmRuntimeError::Codec(error.to_string()))?;
-            let carrier = self.route_blob_frame(stream_peer.as_deref(), &bytes)?;
+            let carrier = self.route_blob_frame(stream_peer.as_ref(), &bytes)?;
             self.transfer.chunks_published(&[frame]);
             if stream_peer.is_some() && carrier == Carrier::Room {
                 self.stream_backoff_until_ms = now_ms() + STREAM_BACKOFF_MS;

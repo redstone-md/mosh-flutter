@@ -121,7 +121,7 @@ impl GroupRecord {
             };
             if group_id != session.group_id
                 || from_device != self.from_device
-                || from_fingerprint != author.peer_id
+                || from_fingerprint != author.account
                 || sent_at_ms.is_some_and(|time| time != self.sent_at_ms)
             {
                 return Err(PrivateGroupError::NotReady);
@@ -132,7 +132,7 @@ impl GroupRecord {
                 || envelope.message_id.as_deref() != Some(&self.message_id)
                 || envelope.sent_at_ms != Some(self.sent_at_ms)
                 || envelope.from_device != self.from_device
-                || envelope.from_fingerprint != author.peer_id
+                || envelope.from_fingerprint != author.account
                 || envelope.origin.as_ref() != Some(origin)
             {
                 return Err(PrivateGroupError::NotReady);

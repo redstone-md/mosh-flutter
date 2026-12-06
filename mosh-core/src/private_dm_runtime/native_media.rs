@@ -34,6 +34,23 @@ impl PrivateDmRuntime {
         Ok(hub)
     }
 
+    /// The user agreed to show the counterpart of this call where this
+    /// node runs, so the call may go direct.
+    pub(crate) fn call_directly(&self, session: &str, call: &str) -> Result<(), String> {
+        let peer = self
+            .sessions
+            .get(session)
+            .and_then(PrivateDmSession::native_context)
+            .filter(|context| context.matches(session, call))
+            .and_then(|context| context.peer)
+            .ok_or("call no longer exists")?;
+        self.transport
+            .call_paths()
+            .ok_or("calls here take the one path there is")?
+            .call_directly(&peer);
+        Ok(())
+    }
+
     pub(super) fn reconcile_call_authority(&mut self) {
         for session in self.sessions.values_mut() {
             if session.call.is_some() && !session.call_authorized() {
@@ -135,8 +152,7 @@ impl PrivateDmSession {
         } else {
             Some(call.caller_signer.as_str())
         };
-        remote
-            .is_none_or(|signer| membership.call_peer(signer).as_deref() == Some(&call.remote_peer))
+        remote.is_none_or(|signer| membership.call_peer(signer) == call.remote_peer)
     }
 
     pub(super) fn native_context(&self) -> Option<Context> {

@@ -1,5 +1,4 @@
 use super::*;
-use crate::device_link::identity::LinkReceipt;
 use crate::device_link::roster::invalid;
 use crate::device_link::wire::{self, LinkMessage};
 
@@ -31,24 +30,35 @@ impl DeviceLinkRuntime {
             (Role::Authorizing, LinkMessage::Ready { offer_hash }) => {
                 self.ready(signer, offer_hash)
             }
-            (Role::Joining, LinkMessage::Approved { roster }) => self.approved(signer, roster),
-            (_, LinkMessage::Rejected) => {
-                let expected = match e.role {
-                    Role::Authorizing => {
-                        let Some(joining) = &e.joining else {
-                            return Ok(());
-                        };
-                        &joining.signing_public_key
-                    }
-                    Role::Joining => &e.trusted.as_ref().ok_or_else(invalid)?.signing_public_key,
-                };
-                if &signer == expected {
-                    self.fail(DeviceLinkErrorKind::Rejected)?;
-                }
-                Ok(())
-            }
+            (
+                Role::Joining,
+                LinkMessage::Approved {
+                    roster,
+                    devices_room,
+                },
+            ) => self.approved(signer, roster, devices_room),
+            (_, LinkMessage::Rejected) => self.rejected(&signer),
             _ => Ok(()),
         }
+    }
+
+    /// The other device of the exchange turned it down; from anyone else a
+    /// rejection means nothing.
+    fn rejected(&mut self, signer: &str) -> Result<()> {
+        let e = self.exchange.as_ref().ok_or_else(invalid)?;
+        let expected = match e.role {
+            Role::Authorizing => {
+                let Some(joining) = &e.joining else {
+                    return Ok(());
+                };
+                &joining.signing_public_key
+            }
+            Role::Joining => &e.trusted.as_ref().ok_or_else(invalid)?.signing_public_key,
+        };
+        if signer == expected {
+            self.fail(DeviceLinkErrorKind::Rejected)?;
+        }
+        Ok(())
     }
 
     fn receive_delivery(&mut self, packet: &[u8]) -> Result<bool> {
@@ -87,7 +97,7 @@ impl DeviceLinkRuntime {
             .roster()
             .devices()?
             .iter()
-            .any(|d| d.device_id == device.device_id || d.moss_peer_id == device.moss_peer_id)
+            .any(|d| d.device_id == device.device_id || d.account_id == device.account_id)
         {
             return Err(invalid());
         }
@@ -114,13 +124,13 @@ impl DeviceLinkRuntime {
         let Some(r) = &self.identity.record.receipt else {
             return Ok(false);
         };
-        let Ok((signer, LinkMessage::Approved { roster })) = wire::open(&r.qr, packet) else {
+        let Ok((signer, LinkMessage::Approved { roster, .. })) = wire::open(&r.qr, packet) else {
             return Ok(false);
         };
         if signer != r.trusted.signing_public_key || roster.digest()? != r.roster_hash {
             return Err(invalid());
         }
-        let _ = self.transport.send(&r.trusted.moss_peer_id, &r.packet);
+        let _ = self.transport.send(&r.trusted.account(), &r.packet);
         Ok(true)
     }
 
@@ -170,52 +180,6 @@ impl DeviceLinkRuntime {
         }
         self.phase = DeviceLinkPhase::AwaitingApproval;
         e.last_response = Instant::now();
-        self.error = None;
-        Ok(())
-    }
-
-    fn approved(&mut self, signer: String, roster: DeviceRoster) -> Result<()> {
-        let e = self.exchange.as_ref().ok_or_else(invalid)?;
-        let trusted = e.trusted.as_ref().ok_or_else(invalid)?;
-        if signer != trusted.signing_public_key {
-            return Err(invalid());
-        }
-        roster.verifies_addition(
-            e.base.as_ref().ok_or_else(invalid)?,
-            e.joining.as_ref().ok_or_else(invalid)?,
-            &trusted.device_id,
-        )?;
-        let hash = roster.digest()?;
-        let already_adopted =
-            e.awaits_adopted_approval(&self.identity) && hash == self.identity.roster().digest()?;
-        if self.identity.revoked()? && !roster.extends(self.identity.roster())? {
-            return Err(invalid());
-        }
-        if !self.identity.can_join()? && !already_adopted {
-            return Err(invalid());
-        }
-        let ack = wire::seal(
-            &e.qr,
-            &self.identity.key(),
-            LinkMessage::Ack {
-                roster_hash: hash.clone(),
-            },
-        )?;
-        let mut record = self.identity.record.clone();
-        record.roster = roster;
-        record.account_certificate = None;
-        record.pending = None;
-        record.consume(&e.qr, now());
-        record.receipt = Some(LinkReceipt {
-            qr: e.qr.clone(),
-            trusted: trusted.clone(),
-            roster_hash: hash,
-            packet: ack.clone(),
-        });
-        self.identity.update(record)?;
-        let _ = self.transport.send(&trusted.moss_peer_id, &ack);
-        self.exchange = None;
-        self.phase = DeviceLinkPhase::Linked;
         self.error = None;
         Ok(())
     }

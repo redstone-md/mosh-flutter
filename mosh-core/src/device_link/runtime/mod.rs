@@ -1,4 +1,5 @@
 mod actions;
+mod approval;
 mod contact;
 mod deletion;
 mod exchange;
@@ -56,7 +57,7 @@ impl DeviceLinkRuntime {
     }
 
     fn with_transport(transport: LinkTransport, store: Arc<Persistence>) -> Result<Self> {
-        let identity = DeviceIdentity::open(store, &transport.peer_id()?)?;
+        let identity = DeviceIdentity::open(store, transport.account()?.as_str())?;
         let names = identity
             .chat_names()
             .map_err(super::identity::storage_error)?;

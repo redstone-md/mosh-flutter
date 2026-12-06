@@ -246,6 +246,63 @@
   "@transportMesh": {
     "description": "How a connected contact is reached when there is no direct or relayed path: messages travel through other peers of the network"
   },
+  "transportTor": "through Tor (beta)",
+  "@transportTor": {
+    "description": "How the contact is reached: through Tor, so neither side sees the other's IP. The mode is in beta"
+  },
+  "transportTorStarting": "Tor is starting",
+  "@transportTorStarting": {
+    "description": "The path of an anonymous group or organisation while Tor is still connecting"
+  },
+  "transportDirectExposed": "direct, your contact sees your IP",
+  "@transportDirectExposed": {
+    "description": "The chat header's path for a trusted contact on a direct connection, which shows each side the other's IP address"
+  },
+  "transportDirectExposedToMembers": "direct, members see your IP",
+  "@transportDirectExposedToMembers": {
+    "description": "A public channel's path while \"always anonymous\" is off: the channel runs over direct connections, so everyone in it sees the user's IP address"
+  },
+  "dmTorFailed": "Tor did not start, messages are waiting",
+  "@dmTorFailed": {
+    "description": "The path of an anonymous chat, group or organisation while Tor failed to start"
+  },
+  "torFailed": "Tor did not start: {reason}",
+  "@torFailed": {
+    "description": "Settings notice when Tor failed to start",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "torStarting": "Tor is starting. Anonymous chats wait until it connects",
+  "@torStarting": {
+    "description": "Settings notice while Tor is still connecting"
+  },
+  "chatTrustContact": "Trust this contact",
+  "@chatTrustContact": {
+    "description": "Chat menu action: allow the direct path with this contact, which shows them your IP"
+  },
+  "chatUntrustContact": "Stop trusting",
+  "@chatUntrustContact": {
+    "description": "Chat menu action: take back the direct path, the chat goes through Tor again"
+  },
+  "settingsAlwaysAnonymousTitle": "Always anonymous (beta)",
+  "@settingsAlwaysAnonymousTitle": {
+    "description": "Privacy settings switch that sends every chat through Tor"
+  },
+  "settingsAlwaysAnonymousSubtitle": "Every chat goes only through Tor, trusted contacts too",
+  "@settingsAlwaysAnonymousSubtitle": {
+    "description": "Line under the always-anonymous switch"
+  },
+  "settingsAlwaysAnonymousDetailsTitle": "How it works",
+  "@settingsAlwaysAnonymousDetailsTitle": {
+    "description": "Fold that explains the always-anonymous switch"
+  },
+  "settingsAlwaysAnonymousDetails": "A chat with a contact you do not trust goes through Tor, and they do not see your IP. A contact added by QR in person gets the direct path: it is faster, but they see your IP. Trust is given or taken back in the chat menu, and this switch removes the direct path for everyone. A call with a contact you do not trust goes through Moss relays, so neither of you sees the other's IP.",
+  "@settingsAlwaysAnonymousDetails": {
+    "description": "What the always-anonymous switch does"
+  },
   "backToConversations": "Back to conversations",
   "@backToConversations": {
     "description": "Mobile back control that returns from a chat pane to the conversation rail"
@@ -1725,6 +1782,14 @@
     }
   },
   "deviceLinkRemoveBody": "Future messages in private chats are protected once the remaining participants apply the removal. Offline participants apply it when they reconnect. Already received messages stay on that device.",
+  "deviceLinkResetAddressBody": "The removed device knows your address and can still get new requests through links you already shared. A reset gives you a new link and stops the old ones. Your chats stay.",
+  "@deviceLinkResetAddressBody": {
+    "description": "Why a reset is offered after removing a device, and what it changes."
+  },
+  "deviceLinkResetAddressLater": "Not now",
+  "@deviceLinkResetAddressLater": {
+    "description": "Keeps the contact address after removing a device."
+  },
   "deviceLinkRemovalPending": "Removal pending",
   "deviceLinkRemovalPendingBody": "Waiting for the remaining participants to apply the removal. Offline participants apply it when they reconnect.",
   "deviceLinkRemovalApplied": "Removal applied",
@@ -1886,6 +1951,16 @@
     "description": "Line in the VPN card of Connection settings that opens the bypass switch and the choice of a network adapter"
   },
   "settingsVpnSummary": "Choose an adapter to route Mosh around a VPN.",
+  "settingsOnionRelayTitle": "Relay traffic for others",
+  "@settingsOnionRelayTitle": {
+    "description": "Desktop-only settings switch: consent to relay other users' onion-routed packets"
+  },
+  "settingsOnionRelaySubtitle": "This computer passes on encrypted packets for other Mosh users.",
+  "@settingsOnionRelaySubtitle": {"description": "Under the switch that lets this desktop relay other users' anonymous traffic."},
+  "settingsOnionRelayDetailsTitle": "How it works",
+  "@settingsOnionRelayDetailsTitle": {"description": "Heading of the expandable explanation under the relay switch."},
+  "settingsOnionRelayDetails": "Packets are encrypted in layers. You cannot read them, and you never learn both who sent a packet and who receives it. Relaying takes some of your bandwidth, and the nodes next to you on a route see your IP address.",
+  "@settingsOnionRelayDetails": {"description": "What relaying others' traffic means for privacy and the connection."},
   "bindAdapterAutoRestart": "Mosh restarts after applying or clearing this choice.",
   "bindAdapterManualRestart": "After saving, close Mosh completely and open it again to apply the change.",
   "bindAdapterRestartNeeded": "Saved. Close Mosh completely and open it again to apply the change.",
@@ -2072,6 +2147,36 @@
   "callReconnecting": "{clock}, reconnecting…",
   "@callReconnecting": {"description": "How a call is going while its connection is restored; clock is the time since the answer, with callMuted after it when the microphone is muted.", "placeholders": {"clock": {"type": "String"}}},
   "callWaitingForVideo": "Waiting for video…",
+  "callPathOnion": "through Moss relays",
+  "@callPathOnion": {"description": "Under the name in an anonymous call: its media goes through Moss onion relays and neither side sees the other's IP."},
+  "callPathOnionVia": "through Moss relays: {relays}",
+  "@callPathOnionVia": {"description": "callPathOnion naming the relays of the route in order: callRelayMosh or callRelayMember each, joined with a middle dot.", "placeholders": {"relays": {"type": "String"}}},
+  "callRelayMosh": "Mosh",
+  "@callRelayMosh": {"description": "A relay on a call route that Mosh runs, by the operator it declares. The product name, not translated."},
+  "callRelayMember": "network member",
+  "@callRelayMember": {"description": "A relay on a call route run by anyone other than Mosh: someone in the Moss network who agreed to relay."},
+  "callPathDirect": "direct, they see your IP",
+  "@callPathDirect": {"description": "Under the name in a call whose media goes straight to the other side's device."},
+  "callPathRelayed": "through a Moss relay",
+  "@callPathRelayed": {"description": "Under the name in a call whose media goes through Moss's own relay; the other side does not see the IP."},
+  "callPathFailed": "No anonymous path to them",
+  "@callPathFailed": {"description": "Warning in a call whose path through Moss relays could not be built."},
+  "callDirectTitle": "Call directly?",
+  "@callDirectTitle": {"description": "Asked in a call whose anonymous path failed, or when the other side agreed to go direct."},
+  "callDirectBody": "The anonymous path did not work. A direct call shows them your IP.",
+  "@callDirectBody": {"description": "Why the direct call question appears and what agreeing reveals."},
+  "callDirectAgree": "Call directly",
+  "@callDirectAgree": {"description": "Agrees to a direct call, which shows the other side this device's IP."},
+  "callDirectDecline": "End call",
+  "@callDirectDecline": {"description": "Declines the direct call question by ending the call."},
+  "settingsMaxCallsTitle": "Maximum call anonymity",
+  "@settingsMaxCallsTitle": {"description": "Switch that routes anonymous calls through three relays of different operators."},
+  "settingsMaxCallsSubtitle": "Calls go through three relays of different operators",
+  "@settingsMaxCallsSubtitle": {"description": "Under the maximum call anonymity switch."},
+  "settingsMaxCallsDetailsTitle": "How it works",
+  "@settingsMaxCallsDetailsTitle": {"description": "Heading of the expandable explanation under the maximum call anonymity switch."},
+  "settingsMaxCallsDetails": "An anonymous call goes through two Moss relays, one near each of you. With this switch it takes three, each declared by a different operator, so no single operator sees both ends. The extra relay adds delay.",
+  "@settingsMaxCallsDetails": {"description": "What the maximum call anonymity switch changes and what it costs."},
   "callDevices": "Call devices",
   "callMicrophone": "Microphone",
   "callSpeaker": "Speaker",
@@ -2343,5 +2448,39 @@
   "contactQrUnreadable": "No QR found in this image. Choose another one.",
   "@contactQrUnreadable": {
     "description": "A picked image holds no readable QR."
+  },
+  "contactMeetingScanned": "{name} wants to add you. Check that their screen shows this code:",
+  "@contactMeetingScanned": {
+    "description": "In the QR dialog, once someone scanned the QR: their name, before the code both screens show.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactMeetingConfirm": "Code matches",
+  "@contactMeetingConfirm": {
+    "description": "Confirms that the scanner's screen shows the same code; accepts and trusts the contact."
+  },
+  "contactMeetingDecline": "Doesn't match",
+  "@contactMeetingDecline": {
+    "description": "Says the scanner's screen shows another code; nobody is trusted from this QR."
+  },
+  "contactMeetingSpoiled": "Two people scanned this QR code, so it no longer works. Open a new one.",
+  "@contactMeetingSpoiled": {
+    "description": "A second person scanned the same QR, so it trusts nobody."
+  },
+  "contactMeetingEnded": "This QR code no longer works. Open a new one.",
+  "@contactMeetingEnded": {
+    "description": "The QR expired or its meeting ended."
+  },
+  "contactMeetingCode": "Code to compare: {code}",
+  "@contactMeetingCode": {
+    "description": "On the scanner's request, the code the QR owner compares with their own screen.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
   }
 }

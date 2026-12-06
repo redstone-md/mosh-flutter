@@ -13,22 +13,43 @@ impl GroupSession {
     }
 
     fn publish_pending_join(&mut self) -> Result<(), PrivateGroupError> {
-        let Some(package) = self.pending_join_package.as_ref().filter(|_| !self.joined) else {
+        let Some(package) = self.pending_join_package.clone().filter(|_| !self.joined) else {
             return Ok(());
         };
         // Retain the original KeyPackage, signer and target. A retry must not
         // create another leaf or make a previously issued Welcome unusable.
         let peers = PublishRetry::peers();
-        let result = publish_join_package(
-            &self.node,
-            &self.to_persisted_record(),
-            package,
-            &self.crypto,
-            self.org_signer.as_ref(),
-        );
+        let result = self.publish_join_package(&package);
         self.join_retry
             .attempted(!matches!(result, Ok(false)), peers);
         result.map(|_| ())
+    }
+
+    /// False while nobody took the KeyPackage. It carries the joiner's onion,
+    /// for an admin that reaches it over Tor.
+    fn publish_join_package(&self, package: &[u8]) -> Result<bool, PrivateGroupError> {
+        let record = self.to_persisted_record();
+        let envelope = ControlEnvelope::KeyPackage {
+            joiner_binding: Some(super::history::admission::joiner_binding(
+                &self.node,
+                &self.crypto,
+                &record,
+                package,
+            )?),
+            group_id: record.group_id,
+            participant_id: record.participant_id,
+            from_device: record.display_name,
+            from_fingerprint: record.device_fingerprint,
+            key_package_b64: encode(package),
+            member_route: self.own_route(),
+        };
+        let payload = self.control_bytes(&envelope)?;
+        self.describe_members();
+        let inviter = self.inviter();
+        let sent =
+            self.rooms
+                .send_to_members(&self.mesh_id, &inviter, &self.control_channel, &payload);
+        super::wires::delivered(sent)
     }
 }
 
@@ -55,7 +76,7 @@ impl JoinPreparation {
             .transpose()?;
         let identity = org_signer
             .as_ref()
-            .map(org_signing::peer_id_hex)
+            .map(|signer| AccountId::of_signer(signer).into_string())
             .unwrap_or_else(|| request.display_name.clone());
         let prepared = PendingJoinRecovery::prepare(&identity, recovery)?;
         Ok(Self {
@@ -89,6 +110,8 @@ impl JoinPreparation {
             org_pubkey: self.request.org_pubkey.clone(),
             wake: Default::default(),
             forked_off: false,
+            routes: Default::default(),
+            room_secret: None,
         }
     }
 }
@@ -149,7 +172,7 @@ impl PrivateGroupRuntime {
     /// A prepared join has no new durable rows to delete on rollback.
     pub(crate) fn discard_prepared_join(&mut self, id: &str) {
         if let Some(session) = self.groups.remove(id) {
-            self.close_group_room(id, &session.node, &session.mesh_id);
+            self.close_group_room(id, &session.mesh_id);
         }
         self.groups.forget(id);
     }
@@ -160,65 +183,22 @@ impl PrivateGroupRuntime {
     ) -> Result<GroupSession, PrivateGroupError> {
         let mesh = prepared.invite.mesh_id.clone();
         let id = prepared.invite.group_id.clone();
-        let node = self.open_group_room(
+        let room = self.open_group_room(
             &mesh,
             &id,
             prepared.request.listen_port,
             prepared.request.static_peer.clone(),
         )?;
-        let result = (|| {
-            let fingerprint = node
-                .public_key_hex()
-                .ok_or_else(|| PrivateGroupError::Moss("public key unavailable".into()))?;
-            let record = prepared.record(fingerprint);
-            let mut session = GroupSession::new(
-                record,
-                node.clone(),
-                prepared.crypto,
-                self.groups.persistence().cloned(),
-                Arc::clone(self.groups.attachment_store()),
-                prepared.org_signer,
-            );
-            session.pending_join_package = prepared.key_package;
-            Ok(session)
-        })();
-        if result.is_err() {
-            self.close_group_room(&id, &node, &mesh);
-        }
-        result
-    }
-}
-
-fn publish_join_package(
-    node: &MossNode,
-    record: &PersistedGroupSession,
-    package: &[u8],
-    crypto: &MlsSessionCrypto,
-    signer: Option<&SigningKey>,
-) -> Result<bool, PrivateGroupError> {
-    let envelope = ControlEnvelope::KeyPackage {
-        joiner_binding: Some(super::history::admission::joiner_binding(
-            node, crypto, record, package,
-        )?),
-        group_id: record.group_id.clone(),
-        participant_id: record.participant_id.clone(),
-        from_device: record.display_name.clone(),
-        from_fingerprint: record.device_fingerprint.clone(),
-        key_package_b64: encode(package),
-    };
-    let payload = super::wires::control_payload(
-        &format!("{CONTROL_CHANNEL_PREFIX}{}", record.group_id),
-        &record.mesh_id,
-        org_context(record.org_pubkey.as_deref(), signer),
-        &envelope,
-    )?;
-    match node.publish_room(
-        &record.mesh_id,
-        &format!("{CONTROL_CHANNEL_PREFIX}{}", record.group_id),
-        &payload,
-    ) {
-        Ok(()) => Ok(true),
-        Err(error) if error.is_no_peers() => Ok(false),
-        Err(error) => Err(PrivateGroupError::Moss(error.to_string())),
+        let record = prepared.record(room.node.account().into_string());
+        let mut session = GroupSession::new(
+            record,
+            room,
+            prepared.crypto,
+            self.groups.persistence().cloned(),
+            Arc::clone(self.groups.attachment_store()),
+            prepared.org_signer,
+        );
+        session.pending_join_package = prepared.key_package;
+        Ok(session)
     }
 }

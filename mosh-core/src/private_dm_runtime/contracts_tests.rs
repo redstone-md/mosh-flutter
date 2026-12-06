@@ -85,7 +85,7 @@ fn a_legacy_record_without_read_state_still_loads() {
     });
     let record: PersistedSession =
         serde_json::from_value(legacy).expect("a pre-receipts record still loads");
-    assert_eq!(record.peer_moss_id, None);
+    assert_eq!(record.peer_account, None);
     assert!(
         record.peer_wakes.is_empty(),
         "no wake address was announced"

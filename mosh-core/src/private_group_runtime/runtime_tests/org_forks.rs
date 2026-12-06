@@ -41,7 +41,7 @@ fn a_forged_commit_for_a_merged_epoch_does_not_force_a_rejoin() {
     org.pump(0, 0);
     let ours = org.commit_at(0, start).expect("a commits the departure");
     let below = |bytes: &Vec<u8>| Sha256::digest(bytes) < Sha256::digest(&ours);
-    let leaver = org_signing::peer_id_hex(&org.leaver_key);
+    let leaver = crate::account_id::AccountId::of_signer(&org.leaver_key).into_string();
     let by_member = std::iter::repeat_with(|| {
         let mut candidate = org.member.receive_candidate().unwrap();
         candidate.remove_members_by_identity(&leaver).unwrap()
@@ -95,7 +95,7 @@ fn a_lost_fork_still_needs_a_rejoin_after_a_restart() {
     org.pump(0, 0);
     let ours = org.commit_at(0, start).expect("a commits the departure");
     // `b` commits the same removal on its own, one that wins the rule.
-    let leaver = org_signing::peer_id_hex(&org.leaver_key);
+    let leaver = crate::account_id::AccountId::of_signer(&org.leaver_key).into_string();
     let theirs = std::iter::repeat_with(|| {
         let mut candidate = org.b.crypto.receive_candidate().unwrap();
         candidate.remove_members_by_identity(&leaver).unwrap()

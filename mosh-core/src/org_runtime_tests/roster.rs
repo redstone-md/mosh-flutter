@@ -21,11 +21,12 @@ fn join_persists_record_and_reports_confirmation_code() {
         })
         .expect("join should succeed");
 
-    let expected_peer = org_signing::peer_id_hex(&SigningKey::from_bytes(&seed));
-    assert_eq!(snapshot.own_peer_id, expected_peer);
+    let expected_peer =
+        crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&seed)).into_string();
+    assert_eq!(snapshot.own_account_id, expected_peer);
     assert_eq!(
         snapshot.confirmation_code,
-        org_signing::confirmation_code(&expected_peer)
+        org_signing::confirmation_code(&expected_peer.as_str().into())
     );
     assert!(!snapshot.in_roster);
     assert!(snapshot.members.is_empty());
@@ -91,7 +92,8 @@ fn roster_gossip_verifies_persists_and_tracks_removals() {
     drain_received_messages();
 
     let seed = [44u8; 32];
-    let own_peer = org_signing::peer_id_hex(&SigningKey::from_bytes(&seed));
+    let own_peer =
+        crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&seed)).into_string();
     let other_peer = hex::encode([0x55u8; 32]);
     let (persistence, path) = temp_persistence("roster", seed);
     let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
@@ -138,13 +140,52 @@ fn roster_gossip_verifies_persists_and_tracks_removals() {
     runtime.ingest_for_test(&org, &roster_wire(&v3));
     let snap = runtime.poll(&org).unwrap();
     assert_eq!(snap.members.len(), 1);
-    assert!(!snap.members.iter().any(|m| m.moss_peer_id == other_peer));
+    assert!(!snap.members.iter().any(|m| m.account_id == other_peer));
     assert_eq!(
         persistence.get_org_roster(&org).unwrap().unwrap(),
         v3,
         "reconciliation source of truth must be persisted"
     );
 
+    let _ = std::fs::remove_file(&path);
+}
+
+// A roster the store refused is not taken, so the member takes it again
+// when it comes again instead of dropping it as a duplicate: the group
+// runtime revokes from the stored roster, and a restart reads that one.
+#[test]
+fn a_roster_the_store_refused_is_taken_when_it_comes_again() {
+    let _guard = MOSS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    drain_received_messages();
+
+    let seed = [46u8; 32];
+    let own_peer =
+        crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&seed)).into_string();
+    let (persistence, path) = temp_persistence("roster-refused", seed);
+    let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
+    let mut runtime = OrgRuntime::from_shared(moss, Some(persistence.clone()));
+    let org = org_key_hex();
+    runtime
+        .join_org(JoinOrgRequest {
+            bundle_uri: org_bundle("orgmesh-roster-refused"),
+            display_name: "Alice".into(),
+            listen_port: 42335,
+            static_peer: None,
+        })
+        .unwrap();
+    let v1 = signed_roster(1, &[(own_peer.as_str(), "alice", "admin")]);
+
+    {
+        let _refused = persistence.refuse_org_roster_writes();
+        runtime.ingest_for_test(&org, &roster_wire(&v1));
+        assert_eq!(runtime.poll(&org).unwrap().roster_version, None);
+    }
+    runtime.ingest_for_test(&org, &roster_wire(&v1));
+
+    assert_eq!(runtime.poll(&org).unwrap().roster_version, Some(1));
+    assert_eq!(persistence.get_org_roster(&org).unwrap().unwrap(), v1);
     let _ = std::fs::remove_file(&path);
 }
 
@@ -156,7 +197,8 @@ fn hello_and_stale_roster_trigger_republish() {
     drain_received_messages();
 
     let seed = [45u8; 32];
-    let own_peer = org_signing::peer_id_hex(&SigningKey::from_bytes(&seed));
+    let own_peer =
+        crate::account_id::AccountId::of_signer(&SigningKey::from_bytes(&seed)).into_string();
     let (persistence, path) = temp_persistence("serve", seed);
     let moss = Arc::new(MossFfiRuntime::load_default().expect("moss should load"));
     let mut runtime = OrgRuntime::from_shared(moss, Some(persistence));
@@ -175,8 +217,9 @@ fn hello_and_stale_roster_trigger_republish() {
     // A newcomer's (envelope-valid) hello makes the member serve the roster.
     let newcomer = SigningKey::from_bytes(&[46u8; 32]);
     let hello = OrgMessage::Hello {
-        moss_peer_id: org_signing::peer_id_hex(&newcomer),
+        account: crate::account_id::AccountId::of_signer(&newcomer),
         display_name: "Bob".into(),
+        route: Default::default(),
     };
     let mesh = "orgmesh-serve".to_string();
     let ctx = OrgContext {
@@ -238,8 +281,11 @@ fn leaving_one_org_keeps_the_room_of_another_on_the_same_mesh() {
 
     runtime.leave_org(ORG_KEY_HEX).expect("leave should work");
 
-    let remaining = &runtime.orgs[&org_key_hex()];
-    assert!(remaining.node.subscribed_to_room(
+    let node = runtime
+        .shared_node
+        .current()
+        .expect("the other org holds the node");
+    assert!(node.subscribed_to_room(
         "orgmesh-shared",
         &format!("{ORG_CONTROL_PREFIX}orgmesh-shared")
     ));

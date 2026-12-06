@@ -13,31 +13,43 @@ String dmStateLabel(AppLocalizations l, DmSessionState state) =>
     };
 
 /// The one line the chat header shows: the short label, and for a connected
-/// chat the transport next to it, so the reader knows why a chat may be
-/// slower. A connected contact with no direct or relayed path still talks:
-/// gossip carries the chat through other peers, so the line says that
-/// instead of "no path".
+/// chat the path next to it, so the reader knows why a chat may be slower
+/// and whether the contact sees their IP (MOSH-175). A connected contact
+/// with no direct or relayed path still talks: gossip carries the chat
+/// through other peers, so the line says that instead of "no path". An
+/// [anonymous] chat has no such fallback: it waits for Tor, and says so
+/// when Tor failed to start.
 String dmHeaderLine(
   AppLocalizations l,
   DmSessionState state,
-  PeerTransport transport,
-) {
+  PeerTransport transport, {
+  bool anonymous = false,
+  bool torFailed = false,
+}) {
+  if (anonymous && torFailed && transport == PeerTransport.none) {
+    return l.dmTorFailed;
+  }
   final label = dmStateLabel(l, state);
   return switch (state) {
     DmSessionState.pending || DmSessionState.handshaking => label,
-    DmSessionState.connected => '$label, ${_connectedVia(l, transport)}',
+    DmSessionState.connected =>
+      '$label, ${_connectedVia(l, transport, anonymous)}',
   };
 }
 
-String _connectedVia(AppLocalizations l, PeerTransport transport) =>
-    transport == PeerTransport.none
-        ? l.transportMesh
-        : transportLabel(l, transport);
+String _connectedVia(
+        AppLocalizations l, PeerTransport transport, bool anonymous) =>
+    switch (transport) {
+      PeerTransport.none => anonymous ? l.transportNone : l.transportMesh,
+      PeerTransport.direct => l.transportDirectExposed,
+      _ => transportLabel(l, transport),
+    };
 
 String transportLabel(AppLocalizations l, PeerTransport transport) =>
     switch (transport) {
       PeerTransport.direct => l.transportDirect,
       PeerTransport.relayed => l.transportRelayed,
+      PeerTransport.tor => l.transportTor,
       PeerTransport.none => l.transportNone,
     };
 

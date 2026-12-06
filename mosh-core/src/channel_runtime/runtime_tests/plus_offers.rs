@@ -1,6 +1,8 @@
+use super::offers::SignedOffer;
 use super::*;
 use crate::message_deletion::MessageOrigin;
 use crate::mls_crypto::MlsSessionCrypto;
+use base64::{engine::general_purpose::STANDARD, Engine};
 use ed25519_dalek::SigningKey;
 
 fn offered_invite(target: &str) -> (DmOffer, SigningKey) {
@@ -20,6 +22,29 @@ fn offered_invite(target: &str) -> (DmOffer, SigningKey) {
     )
 }
 
+/// The wire frame of `offer`, signed with `key` and sealed to its target.
+fn sealed(offer: &DmOffer, key: &SigningKey, sign: &DmOffer) -> Vec<u8> {
+    let origin = MessageOrigin::sign(
+        "channel-offer:plus-offers",
+        &sign.offer_id,
+        &sign.signing_bytes().unwrap(),
+        key,
+        None,
+    )
+    .unwrap();
+    let plaintext = serde_json::to_vec(&SignedOffer {
+        offer: offer.clone(),
+        origin,
+    })
+    .unwrap();
+    let sealed = pseudonym::seal_to(&offer.target_fingerprint, &plaintext).unwrap();
+    serde_json::to_vec(&ChannelBlobEnvelope::DmOffer {
+        target_fingerprint: offer.target_fingerprint.clone(),
+        sealed: STANDARD.encode(sealed),
+    })
+    .unwrap()
+}
+
 #[test]
 fn only_the_signed_offer_name_and_invite_can_represent_a_paid_author() {
     let _guard = MOSS_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
@@ -35,58 +60,19 @@ fn only_the_signed_offer_name_and_invite_can_represent_a_paid_author() {
         })
         .unwrap();
     let (offer, key) = offered_invite(&snapshot.device_fingerprint);
-    let origin = MessageOrigin::sign(
-        "channel-offer:plus-offers",
-        &offer.offer_id,
-        &offer.signing_bytes().unwrap(),
-        &key,
-        None,
-    )
-    .unwrap();
-    let original = serde_json::to_value(ChannelBlobEnvelope::DmOffer {
-        offer: offer.clone(),
-        origin: Some(origin),
-    })
-    .unwrap();
-    for changed in [false, true] {
-        let mut wire = original.clone();
-        if changed {
-            wire["offer"]["from_device"] = "Forged name".into();
-        }
-        wire["offer"]["authenticated"] = true.into();
-        let received = runtime
-            .channel_mut("plus-offers")
-            .unwrap()
-            .handle_blob(serde_json::to_vec(&wire).unwrap());
-        if changed {
-            assert!(received.is_err());
-            assert!(runtime.poll("plus-offers").unwrap().dm_offers.is_empty());
-            continue;
-        }
-        received.unwrap();
-        let saved = runtime.poll("plus-offers").unwrap().dm_offers.remove(0);
-        assert_eq!(saved.authenticated, Some(true));
-        runtime
-            .dismiss_dm_offer("plus-offers", &offer.offer_id)
-            .unwrap();
-    }
-    let mut legacy = original.clone();
-    legacy.as_object_mut().unwrap().remove("origin");
-    legacy["offer"]["from_device"] = "Unverified legacy".into();
-    legacy["offer"]["authenticated"] = true.into();
+    let mut forged = offer.clone();
+    forged.from_device = "Forged name".into();
+    let received = runtime
+        .channel_mut("plus-offers")
+        .unwrap()
+        .handle_blob(sealed(&forged, &key, &offer));
+    assert!(received.is_err());
+    assert!(runtime.poll("plus-offers").unwrap().dm_offers.is_empty());
+
     runtime
         .channel_mut("plus-offers")
         .unwrap()
-        .handle_blob(serde_json::to_vec(&legacy).unwrap())
-        .unwrap();
-    assert_eq!(
-        runtime.poll("plus-offers").unwrap().dm_offers[0].authenticated,
-        None
-    );
-    runtime
-        .channel_mut("plus-offers")
-        .unwrap()
-        .handle_blob(serde_json::to_vec(&original).unwrap())
+        .handle_blob(sealed(&offer, &key, &offer))
         .unwrap();
     let offers = runtime.poll("plus-offers").unwrap().dm_offers;
     assert_eq!(offers.len(), 1);

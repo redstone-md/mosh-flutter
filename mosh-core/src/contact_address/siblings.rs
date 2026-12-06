@@ -19,7 +19,11 @@ const INSTALLATION_ROWS: [&str; 4] = [OUTGOING, WITHDRAWN, CHAT, ASKED];
 #[derive(Default)]
 pub(crate) struct Siblings {
     account: String,
-    count: usize,
+    /// This installation's account id, which names its own onion service
+    /// for the address.
+    installation: String,
+    /// Every installation of the account, as the roster last named them.
+    roster: Vec<String>,
     heard: bool,
     first_ask_ms: Option<u64>,
     first_rotation_ask_ms: Option<u64>,
@@ -30,10 +34,14 @@ impl Siblings {
         &self.account
     }
 
+    pub fn installation(&self) -> &str {
+        &self.installation
+    }
+
     /// Whether a linked device may still answer: the account has others
     /// and none answered since this start.
     fn unheard(&self) -> bool {
-        self.count > 0 && !self.heard
+        self.roster.len() > 1 && !self.heard
     }
 }
 
@@ -44,21 +52,47 @@ fn within_wait(first: &mut Option<u64>, now: u64) -> bool {
 }
 
 impl AddressBook {
-    /// Names the account this installation belongs to and how many other
-    /// devices it has. An address of another account is discarded, as a
-    /// device that adopts an account takes that account's address.
-    pub fn bind_account(&mut self, account: &str, siblings: usize) -> Result<(), PersistenceError> {
+    /// Names the account this installation belongs to and every
+    /// installation it has, this one included. An address of another
+    /// account is discarded, as a device that adopts an account takes that
+    /// account's address.
+    pub fn bind_account(
+        &mut self,
+        account: &str,
+        installations: &[String],
+    ) -> Result<(), PersistenceError> {
         if self.siblings.account != account {
             self.siblings = Siblings {
                 account: account.to_string(),
+                installation: std::mem::take(&mut self.siblings.installation),
                 ..Default::default()
             };
         }
-        self.siblings.count = siblings;
+        self.siblings.roster = installations.to_vec();
+        self.name_hosts();
         if !self.address.bind(account)? {
             self.discard_account_rows()?;
         }
         Ok(())
+    }
+
+    /// Names this installation, which hosts the address under a key of its
+    /// own whether or not it was ever linked.
+    pub fn bind_installation(&mut self, installation: &str) {
+        if self.siblings.installation != installation {
+            self.siblings.installation = installation.to_string();
+            self.name_hosts();
+        }
+    }
+
+    /// The installations the link names: the roster's and this one.
+    fn name_hosts(&mut self) {
+        let mut hosts = self.siblings.roster.clone();
+        hosts.push(self.siblings.installation.clone());
+        hosts.retain(|host| !host.is_empty());
+        hosts.sort();
+        hosts.dedup();
+        self.address.installations = hosts;
     }
 
     /// A linked device answered a pull, with or without an address.
@@ -95,6 +129,7 @@ impl AddressBook {
         }
         self.address.clear();
         self.decisions.clear();
+        self.choices.clear();
         self.requests.clear_account();
         Ok(())
     }

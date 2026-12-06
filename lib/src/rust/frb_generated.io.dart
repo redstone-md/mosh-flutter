@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/anonymity.dart';
 import 'api/attachment_stream.dart';
 import 'api/audio_devices.dart';
 import 'api/background.dart';
@@ -19,6 +20,7 @@ import 'api/device_link.dart';
 import 'api/diagnostics.dart';
 import 'api/native_call.dart';
 import 'api/network.dart';
+import 'api/onion_relay.dart';
 import 'api/org.dart';
 import 'api/plus.dart';
 import 'api/private_dm.dart';
@@ -63,6 +65,8 @@ import 'plus/recovery_types.dart';
 import 'plus/types.dart';
 import 'private_dm_runtime/contracts.dart';
 import 'private_dm_runtime/transport.dart';
+import 'private_dm_runtime/transport/call_path.dart';
+import 'private_dm_runtime/transport/tor/status.dart';
 import 'private_group_runtime.dart';
 import 'private_group_runtime/wire_types.dart';
 import 'secure_storage.dart';
@@ -351,6 +355,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CallEvent dco_decode_call_event(dynamic raw);
 
   @protected
+  CallRelay dco_decode_call_relay(dynamic raw);
+
+  @protected
+  CallRoute dco_decode_call_route(dynamic raw);
+
+  @protected
+  CallRouteKind dco_decode_call_route_kind(dynamic raw);
+
+  @protected
   CallStarted dco_decode_call_started(dynamic raw);
 
   @protected
@@ -379,6 +392,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ContactAddressFailure dco_decode_contact_address_failure(dynamic raw);
+
+  @protected
+  ContactMeeting dco_decode_contact_meeting(dynamic raw);
+
+  @protected
+  ContactMeetingStatus dco_decode_contact_meeting_status(dynamic raw);
 
   @protected
   ContactOpenResult dco_decode_contact_open_result(dynamic raw);
@@ -516,6 +535,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   List<BackgroundNotification> dco_decode_list_background_notification(
       dynamic raw);
+
+  @protected
+  List<CallRelay> dco_decode_list_call_relay(dynamic raw);
 
   @protected
   List<ChannelMessage> dco_decode_list_channel_message(dynamic raw);
@@ -856,6 +878,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PreviewMember dco_decode_preview_member(dynamic raw);
 
   @protected
+  RelayOperator dco_decode_relay_operator(dynamic raw);
+
+  @protected
   SecureStorageStatus dco_decode_secure_storage_status(dynamic raw);
 
   @protected
@@ -875,6 +900,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Surface dco_decode_surface(dynamic raw);
+
+  @protected
+  TorPhase dco_decode_tor_phase(dynamic raw);
+
+  @protected
+  TorStatus dco_decode_tor_status(dynamic raw);
 
   @protected
   TypingMember dco_decode_typing_member(dynamic raw);
@@ -1234,6 +1265,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CallEvent sse_decode_call_event(SseDeserializer deserializer);
 
   @protected
+  CallRelay sse_decode_call_relay(SseDeserializer deserializer);
+
+  @protected
+  CallRoute sse_decode_call_route(SseDeserializer deserializer);
+
+  @protected
+  CallRouteKind sse_decode_call_route_kind(SseDeserializer deserializer);
+
+  @protected
   CallStarted sse_decode_call_started(SseDeserializer deserializer);
 
   @protected
@@ -1264,6 +1304,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ContactAddressFailure sse_decode_contact_address_failure(
+      SseDeserializer deserializer);
+
+  @protected
+  ContactMeeting sse_decode_contact_meeting(SseDeserializer deserializer);
+
+  @protected
+  ContactMeetingStatus sse_decode_contact_meeting_status(
       SseDeserializer deserializer);
 
   @protected
@@ -1420,6 +1467,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   List<BackgroundNotification> sse_decode_list_background_notification(
       SseDeserializer deserializer);
+
+  @protected
+  List<CallRelay> sse_decode_list_call_relay(SseDeserializer deserializer);
 
   @protected
   List<ChannelMessage> sse_decode_list_channel_message(
@@ -1812,6 +1862,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PreviewMember sse_decode_preview_member(SseDeserializer deserializer);
 
   @protected
+  RelayOperator sse_decode_relay_operator(SseDeserializer deserializer);
+
+  @protected
   SecureStorageStatus sse_decode_secure_storage_status(
       SseDeserializer deserializer);
 
@@ -1834,6 +1887,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Surface sse_decode_surface(SseDeserializer deserializer);
+
+  @protected
+  TorPhase sse_decode_tor_phase(SseDeserializer deserializer);
+
+  @protected
+  TorStatus sse_decode_tor_status(SseDeserializer deserializer);
 
   @protected
   TypingMember sse_decode_typing_member(SseDeserializer deserializer);
@@ -2212,6 +2271,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_call_event(CallEvent self, SseSerializer serializer);
 
   @protected
+  void sse_encode_call_relay(CallRelay self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_call_route(CallRoute self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_call_route_kind(CallRouteKind self, SseSerializer serializer);
+
+  @protected
   void sse_encode_call_started(CallStarted self, SseSerializer serializer);
 
   @protected
@@ -2247,6 +2315,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_contact_address_failure(
       ContactAddressFailure self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_contact_meeting(
+      ContactMeeting self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_contact_meeting_status(
+      ContactMeetingStatus self, SseSerializer serializer);
 
   @protected
   void sse_encode_contact_open_result(
@@ -2415,6 +2491,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_background_notification(
       List<BackgroundNotification> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_call_relay(
+      List<CallRelay> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_channel_message(
@@ -2818,6 +2898,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_preview_member(PreviewMember self, SseSerializer serializer);
 
   @protected
+  void sse_encode_relay_operator(RelayOperator self, SseSerializer serializer);
+
+  @protected
   void sse_encode_secure_storage_status(
       SecureStorageStatus self, SseSerializer serializer);
 
@@ -2841,6 +2924,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_surface(Surface self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tor_phase(TorPhase self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tor_status(TorStatus self, SseSerializer serializer);
 
   @protected
   void sse_encode_typing_member(TypingMember self, SseSerializer serializer);

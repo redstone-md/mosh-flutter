@@ -21,7 +21,7 @@ fn status(opener: &mut Installation) -> ContactRequestStatus {
 }
 
 /// The opener drops its own request and opens the address again, which
-/// starts a request with a new id from the same Moss id.
+/// starts a request with a new id from the same account.
 fn ask_again(opener: &mut Installation, link: &str, old: &str) -> String {
     opener.runtime.delete_contact_request(old).unwrap();
     assert!(requests(opener).is_empty());
@@ -101,7 +101,7 @@ fn a_blocked_opener_cannot_ask_again_through_the_address_even_after_restart() {
     assert_eq!(
         status(&mut opener),
         ContactRequestStatus::Sending,
-        "frames from a blocked Moss id are dropped unacknowledged"
+        "frames from a blocked account are dropped unacknowledged"
     );
 }
 
@@ -153,7 +153,7 @@ fn blocking_an_accepted_chat_lists_its_counterpart_and_closes_the_chat() {
     owner.runtime.block_contact_chat(&chat).unwrap();
     assert!(owner.runtime.list_sessions().unwrap().sessions.is_empty());
     let book = AddressBook::open(owner.store.clone()).unwrap();
-    assert!(book.decisions.blocks(&opener.peer));
+    assert!(book.decisions.blocks(&opener.peer.as_str().into()));
     assert!(book
         .decisions
         .blocked_signers()
@@ -205,6 +205,7 @@ fn a_chat_from_a_one_time_invitation_never_becomes_a_request() {
             display_name: "Боря".into(),
             listen_port: 0,
             static_peer: None,
+            in_person: false,
         })
         .unwrap();
     service(&mut [&mut owner, &mut guest]);
@@ -237,11 +238,11 @@ fn deciding_the_last_request_of_a_reset_address_closes_its_old_room() {
         .delete_contact_request(&pending[0].request_id)
         .unwrap();
     service(&mut [&mut owner]);
-    assert!(net.in_anonymous_room(&owner.peer, &room), "one still waits");
+    assert!(net.on_contact_route(&owner.peer, &room), "one still waits");
     owner
         .runtime
         .block_contact_request(&pending[1].request_id)
         .unwrap();
     service(&mut [&mut owner]);
-    assert!(!net.in_anonymous_room(&owner.peer, &room));
+    assert!(!net.on_contact_route(&owner.peer, &room));
 }

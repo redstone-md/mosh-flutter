@@ -152,19 +152,27 @@ pub(crate) fn moss_accounts(
     Ok(OwnAccounts {
         revoked: removed
             .iter()
-            .flat_map(|d| [d.moss_peer_id.clone(), d.signing_public_key.clone()])
+            .flat_map(|d| [d.account_id.clone(), d.signing_public_key.clone()])
             .collect(),
         accounts: devices
             .into_iter()
             .chain(removed)
             .flat_map(|device| {
                 [
-                    (device.moss_peer_id, user.clone()),
+                    (device.account_id, user.clone()),
                     (device.signing_public_key, user.clone()),
                 ]
             })
             .collect(),
     })
+}
+
+/// Refuses an installation its own account revoked.
+pub(crate) fn ensure_not_revoked(
+    store: Option<&Arc<Persistence>>,
+    peer: &str,
+) -> Result<(), DeletionError> {
+    local_identity(store, Some(peer)).map(drop)
 }
 
 fn local_identity(
@@ -191,9 +199,22 @@ fn identity_error(error: crate::device_link::types::DeviceLinkError) -> Deletion
     }
 }
 
+/// A proof that `key` stands for no account but itself, for a public
+/// channel, where naming the account would tie it to the node.
+pub(crate) fn standalone(key: &ed25519_dalek::SigningKey) -> String {
+    let mut proof = AccountProof {
+        certificate: AccountCertificate::root(key),
+        subject: hex::encode(key.verifying_key().as_bytes()),
+        signature: String::new(),
+    };
+    let input = proof.input().expect("a root certificate encodes");
+    proof.signature = hex::encode(key.sign(&input).to_bytes());
+    serde_json::to_string(&proof).expect("an account proof encodes")
+}
+
 #[cfg(test)]
 pub(crate) fn test_proof(key: &ed25519_dalek::SigningKey) -> String {
-    signed_test_proof(AccountCertificate::root(key), key)
+    standalone(key)
 }
 
 #[cfg(test)]

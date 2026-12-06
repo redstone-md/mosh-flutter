@@ -292,6 +292,7 @@ class VoiceCallOrchestratorNotifier
 
   void toggleMute() => _toggleMute();
   Future<void> toggleCamera() => _mediaCommand((s) => s.toggleCamera());
+  Future<void> callDirectly() => _mediaCommand((s) => s.callDirectly());
   Future<void> selectInput(String? id) =>
       _mediaCommand((s) => s.selectInput(id));
   Future<void> selectOutput(String? id) =>

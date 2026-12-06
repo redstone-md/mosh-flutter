@@ -44,7 +44,8 @@ impl PrivateDmSession {
             session_id,
             participant_id,
             key_package_b64,
-            moss_peer_id,
+            account,
+            onion,
             ..
         } = decode_json(&sender.payload)?
         else {
@@ -56,10 +57,11 @@ impl PrivateDmSession {
             return Ok(());
         }
         let key_package = decode(&key_package_b64)?;
-        if moss_peer_id.as_deref() != Some(&sender.peer_id)
+        let sender_account = AccountId::new(sender.account.as_str());
+        if account.as_ref() != Some(&sender_account)
             || self
                 .expected_invitee()?
-                .is_some_and(|expected| expected != sender.peer_id)
+                .is_some_and(|expected| expected != sender.account)
             || self.crypto.key_package_signer(&key_package)? != hex::encode(&sender.mls_signer)
         {
             return Err(PrivateDmRuntimeError::InvalidInvite(
@@ -67,7 +69,7 @@ impl PrivateDmSession {
             ));
         }
         let name = self.crypto.key_package_identity(&key_package)?;
-        self.admit_invitation_package(&name, Some(sender.peer_id), &key_package_b64)
+        self.admit_invitation_package(&name, Some(sender_account), onion, &key_package_b64)
     }
 }
 
@@ -142,7 +144,7 @@ impl PrivateDmRuntime {
         session: &PrivateDmSession,
         target: &str,
     ) -> Result<String, PrivateDmRuntimeError> {
-        let owner = self.transport.local_peer_id().ok_or_else(|| {
+        let owner = self.transport.local_account().ok_or_else(|| {
             PrivateDmRuntimeError::InvalidInvite("creator identity unavailable".into())
         })?;
         let mut uri = url::Url::parse(&build_invite_uri(
@@ -150,6 +152,7 @@ impl PrivateDmRuntime {
             &session.session_id,
             &session.crypto.fingerprint(),
             Some(&owner),
+            self.transport.local_onion(),
         ))
         .map_err(|error| PrivateDmRuntimeError::InvalidInvite(error.to_string()))?;
         if let Some(token) = session
@@ -167,7 +170,7 @@ impl PrivateDmRuntime {
             .transport
             .authenticate_invite(uri.as_str(), &session.crypto)
             .map_err(PrivateDmRuntimeError::InvalidInvite)?;
-        invite_ownership::verify_offered_invite(&uri, &owner, target)
+        invite_ownership::verify_offered_invite(&uri, owner.as_str(), target)
             .map_err(PrivateDmRuntimeError::InvalidInvite)?;
         Ok(uri)
     }

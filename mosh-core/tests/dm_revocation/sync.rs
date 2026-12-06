@@ -5,17 +5,17 @@ fn real_removed_installation_gets_no_history_or_epoch_offer_for_old_or_fresh_sig
     let _network = isolated_network_scenario();
     let (mut original, mut contact, mut linked, session) =
         dm_recovery::linked_dm(Peer::new_manual_dm());
-    let root = original.ask(json!({"action":"network"}))["public_key"].clone();
-    let other = contact.ask(json!({"action":"network"}))["public_key"].clone();
+    let root = (account(&mut original), node(&mut original));
+    let other = (account(&mut contact), node(&mut contact));
     let mut captures = Vec::new();
     let epoch = linked.ask(json!({"action":"crypto_status", "argument":session}))["epoch"].clone();
-    for (kind, peer) in [
+    for (kind, (recipient, peer)) in [
         ("history", root.clone()),
         ("recovery", other),
         ("recovery_pull", root),
     ] {
         let id = format!("native-before-removal-{kind}");
-        let request = linked.ask(json!({"action":"protocol_capture", "argument":session, "kind":kind, "request_id":id, "recipient":peer, "epoch":epoch}));
+        let request = linked.ask(json!({"action":"protocol_capture", "argument":session, "kind":kind, "request_id":id, "recipient":recipient, "epoch":epoch}));
         let id = request["request_id"].as_str().unwrap().to_owned();
         linked.ask(json!({"action":"protocol_send", "argument":peer, "packet":request["packet"]}));
         let response = read_until(&mut linked, &id);
@@ -23,7 +23,7 @@ fn real_removed_installation_gets_no_history_or_epoch_offer_for_old_or_fresh_sig
             !response.as_array().unwrap().is_empty(),
             "positive control must reach a real authorized source"
         );
-        captures.push((kind, peer, id, request));
+        captures.push((kind, recipient, peer, id, request));
     }
     let target = linked.ask(json!({"action":"snapshot"}))["own_device_id"].clone();
     original.ask(json!({"action":"revoke", "argument":target}));
@@ -35,7 +35,7 @@ fn real_removed_installation_gets_no_history_or_epoch_offer_for_old_or_fresh_sig
     }
     send(&mut original, &session, "Fresh protected history");
     contact.wait_dm_text(&session, "Fresh protected history");
-    for (kind, peer, id, request) in captures {
+    for (kind, recipient, peer, id, request) in captures {
         // Discard replies to the positive control before replaying it. Those
         // replies were authorized and may still be queued in the manual worker.
         linked.ask(json!({"action":"protocol_read", "request_id":id}));
@@ -49,7 +49,7 @@ fn real_removed_installation_gets_no_history_or_epoch_offer_for_old_or_fresh_sig
         let id = format!("native-after-removal-{kind}");
         let epoch =
             original.ask(json!({"action":"crypto_status", "argument":session}))["epoch"].clone();
-        let fresh = linked.ask(json!({"action":"protocol_capture", "argument":session, "kind":kind, "request_id":id, "recipient":peer, "roster":request["roster"], "epoch":epoch}));
+        let fresh = linked.ask(json!({"action":"protocol_capture", "argument":session, "kind":kind, "request_id":id, "recipient":recipient, "roster":request["roster"], "epoch":epoch}));
         linked.ask(json!({"action":"protocol_send", "argument":peer, "packet":fresh["packet"]}));
         assert_silent(&mut linked, &id);
     }
@@ -87,4 +87,22 @@ fn assert_silent(peer: &mut Peer, id: &str) {
         );
         std::thread::sleep(Duration::from_millis(100));
     }
+}
+
+/// The account an installation's own device speaks as.
+fn account(peer: &mut Peer) -> Value {
+    let snapshot = peer.ask(json!({"action":"snapshot"}));
+    let own = &snapshot["own_device_id"];
+    snapshot["devices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|device| &device["device_id"] == own)
+        .unwrap()["moss_peer_id"]
+        .clone()
+}
+
+/// The node an installation runs right now, which a directed packet dials.
+fn node(peer: &mut Peer) -> Value {
+    peer.ask(json!({"action":"network"}))["public_key"].clone()
 }

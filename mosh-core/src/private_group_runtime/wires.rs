@@ -30,6 +30,8 @@ impl GroupSession {
             org_pubkey: self.org_pubkey.clone(),
             wake: self.wake.record(),
             forked_off: self.forked_off,
+            routes: self.routes.clone(),
+            room_secret: self.room_secret.clone(),
         }
     }
 
@@ -38,9 +40,38 @@ impl GroupSession {
     /// unauthenticated-resync residual from the plain-group path.
     pub(super) fn publish_control(&self, value: &ControlEnvelope) -> Result<(), PrivateGroupError> {
         let payload = self.control_bytes(value)?;
-        self.node
-            .publish_room_best_effort(&self.mesh_id, &self.control_channel, &payload)
-            .map_err(|error| PrivateGroupError::Moss(error.to_string()))
+        self.publish_best_effort(&self.control_channel, &payload)
+    }
+
+    /// One frame on the group's room, whichever path the members allow.
+    /// The transport hears who they are first, so the route never lags.
+    pub(super) fn publish_room(&self, channel: &str, payload: &[u8]) -> Result<(), PublishError> {
+        self.describe_members();
+        self.rooms.publish(&self.mesh_id, channel, payload)
+    }
+
+    /// A frame for one member alone, whether or not it is in the room yet.
+    pub(super) fn send_to_member(
+        &self,
+        member: crate::private_dm_runtime::RoomMember,
+        channel: &str,
+        payload: &[u8],
+    ) -> Result<(), PrivateGroupError> {
+        let members = crate::private_dm_runtime::RoomMembers::each([member]);
+        let sent = self
+            .rooms
+            .send_to_members(&self.mesh_id, &members, channel, payload);
+        delivered(sent).map(drop)
+    }
+
+    /// A frame that reports no delivery of its own: an empty room is not a
+    /// failure to hand back.
+    pub(super) fn publish_best_effort(
+        &self,
+        channel: &str,
+        payload: &[u8],
+    ) -> Result<(), PrivateGroupError> {
+        delivered(self.publish_room(channel, payload)).map(drop)
     }
 
     /// A control frame as it goes on the wire, for a caller that needs to
@@ -116,6 +147,16 @@ pub(super) fn channel_group_id(channel: &str) -> Option<&str> {
         .or_else(|| channel.strip_prefix(BLOB_CHANNEL_PREFIX))
 }
 
+/// Whether anyone took a frame. A room with nobody to take it is no
+/// failure, only `false`.
+pub(super) fn delivered(sent: Result<(), PublishError>) -> Result<bool, PrivateGroupError> {
+    match sent {
+        Ok(()) => Ok(true),
+        Err(PublishError::NoPeers(_)) => Ok(false),
+        Err(PublishError::Other(error)) => Err(PrivateGroupError::Moss(error)),
+    }
+}
+
 pub(super) fn group_channels(group_id: &str) -> [String; 3] {
     [
         format!("{CONTROL_CHANNEL_PREFIX}{group_id}"),
@@ -124,16 +165,12 @@ pub(super) fn group_channels(group_id: &str) -> [String; 3] {
     ]
 }
 
-/// Always room-scoped: the shared node's own room is the substrate, so a
-/// room-less publish would land where none of this group's peers listen.
-///
-/// Best-effort: this carries control and blob frames, which report no delivery
-/// status of their own, so an empty group is not a failure to hand back. A
-/// user message does not come through here — it publishes directly in
-/// `publish_prepared`, where "no peers" does fail the send.
+/// Best-effort: this carries blob frames, which report no delivery status of
+/// their own, so an empty group is not a failure to hand back. A user
+/// message does not come through here — it publishes in `publish_prepared`,
+/// where "no peers" does fail the send.
 pub(super) fn publish_json<T: Serialize>(
-    node: &MossNode,
-    mesh_id: &str,
+    session: &GroupSession,
     channel: &str,
     value: &T,
 ) -> Result<(), PrivateGroupError> {
@@ -142,8 +179,7 @@ pub(super) fn publish_json<T: Serialize>(
     if payload.len() > crate::conversation::MAX_PUBLISH_BYTES {
         return Err(PrivateGroupError::PayloadTooLarge);
     }
-    node.publish_room_best_effort(mesh_id, channel, &payload)
-        .map_err(|error| PrivateGroupError::Moss(error.to_string()))
+    session.publish_best_effort(channel, &payload)
 }
 
 pub(super) fn org_context<'a>(
@@ -181,7 +217,7 @@ pub(super) fn control_payload<T: Serialize>(
     Ok(payload)
 }
 
-/// The node identity key doubles as the org control-channel signer. Its
+/// The account key doubles as the org control-channel signer. Its
 /// absence is an error, not a downgrade: an org group must never fall back
 /// to unauthenticated control traffic.
 pub(super) fn load_org_signer(
@@ -189,11 +225,10 @@ pub(super) fn load_org_signer(
 ) -> Result<SigningKey, PrivateGroupError> {
     let blob = persistence
         .ok_or_else(|| PrivateGroupError::Moss("org group requires persistence".to_string()))?
-        .get_moss_identity()
+        .get_account_key()
         .map_err(|error| PrivateGroupError::Moss(error.to_string()))?
-        .ok_or_else(|| PrivateGroupError::Moss("moss identity unavailable".to_string()))?;
-    org_signing::signing_key_from_identity(&blob)
-        .map_err(|error| PrivateGroupError::Moss(error.to_string()))
+        .ok_or_else(|| PrivateGroupError::Moss("account key unavailable".to_string()))?;
+    crate::account_key::decode(&blob).map_err(|error| PrivateGroupError::Moss(error.to_string()))
 }
 
 pub(super) fn decode_json<T: for<'de> Deserialize<'de>>(

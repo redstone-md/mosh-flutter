@@ -103,7 +103,7 @@ fn native_acceptance_retains_the_exact_original_sender_proof_across_restart() {
     );
     assert_eq!(
         accepted.original_author_moss_key,
-        org_signing::peer_id_hex(&identity)
+        crate::account_id::AccountId::of_signer(&identity).into_string()
     );
     assert_eq!(accepted.context, sender.history_context().unwrap());
     verify_native_checkpoint(&fixture, &accepted, &original_proof);
@@ -138,6 +138,8 @@ fn an_unsigned_welcome_commit_hint_cannot_blackhole_a_later_verified_commit() {
         .add_members(&[&carol.key_package_bytes().unwrap()])
         .unwrap();
     let welcome = ControlEnvelope::Welcome {
+        member_routes: Vec::new(),
+        room: None,
         admission_binding: None,
         group_id: fixture.id.clone(),
         for_participant_id: session.participant_id.clone(),
@@ -194,7 +196,7 @@ pub(in crate::private_group_runtime) fn text(
     id: &str,
     body: &str,
 ) -> MossReceivedMessage {
-    let peer = org_signing::peer_id_hex(identity);
+    let peer = crate::account_id::AccountId::of_signer(identity).into_string();
     let origin = crate::message_deletion::MessageOrigin::sign_mls(
         &format!("group:{}", fixture.id),
         id,
@@ -227,7 +229,7 @@ fn data_text(
     origin: Option<crate::message_deletion::MessageOrigin>,
 ) -> MossReceivedMessage {
     let session = fixture.runtime.groups.get(&fixture.id).unwrap();
-    let peer = org_signing::peer_id_hex(identity);
+    let peer = crate::account_id::AccountId::of_signer(identity).into_string();
     let envelope = DataEnvelope {
         origin,
         group_id: fixture.id.clone(),

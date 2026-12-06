@@ -2,7 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/gateway/bridge_facade.dart';
 import 'package:mosh/src/gateway/conversation_target.dart';
 import 'package:mosh/src/rust/api/contact_address.dart'
-    show ContactAddressErrorKind, ContactAddressFailure, ContactOpenResult;
+    show
+        ContactAddressErrorKind,
+        ContactAddressFailure,
+        ContactMeeting,
+        ContactOpenResult;
 import 'package:mosh/src/rust/contact_address/snapshot.dart';
 import 'package:mosh/src/state/conversation_providers.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
@@ -55,12 +59,14 @@ class ContactRequestsNotifier
   }
 
   /// Opens a contact link as [displayName]: the request it led to, or the
-  /// chat an earlier request became.
-  Future<ContactOpenResult> open(String link, String displayName) async {
+  /// chat an earlier request became. [inPerson] as the facade takes it.
+  Future<ContactOpenResult> open(String link, String displayName,
+      {required bool inPerson}) async {
     final startedUnder = ref;
     final opened = await startedUnder
         .read(bridgeFacadeProvider)
-        .openContactAddress(link: link, displayName: displayName);
+        .openContactAddress(
+            link: link, displayName: displayName, inPerson: inPerson);
     if (startedUnder.mounted) {
       await refresh();
       if (opened.chatSessionId != null && startedUnder.mounted) {
@@ -90,6 +96,15 @@ class ContactRequestsNotifier
   Future<void> block(String requestId) =>
       _changed((bridge) => bridge.blockContactRequest(requestId: requestId));
 
+  /// The scanner of the QR [qr] shows the same code: their request is
+  /// accepted and the chat trusted.
+  Future<void> confirmMeeting(String qr) =>
+      _changed((bridge) => bridge.confirmContactMeeting(qr: qr));
+
+  /// The QR [qr] is closed or its codes differ: it trusts nobody.
+  Future<void> endMeeting(String qr) =>
+      ref.read(bridgeFacadeProvider).endContactMeeting(qr: qr);
+
   Future<void> _changed(
       Future<void> Function(BridgeFacade bridge) action) async {
     final startedUnder = ref;
@@ -97,6 +112,14 @@ class ContactRequestsNotifier
     if (startedUnder.mounted) await refresh();
   }
 }
+
+/// Who scanned the QR shown with the text [qr], read again with every
+/// refresh of the requests, since a scan arrives as a request.
+final contactMeetingProvider =
+    FutureProvider.autoDispose.family<ContactMeeting, String>((ref, qr) {
+  ref.watch(contactRequestsProvider);
+  return ref.watch(bridgeFacadeProvider).contactMeeting(qr: qr);
+});
 
 /// This account's contact link, signed with the current display name. The
 /// first read creates the address; later reads return the same one. A
@@ -124,6 +147,11 @@ class ContactAddressNotifier extends AsyncNotifier<String> {
         .watch(bridgeFacadeProvider)
         .ensureContactAddress(displayName: name);
   }
+
+  /// The text of this device's QR: the link and a one-time secret, so the
+  /// person whose camera reads it is trusted here too (MOSH-175).
+  Future<String> qr() => ref.read(bridgeFacadeProvider).contactAddressQr(
+      displayName: ref.read(inviteFlowProvider).senderDisplayName);
 
   /// Replaces the address with a new one. A failure is thrown to the caller
   /// and leaves the shown link as it was.

@@ -1,5 +1,6 @@
 use super::super::limits::{FRAME_BYTES_MAX, TEXT_BYTES_MAX};
 use super::*;
+use crate::account_id::AccountId;
 
 struct Opener {
     moss: SigningKey,
@@ -31,11 +32,12 @@ fn intro(opener: &Opener, address: &AddressKeys) -> RequestIntro {
     let room = address.route().room();
     RequestIntro {
         request_id,
-        opener: hex::encode(opener.moss.verifying_key().to_bytes()),
+        opener: AccountId::of_key(&opener.moss.verifying_key()),
         name: "Боря".into(),
         reply_key: opener.reply_key,
         request_key,
         proof: org_envelope::sign(&opener.moss, &proof_context(&room), &payload).sig,
+        met: None,
     }
 }
 
@@ -64,6 +66,7 @@ fn the_owner_opens_a_proven_request_and_the_opener_opens_its_reply() {
     let reply = OwnerFrame::Ack {
         request_id: intro.request_id,
         frame_id: REQUEST_FRAME_ID.into(),
+        met: Some([7; 16]),
     };
     let bytes = seal_owner(&reply, &address, &opener.reply_key).unwrap();
     assert_eq!(
@@ -73,11 +76,11 @@ fn the_owner_opens_a_proven_request_and_the_opener_opens_its_reply() {
 }
 
 #[test]
-fn a_request_with_a_borrowed_moss_id_or_another_request_key_is_refused() {
+fn a_request_with_a_borrowed_account_or_another_request_key_is_refused() {
     let address = AddressKeys::derive(&[1; 32]);
     let opener = opener(20);
     let mut borrowed = intro(&opener, &address);
-    borrowed.opener = hex::encode(SigningKey::from_bytes(&[77; 32]).verifying_key().to_bytes());
+    borrowed.opener = AccountId::of_key(&SigningKey::from_bytes(&[77; 32]).verifying_key());
     let frame = OpenerFrame::Request(borrowed.clone());
     let (opened, signed) =
         open_opener(&address, &sealed(&frame, &opener.request_key, &address)).unwrap();

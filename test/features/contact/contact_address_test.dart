@@ -5,12 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart' show GoRouter;
 
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/contact/contact_request_screen.dart';
 import 'package:mosh/src/features/conversation/dm_screen.dart';
 import 'package:mosh/src/features/invite_paste/invite_paste_screen.dart';
 import 'package:mosh/src/features/onboarding/chat_create_step.dart';
+import 'package:mosh/src/features/onboarding/link_joiner.dart'
+    show InPersonLink;
 import 'package:mosh/src/features/sessions/sessions_screen.dart';
 import 'package:mosh/src/routing/app_router.dart';
 import 'package:mosh/src/routing/mosh_shell.dart' show ChatPaneWelcome;
@@ -63,7 +66,7 @@ void main() {
     bridge = ScriptableBridge(conversations: gateway.conversations);
   });
 
-  Future<void> pumpAt(WidgetTester tester, String location) {
+  Future<GoRouter> pumpAt(WidgetTester tester, String location) {
     tester.view
       ..physicalSize = const Size(1280, 1100)
       ..devicePixelRatio = 1;
@@ -84,6 +87,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // The QR people show each other is the contact address: read with the
+  // camera it opens the request in person, so the chat starts trusted
+  // (MOSH-175). A pasted one, as below, does not.
+  testWidgets('a contact link read in person opens the request in person',
+      (tester) async {
+    bridge.contactOpenResult =
+        ContactOpenResult(request: _request(incoming: false));
+    final router = await pumpAt(tester, AppRoutes.chat);
+    router.go(AppRoutes.join, extra: const InPersonLink(_link));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+
+    expect(bridge.argValues<bool>(BridgeMethod.openContactAddress, 'inPerson'),
+        [true]);
+  });
+
   testWidgets('a pasted contact link opens a request to the owner by name',
       (tester) async {
     bridge.contactOpenResult =
@@ -96,7 +116,8 @@ void main() {
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
 
-    expect(bridge.countOf(BridgeMethod.openContactAddress), 1);
+    expect(bridge.argValues<bool>(BridgeMethod.openContactAddress, 'inPerson'),
+        [false]);
     expect(find.byType(ContactRequestScreen), findsOneWidget);
     expect(find.descendant(of: find.byType(AppBar), matching: find.text('Аня')),
         findsOneWidget);

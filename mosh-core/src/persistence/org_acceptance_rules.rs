@@ -20,13 +20,15 @@ struct GroupState {
     joined: bool,
 }
 
-/// A rewrite keeps every resolution the stored record had and each stored
-/// pending acceptance the candidate lacks; a resolved offer is never pending.
+/// A rewrite keeps every resolution the stored record had, each stored
+/// pending acceptance the candidate lacks and the newest removal either
+/// saw; a resolved offer is never pending.
 pub(super) fn merged_org_record(
     mut candidate: PersistedOrgRecord,
     stored: Option<PersistedOrgRecord>,
 ) -> PersistedOrgRecord {
     if let Some(stored) = stored {
+        candidate.removed_at = candidate.removed_at.max(stored.removed_at);
         candidate
             .resolved_offer_ids
             .extend(stored.resolved_offer_ids);

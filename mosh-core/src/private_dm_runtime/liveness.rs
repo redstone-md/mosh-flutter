@@ -59,3 +59,26 @@ impl PrivateDmSession {
         self.logged_reach = reach;
     }
 }
+
+/// What moved a session's state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SessionEvent {
+    /// The counterpart's KeyPackage or Welcome arrived.
+    HandshakeFrame,
+    /// A frame that MLS-decrypted, so only the counterpart can have sent it.
+    AuthenticatedFrame,
+    /// The counterpart stayed out of the transport's reachable set for the
+    /// whole lost window.
+    CounterpartLost,
+}
+
+/// The session state machine. `Connected` is only ever reached on evidence
+/// from the other side, and only ever left when that side goes away.
+pub(super) fn next_state(current: DmSessionState, event: SessionEvent) -> DmSessionState {
+    match (current, event) {
+        (DmSessionState::Pending, SessionEvent::HandshakeFrame) => DmSessionState::Handshaking,
+        (_, SessionEvent::AuthenticatedFrame) => DmSessionState::Connected,
+        (DmSessionState::Connected, SessionEvent::CounterpartLost) => DmSessionState::Handshaking,
+        (other, _) => other,
+    }
+}

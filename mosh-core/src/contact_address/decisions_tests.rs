@@ -1,3 +1,4 @@
+use crate::contact_address::tests::open_book;
 use crate::contact_address::AddressBook;
 use crate::persistence::Persistence;
 use crate::test_temp_directory::TempDirectory;
@@ -7,7 +8,7 @@ const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 
 fn reopen(directory: &TempDirectory) -> AddressBook {
     let store = Persistence::open_with_dek(&directory.path().join("history"), [5; 32]).unwrap();
-    AddressBook::open(Arc::new(store)).unwrap()
+    open_book(Arc::new(store)).unwrap()
 }
 
 #[test]
@@ -37,19 +38,19 @@ fn the_blocklist_keeps_the_newest_1000_openers() {
     let mut book = reopen(&directory);
     for index in 0..=1000u64 {
         book.decisions
-            .block(&format!("peer-{index}"), None, index)
+            .block(&format!("peer-{index}").into(), None, index)
             .unwrap();
     }
     book.decisions
-        .block("chat-peer", Some("signer".into()), 2_000)
+        .block(&"chat-peer".into(), Some("signer".into()), 2_000)
         .unwrap();
     drop(book);
     let book = reopen(&directory);
-    assert!(!book.decisions.blocks("peer-0"));
-    assert!(!book.decisions.blocks("peer-1"));
-    assert!(book.decisions.blocks("peer-2"));
-    assert!(book.decisions.blocks("peer-1000"));
-    assert!(book.decisions.blocks("chat-peer"));
+    assert!(!book.decisions.blocks(&"peer-0".into()));
+    assert!(!book.decisions.blocks(&"peer-1".into()));
+    assert!(book.decisions.blocks(&"peer-2".into()));
+    assert!(book.decisions.blocks(&"peer-1000".into()));
+    assert!(book.decisions.blocks(&"chat-peer".into()));
     assert_eq!(
         book.decisions.blocked_signers().collect::<Vec<_>>(),
         ["signer"]
@@ -61,10 +62,10 @@ fn an_opener_blocked_from_two_chats_lists_both_signers() {
     let directory = TempDirectory::new("mosh-contact-blocked-twice");
     let mut book = reopen(&directory);
     book.decisions
-        .block("opener", Some("first-chat".into()), 1)
+        .block(&"opener".into(), Some("first-chat".into()), 1)
         .unwrap();
     book.decisions
-        .block("opener", Some("second-chat".into()), 2)
+        .block(&"opener".into(), Some("second-chat".into()), 2)
         .unwrap();
     drop(book);
     let book = reopen(&directory);

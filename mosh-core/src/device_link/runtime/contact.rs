@@ -28,16 +28,18 @@ fn page_request(after: Option<String>) -> ([u8; 16], Option<String>) {
     (rand::random(), after)
 }
 
-fn request_message((request_id, after): &([u8; 16], Option<String>)) -> NameMessage {
+/// Asks for a page and names the requester's `digest` with it.
+fn request_message((request_id, after): &([u8; 16], Option<String>), digest: &str) -> NameMessage {
     NameMessage::ContactRequest {
         after: after.clone(),
         request_id: *request_id,
+        digest: Some(digest.to_owned()),
     }
 }
 
 impl DeviceLinkRuntime {
     /// Opens the installation's address book and tells it which account it
-    /// belongs to and how many other devices that account has.
+    /// belongs to and every installation that account has.
     pub(super) fn reload_contact(&mut self) -> Result<()> {
         let account = self.identity.roster().user_id();
         let roster = self.identity.roster().digest()?;
@@ -53,9 +55,15 @@ impl DeviceLinkRuntime {
             let book = shared_book(self.identity.persistence()).map_err(storage_error)?;
             self.contact_sync.book = Some(book);
         }
-        let siblings = self.identity.roster().devices()?.len().saturating_sub(1);
+        let installations: Vec<String> = self
+            .identity
+            .roster()
+            .devices()?
+            .into_iter()
+            .map(|device| device.account_id)
+            .collect();
         self.contact_book()?
-            .bind_account(&account, siblings)
+            .bind_account(&account, &installations)
             .map_err(storage_error)
     }
 
@@ -93,6 +101,7 @@ impl DeviceLinkRuntime {
                     .pending
                     .entry(device.device_id.clone())
                     .or_insert_with(|| page_request(None)),
+                &digest,
             );
             self.send_names(&device, message);
         }
@@ -105,7 +114,14 @@ impl DeviceLinkRuntime {
         message: NameMessage,
     ) -> Result<()> {
         match message {
-            NameMessage::ContactRequest { after, request_id } => {
+            NameMessage::ContactRequest {
+                after,
+                request_id,
+                digest,
+            } => {
+                if let Some(digest) = digest {
+                    self.note_contact_digest(sender, digest);
+                }
                 let page = self.contact_book()?.export_sync(after.as_deref(), now_ms());
                 if after.is_none() {
                     self.send_contact_saved(sender)?;
@@ -121,11 +137,7 @@ impl DeviceLinkRuntime {
             {
                 self.receive_contact_page(sender, page)?;
             }
-            NameMessage::ContactSaved { digest } if digest.len() == 64 => {
-                self.contact_sync
-                    .digests
-                    .insert(sender.device_id.clone(), digest);
-            }
+            NameMessage::ContactSaved { digest } => self.note_contact_digest(sender, digest),
             _ => {}
         }
         Ok(())
@@ -141,7 +153,8 @@ impl DeviceLinkRuntime {
         match next {
             Some(after) => {
                 let page = page_request(Some(after));
-                let message = request_message(&page);
+                let digest = self.contact_book()?.sync_digest(now_ms());
+                let message = request_message(&page, &digest);
                 self.contact_sync
                     .pending
                     .insert(sender.device_id.clone(), page);
@@ -157,6 +170,15 @@ impl DeviceLinkRuntime {
             }
         }
         Ok(())
+    }
+
+    /// Keeps the digest `sender` reported saving, if it is one.
+    fn note_contact_digest(&mut self, sender: &DeviceDescriptor, digest: String) {
+        if digest.len() == 64 {
+            self.contact_sync
+                .digests
+                .insert(sender.device_id.clone(), digest);
+        }
     }
 
     /// Tells `peer` this device's digest and returns it.

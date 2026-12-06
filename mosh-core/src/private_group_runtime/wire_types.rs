@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::attachment_runtime::{ChunkFrame, ChunkRequest};
 use crate::conversation::runtime::ConversationRuntime;
+use crate::private_dm_runtime::DmTransport;
 use crate::shared_node::SharedMossNode;
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -39,6 +40,9 @@ pub(super) enum ControlEnvelope {
         key_package_b64: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         joiner_binding: Option<crate::sender_auth::SenderProof>,
+        /// The joiner's onion, for an admin who reaches it over Tor.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        member_route: Option<crate::sender_auth::SenderProof>,
     },
     Welcome {
         group_id: String,
@@ -49,6 +53,12 @@ pub(super) enum ControlEnvelope {
         tree_b64: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         admission_binding: Option<crate::sender_auth::SenderProof>,
+        /// Every member's onion, so the joiner knows the members at once.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        member_routes: Vec<crate::sender_auth::SenderProof>,
+        /// The room secret, sealed for the epoch this Welcome starts.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        room: Option<String>,
     },
     Commit {
         group_id: String,
@@ -129,6 +139,16 @@ pub(super) enum ControlEnvelope {
         group_id: String,
         wake_ciphertext_b64: String,
     },
+    /// Where members' onion services answer, each claim signed by its own
+    /// member (`routes`). Old clients drop the unknown variant.
+    MemberRoutes {
+        group_id: String,
+        routes: Vec<crate::sender_auth::SenderProof>,
+        /// The room secret, sealed for the epoch the frame was sent in, from
+        /// a member the group is on Moss for (ADR 0059).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        room: Option<String>,
+    },
 }
 
 impl ControlEnvelope {
@@ -163,7 +183,8 @@ impl ControlEnvelope {
             | Self::ResyncRequest { group_id, .. }
             | Self::ResyncResponse { group_id, .. }
             | Self::TypingIndicator { group_id, .. }
-            | Self::WakeAddress { group_id, .. } => group_id,
+            | Self::WakeAddress { group_id, .. }
+            | Self::MemberRoutes { group_id, .. } => group_id,
         }
     }
 }
@@ -252,6 +273,12 @@ pub(super) struct PersistedGroupSession {
     /// losing branch never acts as an admin again; a rejoin is a new record.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(super) forked_off: bool,
+    #[serde(default, skip_serializing_if = "super::routes::MemberRoutes::is_empty")]
+    pub(super) routes: super::routes::MemberRoutes,
+    /// What the group's room on Moss is named after. A member the admin
+    /// would not take onto Moss never holds it (ADR 0059).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) room_secret: Option<super::room_secret::RoomSecret>,
 }
 
 pub struct PrivateGroupRuntime {
@@ -259,6 +286,10 @@ pub struct PrivateGroupRuntime {
     // node of its own — see `shared_node` for why more than one is actively
     // harmful.
     pub(super) shared_node: Arc<SharedMossNode>,
+    /// The path group rooms take: Moss, or Tor to each member (ADR 0059).
+    pub(super) rooms: Arc<dyn DmTransport>,
+    /// A test net carries the frames itself, not the Moss callback.
+    pub(super) inbound_from_rooms: bool,
     pub(super) groups: ConversationRuntime<GroupSession>,
     pub(super) wake: crate::conversation::wake::WakeSetup,
     /// Leaves the members who stay have not confirmed yet; see `departure`.

@@ -3,6 +3,10 @@
 mod bootstrap;
 mod certificate;
 pub(crate) mod checkout;
+pub mod fast_tokens;
+mod fast_wallet;
+#[cfg(test)]
+mod fast_wallet_tests;
 pub(crate) mod global;
 mod issuance;
 mod mainnet;
@@ -25,5 +29,7 @@ pub use recovery_types::{PlusRecoveryIssuance, PlusRecoverySession};
 pub(crate) use transport::{open_mls, seal_mls, PlusSchedule, SealedPlusFrame};
 pub use types::{PlusOrder, PlusPaymentStatus, PlusPeerBadge, PlusSeries, PlusSnapshot};
 
+#[cfg(test)]
+mod fast_tokens_tests;
 #[cfg(test)]
 mod withdrawal_tests;

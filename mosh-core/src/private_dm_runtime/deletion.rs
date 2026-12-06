@@ -37,7 +37,10 @@ impl PrivateDmSession {
                     transfer: &mut self.transfer,
                 },
                 ids,
-                self.transport.local_peer_id().as_deref(),
+                self.transport
+                    .local_account()
+                    .as_ref()
+                    .map(AccountId::as_str),
             )
             .map_err(PrivateDmRuntimeError::Deletion);
         }
@@ -80,7 +83,10 @@ impl PrivateDmSession {
             epoch: self.crypto.epoch().unwrap_or_default(),
             ownership: crate::message_deletion::ownership::create(
                 self.deletions.store.as_ref(),
-                self.transport.local_peer_id().as_deref(),
+                self.transport
+                    .local_account()
+                    .as_ref()
+                    .map(AccountId::as_str),
                 &hex::encode(self.crypto.signer_public()),
             )
             .map_err(PrivateDmRuntimeError::Deletion)?,

@@ -10,7 +10,7 @@ fn join(
     org: &str,
     invite: &str,
 ) {
-    let _identity = crate::moss_ffi::replace_test_keystore(Some(fixture.store.clone()));
+    let _identity = crate::account_key::replace_test_keystore(Some(fixture.store.clone()));
     fixture.id = fixture
         .runtime
         .join_group(JoinGroupRequest {
@@ -27,6 +27,8 @@ fn join(
         .add_members(&[session.pending_join_package.as_ref().unwrap()])
         .unwrap();
     let envelope = ControlEnvelope::Welcome {
+        member_routes: Vec::new(),
+        room: None,
         group_id: fixture.id.clone(),
         for_participant_id: session.participant_id.clone(),
         from_fingerprint: admin.fingerprint(),
@@ -57,8 +59,8 @@ fn a_restarted_org_joiner_retains_original_add_authority_and_refuses_changed_rol
     let (mut receiver, mut holder) = (Fixture::new(), Fixture::new());
     let issuer = SigningKey::from_bytes(&[95; 32]);
     let root = SigningKey::from_bytes(&[96; 32]);
-    let org = org_signing::peer_id_hex(&root);
-    let issuer_id = org_signing::peer_id_hex(&issuer);
+    let org = crate::account_id::AccountId::of_signer(&root).into_string();
+    let issuer_id = crate::account_id::AccountId::of_signer(&issuer).into_string();
     let mut admin = MlsSessionCrypto::new(&issuer_id).unwrap();
     admin.create_group().unwrap();
     let peers: Vec<_> = [&receiver, &holder]

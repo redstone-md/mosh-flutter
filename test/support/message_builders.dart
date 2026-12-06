@@ -166,7 +166,7 @@ class TestSnapshots {
     String peerDisplayName = '',
     DmSessionState state = DmSessionState.connected,
     PeerTransport transport = PeerTransport.direct,
-    String? peerMossId,
+    String? peerAccountId,
     ConnectOutcome? lastConnectOutcome,
     String? inviteUri,
     String fingerprint = '0123456789abcdef',
@@ -174,6 +174,9 @@ class TestSnapshots {
     BigInt? peerTypingUntilMs,
     OutgoingCall? outgoingCall,
     ActiveCall? activeCall,
+    bool trusted = false,
+    // The core's route with "always anonymous" off, unless a case says.
+    bool? anonymous,
   }) =>
       SessionSnapshot(
         callAvailability: callAvailability,
@@ -187,7 +190,7 @@ class TestSnapshots {
         peerDisplayName: peerDisplayName,
         state: state,
         transport: transport,
-        peerMossId: peerMossId,
+        peerAccountId: peerAccountId,
         lastConnectOutcome: lastConnectOutcome,
         inviteUri: inviteUri,
         fingerprint: fingerprint,
@@ -199,6 +202,8 @@ class TestSnapshots {
         peerTypingUntilMs: peerTypingUntilMs,
         outgoingCall: outgoingCall,
         activeCall: activeCall,
+        trusted: trusted,
+        anonymous: anonymous ?? !trusted,
       );
 
   /// Private-group `GroupSnapshot`. Defaults mirror the group tests'
@@ -219,10 +224,11 @@ class TestSnapshots {
     String? label,
     String displayName = 'me',
     String? orgPubkey,
-    List<String> memberPeerIds = const [],
+    List<String> memberAccountIds = const [],
     List<TypingMember> typingMembers = const [],
     MeshInfo? mesh,
     List<SnapshotEvent> events = const [],
+    bool anonymous = false,
   }) =>
       GroupSnapshot(
         groupId: groupId,
@@ -243,8 +249,9 @@ class TestSnapshots {
         events: events,
         needsRejoin: needsRejoin,
         orgPubkey: orgPubkey,
-        memberPeerIds: memberPeerIds,
+        memberAccountIds: memberAccountIds,
         typingMembers: typingMembers,
+        anonymous: anonymous,
       );
 
   /// Public-channel `ChannelSnapshot`. Defaults mirror the channel
@@ -260,6 +267,7 @@ class TestSnapshots {
     MeshInfo? mesh,
     HistorySync? historySync,
     List<SnapshotEvent> events = const [],
+    bool anonymous = false,
   }) =>
       ChannelSnapshot(
         historySync: historySync,
@@ -273,6 +281,7 @@ class TestSnapshots {
         dmOffers: const [],
         mesh: mesh,
         events: events,
+        anonymous: anonymous,
       );
 }
 

@@ -48,8 +48,7 @@ mod tests {
         );
         let config = MossNodeConfig {
             listen_port: 0,
-            static_peer: None,
-            bind_interface: None,
+            ..MossNodeConfig::default()
         };
         let node = runtime
             .init_default_node("discovery-room", &config)
