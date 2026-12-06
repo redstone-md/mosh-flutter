@@ -12,7 +12,7 @@
 use std::collections::HashSet;
 use std::sync::{Mutex, OnceLock};
 
-use ed25519_dalek::SigningKey;
+use ed25519_dalek::{SigningKey, VerifyingKey};
 use openmls_rust_crypto::RustCrypto;
 use openmls_traits::crypto::OpenMlsCrypto;
 use openmls_traits::types::HashType;
@@ -35,21 +35,30 @@ pub(super) fn derive(account: &SigningKey, channel: &str) -> SigningKey {
     own()
         .lock()
         .unwrap_or_else(|error| error.into_inner())
-        .insert(hex::encode(key.verifying_key().as_bytes()));
+        .insert(key.verifying_key());
     key
 }
 
-fn own() -> &'static Mutex<HashSet<String>> {
-    static OWN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+// Not in api/shared_runtime: the DM runtime, below the api layer, asks it
+// whether an invitation is aimed here.
+fn own() -> &'static Mutex<HashSet<VerifyingKey>> {
+    static OWN: OnceLock<Mutex<HashSet<VerifyingKey>>> = OnceLock::new();
     OWN.get_or_init(Default::default)
 }
 
 /// Whether `id` is one of this installation's channel keys, in hex.
 pub(crate) fn is_own(id: &str) -> bool {
+    let Some(key) = hex::decode(id)
+        .ok()
+        .and_then(|bytes| <[u8; 32]>::try_from(bytes).ok())
+        .and_then(|bytes| VerifyingKey::from_bytes(&bytes).ok())
+    else {
+        return false;
+    };
     own()
         .lock()
         .unwrap_or_else(|error| error.into_inner())
-        .contains(&id.to_ascii_lowercase())
+        .contains(&key)
 }
 
 /// Seals `plaintext` so only the holder of channel key `target` (hex) opens it.

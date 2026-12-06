@@ -64,6 +64,7 @@ struct ChannelSession {
     pub(super) dm_offers: DmOffers,
 }
 
+// Size exception (AGENTS.md): the channel runtime's bridge-facing commands in one place.
 impl ChannelRuntime {
     pub fn new(moss: MossFfiRuntime, attachment_store: Arc<AttachmentStore>) -> Self {
         Self::from_shared(Arc::new(moss), attachment_store, None)
@@ -305,6 +306,7 @@ impl ChannelRuntime {
 
 // The session's own machinery: message handling and the blob topic.
 // Both are `impl ChannelSession` on the same struct.
+mod anonymity;
 mod background;
 mod blob;
 mod deletion;
