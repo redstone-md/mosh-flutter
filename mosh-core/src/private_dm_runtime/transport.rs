@@ -145,6 +145,19 @@ pub struct RoomMembers {
     pub moss_room: Option<String>,
 }
 
+impl RoomMembers {
+    /// `members` named one by one, each reached on its own rather than in
+    /// a Moss room: a frame for one member alone, or for every member
+    /// before they share a room.
+    pub fn each(members: impl IntoIterator<Item = RoomMember>) -> Self {
+        Self {
+            members: members.into_iter().collect(),
+            complete: true,
+            moss_room: None,
+        }
+    }
+}
+
 /// Why the transport did not take a frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PublishError {

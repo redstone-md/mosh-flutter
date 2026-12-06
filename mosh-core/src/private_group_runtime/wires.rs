@@ -57,11 +57,7 @@ impl GroupSession {
         channel: &str,
         payload: &[u8],
     ) -> Result<(), PrivateGroupError> {
-        let members = crate::private_dm_runtime::RoomMembers {
-            members: vec![member],
-            complete: true,
-            moss_room: None,
-        };
+        let members = crate::private_dm_runtime::RoomMembers::each([member]);
         let sent = self
             .rooms
             .send_to_members(&self.mesh_id, &members, channel, payload);

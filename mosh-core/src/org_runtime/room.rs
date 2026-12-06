@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
-use crate::private_dm_runtime::{RoomMember, RoomMembers};
+use crate::private_dm_runtime::RoomMembers;
 use crate::room_secret::{RoomKind, RoomSecret};
 
 const SEAL_INFO: &[u8] = b"mosh-org-room-seal-v1\0";
@@ -181,17 +181,13 @@ impl OrgSession {
         else {
             return;
         };
-        let members = RoomMembers {
-            members: self
-                .roster_accounts()
+        let members = RoomMembers::each(
+            self.roster_accounts()
                 .into_iter()
                 .map(AccountId::new)
                 .filter(|account| *account != self.own_account)
-                .map(|account| self.member(&account))
-                .collect::<Vec<RoomMember>>(),
-            complete: true,
-            moss_room: None,
-        };
+                .map(|account| self.member(&account)),
+        );
         let _ = self
             .rooms
             .send_to_members(&self.mesh_id, &members, &self.control_channel, &bytes);

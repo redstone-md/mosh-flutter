@@ -151,11 +151,7 @@ impl OrgSession {
             let _ = self.publish(bytes);
             return;
         };
-        let members = RoomMembers {
-            members: vec![RoomMember::new(to.clone(), Some(onion))],
-            complete: true,
-            moss_room: None,
-        };
+        let members = RoomMembers::each([RoomMember::new(to.clone(), Some(onion))]);
         let _ = self
             .rooms
             .send_to_members(&self.mesh_id, &members, &self.control_channel, bytes);

@@ -114,10 +114,10 @@ impl GroupSession {
         let Some(member) = self.member_with_account(&recipient) else {
             return Ok(());
         };
+        // Not complete, so the route can never judge it trusted: Tor only.
         let members = crate::private_dm_runtime::RoomMembers {
-            members: vec![member],
             complete: false,
-            moss_room: None,
+            ..crate::private_dm_runtime::RoomMembers::each([member])
         };
         let channel = super::super::history_channel(&self.group_id);
         let sent = transport::hand_over(permit, || {
