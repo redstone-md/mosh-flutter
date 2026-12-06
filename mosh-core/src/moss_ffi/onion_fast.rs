@@ -25,23 +25,19 @@ impl MossNode {
         timeout: Duration,
     ) -> Result<String, MossFfiError> {
         let open = self.fast_routes()?.open_rendezvous;
-        let avoid = avoid.map(c_string).transpose()?;
+        // Hex has no NUL, so this never fails ahead of the address to avoid.
         let issuer = c_string(&hex::encode(issuer))?;
-        let handle = self.handle()?;
-        // SAFETY: the strings live through the call; Moss returns a heap
-        // string or NULL, which take_heap_string frees.
-        let address = unsafe {
-            open(
-                *handle,
-                avoid.as_ref().map_or(std::ptr::null(), |a| a.as_ptr()),
-                i32::from(distinct),
-                issuer.as_ptr(),
-                millis(timeout),
-            )
-        };
-        take_heap_string(address, &self.runtime.free).ok_or(MossFfiError::Operation {
-            name: "open_onion_fast_rendezvous",
-            code: MOSS_ERR_ONION_NO_ROUTE,
+        self.open_rendezvous_with("open_onion_fast_rendezvous", avoid, |handle, avoid| {
+            // SAFETY: the address to avoid and the issuer live through the call.
+            unsafe {
+                open(
+                    handle,
+                    avoid,
+                    i32::from(distinct),
+                    issuer.as_ptr(),
+                    millis(timeout),
+                )
+            }
         })
     }
 

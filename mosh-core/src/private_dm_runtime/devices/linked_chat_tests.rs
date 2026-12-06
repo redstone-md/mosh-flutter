@@ -15,7 +15,7 @@ fn a_trusted_chat_reaches_both_of_alices_devices() {
         .unwrap();
     linked.step(6);
     for device in [&mut linked.alice, &mut linked.alice2] {
-        assert!(Linked::bodies(device, &chat).contains(&"Привет".to_string()));
+        assert!(device.bodies(&chat).contains(&"Привет".to_string()));
     }
 }
 
@@ -35,10 +35,10 @@ fn an_anonymous_chat_reaches_every_device_at_its_own_onion_and_never_directly() 
         .unwrap();
     linked.step(8);
     for device in [&mut linked.alice, &mut linked.alice2] {
-        assert!(Linked::bodies(device, &chat).contains(&"Через Tor".to_string()));
+        assert!(device.bodies(&chat).contains(&"Через Tor".to_string()));
     }
     for device in [&mut linked.bob, &mut linked.alice] {
-        assert!(Linked::bodies(device, &chat).contains(&"С ноутбука".to_string()));
+        assert!(device.bodies(&chat).contains(&"С ноутбука".to_string()));
     }
     let bob = linked.bob.account.clone();
     assert_eq!(linked.direct.stream_attempts(&bob), 0);
@@ -102,7 +102,7 @@ fn a_contact_who_links_a_device_can_be_called_at_once() {
             });
     }
     linked.step_until("Bob takes in Alice's laptop", |linked| {
-        Linked::members(&linked.bob, &chat) > 2
+        linked.bob.members(&chat) > 2
     });
 
     assert!(linked.bob.runtime.call_start(&chat).is_ok());

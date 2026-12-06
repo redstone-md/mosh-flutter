@@ -35,7 +35,7 @@ impl MossNode {
         let handle = self.handle()?;
         let length = i32::try_from(payload.len()).map_err(|_| MossFfiError::Operation {
             name: "send_to_peer",
-            code: -5,
+            code: MOSS_ERR_MESSAGE_TOO_LARGE,
         })?;
         // SAFETY: CString and payload live through the call, which copies the bytes.
         check_code("send_to_peer", unsafe {

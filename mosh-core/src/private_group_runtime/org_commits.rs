@@ -209,7 +209,7 @@ impl GroupSession {
             .members
             .iter()
             .filter(|member| {
-                member.role == "admin" && leaves.iter().any(|leaf| *leaf == member.account_id)
+                member.is_admin() && leaves.iter().any(|leaf| *leaf == member.account_id)
             })
             .map(|member| member.account_id.as_str())
             .filter(|peer_id| Some(*peer_id) != subject)

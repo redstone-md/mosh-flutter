@@ -123,6 +123,7 @@ impl Authorization {
     }
 }
 
+// Size exception (AGENTS.md): reads and writes of the signed chain share its private entries.
 impl DeviceRoster {
     fn from_entries(entries: Vec<Authorization>) -> Self {
         Self {

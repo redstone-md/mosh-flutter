@@ -143,29 +143,7 @@ fn two_installations_talk_through_their_onions() {
     let mut alice = Installation::start(&homes[0]);
     let mut bob = Installation::start(&homes[1]);
 
-    let invite = alice
-        .runtime
-        .create_invite(StartSessionRequest {
-            display_name: "Alice".to_string(),
-            listen_port: 0,
-            static_peer: None,
-        })
-        .unwrap();
-    assert!(
-        invite.invite_uri.contains(".onion"),
-        "{}",
-        invite.invite_uri
-    );
-    bob.runtime
-        .accept_invite(AcceptInviteRequest {
-            invite_uri: invite.invite_uri.clone(),
-            display_name: "Bob".to_string(),
-            listen_port: 0,
-            static_peer: None,
-            in_person: false,
-        })
-        .unwrap();
-    let session = invite.session_id;
+    let session = invite_by_onion(&mut alice, &mut bob);
     alice
         .runtime
         .send_message(&session, "привет через Tor".to_string())
@@ -188,6 +166,33 @@ fn two_installations_talk_through_their_onions() {
     );
     contact_route_answers_on_its_own_stream(&alice.tor, &bob.tor, Instant::now());
     a_wake_tunnel_reaches_its_target_through_tor(&alice.tor, &bob.tor, Instant::now());
+}
+
+/// Alice invites Bob; her invitation names her .onion. Answers the session.
+fn invite_by_onion(alice: &mut Installation, bob: &mut Installation) -> String {
+    let invite = alice
+        .runtime
+        .create_invite(StartSessionRequest {
+            display_name: "Alice".to_string(),
+            listen_port: 0,
+            static_peer: None,
+        })
+        .unwrap();
+    assert!(
+        invite.invite_uri.contains(".onion"),
+        "{}",
+        invite.invite_uri
+    );
+    bob.runtime
+        .accept_invite(AcceptInviteRequest {
+            invite_uri: invite.invite_uri.clone(),
+            display_name: "Bob".to_string(),
+            listen_port: 0,
+            static_peer: None,
+            in_person: false,
+        })
+        .unwrap();
+    invite.session_id
 }
 
 /// The loopback tunnel anonymous wakes take: Alice's tunnel answers a

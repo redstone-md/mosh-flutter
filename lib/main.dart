@@ -50,6 +50,7 @@ import 'package:mosh/src/features/shared/media_player.dart';
 import 'package:mosh/src/features/shared/media_stream_server.dart';
 import 'package:window_manager/window_manager.dart' show windowManager;
 
+// Size exception (AGENTS.md): startup order, kept as one readable sequence.
 void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final relauncher = DesktopAppRelauncher(arguments: args);

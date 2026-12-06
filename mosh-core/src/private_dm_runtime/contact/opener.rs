@@ -9,6 +9,7 @@ use crate::contact_address::{
 };
 use ed25519_dalek::SigningKey;
 
+// Size exception (AGENTS.md): the opener side of a contact request, one protocol.
 impl PrivateDmRuntime {
     /// Opens a contact link: the existing chat or request from this address,
     /// or a new request to it.

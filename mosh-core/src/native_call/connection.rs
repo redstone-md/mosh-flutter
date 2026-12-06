@@ -36,6 +36,7 @@ pub(crate) struct Connection {
     selection: Selection,
 }
 
+// Size exception (AGENTS.md): one media connection's lifecycle as a single state machine.
 impl Connection {
     /// The engine's packets travel over a link from `sender`, never through `pump`.
     pub fn new(

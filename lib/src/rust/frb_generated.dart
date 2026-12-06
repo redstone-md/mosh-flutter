@@ -5566,11 +5566,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   CallRelay dco_decode_call_relay(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 2)
-      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return CallRelay(
       operatorName: dco_decode_String(arr[0]),
-      shortId: dco_decode_String(arr[1]),
+      operatorClass: dco_decode_relay_operator(arr[1]),
+      shortId: dco_decode_String(arr[2]),
     );
   }
 
@@ -7227,6 +7228,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RelayOperator dco_decode_relay_operator(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return RelayOperator.values[raw as int];
+  }
+
+  @protected
   SecureStorageStatus dco_decode_secure_storage_status(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -8268,8 +8275,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   CallRelay sse_decode_call_relay(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_operatorName = sse_decode_String(deserializer);
+    var var_operatorClass = sse_decode_relay_operator(deserializer);
     var var_shortId = sse_decode_String(deserializer);
-    return CallRelay(operatorName: var_operatorName, shortId: var_shortId);
+    return CallRelay(
+        operatorName: var_operatorName,
+        operatorClass: var_operatorClass,
+        shortId: var_shortId);
   }
 
   @protected
@@ -10458,6 +10469,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RelayOperator sse_decode_relay_operator(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return RelayOperator.values[inner];
+  }
+
+  @protected
   SecureStorageStatus sse_decode_secure_storage_status(
       SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -11470,6 +11488,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_call_relay(CallRelay self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.operatorName, serializer);
+    sse_encode_relay_operator(self.operatorClass, serializer);
     sse_encode_String(self.shortId, serializer);
   }
 
@@ -13161,6 +13180,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.key, serializer);
     sse_encode_String(self.name, serializer);
+  }
+
+  @protected
+  void sse_encode_relay_operator(RelayOperator self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected

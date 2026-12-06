@@ -35,9 +35,10 @@ impl GroupSession {
             .as_ref()
             .ok_or(PrivateGroupError::NotReady)?;
         let own = self.own_account();
-        let permitted = roster.members.iter().any(|member| {
-            member.account_id == author && (!require_admin || member.role == "admin")
-        });
+        let permitted = roster
+            .members
+            .iter()
+            .any(|member| member.account_id == author && (!require_admin || member.is_admin()));
         if !permitted
             || !roster
                 .members

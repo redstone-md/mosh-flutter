@@ -23,6 +23,7 @@ pub(super) type Association = (
     u64,
 );
 
+// Size exception (AGENTS.md): group admission and its replay, one protocol.
 impl GroupSession {
     pub(in crate::private_group_runtime) fn verify_joiner_binding(
         &self,

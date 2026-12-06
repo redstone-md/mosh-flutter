@@ -10,6 +10,22 @@ import 'package:mosh/src/rust/private_dm_runtime/transport/call_path.dart';
 import '../../support/native_call_fixture.dart';
 import '../../support/pump.dart';
 
+/// An onion route's relays: one of Mosh's and two of network members.
+const relays = [
+  CallRelay(
+      operatorName: 'mosh',
+      operatorClass: RelayOperator.mosh,
+      shortId: 'aaaa1111'),
+  CallRelay(
+      operatorName: '',
+      operatorClass: RelayOperator.member,
+      shortId: 'bbbb2222'),
+  CallRelay(
+      operatorName: 'op-c',
+      operatorClass: RelayOperator.member,
+      shortId: 'cccc3333'),
+];
+
 void main() {
   testWidgets(
       'receive-only call exposes camera and microphone recovery at minimum width',
@@ -102,15 +118,10 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  // Operator tags are self-declared: only Mosh's own is named, every other
-  // relay is a network member, never a bare id or a name it chose.
+  // Only Mosh's own relays are named; every other relay is a network
+  // member, never a bare id or a name it chose.
   testWidgets('the header names the path that carried the last packet',
       (tester) async {
-    const relays = [
-      CallRelay(operatorName: 'mosh', shortId: 'aaaa1111'),
-      CallRelay(operatorName: '', shortId: 'bbbb2222'),
-      CallRelay(operatorName: 'op-c', shortId: 'cccc3333'),
-    ];
     for (final (route, path) in [
       (
         const CallRoute(

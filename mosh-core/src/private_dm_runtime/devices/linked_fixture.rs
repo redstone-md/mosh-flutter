@@ -70,6 +70,32 @@ fn runtime(
     (runtime, account)
 }
 
+impl Device {
+    /// How many MLS clients this device's copy of `session` holds.
+    pub fn members(&self, session: &str) -> usize {
+        self.runtime
+            .sessions
+            .get(session)
+            .map_or(0, |copy| copy.crypto.member_count())
+    }
+
+    /// The bodies this device shows in `session`.
+    pub fn bodies(&mut self, session: &str) -> Vec<String> {
+        self.runtime
+            .poll_session(session)
+            .unwrap()
+            .messages
+            .iter()
+            .map(|message| message.body.clone())
+            .collect()
+    }
+
+    /// Whether this device sends `session` through Tor only.
+    pub fn anonymous(&mut self, session: &str) -> bool {
+        self.runtime.poll_session(session).unwrap().anonymous
+    }
+}
+
 fn identity(device: &Device) -> DeviceIdentity {
     DeviceIdentity::open(device.store.clone(), &device.account).unwrap()
 }
@@ -196,7 +222,7 @@ impl Linked {
     pub fn chat(&mut self, trusted: bool) -> String {
         let session = self.handshake(trusted);
         self.step_until("Alice's linked device joins the chat", |linked| {
-            Self::members(&linked.alice2, &session) > 2
+            linked.alice2.members(&session) > 2
         });
         session
     }
@@ -248,32 +274,6 @@ impl Linked {
             self.step(1);
         }
         panic!("never came: {what}");
-    }
-
-    /// How many MLS clients `device`'s copy of `session` holds.
-    pub fn members(device: &Device, session: &str) -> usize {
-        device
-            .runtime
-            .sessions
-            .get(session)
-            .map_or(0, |copy| copy.crypto.member_count())
-    }
-
-    /// The bodies `device` shows in `session`.
-    pub fn bodies(device: &mut Device, session: &str) -> Vec<String> {
-        device
-            .runtime
-            .poll_session(session)
-            .unwrap()
-            .messages
-            .iter()
-            .map(|message| message.body.clone())
-            .collect()
-    }
-
-    /// Whether `device` sends `session` through Tor only.
-    pub fn anonymous(device: &mut Device, session: &str) -> bool {
-        device.runtime.poll_session(session).unwrap().anonymous
     }
 
     /// Every room `device` ever opened on Moss.

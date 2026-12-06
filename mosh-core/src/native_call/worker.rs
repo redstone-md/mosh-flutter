@@ -60,6 +60,7 @@ pub(super) fn run(shared: Arc<Mutex<State>>, transport: Arc<dyn DmTransport>) {
     }
 }
 
+// Size exception (AGENTS.md): the one owner of every per-call resource on the worker thread.
 impl Owner {
     fn new(transport: Arc<dyn DmTransport>) -> Self {
         Self {

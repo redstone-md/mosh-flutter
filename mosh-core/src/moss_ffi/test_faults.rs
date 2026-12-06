@@ -164,6 +164,24 @@ unsafe extern "C" fn record_onion_relay(_handle: MossHandle, enabled: i32, _kbps
     MOSS_OK
 }
 
+/// What tests read back from a node.
+impl MossNode {
+    /// Whether the node is in `room` on Moss.
+    pub(crate) fn in_room(&self, room: &str) -> bool {
+        self.native
+            .read()
+            .unwrap_or_else(|error| error.into_inner())
+            .registrations
+            .rooms
+            .contains(room)
+    }
+
+    /// The config JSON this node was initialized with.
+    pub(crate) fn birth_config(&self) -> &str {
+        &self.config_json
+    }
+}
+
 impl MossFfiRuntime {
     /// Record every relay consent this runtime's nodes are given instead of
     /// handing it to Moss. Hold `MOSS_TEST_LOCK` while reading the record.

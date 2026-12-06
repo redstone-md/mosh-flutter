@@ -77,7 +77,7 @@ impl GroupSession {
         self.org_roster().is_some_and(|r| {
             r.members
                 .iter()
-                .any(|m| m.account_id == *account && m.role == "admin")
+                .any(|m| m.account_id == *account && m.is_admin())
         })
     }
 
@@ -107,7 +107,7 @@ impl GroupSession {
                 .org_roster_checked()?
                 .members
                 .iter()
-                .any(|member| member.account_id == id && member.role == "admin"));
+                .any(|member| member.account_id == id && member.is_admin()));
         }
         Ok(self.is_admin)
     }

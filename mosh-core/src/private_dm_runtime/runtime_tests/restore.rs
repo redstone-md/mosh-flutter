@@ -1,6 +1,24 @@
 use super::*;
 use crate::private_dm_runtime::tests::fresh_store;
 
+/// Alice on `persistence`, with an invitation open on `port`.
+fn alice_inviting(
+    runtime: &Arc<MossFfiRuntime>,
+    persistence: &Arc<Persistence>,
+    port: u16,
+) -> (PrivateDmRuntime, InviteCreated) {
+    let mut alice =
+        PrivateDmRuntime::from_shared(Arc::clone(runtime), temp_store(), Some(persistence.clone()));
+    let invite = alice
+        .create_invite(StartSessionRequest {
+            display_name: "Alice".to_string(),
+            listen_port: port,
+            static_peer: None,
+        })
+        .expect("Alice invite should be created");
+    (alice, invite)
+}
+
 #[test]
 fn waiting_creator_invite_survives_restart() {
     use std::path::PathBuf;
@@ -21,18 +39,7 @@ fn waiting_creator_invite_survives_restart() {
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
 
     let (session_id, invite_uri) = {
-        let mut alice = PrivateDmRuntime::from_shared(
-            Arc::clone(&runtime),
-            temp_store(),
-            Some(persistence.clone()),
-        );
-        let invite = alice
-            .create_invite(StartSessionRequest {
-                display_name: "Alice".to_string(),
-                listen_port: 42170,
-                static_peer: None,
-            })
-            .expect("Alice invite should be created");
+        let (_alice, invite) = alice_inviting(&runtime, &persistence, 42170);
         (invite.session_id, invite.invite_uri)
     };
 
@@ -72,18 +79,7 @@ fn restored_inbound_history_waits_for_live_peer() {
     let runtime = Arc::new(MossFfiRuntime::load_default().expect("Moss runtime should load"));
 
     let session_id = {
-        let mut alice = PrivateDmRuntime::from_shared(
-            Arc::clone(&runtime),
-            temp_store(),
-            Some(persistence.clone()),
-        );
-        let invite = alice
-            .create_invite(StartSessionRequest {
-                display_name: "Alice".to_string(),
-                listen_port: 42171,
-                static_peer: None,
-            })
-            .expect("Alice invite should be created");
+        let (_alice, invite) = alice_inviting(&runtime, &persistence, 42171);
         let message_id = "inbound-000001";
         let sent_at_ms = 1;
         let message = ChatMessage {
@@ -158,18 +154,7 @@ fn history_and_session_survive_restart() {
 
     // Runtime #1: create an invite + send one message, then drop it.
     let session_id = {
-        let mut alice = PrivateDmRuntime::from_shared(
-            Arc::clone(&runtime),
-            temp_store(),
-            Some(persistence.clone()),
-        );
-        let invite = alice
-            .create_invite(StartSessionRequest {
-                display_name: "Alice".to_string(),
-                listen_port: 42140,
-                static_peer: None,
-            })
-            .expect("Alice invite should be created");
+        let (mut alice, invite) = alice_inviting(&runtime, &persistence, 42140);
         alice
             .send_message(&invite.session_id, "hello after restart".to_string())
             .expect("Alice should send");
@@ -248,18 +233,7 @@ fn peer_account_survives_a_restart() {
     let peer_id = "ab".repeat(32);
 
     let session_id = {
-        let mut alice = PrivateDmRuntime::from_shared(
-            Arc::clone(&runtime),
-            temp_store(),
-            Some(persistence.clone()),
-        );
-        let invite = alice
-            .create_invite(StartSessionRequest {
-                display_name: "Alice".to_string(),
-                listen_port: 42162,
-                static_peer: None,
-            })
-            .expect("Alice invite should be created");
+        let (mut alice, invite) = alice_inviting(&runtime, &persistence, 42162);
 
         // What handle_control does with the peer's KeyPackage. Alice's MLS
         // group already exists, so the record was finalized at invite time.

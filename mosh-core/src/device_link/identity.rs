@@ -125,6 +125,7 @@ pub(crate) fn storage_error(_: impl std::fmt::Display) -> DeviceLinkError {
     DeviceLinkError::new(DeviceLinkErrorKind::Storage)
 }
 
+// Size exception (AGENTS.md): every rule over one persisted identity record.
 impl DeviceIdentity {
     pub(crate) fn persistence(&self) -> &Arc<Persistence> {
         &self.store

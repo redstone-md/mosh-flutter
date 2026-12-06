@@ -13,6 +13,7 @@
 //! A group describes its members instead (`members.rs`, MOSH-178).
 
 mod calls;
+mod chat_rooms;
 mod chats;
 mod devices;
 mod members;

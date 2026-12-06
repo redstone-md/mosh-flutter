@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::account_id::AccountId;
+use crate::private_dm_runtime::transport::call_path::RelayOperator;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::private_dm_runtime::transport::{
     call_packet_channel, AnonymitySettings, CallPackets, CallPathControl, CallRoute, CallRouteKind,
@@ -131,13 +132,12 @@ impl Call {
     /// [`Self::settle`] on a net that loses what `lost` picks.
     fn settle_losing(&self, mut lost: impl FnMut(&PathSignal) -> bool) -> Vec<PathSignal> {
         let mut told = Vec::new();
-        for _ in 0..6 {
-            for (from, to) in [(&self.alice, &self.bob), (&self.bob, &self.alice)] {
-                for signal in Self::paths(from).step_call(&from.peer) {
-                    told.push(signal.clone());
-                    if !lost(&signal) {
-                        Self::paths(to).receive_call(&to.peer, signal);
-                    }
+        let turns = [(&self.alice, &self.bob), (&self.bob, &self.alice)];
+        for (from, to) in (0..6).flat_map(|_| turns) {
+            for signal in Self::paths(from).step_call(&from.peer) {
+                told.push(signal.clone());
+                if !lost(&signal) {
+                    Self::paths(to).receive_call(&to.peer, signal);
                 }
             }
         }
@@ -282,6 +282,10 @@ fn the_indicator_shows_what_carried_the_last_packet() {
         .collect();
     assert_eq!(operators.len(), 2);
     assert_ne!(operators[0], operators[1]);
+    assert!(
+        (route.relays.iter()).all(|r| r.operator_class == RelayOperator::Member),
+        "a name a relay chose for itself is a member's"
+    );
 
     let trusted = Call::new(true, true);
     trusted.settle();

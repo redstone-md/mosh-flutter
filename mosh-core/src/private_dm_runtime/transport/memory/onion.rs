@@ -4,14 +4,11 @@
 //! never its node, the way Moss delivers a rendezvous exit. Fast relays
 //! redeem one issuer's tokens, each once, as Moss's do (MOSH-180).
 use super::*;
-use crate::plus::fast_tokens::FastToken;
+use crate::plus::fast_tokens::{FastToken, KEY_ID};
 use crate::private_dm_runtime::transport::{
     CallOnion, FastRouteError, OnionHop, RendezvousAddress,
 };
 use std::collections::HashSet;
-
-/// Where a token names its issuer's key id (RFC 9578).
-const TOKEN_KEY_ID: std::ops::Range<usize> = 66..98;
 
 /// A relay that redeems tokens of one issuer and the tokens it took; a
 /// `full` one is over its bandwidth limit.
@@ -166,7 +163,7 @@ impl OnionNet {
         ];
         let paid = tokens.len() == relays.len()
             && relays.iter().zip(tokens).all(|(relay, token)| {
-                let issuer = token.as_bytes().get(TOKEN_KEY_ID).unwrap_or_default();
+                let issuer = token.as_bytes().get(KEY_ID).unwrap_or_default();
                 relay.is_some_and(|relay| self.redeems(relay, issuer))
             });
         if !paid || self.broken {

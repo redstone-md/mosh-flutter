@@ -156,35 +156,8 @@ impl DmTransport for MemoryTransport {
         })
     }
 
-    /// A stream frame lands on the far end under the reserved stream
-    /// channel, framed, exactly the way the moss stream callback files it.
-    /// A drop rule sees the channel inside the frame.
     fn send_to_peer_stream(&self, peer: &AccountId, payload: &[u8]) -> Result<(), String> {
-        let mut state = self.net.lock();
-        let link = state.link_to(&self.account, peer);
-        let reachable = link.is_some_and(|link| link.visible_reach() != PeerTransport::None);
-        let dropped = link
-            .and_then(|link| link.drop_if.as_ref())
-            .zip(crate::stream_transport::framed_message(payload))
-            .is_some_and(|(rule, frame)| rule(&frame.channel, &frame.payload));
-        let Some(endpoint) = state.endpoints.get_mut(&self.account) else {
-            return Err("no such endpoint".to_string());
-        };
-        endpoint.stream_attempts += 1;
-        let sender = stream_inbox_channel(&endpoint.node);
-        if endpoint.fail_streams || !reachable {
-            return Err("stream refused".to_string());
-        }
-        if dropped {
-            return Ok(());
-        }
-        if let Some(target) = state.endpoints.get_mut(peer.as_str()) {
-            target.inbox.push(MossReceivedMessage {
-                channel: sender,
-                payload: payload.to_vec(),
-            });
-        }
-        Ok(())
+        self.net.lock().send_stream(&self.account, peer, payload)
     }
 
     fn drain(&self) -> Vec<MossReceivedMessage> {

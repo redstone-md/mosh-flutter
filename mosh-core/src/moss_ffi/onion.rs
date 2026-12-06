@@ -54,20 +54,29 @@ impl MossNode {
         timeout: Duration,
     ) -> Result<String, MossFfiError> {
         let open = self.onion_calls()?.open_rendezvous;
+        self.open_rendezvous_with("open_onion_rendezvous", avoid, |handle, avoid| {
+            // SAFETY: the address to avoid lives through the call.
+            unsafe { open(handle, avoid, i32::from(distinct), millis(timeout)) }
+        })
+    }
+
+    /// Opens a rendezvous through `open`, given the node's handle and the
+    /// address to avoid (NULL for none). Moss answers a heap string, which
+    /// take_heap_string frees, or NULL for no route.
+    pub(super) fn open_rendezvous_with(
+        &self,
+        name: &'static str,
+        avoid: Option<&str>,
+        open: impl FnOnce(MossHandle, *const c_char) -> *mut c_char,
+    ) -> Result<String, MossFfiError> {
         let avoid = avoid.map(c_string).transpose()?;
         let handle = self.handle()?;
-        // SAFETY: the strings live through the call; Moss returns a heap
-        // string or NULL, which take_heap_string frees.
-        let address = unsafe {
-            open(
-                *handle,
-                avoid.as_ref().map_or(std::ptr::null(), |a| a.as_ptr()),
-                i32::from(distinct),
-                millis(timeout),
-            )
-        };
+        let address = open(
+            *handle,
+            avoid.as_ref().map_or(std::ptr::null(), |a| a.as_ptr()),
+        );
         take_heap_string(address, &self.runtime.free).ok_or(MossFfiError::Operation {
-            name: "open_onion_rendezvous",
+            name,
             code: MOSS_ERR_ONION_NO_ROUTE,
         })
     }
@@ -110,7 +119,7 @@ impl MossNode {
         let route = c_string(route)?;
         let length = i32::try_from(payload.len()).map_err(|_| MossFfiError::Operation {
             name: "send_onion",
-            code: -5,
+            code: MOSS_ERR_MESSAGE_TOO_LARGE,
         })?;
         let handle = self.handle()?;
         // SAFETY: the name and payload live through the call, which copies them.
@@ -153,12 +162,6 @@ impl MossNode {
         let handle = self.handle()?;
         // SAFETY: the name lives through the call, which copies it.
         check_code(name, unsafe { close(*handle, target.as_ptr()) })
-    }
-
-    /// The config JSON this node was initialized with.
-    #[cfg(test)]
-    pub(crate) fn birth_config(&self) -> &str {
-        &self.config_json
     }
 }
 

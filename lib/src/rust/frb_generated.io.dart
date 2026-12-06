@@ -878,6 +878,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PreviewMember dco_decode_preview_member(dynamic raw);
 
   @protected
+  RelayOperator dco_decode_relay_operator(dynamic raw);
+
+  @protected
   SecureStorageStatus dco_decode_secure_storage_status(dynamic raw);
 
   @protected
@@ -1857,6 +1860,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PreviewMember sse_decode_preview_member(SseDeserializer deserializer);
+
+  @protected
+  RelayOperator sse_decode_relay_operator(SseDeserializer deserializer);
 
   @protected
   SecureStorageStatus sse_decode_secure_storage_status(
@@ -2890,6 +2896,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_preview_member(PreviewMember self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_relay_operator(RelayOperator self, SseSerializer serializer);
 
   @protected
   void sse_encode_secure_storage_status(

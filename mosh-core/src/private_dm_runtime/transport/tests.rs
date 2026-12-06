@@ -127,6 +127,10 @@ fn an_account_is_reached_at_the_node_it_resolves_to() {
     assert_eq!(reach_of(bob.as_str(), &report), PeerTransport::None);
 }
 
+fn channels(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| name.to_string()).collect()
+}
+
 // The memory model must keep the contact route's sinks (an opener's stream
 // reaches only the onion service, an answer only the stream listening on
 // its channel), or scenarios that assert openers never see each other would
@@ -139,12 +143,6 @@ fn contact_route_guests_reach_hosts_and_hosts_reach_only_subscribed_guests() {
         net.endpoint("first"),
         net.endpoint("second"),
     );
-    let channels = |names: &[&str]| {
-        names
-            .iter()
-            .map(|name| name.to_string())
-            .collect::<Vec<_>>()
-    };
     host.host("room", &[1; 32], &channels(&["req"])).unwrap();
     let onion = ed25519_dalek::SigningKey::from_bytes(&[1; 32])
         .verifying_key()
