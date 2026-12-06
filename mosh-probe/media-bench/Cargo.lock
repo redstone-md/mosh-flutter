@@ -4306,6 +4306,7 @@ dependencies = [
  "jni 0.22.4",
  "keyring",
  "keyring-core",
+ "libc",
  "libloading 0.9.0",
  "liblzma",
  "mime_guess",

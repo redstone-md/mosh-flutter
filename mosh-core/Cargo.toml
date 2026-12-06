@@ -81,6 +81,10 @@ ndk = { version = "=0.9.0", default-features = false }
 # keyring's own entry to this store refuses outside the macOS sandbox, which
 # iOS never reports; the history key goes to it directly.
 apple-native-keyring-store = { version = "1.0.0", features = ["protected"] }
+# sysinfo 0.38, pulled in by arti's tor-memquota, calls proc_pidinfo, which
+# libc 0.2.190 no longer declares for iOS. The cap keeps `cargo update` from
+# breaking the iOS build; lift it once sysinfo or libc ships the fix (MOSH-186).
+libc = ">=0.2.189, <0.2.190"
 
 [target."cfg(windows)".dependencies]
 windows-sys = { version = "0.61.2", features = ["Win32_NetworkManagement_IpHelper", "Win32_Foundation", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock"] }
