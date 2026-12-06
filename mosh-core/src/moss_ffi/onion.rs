@@ -164,6 +164,8 @@ impl MossNode {
 
 /// Moss reports a rendezvous it could not open as no route.
 pub(super) const MOSS_ERR_ONION_NO_ROUTE: i32 = -16;
+/// A hop of an onion route failed; Moss_LastError names it and why.
+pub(super) const MOSS_ERR_ONION_HOP_FAILED: i32 = -17;
 
 pub(super) fn millis(timeout: Duration) -> i32 {
     i32::try_from(timeout.as_millis()).unwrap_or(i32::MAX)

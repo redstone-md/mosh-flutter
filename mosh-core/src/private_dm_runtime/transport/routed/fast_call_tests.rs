@@ -52,12 +52,16 @@ fn token(serial: u8) -> FastToken {
 /// A net with plain relays of two operators and two fast relays of
 /// `ISSUER`, and a call between sides paying from `alice` and `bob`.
 fn paid_call(alice: Arc<Wallet>, bob: Arc<Wallet>) -> Call {
+    Call::on(fast_net().0, (false, alice), (false, bob), true)
+}
+
+/// The net of [`paid_call`] and its two fast relays' ids.
+fn fast_net() -> (Arc<MemoryNet>, [String; 2]) {
     let net = MemoryNet::private_addresses();
     net.add_onion_relay("op-a");
     net.add_onion_relay("op-b");
-    net.add_fast_relay("mosh", ISSUER);
-    net.add_fast_relay("mosh", ISSUER);
-    Call::on(net, (false, alice), (false, bob), true)
+    let fast = [(); 2].map(|()| net.add_fast_relay("mosh", ISSUER));
+    (net, fast)
 }
 
 /// Sends a packet each way and answers each side's route.
@@ -226,6 +230,26 @@ fn a_refused_token_leaves_the_call_on_an_unpaid_route() {
     assert!(!route.fast, "the relay refused the replayed token");
     assert!(!route.ask_direct, "a refused token never fails a call");
     assert_eq!(alice.stock(), 0, "tokens a relay saw are spent");
+}
+
+// A relay over its bandwidth limit refuses the route before it takes its
+// token: the side keeps that one, and the relay before it spent its own.
+#[test]
+fn a_relay_over_its_limit_leaves_its_token_with_the_caller() {
+    let alice = Wallet::holding(4);
+    let (net, [_, second]) = fast_net();
+    net.fill_fast_relay(&second);
+    let call = Call::on(
+        net,
+        (false, alice.clone()),
+        (false, Wallet::holding(4)),
+        true,
+    );
+
+    let [route, _] = exchange(&call);
+
+    assert!(!route.fast, "the full relay refused the paid route");
+    assert_eq!(alice.stock(), 3, "only the first relay's token is spent");
 }
 
 #[test]

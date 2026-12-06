@@ -16,6 +16,8 @@ const REMOTE: &str = "b1.02.ff";
 const NEXT_REMOTE: &str = "b2.03.ff";
 /// Moss found no route through relays that redeem the tokens.
 const NO_ROUTE: i32 = -16;
+/// A hop of the route failed; Moss_LastError names it and why.
+const HOP_FAILED: i32 = -17;
 
 /// A call onion on a running node whose onion answers from a script.
 struct Onion {
@@ -172,7 +174,7 @@ fn tokens_count_as_spent_only_once_a_relay_could_see_them() {
 
         let failed = call.paid_route(REMOTE).unwrap_err();
 
-        assert_eq!(matches!(failed, FastRouteError::Spent(_)), spent);
+        assert_eq!(matches!(failed, FastRouteError::Spent { .. }), spent);
         assert_eq!(call.onion.account_of("b1"), None, "no route opened");
     }
     let call = Onion::scripted(OnionScript::new(&[LOCAL]));
@@ -180,4 +182,30 @@ fn tokens_count_as_spent_only_once_a_relay_could_see_them() {
     call.paid_route(REMOTE).unwrap();
     assert_eq!(call.onion.account_of("b1"), Some(call.peer.clone()));
     assert_eq!(onion_asked()[1..], ["paid route to b1.02.ff over 2"]);
+}
+
+// Moss names the hop that broke the route. A relay over its bandwidth
+// limit refuses before it takes its token; the relays before it took
+// theirs, and any other refusal counts every token as spent.
+#[test]
+fn a_relay_over_its_limit_leaves_its_own_token_unspent() {
+    for (refusal, kept) in [
+        ("onion relay 2 of 2 over its bandwidth limit", Some(1)),
+        ("onion relay 1 of 2 over its bandwidth limit", Some(0)),
+        ("onion relay 2 of 2 refused the token", None),
+        ("onion target unreachable", None),
+    ] {
+        let mut script = OnionScript::new(&[LOCAL]);
+        script.paid = HOP_FAILED;
+        script.refusal = Some(refusal.into());
+        let call = Onion::scripted(script);
+        call.rendezvous(None).unwrap();
+
+        let failed = call.paid_route(REMOTE).unwrap_err();
+
+        assert!(
+            matches!(failed, FastRouteError::Spent { kept: k, .. } if k == kept),
+            "{refusal}: {failed:?}"
+        );
+    }
 }

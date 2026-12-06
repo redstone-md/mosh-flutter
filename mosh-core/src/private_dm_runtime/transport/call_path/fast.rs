@@ -42,8 +42,9 @@ pub(super) fn rendezvous_issuer(tokens: &dyn FastTokens, max: bool) -> Option<[u
 }
 
 /// Opens a paid route to `peer`'s rendezvous at `remote`; answers whether
-/// it did. Tokens no relay saw go back to the store; tokens sent along a
-/// route that then broke are spent.
+/// it did. Tokens no relay saw go back to the store, as does the token of a
+/// relay that refused before taking it; the others sent along a route that
+/// then broke are spent.
 pub(super) fn open_paid(
     onion: &dyn CallOnion,
     tokens: &dyn FastTokens,
@@ -53,14 +54,17 @@ pub(super) fn open_paid(
     let Some(paid) = tokens.take(FAST_RELAYS) else {
         return false;
     };
-    match onion.open_fast_route(peer, remote, &paid) {
-        Ok(()) => true,
-        Err(FastRouteError::Unpaid) => {
-            tokens.restore(&paid);
-            false
-        }
-        Err(FastRouteError::Spent(_)) => false,
+    let kept = match onion.open_fast_route(peer, remote, &paid) {
+        Ok(()) => return true,
+        Err(FastRouteError::Unpaid) => &paid[..],
+        Err(FastRouteError::Spent { kept, .. }) => kept
+            .and_then(|index| paid.get(index..=index))
+            .unwrap_or_default(),
+    };
+    if !kept.is_empty() {
+        tokens.restore(kept);
     }
+    false
 }
 
 /// Tokens the other side gave for this side's leg of one call.

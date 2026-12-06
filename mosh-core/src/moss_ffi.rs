@@ -20,7 +20,7 @@ mod node;
 mod onion;
 mod onion_fast;
 pub use onion::OnionRelayInfo;
-pub(crate) use onion_fast::unpaid;
+pub(crate) use onion_fast::{unspent_tokens, UnspentTokens};
 #[cfg(test)]
 mod onion_script;
 mod packets;

@@ -153,8 +153,20 @@ pub enum FastRouteError {
     /// No route through relays that redeem the tokens: none left this
     /// device.
     Unpaid,
-    /// The route broke once the tokens were sent; they count as spent.
-    Spent(String),
+    /// The route broke once the tokens were sent. They count as spent, but
+    /// for the token at `kept`: its relay refused the route before taking
+    /// it, as one over its bandwidth limit does.
+    Spent { reason: String, kept: Option<usize> },
+}
+
+impl FastRouteError {
+    /// A route that broke after every relay could take its token.
+    pub fn spent(reason: impl Into<String>) -> Self {
+        Self::Spent {
+            reason: reason.into(),
+            kept: None,
+        }
+    }
 }
 
 /// The fast-relay tokens a call path pays with (MOSH-180).

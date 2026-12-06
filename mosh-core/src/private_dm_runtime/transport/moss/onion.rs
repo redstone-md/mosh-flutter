@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use crate::account_id::AccountId;
-use crate::moss_ffi::{unpaid, MossNode};
+use crate::moss_ffi::{unspent_tokens, MossNode, UnspentTokens};
 use crate::plus::fast_tokens::FastToken;
 use crate::private_dm_runtime::transport::{
     CallOnion, FastRouteError, OnionHop, RendezvousAddress,
@@ -142,9 +142,16 @@ impl CallOnion for MossCallOnion {
         let local = self.local(peer).map_err(|_| FastRouteError::Unpaid)?;
         let paid: Vec<&[u8]> = tokens.iter().map(FastToken::as_bytes).collect();
         node.open_onion_paid_route(local.as_str(), remote.as_str(), &paid, ROUTE_TIMEOUT)
-            .map_err(|error| match unpaid(&error) {
-                true => FastRouteError::Unpaid,
-                false => FastRouteError::Spent(error.to_string()),
+            .map_err(|error| {
+                let kept = match unspent_tokens(&error, node.last_error().as_deref()) {
+                    UnspentTokens::All => return FastRouteError::Unpaid,
+                    UnspentTokens::One(relay) => Some(relay),
+                    UnspentTokens::None => None,
+                };
+                FastRouteError::Spent {
+                    reason: error.to_string(),
+                    kept,
+                }
             })?;
         self.routed(&node, peer, remote);
         Ok(())

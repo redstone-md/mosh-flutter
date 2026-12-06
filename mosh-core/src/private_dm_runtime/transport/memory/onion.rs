@@ -13,10 +13,12 @@ use std::collections::HashSet;
 /// Where a token names its issuer's key id (RFC 9578).
 const TOKEN_KEY_ID: std::ops::Range<usize> = 66..98;
 
-/// A relay that redeems tokens of one issuer and the tokens it took.
+/// A relay that redeems tokens of one issuer and the tokens it took; a
+/// `full` one is over its bandwidth limit.
 struct FastRelay {
     issuer: [u8; 32],
     spent: HashSet<Vec<u8>>,
+    full: bool,
 }
 
 #[derive(Default)]
@@ -147,7 +149,8 @@ impl OnionNet {
 
     /// Opens a route through both rendezvous relays, each paid one token, as
     /// Moss refuses one: unpaid unless both redeem the tokens' issuer,
-    /// spent when a relay already took its token.
+    /// spent when a relay already took its token, and kept by a full relay,
+    /// which refuses before it takes one.
     fn open_fast_route(
         &mut self,
         owner: &str,
@@ -169,14 +172,20 @@ impl OnionNet {
         if !paid || self.broken {
             return Err(FastRouteError::Unpaid);
         }
-        for (relay, token) in relays.into_iter().flatten().zip(tokens) {
+        for (index, (relay, token)) in relays.into_iter().flatten().zip(tokens).enumerate() {
             let fast = self.fast.get_mut(relay).ok_or(FastRouteError::Unpaid)?;
+            if fast.full {
+                return Err(FastRouteError::Spent {
+                    reason: "over its bandwidth limit".into(),
+                    kept: Some(index),
+                });
+            }
             if !fast.spent.insert(token.as_bytes().to_vec()) {
-                return Err(FastRouteError::Spent("refused the token".into()));
+                return Err(FastRouteError::spent("refused the token"));
             }
         }
         self.open_route(owner, peer, remote, false)
-            .map_err(FastRouteError::Spent)
+            .map_err(FastRouteError::spent)
     }
 
     /// Hands `packet` to the owner of the counterpart's mailbox, tagged with
@@ -225,9 +234,17 @@ impl MemoryNet {
         let fast = FastRelay {
             issuer,
             spent: HashSet::new(),
+            full: false,
         };
         self.lock().onion.fast.insert(id.clone(), fast);
         id
+    }
+
+    /// The fast relay `id` is over its bandwidth limit from now on.
+    pub fn fill_fast_relay(&self, id: &str) {
+        if let Some(fast) = self.lock().onion.fast.get_mut(id) {
+            fast.full = true;
+        }
     }
 
     /// Every relay refuses from now on, or stops doing so.

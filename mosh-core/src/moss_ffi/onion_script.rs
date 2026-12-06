@@ -15,6 +15,8 @@ pub struct OnionScript {
     pub fast_relay: bool,
     /// The code a paid route returns.
     pub paid: i32,
+    /// What Moss_LastError says of the last failure.
+    pub refusal: Option<String>,
     asked: Vec<String>,
 }
 
@@ -24,6 +26,7 @@ impl OnionScript {
             rendezvous: rendezvous.iter().map(|&address| address.into()).collect(),
             fast_relay: false,
             paid: MOSS_OK,
+            refusal: None,
             asked: Vec::new(),
         }
     }
@@ -65,16 +68,26 @@ extern "C" {
     fn strdup(text: *const c_char) -> *mut c_char;
 }
 
-/// The next scripted address as a heap string `Moss_Free` releases.
-fn next_rendezvous(script: &mut OnionScript) -> *mut c_char {
-    match script.rendezvous.pop_front() {
-        Some(address) => {
-            let address = CString::new(address).expect("an address without NUL");
+/// `text` as a heap string `Moss_Free` releases; NULL for none.
+fn heap_string(text: Option<String>) -> *mut c_char {
+    match text {
+        Some(text) => {
+            let text = CString::new(text).expect("a text without NUL");
             // SAFETY: strdup copies into malloc'd memory, as Moss's C.free expects.
-            unsafe { strdup(address.as_ptr()) }
+            unsafe { strdup(text.as_ptr()) }
         }
         None => std::ptr::null_mut(),
     }
+}
+
+/// The next scripted address as a heap string `Moss_Free` releases.
+fn next_rendezvous(script: &mut OnionScript) -> *mut c_char {
+    heap_string(script.rendezvous.pop_front())
+}
+
+unsafe extern "C" fn last_error(_: MossHandle) -> *mut c_char {
+    let held = script();
+    heap_string(held.as_ref().and_then(|script| script.refusal.clone()))
 }
 
 unsafe extern "C" fn open_rendezvous(
@@ -145,6 +158,7 @@ impl MossFfiRuntime {
     /// Answer every onion call of this runtime's nodes from `script`.
     pub fn script_onion(&mut self, script: OnionScript) {
         *self::script() = Some(script);
+        self.last_error = Some(last_error);
         self.onion_calls = Some(OnionCallSymbols {
             open_rendezvous,
             close_rendezvous,
