@@ -143,6 +143,22 @@ fn a_door_reads_back_only_under_the_org_key_s_signature_for_its_mesh() {
     assert_eq!(ParsedOrgBundle::parse(&moved).unwrap().door, None);
 }
 
+// An admin moving the door signs the bundle again: the new door is the
+// one a joiner knocks at.
+#[test]
+fn a_bundle_signed_with_a_new_door_names_only_that_door() {
+    let door = |byte| OrgDoor {
+        account: crate::account_id::AccountId::new(hex::encode([byte; 32])),
+        onion: crate::onion_address::OnionAddress::from_bytes([byte; 32]),
+    };
+    let first = with_door(&org_bundle("m"), &door(1), &org_key()).unwrap();
+
+    let moved = with_door(&first, &door(2), &org_key()).unwrap();
+
+    assert_eq!(ParsedOrgBundle::parse(&moved).unwrap().door, Some(door(2)));
+    assert_eq!(moved.matches("door_sig=").count(), 1);
+}
+
 // The bytes mosh-org's admin tool signs for a door, as its own test pins
 // them (mosh-org src/bundle.rs,
 // `the_door_is_signed_over_the_bytes_the_client_checks`). A client change

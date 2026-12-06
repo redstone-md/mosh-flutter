@@ -11,6 +11,8 @@ use super::*;
 use ed25519_dalek::Signer;
 
 const DOOR_DOMAIN: &str = "mosh-org-door-v1";
+/// The query keys that name a door.
+const DOOR_KEYS: [&str; 3] = ["door", "door_onion", "door_sig"];
 
 /// The member a newcomer reaches while the org is off Moss.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,8 +78,8 @@ fn signed_door(url: &url::Url, org_pubkey: &str, mesh_id: &str) -> Option<OrgDoo
         .map(|()| door)
 }
 
-/// `bundle` with `door` added, signed by the org key. The org's admin tool
-/// signs the same bytes.
+/// `bundle` with `door` in place of any door it named, signed by the org
+/// key. The org's admin tool signs the same bytes.
 pub fn with_door(bundle: &str, door: &OrgDoor, org_key: &SigningKey) -> Result<String, OrgError> {
     let parsed = ParsedOrgBundle::parse(bundle)?;
     let claim = door_claim(&parsed.org_pubkey, &parsed.mesh_id, door)
@@ -85,7 +87,14 @@ pub fn with_door(bundle: &str, door: &OrgDoor, org_key: &SigningKey) -> Result<S
     let signature = org_key.sign(&claim);
     let mut url =
         url::Url::parse(bundle).map_err(|e| OrgError::InvalidBundle(format!("parse: {e}")))?;
+    let kept: Vec<(String, String)> = url
+        .query_pairs()
+        .filter(|(key, _)| !DOOR_KEYS.contains(&key.as_ref()))
+        .map(|(key, value)| (key.into_owned(), value.into_owned()))
+        .collect();
     url.query_pairs_mut()
+        .clear()
+        .extend_pairs(kept)
         .append_pair("door", door.account.as_str())
         .append_pair("door_onion", &door.onion.to_string())
         .append_pair("door_sig", &hex::encode(signature.to_bytes()));
