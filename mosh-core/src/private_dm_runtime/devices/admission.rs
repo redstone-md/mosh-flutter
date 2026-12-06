@@ -197,6 +197,13 @@ impl PrivateDmRuntime {
         }
         let from_counterpart = sender_roster.user_id() != membership.topology.own_user_id;
         let (crypto, mut next) = stage_admission(session, &admission)?;
+        // A joining device also takes in clients admitted since its offer;
+        // each must pass the same current-roster check as the new claim.
+        for added in
+            (next.topology.clients.iter()).filter(|c| membership.client(&c.mls_signer).is_none())
+        {
+            membership.authorize_current_admission(identity, sender, sender_roster, added)?;
+        }
         if let Some(evidence) = evidence {
             next.retain_epoch(evidence)?;
         }

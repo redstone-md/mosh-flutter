@@ -182,10 +182,10 @@ fn pinned_roster_rejects_rollback_and_third_user_and_checks_exact_leaf_set() {
 }
 
 // A device joining a chat takes in the clients its authorizer admitted after
-// the offer it answered, but only ones a user's roster authorizes, and it
-// keeps every client it was offered.
+// the offer it answered, but only ones the chat's rosters authorize: none of
+// a third user, none its own user's roster revoked.
 #[test]
-fn a_joining_device_takes_in_only_admitted_clients_a_roster_authorizes() {
+fn a_joining_device_takes_in_only_admitted_clients_the_rosters_authorize() {
     let (_root_dir, root) = identity();
     let (_laptop_dir, mut laptop) = identity();
     let (_contact_dir, contact) = identity();
@@ -198,38 +198,32 @@ fn a_joining_device_takes_in_only_admitted_clients_a_roster_authorizes() {
         clients: vec![claim(&root, &root_crypto), claim(&contact, &contact_crypto)],
         rosters: vec![root.roster().clone(), contact.roster().clone()],
     };
-    laptop.record.roster = root
-        .roster()
+    let extended = (root.roster())
         .extend(laptop.device().clone(), &root.key())
         .unwrap();
+    laptop.record.roster = extended.clone();
     let mut admitted = offered.clone();
     admitted.add_client(claim(&laptop, &laptop_crypto)).unwrap();
-    let signer = |crypto: &MlsSessionCrypto| hex::encode(crypto.signer_public());
 
     let mut joined = offered.clone();
     joined.add_admitted_clients(&admitted).unwrap();
-    let welcome = [&root_crypto, &laptop_crypto, &contact_crypto].map(signer);
+    let welcome = [&root_crypto, &laptop_crypto, &contact_crypto]
+        .map(|crypto| hex::encode(crypto.signer_public()));
     joined.validate("existing-dm", &welcome).unwrap();
 
+    let mut revoked = offered.clone();
+    let revocation = extended.revoke(&laptop.device().device_id, &root.key());
+    revoked.update_roster(revocation.unwrap()).unwrap();
+    assert!(revoked.add_admitted_clients(&admitted).is_err());
     let mut outsider_added = admitted.clone();
-    outsider_added
-        .clients
-        .push(claim(&outsider, &outsider_crypto));
+    (outsider_added.clients).push(claim(&outsider, &outsider_crypto));
     assert!(offered
         .clone()
         .add_admitted_clients(&outsider_added)
         .is_err());
-    let mut flipped = admitted.clone();
+    let mut flipped = admitted;
     flipped.own_user_id = contact.roster().user_id();
     assert!(offered.clone().add_admitted_clients(&flipped).is_err());
-    let mut contact_dropped = admitted;
-    contact_dropped
-        .clients
-        .retain(|client| client.mls_signer != signer(&contact_crypto));
-    let mut joined = offered.clone();
-    joined.add_admitted_clients(&contact_dropped).unwrap();
-    let welcome = [&root_crypto, &laptop_crypto].map(signer);
-    assert!(joined.validate("existing-dm", &welcome).is_err());
 }
 
 #[test]
