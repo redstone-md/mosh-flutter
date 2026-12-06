@@ -63,6 +63,13 @@ fn sibling(identity: &DeviceIdentity, sender: &DeviceDescriptor) -> Result<()> {
     Ok(())
 }
 
+/// The roster entry that last linked this device, which keys what its
+/// siblings answered; None when the roster cannot tell.
+fn own_link(identity: &DeviceIdentity) -> Option<usize> {
+    let roster = identity.roster();
+    roster.link_of(&identity.device().device_id).ok().flatten()
+}
+
 impl PrivateDmRuntime {
     /// Holds back every contact a sibling holds back, and every contact
     /// while a sibling linked before this device has not said, and returns
@@ -82,7 +89,7 @@ impl PrivateDmRuntime {
     ) -> Option<(SiblingHolds, Vec<DeviceDescriptor>)> {
         let answers = self.sessions.persistence()?.sibling_answers().ok()?;
         let own = identity.device();
-        let link = identity.roster().link_of(&own.device_id).ok()??;
+        let link = own_link(identity)?;
         let roster = identity.roster().devices().ok()?;
         Some(holds(&roster, own, link, answers))
     }
@@ -138,10 +145,7 @@ impl PrivateDmRuntime {
         held: HeldSet,
     ) -> Result<()> {
         sibling(identity, sender)?;
-        let own = identity.device();
-        let link = (identity.roster().link_of(&own.device_id))
-            .map_err(|_| invalid())?
-            .ok_or_else(invalid)?;
+        let link = own_link(identity).ok_or_else(invalid)?;
         let store = self.sessions.persistence().ok_or_else(invalid)?;
         let kept = store.note_sibling_answer(link, &sender.device_id, held)?;
         self.follow_siblings(identity);
