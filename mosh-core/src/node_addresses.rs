@@ -22,6 +22,8 @@ use crate::account_id::AccountId;
 pub const ADDRESS_CHANNEL: &str = "mosh-node-address";
 const CONTEXT: &[u8] = b"mosh-node-address-v1\0";
 
+// The book and ANSWER_DUE stay out of api/shared_runtime: moss_ffi, below
+// the api layer, reads and feeds them for every node of the process.
 /// The book of this process.
 pub fn book() -> &'static NodeAddresses {
     static BOOK: OnceLock<NodeAddresses> = OnceLock::new();

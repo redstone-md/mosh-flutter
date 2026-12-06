@@ -3,6 +3,7 @@
 use super::*;
 use crate::stream_transport::Carrier;
 
+// Size exception (AGENTS.md): one session's attachment transfer pump, end to end.
 impl PrivateDmSession {
     pub(super) fn handle_blob(&mut self, payload: Vec<u8>) -> Result<(), PrivateDmRuntimeError> {
         let envelope: BlobEnvelope = decode_json(&payload)?;

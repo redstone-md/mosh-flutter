@@ -2,6 +2,8 @@
 use super::*;
 
 static BIND_INTERFACE: RwLock<Option<String>> = RwLock::new(None);
+// Beside BIND_INTERFACE, not in api/shared_runtime: every node config,
+// below the api layer, reads it.
 static FAST_RELAY_AUTHORITY: RwLock<Option<String>> = RwLock::new(None);
 
 /// Pins the build's fast relay authority (MOSH-180), base64 of its raw

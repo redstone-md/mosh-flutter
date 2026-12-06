@@ -26,6 +26,7 @@ impl Advertisement {
     }
 }
 
+// Size exception (AGENTS.md): the device-identity side of one DM session.
 impl PrivateDmSession {
     pub(super) fn current_device_claim(
         &mut self,

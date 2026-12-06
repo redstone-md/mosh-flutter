@@ -22,6 +22,8 @@ pub trait AccountKeyStore: Send + Sync {
     fn save_account_key(&self, bytes: &[u8]) -> Result<(), String>;
 }
 
+// Not in api/shared_runtime: moss_ffi, below the api layer, reads the key
+// for every node it starts.
 static STORE: Mutex<Option<Arc<dyn AccountKeyStore>>> = Mutex::new(None);
 
 /// Register the store the account key lives in. Call before any node starts.

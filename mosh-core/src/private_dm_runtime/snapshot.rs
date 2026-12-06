@@ -8,6 +8,7 @@ impl PrivateDmSession {
         self.snapshot_with_mesh(mesh.as_ref())
     }
 
+    // Size exception (AGENTS.md): the bridge snapshot, built field by field.
     pub(super) fn snapshot_with_mesh(&mut self, mesh: Option<&MeshInfo>) -> SessionSnapshot {
         // The poll is the heartbeat: a hint past its deadline stops being
         // carried (and files its lapse into the event ring) from here.

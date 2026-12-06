@@ -3,6 +3,7 @@ use super::types::DmOffer;
 use super::{invalid, proof::IdentityClaim, runtime::send_packet, types::*};
 use crate::device_link::{identity::DeviceIdentity, roster::DeviceRoster, types::DeviceDescriptor};
 
+// Size exception (AGENTS.md): linked-device admission, one protocol from offer to ack.
 impl PrivateDmRuntime {
     pub(super) fn receive_device_offer(
         &mut self,
