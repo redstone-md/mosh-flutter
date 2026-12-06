@@ -173,6 +173,26 @@ fn a_confirmed_meeting_stays_trusted_across_a_restart() {
     assert!(owner.runtime.poll_session(&chat).unwrap().trusted);
 }
 
+// Someone pasted the link first and then scanned the QR in person: the
+// scan still brings the QR's secret to the owner, who can confirm it.
+#[test]
+fn a_qr_scanned_after_its_link_was_pasted_still_meets() {
+    let dir = TempDirectory::new("mosh-contact-pasted-then-scanned");
+    let net = MemoryNet::new();
+    let mut owner = installation(&net, &dir, 1);
+    let mut opener = installation(&net, &dir, 2);
+    net.link_both(&owner.peer, &opener.peer, PeerTransport::Direct);
+    let qr = owner.runtime.contact_address_qr("Аня").unwrap();
+    let name = opener.peer.clone();
+    opener
+        .runtime
+        .open_contact_address(&qr, &name, false)
+        .unwrap();
+    service(&mut [&mut owner, &mut opener]);
+
+    assert_eq!(met(&mut owner, &mut opener, &qr, true, true), (true, true));
+}
+
 /// The opener opens `link` and the owner takes its request: confirming the
 /// meeting of `link` when `confirms` and it is a QR that names this
 /// request, else accepting it plainly. Whether each side then trusts the

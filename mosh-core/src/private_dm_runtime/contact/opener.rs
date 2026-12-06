@@ -37,12 +37,21 @@ impl PrivateDmRuntime {
         if let Some(chat) = chat.filter(|chat| self.sessions.holds(chat)) {
             return Ok(ContactOpened::Chat(chat));
         }
-        if let Some(request) = outgoing {
-            return Ok(ContactOpened::Request(request.snapshot()));
-        }
         // Only a camera that read the owner's screen hands its secret back.
         let met = met.filter(|_| in_person);
-        let request = self.new_request(link, &address, name, in_person, met)?;
+        // A request sent without the QR's secret, as from a pasted link, is
+        // asked again with it once the camera read the QR. The owner takes
+        // the newer request in place of the older one, so its texts go along.
+        let earlier = match outgoing {
+            Some(request) if met.is_none() || request.intro.met.is_some() => {
+                return Ok(ContactOpened::Request(request.snapshot()));
+            }
+            earlier => earlier,
+        };
+        let mut request = self.new_request(link, &address, name, in_person, met)?;
+        if let Some(earlier) = earlier {
+            request.texts = earlier.texts;
+        }
         self.contact_book()?.sent.save_outgoing(request.clone())?;
         self.join_route(&address)?;
         self.repeat_outgoing(now_ms());
