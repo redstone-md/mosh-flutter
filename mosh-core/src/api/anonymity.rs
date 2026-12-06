@@ -140,10 +140,19 @@ pub fn set_max_anonymous_calls(enabled: bool) -> Result<(), String> {
 
 /// Changes the stored settings and writes them back.
 fn store(change: impl FnOnce(&mut AlwaysAnonymous)) -> Result<(), String> {
-    let data_dir = crate::api::shared_runtime::resolved_data_dir();
-    let mut stored = load(&data_dir);
+    update(&crate::api::shared_runtime::resolved_data_dir(), change)
+}
+
+/// Changes the settings stored in `data_dir` and writes them back, one
+/// change at a time: two read at once would each write over the other.
+fn update(data_dir: &Path, change: impl FnOnce(&mut AlwaysAnonymous)) -> Result<(), String> {
+    static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _writing = WRITING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut stored = load(data_dir);
     change(&mut stored);
-    save(&data_dir, &stored).map_err(|error| error.to_string())
+    save(data_dir, &stored).map_err(|error| error.to_string())
 }
 
 /// Moves the node once every chat left the direct path. Without a chat
@@ -227,5 +236,33 @@ mod tests {
 
         save(directory.path(), &AlwaysAnonymous::default()).unwrap();
         assert!(!load(directory.path()).enabled);
+    }
+
+    // The switch and the call mode change at once, as the settings screen
+    // and a linked device may: neither change writes over the other.
+    #[test]
+    fn two_settings_changed_at_once_both_stay() {
+        let directory = TempDirectory::new("always-anonymous-at-once");
+        let (go, told) = std::sync::mpsc::channel();
+        let (done, finished) = std::sync::mpsc::channel();
+        let dir = directory.path().to_path_buf();
+        let other = std::thread::spawn(move || {
+            told.recv().unwrap();
+            update(&dir, |stored| stored.max_calls = true).unwrap();
+            let _ = done.send(());
+        });
+
+        update(directory.path(), |stored| {
+            go.send(()).unwrap();
+            // A change that waits for this one never says it is done, so
+            // the wait is bounded instead.
+            let _ = finished.recv_timeout(std::time::Duration::from_millis(500));
+            stored.enabled = true;
+        })
+        .unwrap();
+        other.join().unwrap();
+
+        let stored = load(directory.path());
+        assert!(stored.enabled && stored.max_calls);
     }
 }
