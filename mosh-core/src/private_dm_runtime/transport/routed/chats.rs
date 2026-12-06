@@ -33,6 +33,7 @@ impl RoutedDmTransport {
     /// Opens or closes `room` on Moss to match its route, and asks the
     /// path the route allows to reach the counterpart.
     pub(super) fn reconcile(&self, room: &str) {
+        let _serial = self.reconciling();
         if self.has_members(room) {
             self.reconcile_members(room);
             return;

@@ -29,7 +29,11 @@ impl RoutedDmTransport {
         if changed {
             self.tell_tor(room, &members.members);
         }
-        if self.reconcile_members(room) {
+        let left = {
+            let _serial = self.reconciling();
+            self.reconcile_members(room)
+        };
+        if left {
             self.rotate_address();
         }
     }

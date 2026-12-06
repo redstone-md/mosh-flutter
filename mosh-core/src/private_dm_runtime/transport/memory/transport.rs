@@ -61,6 +61,7 @@ impl DmTransport for MemoryTransport {
         _listen_port: u16,
         _static_peer: Option<String>,
     ) -> Result<(), String> {
+        self.net.run_open_hook();
         let mut state = self.net.lock();
         if let Some(endpoint) = state.endpoints.get_mut(&self.account) {
             endpoint.rooms_opened.push(room.to_string());

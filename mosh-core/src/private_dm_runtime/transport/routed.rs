@@ -83,6 +83,9 @@ pub struct RoutedDmTransport {
     tor: Arc<dyn DmTransport>,
     settings: Arc<AnonymitySettings>,
     policy: Mutex<Policy>,
+    /// Held while a room follows its route, so a route judged before a
+    /// change of trust never opens the room after the change took it off.
+    reconciling: Mutex<()>,
     clock: Clock,
     calls: CallPaths,
 }
@@ -120,12 +123,21 @@ impl RoutedDmTransport {
             tor,
             settings,
             policy: Mutex::new(Policy::default()),
+            reconciling: Mutex::new(()),
             clock,
         })
     }
 
     fn policy(&self) -> std::sync::MutexGuard<'_, Policy> {
         self.policy
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+    }
+
+    /// One room follows its route at a time. Never held across a call
+    /// that reconciles again.
+    fn reconciling(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.reconciling
             .lock()
             .unwrap_or_else(|error| error.into_inner())
     }

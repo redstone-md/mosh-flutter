@@ -67,3 +67,33 @@ fn a_device_that_leaves_the_roster_turns_the_group_anonymous_and_moves_the_node(
     assert!(!on_moss(&group));
     assert_ne!(group.direct.node_of(ME), node, "the node moved");
 }
+
+// The roster drops the laptop while the group is still joining Moss for
+// it: the group ends off Moss, and the moved node is never announced there.
+#[test]
+fn a_device_leaving_while_the_group_joins_moss_still_keeps_it_off() {
+    let group = group();
+    let routes = Arc::clone(&group.routes);
+    let leaving = Arc::new(Mutex::new(None));
+    let handle = Arc::clone(&leaving);
+    group.direct.on_next_room_open(move || {
+        let (done, left) = std::sync::mpsc::channel();
+        *handle.lock().unwrap() = Some(std::thread::spawn(move || {
+            routes.note_own_devices(&[]);
+            let _ = done.send(());
+        }));
+        // A reconcile that waits for this open never says it is done, so
+        // the wait is bounded instead.
+        let _ = left.recv_timeout(std::time::Duration::from_millis(500));
+    });
+
+    group.routes.note_own_devices(&[AccountId::new(LAPTOP)]);
+    let leaving = leaving
+        .lock()
+        .unwrap()
+        .take()
+        .expect("the group joined Moss");
+    leaving.join().unwrap();
+
+    assert!(!on_moss(&group));
+}

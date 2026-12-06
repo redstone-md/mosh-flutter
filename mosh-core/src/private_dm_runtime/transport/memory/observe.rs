@@ -2,6 +2,19 @@
 use super::*;
 
 impl MemoryNet {
+    /// Runs `hook` inside the next room open on this net, before the net
+    /// sees it, as a slow Moss join would leave room for others to act.
+    pub fn on_next_room_open(&self, hook: impl FnOnce() + Send + 'static) {
+        *self.open_hook.lock().unwrap() = Some(Box::new(hook));
+    }
+
+    pub(super) fn run_open_hook(&self) {
+        let hook = self.open_hook.lock().unwrap().take();
+        if let Some(hook) = hook {
+            hook();
+        }
+    }
+
     /// How many stream sends `from` tried.
     pub fn stream_attempts(&self, from: &str) -> usize {
         self.lock()

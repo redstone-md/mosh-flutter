@@ -227,6 +227,8 @@ impl NetState {
 #[derive(Default)]
 pub struct MemoryNet {
     state: Mutex<NetState>,
+    /// Runs inside the next room open, before the net sees it.
+    open_hook: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl MemoryNet {
