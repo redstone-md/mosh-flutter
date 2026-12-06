@@ -20,6 +20,13 @@ fn direct_call(call: &Call) {
     Call::received(&call.alice);
 }
 
+/// Turns "always anonymous" on for `side` the way the setting does, which
+/// also moves its node and with it the rendezvous it waits at.
+fn turn_always_anonymous_on(side: &Side) {
+    side.settings.set_always_anonymous(true);
+    side.transport.rotate_address();
+}
+
 /// Both sides send once: each packet arrives, none of it direct, and both
 /// headers show the onion.
 fn assert_both_on_the_onion(call: &Call, direct: usize) {
@@ -46,7 +53,7 @@ fn a_withdrawn_direct_call_moves_both_sides_to_the_onion() {
     direct_call(&call);
     let direct = call.direct_packets();
 
-    call.alice.settings.set_always_anonymous(true);
+    turn_always_anonymous_on(&call.alice);
     call.settle();
 
     assert_both_on_the_onion(&call, direct);
@@ -63,7 +70,7 @@ fn a_withdrawn_call_builds_the_onion_that_had_failed() {
     let direct = call.direct_packets();
     call.net.break_onion(false);
 
-    call.alice.settings.set_always_anonymous(true);
+    turn_always_anonymous_on(&call.alice);
     call.settle();
 
     assert_both_on_the_onion(&call, direct);
@@ -75,12 +82,13 @@ fn a_lost_withdrawal_is_told_again() {
     call.settle();
     direct_call(&call);
 
-    call.alice.settings.set_always_anonymous(true);
+    turn_always_anonymous_on(&call.alice);
     call.settle_losing(|signal| matches!(signal, PathSignal::Withdraw));
-    let direct = call.direct_packets() + 1;
-    Call::send(&call.bob).unwrap();
-    assert_eq!(call.direct_packets(), direct, "bob has not heard yet");
-    Call::received(&call.alice);
+    assert!(
+        Call::send(&call.bob).is_err(),
+        "bob has not heard and still sends to the node alice left"
+    );
+    let direct = call.direct_packets();
     call.wait(REPEAT);
     call.settle();
 

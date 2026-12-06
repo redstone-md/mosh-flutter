@@ -204,6 +204,13 @@ impl OnionNet {
         Ok((to, sender))
     }
 
+    /// `owner` runs a new node: the mailboxes and routes its old one held
+    /// are gone, as Moss's are with the node that registered them.
+    pub(super) fn node_moved(&mut self, owner: &str) {
+        self.calls.retain(|(account, _), _| account != owner);
+        self.mailboxes.retain(|_, account| account != owner);
+    }
+
     fn close(&mut self, owner: &str, peer: &AccountId) {
         let key = (owner.to_owned(), peer.as_str().to_owned());
         if let Some(local) = self.calls.remove(&key).and_then(|call| call.local) {

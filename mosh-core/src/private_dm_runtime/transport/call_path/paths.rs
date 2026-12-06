@@ -173,6 +173,12 @@ impl CallPaths {
         }
     }
 
+    /// This side runs a new node, and the rendezvous its old one held are
+    /// gone with it: every call opens its own anew and tells it.
+    pub fn node_moved(&self) {
+        self.lock().values_mut().for_each(Path::restart_local);
+    }
+
     /// Forgets the call. Answers whether this side's user agreed to show
     /// its node, which then has to move.
     pub fn end(&self, peer: &AccountId) -> bool {
