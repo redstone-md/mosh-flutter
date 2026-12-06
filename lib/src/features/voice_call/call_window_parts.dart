@@ -151,10 +151,37 @@ class CallWho extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final flat = form == CallWindowForm.flat;
+    final lines = _lines(context, flat);
+    final avatar = ExcludeSemantics(child: Avatar(name: peer, radius: 32));
+    return LayoutBuilder(
+      builder: (context, box) => Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+                maxWidth: (box.maxWidth - MoshSpace.s4 * 2)
+                    .clamp(0, double.infinity)),
+            child: flat
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: MoshSpace.s4,
+                    children: [avatar, Flexible(child: lines)])
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: MoshSpace.s3,
+                    children: [avatar, lines]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Who it is, how the call is going and, when known, its path.
+  Widget _lines(BuildContext context, bool flat) {
     final text = Theme.of(context).textTheme;
     final colors = MoshColors.of(context);
-    final flat = form == CallWindowForm.flat;
-    final lines = MergeSemantics(
+    return MergeSemantics(
         child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment:
@@ -182,28 +209,6 @@ class CallWho extends StatelessWidget {
                 style:
                     text.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
         ]));
-    final avatar = ExcludeSemantics(child: Avatar(name: peer, radius: 32));
-    return LayoutBuilder(
-      builder: (context, box) => Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-                maxWidth: (box.maxWidth - MoshSpace.s4 * 2)
-                    .clamp(0, double.infinity)),
-            child: flat
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: MoshSpace.s4,
-                    children: [avatar, Flexible(child: lines)])
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: MoshSpace.s3,
-                    children: [avatar, lines]),
-          ),
-        ),
-      ),
-    );
   }
 }
 
