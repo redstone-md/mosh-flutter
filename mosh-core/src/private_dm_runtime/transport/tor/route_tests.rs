@@ -151,3 +151,40 @@ fn an_answer_split_around_an_opener_frame_still_arrives_whole() {
         assert_eq!(texts(heard), [(channel("reply-aa"), b"accepted".to_vec())]);
     });
 }
+
+// The address is public: a stranger who opens stream after stream cannot
+// make the owner hold all of them. A stream past the limit is closed.
+#[test]
+fn streams_past_the_limit_are_turned_away() {
+    use futures::FutureExt as _;
+    use futures::StreamExt as _;
+    use tokio::io::AsyncReadExt as _;
+
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let host = Arc::new(Shared::new());
+        host.routes.host(ROOM, &[channel("req")]);
+        let (mut nears, fars): (Vec<_>, Vec<_>) = (0..=routes::OPENERS_MAX)
+            .map(|_| tokio::io::duplex(1024))
+            .unzip();
+        let incoming = futures::stream::iter(fars)
+            .map(|far| Box::new(far) as super::network::Connection)
+            .boxed();
+        tokio::spawn(routes::accept(
+            Arc::downgrade(&host),
+            ROOM.to_string(),
+            incoming,
+        ));
+
+        let mut byte = [0u8; 1];
+        let mut last = nears.pop().unwrap();
+        let closed = until(|| last.read(&mut byte).now_or_never()).await;
+        assert_eq!(closed.unwrap(), 0, "the stream past the limit is closed");
+        assert!(
+            nears[0].read(&mut byte).now_or_never().is_none(),
+            "a stream within the limit stays open"
+        );
+    });
+}

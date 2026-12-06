@@ -35,6 +35,10 @@ const LISTEN: &str = "listen";
 const INBOX_CAP: usize = 128;
 /// Frames queued for one stream before a publish is refused.
 const QUEUE: usize = 32;
+/// Opener streams one hosted route serves at once. The address is public,
+/// so a stranger opening stream after stream is turned away past this
+/// instead of holding the owner's memory.
+pub(super) const OPENERS_MAX: usize = 64;
 
 type Writer = mpsc::Sender<Vec<u8>>;
 
@@ -224,9 +228,22 @@ fn try_launch_host(shared: &Arc<Shared>, room: &str) -> Result<(), String> {
     Ok(())
 }
 
-async fn accept(shared: Weak<Shared>, room: String, mut incoming: BoxStream<'static, Connection>) {
+pub(super) async fn accept(
+    shared: Weak<Shared>,
+    room: String,
+    mut incoming: BoxStream<'static, Connection>,
+) {
+    let slots = Arc::new(tokio::sync::Semaphore::new(OPENERS_MAX));
     while let Some(connection) = incoming.next().await {
-        tokio::spawn(serve_opener(shared.clone(), room.clone(), connection));
+        // Past the limit the connection is dropped, which closes it.
+        let Ok(slot) = Arc::clone(&slots).try_acquire_owned() else {
+            continue;
+        };
+        let serving = serve_opener(shared.clone(), room.clone(), connection);
+        tokio::spawn(async move {
+            serving.await;
+            drop(slot);
+        });
     }
 }
 
