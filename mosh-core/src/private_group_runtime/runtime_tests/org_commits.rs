@@ -1,4 +1,5 @@
 use super::super::org_commits::FALLBACK_COMMIT_DELAY_MS as DELAY;
+use super::super::room_secret::RoomSecret;
 use super::org_fixture::*;
 use super::*;
 
@@ -149,4 +150,27 @@ fn a_removal_is_stored_with_the_retired_room_secret() {
             "admin {i}'s stored secret outlived the removal"
         );
     }
+}
+
+/// A secret handed on as drawn in an epoch still to come would outrank every
+/// secret drawn later and outlive every removal (MOSH-187).
+#[test]
+fn a_secret_handed_on_from_a_later_epoch_does_not_outlive_a_removal() {
+    let _guard = locked();
+    let mut org = TwoAdmins::open("future-secret", false);
+    let start = org.epoch(1);
+    org.admin(0).room_secret = Some(RoomSecret::drawn("future".into(), u64::MAX));
+    let sealed = org.admin(0).share_room();
+    org.admin(1).adopt_room(sealed.as_deref());
+    let departure = org.departure();
+    org.deliver(0, departure);
+    org.pump(0, 0);
+    org.relay(start);
+    assert_eq!(org.epoch(1), start + 1);
+
+    let held = org.admin(1).fresh_room_secret();
+    assert!(
+        held.is_none_or(|held| held.bare() != b"future"),
+        "the handed-on secret outlived the removal"
+    );
 }

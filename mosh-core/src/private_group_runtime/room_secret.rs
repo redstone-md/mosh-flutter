@@ -106,11 +106,15 @@ impl super::GroupSession {
     }
 
     /// Takes a secret another member handed on, when it opens for this
-    /// epoch and stands over the one held.
+    /// epoch, was drawn by then and stands over the one held. One claiming a
+    /// later epoch would outrank every secret drawn after it and outlive
+    /// every removal until then.
     pub(super) fn adopt_room(&mut self, sealed: Option<&str>) {
+        let epoch = self.crypto.epoch();
         let Some(shared) = sealed
             .and_then(|sealed| open(sealed, &self.crypto, &self.group_id))
             .and_then(|plain| RoomSecret::from_shared(&plain, self.leaves()))
+            .filter(|shared| epoch.is_some_and(|epoch| shared.since() <= epoch))
         else {
             return;
         };
