@@ -75,6 +75,24 @@ impl DmTopology {
         Ok(())
     }
 
+    /// Adds the clients of `admitted` this topology lacks. A joining device
+    /// calls it with its authorizer's topology: other devices may have been
+    /// admitted since the offer it answered. Each client passes `add_client`
+    /// against this topology's rosters. The caller still checks each one
+    /// against its current rosters and validates the result against the
+    /// Welcome's signers, so an offered client cannot be dropped.
+    pub fn add_admitted_clients(&mut self, admitted: &DmTopology) -> Result<()> {
+        if admitted.own_user_id != self.own_user_id {
+            return Err(invalid());
+        }
+        for claim in &admitted.clients {
+            if self.client(&claim.mls_signer).is_none() {
+                self.add_client(claim.clone())?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn validate(&self, session: &str, signers: &[String]) -> Result<()> {
         if self.rosters.len() != DM_USERS || self.roster(&self.own_user_id).is_none() {
             return Err(invalid());

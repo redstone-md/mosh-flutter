@@ -1,6 +1,7 @@
 //! One chat on two linked devices of Alice and on Bob's.
-use super::linked_fixture::Linked;
+use super::linked_fixture::{Device, Linked};
 use super::DEVICE_CHANNEL;
+use crate::device_link::identity::DeviceIdentity;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -106,4 +107,79 @@ fn a_contact_who_links_a_device_can_be_called_at_once() {
     });
 
     assert!(linked.bob.runtime.call_start(&chat).is_ok());
+}
+
+// Alice's phone offers a new chat to her laptop and tablet at once. It
+// admits the laptop first, then the tablet into the epoch after, so the
+// tablet's Welcome holds more clients than the offer it answered.
+#[test]
+fn a_chat_offered_to_two_linked_devices_at_once_reaches_both() {
+    let mut linked = Linked::new("mosh-linked-third");
+    linked.link_tablet();
+    linked.step(3);
+    let chat = linked.chat(true);
+    linked.step_until("the tablet joins the chat", |linked| {
+        linked.tablet.as_ref().unwrap().members(&chat) > 3
+    });
+    linked
+        .bob
+        .runtime
+        .send_message(&chat, "Всем трём".to_string())
+        .unwrap();
+    linked.step(6);
+    let tablet = linked.tablet.as_mut().unwrap();
+    assert!(tablet.bodies(&chat).contains(&"Всем трём".to_string()));
+    for device in [&linked.alice, &linked.alice2, &linked.bob] {
+        assert_eq!(device.members(&chat), 4);
+    }
+}
+
+// The phone admits the tablet into an epoch that holds the laptop, after
+// the tablet has heard the laptop was revoked. The tablet refuses an epoch
+// that holds a device its own roster revoked.
+#[test]
+fn a_joining_device_refuses_an_epoch_that_holds_a_device_it_knows_revoked() {
+    let mut linked = Linked::new("mosh-linked-revoked");
+    linked.link_tablet();
+    linked.step(3);
+    let held = Arc::new(AtomicBool::new(false));
+    let hold = held.clone();
+    let tablet = linked.tablet.as_ref().unwrap().account.clone();
+    linked
+        .direct
+        .drop_frames(&linked.alice.account, &tablet, move |channel, _| {
+            channel == DEVICE_CHANNEL && hold.load(Ordering::SeqCst)
+        });
+    let chat = linked.handshake(true);
+    linked.step_until("the tablet answers the offer", |linked| {
+        linked
+            .tablet
+            .as_ref()
+            .unwrap()
+            .runtime
+            .sessions
+            .holds(&chat)
+    });
+    held.store(true, Ordering::SeqCst);
+    let tablet_id = DeviceIdentity::open(linked.tablet.as_ref().unwrap().store.clone(), &tablet)
+        .unwrap()
+        .device()
+        .device_id
+        .clone();
+    linked.step_until("the phone admits the tablet", |linked| {
+        admitting(&linked.alice, &chat).is_some_and(|device| device == tablet_id)
+    });
+    linked.revoke_alice2_on_tablet();
+    held.store(false, Ordering::SeqCst);
+    linked.step(6);
+
+    assert_eq!(linked.alice.members(&chat), 4);
+    assert_eq!(linked.tablet.as_ref().unwrap().members(&chat), 0);
+}
+
+/// The device whose admission `device` is delivering in `chat`.
+fn admitting(device: &Device, chat: &str) -> Option<String> {
+    let session = device.runtime.sessions.get(chat)?;
+    let delivery = session.membership.as_ref()?.delivery.as_ref()?;
+    Some(delivery.admission.request.claim.device_id.clone())
 }

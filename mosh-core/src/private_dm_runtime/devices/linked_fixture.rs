@@ -100,6 +100,14 @@ fn identity(device: &Device) -> DeviceIdentity {
     DeviceIdentity::open(device.store.clone(), &device.account).unwrap()
 }
 
+/// `device` takes `roster`, as if it had arrived.
+fn store_roster(device: &Device, roster: &DeviceRoster) {
+    let mut identity = identity(device);
+    identity.record.roster = roster.clone();
+    let record = serde_json::to_vec(&identity.record).unwrap();
+    device.store.put_device_link(&record).unwrap();
+}
+
 impl Linked {
     /// Alice's two devices are linked and reach each other directly; a
     /// contact reaches each of them only through Tor until a chat with it
@@ -167,14 +175,19 @@ impl Linked {
         self.install_roster(&relinked);
     }
 
+    /// Alice's phone revokes her laptop, and only the tablet has heard so.
+    pub fn revoke_alice2_on_tablet(&self) {
+        let phone = identity(&self.alice);
+        let laptop = identity(&self.alice2).device().device_id.clone();
+        let revoked = phone.roster().revoke(&laptop, &phone.key()).unwrap();
+        store_roster(self.tablet.as_ref().unwrap(), &revoked);
+    }
+
     /// Every device of Alice's takes `roster`, as if it had arrived.
     fn install_roster(&self, roster: &DeviceRoster) {
         let alice = [Some(&self.alice), Some(&self.alice2), self.tablet.as_ref()];
         for device in alice.into_iter().flatten() {
-            let mut identity = identity(device);
-            identity.record.roster = roster.clone();
-            let record = serde_json::to_vec(&identity.record).unwrap();
-            device.store.put_device_link(&record).unwrap();
+            store_roster(device, roster);
         }
     }
 
