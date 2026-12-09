@@ -16,6 +16,8 @@ use fast_call_tests::Wallet;
 
 #[path = "fast_call_tests.rs"]
 mod fast_call_tests;
+#[path = "max_call_tests.rs"]
+mod max_call_tests;
 #[path = "retry_call_tests.rs"]
 mod retry_call_tests;
 #[path = "withdrawn_call_tests.rs"]
@@ -332,36 +334,4 @@ fn the_indicator_shows_what_carried_the_last_packet() {
     trusted.net.link(ALICE, BOB, PeerTransport::Relayed);
     Call::send(&trusted.alice).unwrap();
     assert_eq!(Call::route(&trusted.alice).kind, CallRouteKind::Relayed);
-}
-
-#[test]
-fn maximum_mode_routes_through_three_operators() {
-    let call = Call::new(false, false);
-    call.alice.settings.set_max_calls(true);
-    call.bob.settings.set_max_calls(true);
-    call.settle();
-
-    Call::send(&call.alice).unwrap();
-    let route = Call::route(&call.alice);
-    let mut operators: Vec<_> = route
-        .relays
-        .iter()
-        .map(|r| r.operator_name.clone())
-        .collect();
-    operators.sort();
-    assert_eq!(operators, ["op-a", "op-b", "op-c"]);
-    assert_eq!(Call::received(&call.bob), 1);
-}
-
-#[test]
-fn maximum_mode_without_a_third_operator_asks_instead() {
-    let call = Call::with_relays(false, false, &["op-a", "op-b", "op-b"]);
-    call.alice.settings.set_max_calls(true);
-    call.settle_retries();
-
-    let route = Call::route(&call.alice);
-    assert_eq!(route.kind, CallRouteKind::Failed);
-    assert!(route.ask_direct);
-    assert!(Call::send(&call.alice).is_err());
-    assert_eq!(call.direct_packets(), 0);
 }

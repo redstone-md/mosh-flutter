@@ -32,12 +32,19 @@ mailbox was registered on; Moss never dials a mailbox and no address names a
 node, so neither side learns where the other runs. The two sides never wait at
 one relay, and the side with the greater address moves when they chose the
 same one. Routes are two relays, or three of distinct self-declared operators in
-the maximum mode. Every relay Mosh runs declares the operator `mosh`, so a
-maximum route takes at most one of them; a relay that declares nothing is an
-operator of its own. Tags are self-declared, like Tor's relay families: they
-keep honest operators apart and prove nothing about a dishonest one, so one
-party running several untagged relays still counts as several operators,
-and a relay may claim `mosh` falsely. The header names each relay "Mosh" or
+the maximum mode. Every relay Mosh runs declares `mosh/<host>`, one operator
+per hosting provider and site (MOSH-193, 2026-12-09): with no relays of other
+operators on the network yet, a maximum route would otherwise never open. It
+then crosses three servers, so seizing or tapping one of them does not expose
+both ends; Warsaw and Frankfurt share a provider (OVH), and nothing protects
+against Mosh itself. Revisit once others run relays. Spores switch from `mosh`
+to these tags once a release that names them "Mosh" is out; until then `mosh`
+still reads as Mosh. A relay that declares nothing is an operator of its own.
+Tags are self-declared, like Tor's relay families: they keep honest operators
+apart and prove nothing about a dishonest one, so one party running several
+untagged relays still counts as several operators, and a relay may claim
+`mosh` or `mosh/…` falsely, up to all three hops of a maximum route. The header
+names each relay "Mosh" (tag `mosh` or `mosh/…`) or
 "участник сети" by that tag and shows no other name. DTLS-SRTP stays end to end ([ADR 0051](0051-dtls-srtp-with-mls-authenticated-fingerprints.md)).
 
 A call is anonymous when either side wants it, and then never goes direct by

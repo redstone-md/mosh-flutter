@@ -201,9 +201,18 @@ pub enum CallRouteKind {
     Failed,
 }
 
-/// The operator every relay Mosh runs declares (`onion_relay.operator` in
-/// its Moss config, mosh-wake/README.md).
+/// The operator a relay Mosh runs declares (`onion_relay.operator` in its
+/// Moss config, mosh-wake/README.md): `mosh/<host>`, so each host counts as
+/// an operator of its own for maximum calls (MOSH-193), or plain `mosh` on
+/// relays configured before that.
 pub const MOSH_OPERATOR: &str = "mosh";
+
+/// Whether `operator` is one Mosh's relays declare; `moshi` is not.
+fn is_mosh_operator(operator: &str) -> bool {
+    operator
+        .strip_prefix(MOSH_OPERATOR)
+        .is_some_and(|host| host.is_empty() || host.starts_with('/'))
+}
 
 /// Who runs a relay, as far as the operator its advert declares tells. The
 /// tag is self-declared, so no other name it chose is shown.
@@ -230,7 +239,7 @@ pub struct CallRelay {
 
 impl From<OnionHop> for CallRelay {
     fn from(hop: OnionHop) -> Self {
-        let operator_class = if hop.operator == MOSH_OPERATOR {
+        let operator_class = if is_mosh_operator(&hop.operator) {
             RelayOperator::Mosh
         } else {
             RelayOperator::Member
