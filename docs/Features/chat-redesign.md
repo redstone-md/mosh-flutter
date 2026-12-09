@@ -40,7 +40,6 @@ Flutter chat list, messages and details for DMs, private groups and public chann
   every new window is told that Mosh handles Back while a chat or settings
   page is open. Nested dialogs and message selection handle Back first and
   hold the swipe; Back from the list itself can leave the application.
-  Narrow settings sections open as pages over the section list the same way.
 - Desktop keeps list and chat together above 580px. The list grows from 268px to
   340px. At window widths of at least 1280px, details occupy a 320px third column
   and open initially. The header information button toggles them. Smaller windows

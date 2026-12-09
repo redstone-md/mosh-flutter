@@ -27,6 +27,8 @@ List<bool> _recordFrameworkHandlesBack(WidgetTester tester) {
   return reported;
 }
 
+const _phone = Size(400, 800);
+
 void main() {
   testWidgets('an open mobile DM keeps system Back inside the app',
       (tester) async {
@@ -34,8 +36,7 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final gateway = ScriptableGateway()
       ..seedSessions([shellSession(sessionId: 'alice', peer: 'Alice')]);
-    await pumpShellApp(tester,
-        gateway: gateway, physical: const Size(400, 800));
+    await pumpShellApp(tester, gateway: gateway, physical: _phone);
 
     await tester.tap(find.text('Alice'));
     await tester.pumpAndSettle();
@@ -50,8 +51,7 @@ void main() {
       (tester) async {
     final gateway = ScriptableGateway()
       ..seedSessions([shellSession(sessionId: 'alice', peer: 'Alice')]);
-    await pumpShellApp(tester,
-        gateway: gateway, physical: const Size(400, 800));
+    await pumpShellApp(tester, gateway: gateway, physical: _phone);
     await tester.tap(find.text('Alice'));
     await tester.pumpAndSettle();
     expect(find.byType(DmScreen), findsOneWidget);
@@ -68,8 +68,7 @@ void main() {
 
   testWidgets('system Back returns from new chat to the mobile chat list',
       (tester) async {
-    await pumpShellApp(tester,
-        gateway: ScriptableGateway(), physical: const Size(400, 800));
+    await pumpShellApp(tester, gateway: ScriptableGateway(), physical: _phone);
     appRouter.go(AppRoutes.chat);
     await tester.pumpAndSettle();
     expect(find.byType(ChatPaneWelcome), findsOneWidget);
@@ -88,8 +87,7 @@ void main() {
         SystemChannels.platform, (call) async => platformCalls.add(call));
     addTearDown(() => tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null));
-    await pumpShellApp(tester,
-        gateway: ScriptableGateway(), physical: const Size(400, 800));
+    await pumpShellApp(tester, gateway: ScriptableGateway(), physical: _phone);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -102,8 +100,7 @@ void main() {
       (tester) async {
     final gateway = ScriptableGateway()
       ..seedSessions([shellSession(sessionId: 'alice', peer: 'Alice')]);
-    await pumpShellApp(tester,
-        gateway: gateway, physical: const Size(400, 800));
+    await pumpShellApp(tester, gateway: gateway, physical: _phone);
     await tester.tap(find.text('Alice'));
     await tester.pumpAndSettle();
     showDialog<void>(
@@ -126,8 +123,7 @@ void main() {
       (tester) async {
     final reported = _recordFrameworkHandlesBack(tester);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await pumpShellApp(tester,
-        gateway: ScriptableGateway(), physical: const Size(400, 800));
+    await pumpShellApp(tester, gateway: ScriptableGateway(), physical: _phone);
     appRouter.push(AppRoutes.settings);
     await tester.pumpAndSettle();
     reported.clear();
@@ -156,9 +152,7 @@ void main() {
     final gateway = ScriptableGateway()
       ..seedSessions([shellSession(sessionId: 'alice', peer: 'Alice')]);
     await pumpShellApp(tester,
-        gateway: gateway,
-        physical: const Size(400, 800),
-        location: AppRoutes.dmFor('alice'));
+        gateway: gateway, physical: _phone, location: AppRoutes.dmFor('alice'));
 
     expect(reported.last, isTrue);
 
@@ -177,8 +171,7 @@ void main() {
       (tester) async {
     final reported = _recordFrameworkHandlesBack(tester);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await pumpShellApp(tester,
-        gateway: ScriptableGateway(), physical: const Size(400, 800));
+    await pumpShellApp(tester, gateway: ScriptableGateway(), physical: _phone);
     appRouter.push(AppRoutes.settings);
     await tester.pumpAndSettle();
     await tester.tap(find.text('About'));

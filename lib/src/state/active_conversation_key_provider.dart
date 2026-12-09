@@ -5,8 +5,8 @@ import 'package:mosh/src/gateway/conversation_target.dart';
 /// Holds the active conversation key ([ConversationRef.key] renders the
 /// format) or null when nothing is open.
 final activeConversationKeyProvider =
-    NotifierProvider<ActiveConversationKey, String?>(
-  ActiveConversationKey.new,
+    NotifierProvider<ActiveConversationKeyNotifier, String?>(
+  ActiveConversationKeyNotifier.new,
 );
 
 /// Parsed active key: the conversation it names, plus the kind
@@ -46,7 +46,7 @@ final activeConversationProvider = Provider<ActiveConversation?>(
   (ref) => ActiveConversation.parse(ref.watch(activeConversationKeyProvider)),
 );
 
-class ActiveConversationKey extends Notifier<String?> {
+class ActiveConversationKeyNotifier extends Notifier<String?> {
   @override
   String? build() => null;
 

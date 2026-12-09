@@ -57,6 +57,7 @@ class _PaneStackState extends State<PaneStack> {
         Navigator.of(context, rootNavigator: true).canPop()) {
       return false;
     }
+    // Navigator exposes no top route; popUntil that stops at once reads it.
     Route<Object?>? topmost;
     navigator.popUntil((route) {
       topmost = route;

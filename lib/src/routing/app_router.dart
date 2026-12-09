@@ -146,8 +146,8 @@ final GoRouter appRouter = GoRouter(
               // conversation opens. The DM/channel/group routes are
               // byte-identical to the prior flat routes -- they become branch B
               // content. The chat screens' context.go(AppRoutes.sessions) on
-              // leave routes to branch A (rail visible on desktop, swap on
-              // mobile) -- no chat-screen edits needed.
+              // leave routes to branch A (rail visible on desktop; on mobile
+              // the chat page leaves the rail) -- no chat-screen edits needed.
               StatefulShellBranch(
                 initialLocation: AppRoutes.chat,
                 // preload so the desktop right pane renders the welcome pane
@@ -155,8 +155,8 @@ final GoRouter appRouter = GoRouter(
                 // conversation. go_router only builds an inactive branch's
                 // Navigator when it is the active branch or preloaded; without
                 // this the desktop two-pane Row would show a blank right pane
-                // (a SizedBox.shrink) until a DM is opened. Mobile is unaffected
-                // (the chat branch is offstage until activated anyway).
+                // (a SizedBox.shrink) until a DM is opened. Mobile mounts the
+                // chat branch only while its page is open.
                 preload: true,
                 routes: <RouteBase>[
                   GoRoute(
@@ -200,3 +200,11 @@ final GoRouter appRouter = GoRouter(
         ])
   ],
 );
+
+/// Whether Mosh handles Back itself: everywhere except the chat list with
+/// nothing over it. An empty path means the router has not routed yet, and
+/// then only the navigators' own reports count.
+bool appHoldsBack() {
+  final path = appRouter.routerDelegate.currentConfiguration.uri.path;
+  return appRouter.canPop() || (path.isNotEmpty && path != AppRoutes.sessions);
+}

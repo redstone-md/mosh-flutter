@@ -58,7 +58,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   final TextEditingController _composer = TextEditingController();
   int _composerRevision = 0;
   late final ConversationDrafts _drafts;
-  late final ActiveConversationKey _active;
+  late final ActiveConversationKeyNotifier _active;
   String _search = '';
   ConversationFilter _filter = ConversationFilter.all;
   bool _searchOpen = false;

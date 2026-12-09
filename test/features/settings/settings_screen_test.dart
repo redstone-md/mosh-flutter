@@ -30,6 +30,17 @@ Future<GoRouter> _route(WidgetTester tester,
       gatewayProvider.overrideWithValue(ScriptableGateway()),
     ]);
 
+/// Opens the licenses page from a narrow About section.
+Future<void> _openNarrowLicenses(WidgetTester tester) async {
+  _size(tester, const Size(390, 844));
+  await _route(tester);
+  await tester.tap(find.text('About'));
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(find.text('Open source licenses'));
+  await tester.tap(find.text('Open source licenses'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('gear opens standalone settings and returns to preserved chats',
       (tester) async {
@@ -145,13 +156,7 @@ void main() {
 
   testWidgets('system Back closes a page opened from a narrow section first',
       (tester) async {
-    _size(tester, const Size(390, 844));
-    await _route(tester);
-    await tester.tap(find.text('About'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Open source licenses'));
-    await tester.tap(find.text('Open source licenses'));
-    await tester.pumpAndSettle();
+    await _openNarrowLicenses(tester);
     expect(find.byType(LicensePage), findsOneWidget);
 
     await tester.binding.handlePopRoute();
@@ -163,13 +168,7 @@ void main() {
 
   testWidgets('system Back closes a dialog before the page under it',
       (tester) async {
-    _size(tester, const Size(390, 844));
-    await _route(tester);
-    await tester.tap(find.text('About'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Open source licenses'));
-    await tester.tap(find.text('Open source licenses'));
-    await tester.pumpAndSettle();
+    await _openNarrowLicenses(tester);
     showDialog<void>(
       context: tester.element(find.byType(LicensePage)),
       builder: (_) => const AlertDialog(content: Text('Dialog')),
