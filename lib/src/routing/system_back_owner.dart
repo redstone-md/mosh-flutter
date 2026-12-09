@@ -9,9 +9,17 @@ import 'package:flutter/widgets.dart';
 /// with Back unclaimed and predictive Back closes the app from an open chat.
 /// This widget takes over that forwarding and repeats the latest answer
 /// whenever a window resumes. Mount it above the router.
+///
+/// The latest notification alone can be wrong: closing a dialog makes the
+/// root Navigator report that it cannot pop, while a nested Navigator still
+/// handles Back. [holdsBack] supplies the app's own answer, and either one
+/// claims Back. Claiming too much is safe; Flutter leaves the app when
+/// nothing pops.
 class SystemBackOwner extends StatefulWidget {
-  const SystemBackOwner({super.key, required this.child});
+  const SystemBackOwner(
+      {super.key, required this.holdsBack, required this.child});
 
+  final bool Function() holdsBack;
   final Widget child;
 
   @override
@@ -20,7 +28,7 @@ class SystemBackOwner extends StatefulWidget {
 
 class _SystemBackOwnerState extends State<SystemBackOwner>
     with WidgetsBindingObserver {
-  bool? _frameworkHandlesBack;
+  bool? _navigatorHandlesBack;
 
   @override
   void initState() {
@@ -40,15 +48,16 @@ class _SystemBackOwnerState extends State<SystemBackOwner>
   }
 
   bool _record(NavigationNotification notification) {
-    _frameworkHandlesBack = notification.canHandlePop;
+    _navigatorHandlesBack = notification.canHandlePop;
     final window = WidgetsBinding.instance.lifecycleState;
     if (window != null && window != AppLifecycleState.detached) _report();
     return true;
   }
 
   void _report() {
-    final handles = _frameworkHandlesBack;
-    if (handles != null) SystemNavigator.setFrameworkHandlesBack(handles);
+    final navigator = _navigatorHandlesBack;
+    if (navigator == null) return;
+    SystemNavigator.setFrameworkHandlesBack(navigator || widget.holdsBack());
   }
 
   @override

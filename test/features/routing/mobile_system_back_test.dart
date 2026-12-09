@@ -148,4 +148,42 @@ void main() {
 
     expect(reported, [true]);
   });
+
+  testWidgets('Back stays inside a chat the app was launched into',
+      (tester) async {
+    final reported = _recordFrameworkHandlesBack(tester);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final gateway = ScriptableGateway()
+      ..seedSessions([shellSession(sessionId: 'alice', peer: 'Alice')]);
+    await pumpShellApp(tester,
+        gateway: gateway,
+        physical: const Size(400, 800),
+        location: AppRoutes.dmFor('alice'));
+
+    expect(reported.last, isTrue);
+
+    showDialog<void>(
+      context: tester.element(find.byType(DmScreen)),
+      builder: (_) => const AlertDialog(content: Text('Dialog')),
+    );
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(reported.last, isTrue);
+  });
+
+  testWidgets('Back stays inside an open narrow settings section',
+      (tester) async {
+    final reported = _recordFrameworkHandlesBack(tester);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await pumpShellApp(tester,
+        gateway: ScriptableGateway(), physical: const Size(400, 800));
+    appRouter.push(AppRoutes.settings);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('About'));
+    await tester.pumpAndSettle();
+
+    expect(reported.last, isTrue);
+  });
 }

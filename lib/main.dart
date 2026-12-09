@@ -207,6 +207,12 @@ Future<Widget> _androidStartupRoot({
 /// callback, under the single `ProviderScope`, without a second `runApp`.
 final ValueNotifier<Widget> _appRoot = ValueNotifier<Widget>(const SizedBox());
 
+/// Back leaves Mosh only from the chat list with nothing over it.
+bool _holdsBack() {
+  final path = appRouter.routerDelegate.currentConfiguration.uri.path;
+  return appRouter.canPop() || (path.isNotEmpty && path != AppRoutes.sessions);
+}
+
 class MoshApp extends ConsumerWidget {
   const MoshApp({super.key, this.relauncher, this.windowController});
 
@@ -228,6 +234,7 @@ class MoshApp extends ConsumerWidget {
       // The setup gate defers mounting routes while retaining incoming links.
       routerConfig: appRouter,
       builder: (context, child) => SystemBackOwner(
+          holdsBack: _holdsBack,
           child: Theme(
               data: moshMotionTheme(Theme.of(context),
                   reduceMotion: MediaQuery.disableAnimationsOf(context)),
