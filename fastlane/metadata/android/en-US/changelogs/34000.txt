@@ -1,0 +1,3 @@
+• Anonymous voice and video calls connect again.
+• "Maximum call anonymity" works through three Mosh servers.
+• An anonymous call whose relay goes silent moves to another one.

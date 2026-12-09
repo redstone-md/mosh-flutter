@@ -6,6 +6,25 @@ All notable changes to Mosh are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-09
+
+### Fixed
+
+- Anonymous voice and video calls connect again. A device that just started
+  or woke knows no Moss relay yet, and a call used to give up at the first
+  refusal; now it keeps trying while relays become known.
+- "Maximum call anonymity" works with the relays Mosh runs: each Mosh server
+  counts as a separate operator, so a call finds three of them. While Mosh
+  runs all three, the mode does not protect against Mosh itself.
+
+### Changed
+
+- An anonymous call whose relay goes silent reopens through another relay
+  instead of hanging.
+- The Moss network is harder to cut off or flood: a device keeps a few
+  trusted relays among its neighbors and connects to at most two devices
+  from one network block.
+
 ## [0.33.0] - 2026-12-06
 
 ### Added
