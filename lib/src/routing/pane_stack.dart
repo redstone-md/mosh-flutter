@@ -49,10 +49,14 @@ class _PaneStackState extends State<PaneStack> {
     widget.onPop();
   }
 
-  /// Pops the topmost route when it is not one of the two pages.
+  /// Pops the topmost route when it is not one of the two pages. A dialog on
+  /// the root Navigator sits above this one, so it goes first, via go_router.
   Future<bool> _popPushedRoute() async {
     final navigator = _navigator.currentState;
-    if (navigator == null) return false;
+    if (navigator == null ||
+        Navigator.of(context, rootNavigator: true).canPop()) {
+      return false;
+    }
     Route<Object?>? topmost;
     navigator.popUntil((route) {
       topmost = route;
