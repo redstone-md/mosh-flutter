@@ -39,6 +39,7 @@ import 'package:mosh/src/features/lock/android_app_lock_frame.dart';
 import 'package:mosh/src/state/production_provider_overrides.dart';
 import 'package:mosh/src/rust/frb_generated.dart'; // RustLib (init entrypoint)
 import 'package:mosh/src/routing/app_router.dart';
+import 'package:mosh/src/routing/system_back_owner.dart';
 import 'package:mosh/src/platform/desktop_window_controller.dart';
 import 'package:mosh/src/platform/desktop_window_frame.dart';
 
@@ -226,24 +227,25 @@ class MoshApp extends ConsumerWidget {
       theme: moshThemeData,
       // The setup gate defers mounting routes while retaining incoming links.
       routerConfig: appRouter,
-      builder: (context, child) => Theme(
-          data: moshMotionTheme(Theme.of(context),
-              reduceMotion: MediaQuery.disableAnimationsOf(context)),
-          // Above the first-run gate and the call strip, so every action
-          // reports through the one toast stack.
-          child: AndroidPipOverlay(
-            child: DesktopWindowFrame(
-              controller: windowController,
-              router: appRouter,
-              child: ToastHost(
-                child: NativeMenuLocalization(
-                  child: FirstRunGate(
-                    child: PlusHost(child: child ?? const SizedBox()),
+      builder: (context, child) => SystemBackOwner(
+          child: Theme(
+              data: moshMotionTheme(Theme.of(context),
+                  reduceMotion: MediaQuery.disableAnimationsOf(context)),
+              // Above the first-run gate and the call strip, so every action
+              // reports through the one toast stack.
+              child: AndroidPipOverlay(
+                child: DesktopWindowFrame(
+                  controller: windowController,
+                  router: appRouter,
+                  child: ToastHost(
+                    child: NativeMenuLocalization(
+                      child: FirstRunGate(
+                        child: PlusHost(child: child ?? const SizedBox()),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          )),
+              ))),
     );
     return DesktopAppRelauncherScope(
       relauncher: relauncher ?? DesktopAppRelauncher.unsupported(),

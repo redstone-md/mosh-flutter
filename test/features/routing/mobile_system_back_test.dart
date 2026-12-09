@@ -121,4 +121,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SessionsScreen), findsOneWidget);
   });
+
+  testWidgets('a new window over an open screen is told Back stays inside',
+      (tester) async {
+    final reported = _recordFrameworkHandlesBack(tester);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await pumpShellApp(tester,
+        gateway: ScriptableGateway(), physical: const Size(400, 800));
+    appRouter.push(AppRoutes.settings);
+    await tester.pumpAndSettle();
+    reported.clear();
+
+    // The retained engine outlives its Activity; the next one starts with
+    // Back unclaimed until the framework says otherwise.
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+
+    expect(reported, [true]);
+  });
 }
