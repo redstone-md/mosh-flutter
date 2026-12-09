@@ -6,7 +6,7 @@ mod diagnostics;
 mod library;
 mod packets;
 mod path;
-mod recovery;
+pub(crate) mod recovery;
 mod state;
 mod telemetry;
 mod texture;

@@ -20,6 +20,8 @@ mod fast_call_tests;
 mod max_call_tests;
 #[path = "retry_call_tests.rs"]
 mod retry_call_tests;
+#[path = "silent_call_tests.rs"]
+mod silent_call_tests;
 #[path = "withdrawn_call_tests.rs"]
 mod withdrawn_call_tests;
 
@@ -37,8 +39,15 @@ struct Call {
     net: Arc<MemoryNet>,
     alice: Side,
     bob: Side,
-    /// Both sides' time, which moves only when a test moves it.
-    now: Arc<Mutex<Instant>>,
+    now: Arc<Mutex<Time>>,
+}
+
+/// Both sides' time, which moves only when a test moves it or a route takes
+/// time to confirm. The routes opened since the test last moved it confirm
+/// side by side, as their jobs run on threads of their own.
+struct Time {
+    now: Instant,
+    moved: Instant,
 }
 
 impl Call {
@@ -77,7 +86,16 @@ impl Call {
     ) -> Self {
         net.link_both(ALICE, BOB, PeerTransport::Direct);
         let tor = MemoryNet::onion_net();
-        let now = Arc::new(Mutex::new(Instant::now()));
+        let start = Instant::now();
+        let now = Arc::new(Mutex::new(Time {
+            now: start,
+            moved: start,
+        }));
+        let time = Arc::clone(&now);
+        net.pass_onion_time(move |passed| {
+            let mut time = time.lock().unwrap();
+            time.now = time.now.max(time.moved + passed);
+        });
         let side = |me: &str, peer: &str, (trusts, tokens): (bool, Arc<dyn FastTokens>)| {
             let settings = AnonymitySettings::new(false);
             let direct = net.endpoint(me);
@@ -86,7 +104,7 @@ impl Call {
                 direct.clone(),
                 tor.endpoint(me),
                 settings.clone(),
-                Arc::new(move || *time.lock().unwrap()),
+                Arc::new(move || time.lock().unwrap().now),
                 tokens,
             );
             let peer = AccountId::new(peer);
@@ -120,7 +138,13 @@ impl Call {
     }
 
     fn wait(&self, time: Duration) {
-        *self.now.lock().unwrap() += time;
+        let mut now = self.now.lock().unwrap();
+        now.now += time;
+        now.moved = now.now;
+    }
+
+    fn now(&self) -> Instant {
+        self.now.lock().unwrap().now
     }
 
     fn paths(side: &Side) -> &dyn CallPathControl {

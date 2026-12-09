@@ -69,6 +69,49 @@ one relay split its 256 KiB/s, and Mosh does not raise it. A side
 that paid every relay of its route with Mosh+ tokens paces video as a direct
 call does ([ADR 0047](0047-plus-production-periods-and-wallet-recovery.md)).
 
+A relay can also take a route and then drop what crosses it, which Moss
+never reports (MOSH-191). So each side watches what arrives from its peer,
+and any call packet counts. With microphone and camera off, two native
+engines measured over 90 s still sent ICE checks every 2.5 s from callee to
+caller, the longest gap 2.52 s, and ICE checks with RTCP receiver reports
+the other way, the longest gap 1.45 s. A path that brought the peer's
+packets and then brings none for three such gaps, 7.56 s, is silent. So is
+one whose first packet does not arrive within 40 s once this side's media
+started, its rendezvous was renewed or its route turned to the peer's new
+rendezvous: the peer opens its route within Moss's 15 s, or after a
+refusal once more 5 s later, and 5 s more cover telling it over Tor.
+
+Only the side that hears nothing acts, and only on what ends its inbound
+path. It opens a new rendezvous away from the peer's relay and tells the
+peer. Its own route stays as it is, so the peer still hears it, keeps its
+own rendezvous and routes to the new one through fresh relays. The peer's
+first packet can only arrive there, and then this side's route moves there
+too: Moss signs a route's packets with the mailbox it was built from, and
+the peer now takes only the new one's. The peer in turn hears nothing from
+the moment its new route opens until this side's route moves, and waits
+for that rather than renewing its own rendezvous. The new rendezvous waits
+at the node's guard. That relay sees the node's address, and a contact that
+stays silent on purpose must not walk the guard, call after call, onto a
+relay it runs, so a renewal retires the guard with
+`Moss_RetireOnionRendezvous`, which puts it last in the node's rendezvous
+picks for 10 minutes, only when no call did so in the last 30 minutes. A
+path renews once per silence. Still silent 40 s later, it counts as failed
+for as long as it stays so, and the user is asked as above; packets that
+come back keep the call, and a path that then carries it for 60 s without
+a gap may renew again. The native call holds a path that brings nothing
+from the peer, so the question comes within its 120 s hold, with time to
+answer.
+
+A renewal cannot mend a direction that dies at the peer's own rendezvous
+relay, its guard, when that relay drops what the peer sends into it: the
+peer still hears this side, so it keeps its guard and routes from it again,
+and this side asks to go direct once the renewal brought nothing. Moss also
+refuses a route whose two end relays share a subnet. Mosh treats that as
+it treats both sides choosing one relay, and the side with the greater
+address moves its rendezvous. Each node judges subnets by the relay
+addresses it knows, so a clash that only one side sees is retried like any
+refusal until the path counts as failed.
+
 For [issue 46](https://github.com/redstone-md/mosh-flutter/issues/46), use one
 established native engine for audio and video, with all network media carried
 by Moss. The main process retains the media owner and its capture, codec,

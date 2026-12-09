@@ -16,6 +16,9 @@ mod jobs;
 mod path;
 pub(super) mod paths;
 pub(crate) mod tries;
+pub(crate) mod watch;
+
+use std::time::Duration;
 
 use flutter_rust_bridge::frb;
 use serde::{Deserialize, Serialize};
@@ -100,6 +103,9 @@ impl PathSignal {
     }
 }
 
+/// How long opening a route waits for a probe to cross it.
+pub(crate) const ROUTE_TIMEOUT: Duration = Duration::from_secs(15);
+
 /// One relay of an onion route and who runs it, as its advert declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OnionHop {
@@ -131,7 +137,7 @@ pub trait CallOnion: Send + Sync {
         peer: &AccountId,
         remote: &RendezvousAddress,
         max: bool,
-    ) -> Result<(), String>;
+    ) -> Result<(), RouteRefusal>;
 
     /// `open_route` with two relays that redeem `tokens`, paying each relay
     /// one in order; such a route carries full video (MOSH-180).
@@ -148,8 +154,38 @@ pub trait CallOnion: Send + Sync {
     /// The relays of the open route to `peer`, in order; none when closed.
     fn route(&self, peer: &AccountId) -> Vec<OnionHop>;
 
+    /// Forgets the call's rendezvous, as nothing from `peer` arrived there
+    /// (MOSH-191): its relay is this node's guard no more and goes last in
+    /// its rendezvous picks for a while. The route stays open until one
+    /// opens anew.
+    fn retire_rendezvous(&self, peer: &AccountId);
+
     /// Forgets the call's route and rendezvous.
     fn close(&self, peer: &AccountId);
+}
+
+/// Why Moss would not open a route.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RouteRefusal {
+    pub reason: String,
+    /// The route's two end relays share a subnet, which Moss refuses as it
+    /// refuses one relay at both ends.
+    pub shared_subnet: bool,
+}
+
+impl From<String> for RouteRefusal {
+    fn from(reason: String) -> Self {
+        Self {
+            reason,
+            shared_subnet: false,
+        }
+    }
+}
+
+impl From<&str> for RouteRefusal {
+    fn from(reason: &str) -> Self {
+        reason.to_owned().into()
+    }
 }
 
 /// Why a route paid with tokens did not open.

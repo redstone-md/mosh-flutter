@@ -7,9 +7,12 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use super::fast::{accept_gift, hear_ask, payer, token_signals, FAST_PAYLOAD};
-use super::jobs::{lock, open_rendezvous, open_route, run, Job, JobContext, Side};
+use super::jobs::{
+    lock, open_rendezvous, open_route, renew_rendezvous, run, Job, JobContext, Side,
+};
 pub use super::path::Facts;
 use super::path::{Carrier, Leg, Path};
+use super::watch::RETIRE_EVERY;
 use super::{CallOnion, CallRoute, CallRouteKind, FastTokens, PathSignal};
 use crate::account_id::AccountId;
 use crate::node_addresses::NodeAddress;
@@ -36,6 +39,8 @@ pub struct CallPaths {
     paths: Table,
     /// When a side last told something; repeats wait on it.
     clock: Clock,
+    /// When a renewal last retired this node's guard (`watch.rs`).
+    retired: Mutex<Option<Instant>>,
 }
 
 impl CallPaths {
@@ -49,6 +54,7 @@ impl CallPaths {
             tokens,
             paths: Arc::default(),
             clock,
+            retired: Mutex::default(),
         }
     }
 
@@ -76,13 +82,48 @@ impl CallPaths {
             if !facts.may_ask {
                 path.withdraw();
             }
-            if path.anonymous && !path.direct() {
-                jobs.extend(self.open_missing(peer, path, now));
+            if path.over_onion() {
+                let job = self.renew_local(peer, path, now);
+                jobs.extend(job.or_else(|| self.open_missing(peer, path, now)));
             }
             announce(path, self.tokens.as_ref(), now, local_node)
         };
         jobs.into_iter().for_each(run);
         signals
+    }
+
+    /// The job that renews this side's rendezvous, where nothing from the
+    /// other side arrives, away from the other side's; it retires the
+    /// guard when no call did for a while (`watch.rs`).
+    fn renew_local(&self, peer: &AccountId, path: &mut Path, now: Instant) -> Option<Job> {
+        let onion = self.onion.as_ref()?;
+        if !path.renews_local() {
+            return None;
+        }
+        let job = self.job(peer, path, onion, Side::Local);
+        let open = open_rendezvous(job, path.remote.clone());
+        path.renew(now);
+        let retires = self.retires(now);
+        Some(renew_rendezvous(
+            Arc::clone(onion),
+            peer.clone(),
+            retires,
+            open,
+        ))
+    }
+
+    /// Whether a renewal at `now` retires the guard: none did for
+    /// [`RETIRE_EVERY`].
+    fn retires(&self, now: Instant) -> bool {
+        let mut retired = self
+            .retired
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let due = retired.is_none_or(|at| now.saturating_duration_since(at) >= RETIRE_EVERY);
+        if due {
+            *retired = Some(now);
+        }
+        due
     }
 
     /// The job that opens what the path lacks now: its rendezvous, else
@@ -94,8 +135,7 @@ impl CallPaths {
             return None;
         };
         if path.yields_relay() {
-            path.local = Leg::Idle;
-            path.local_generation += 1;
+            path.yield_relay();
         }
         match (&path.local, &path.remote) {
             (Leg::Ready(local), Some(remote)) if local.relay() != remote.relay() => {

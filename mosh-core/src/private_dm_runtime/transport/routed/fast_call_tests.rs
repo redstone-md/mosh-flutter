@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use super::*;
 use crate::plus::fast_tokens::{FastToken, TOKEN_SIZE};
+use crate::private_dm_runtime::transport::call_path::watch::SILENT_AFTER;
 use crate::private_dm_runtime::transport::call_path::MOSH_OPERATOR;
 use crate::private_dm_runtime::transport::RendezvousAddress;
 
@@ -269,4 +270,23 @@ fn a_maximum_anonymity_call_pays_no_relay_and_gives_no_tokens() {
         }
         assert_eq!(alice.stock(), 4);
     }
+}
+
+// A side waiting at a fast relay that turns out deaf moves off it, though
+// that relay redeems its tokens: Moss picks a retired relay last (MOSH-191).
+#[test]
+fn a_deaf_fast_rendezvous_moves_to_another_relay() {
+    let (net, fast) = fast_net();
+    let wallets = (Wallet::holding(20), Wallet::holding(20));
+    let call = Call::on(net, (false, wallets.0), (false, wallets.1), true);
+    exchange(&call);
+    let deaf = call.net.rendezvous_relay(ALICE).unwrap();
+    assert!(fast.contains(&deaf), "alice waits at a fast relay");
+    call.net.deafen_onion_relay(&deaf, true);
+
+    call.talk(SILENT_AFTER + Duration::from_secs(1));
+
+    let [alice, bob] = call.talk(Duration::from_secs(2));
+    assert!(alice > 0 && bob > 0, "{alice} and {bob}");
+    assert_ne!(call.net.rendezvous_relay(ALICE), Some(deaf));
 }

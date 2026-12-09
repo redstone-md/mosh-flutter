@@ -7,17 +7,16 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use crate::account_id::AccountId;
-use crate::moss_ffi::{unspent_tokens, MossNode, UnspentTokens};
+use crate::moss_ffi::{ends_share_subnet, unspent_tokens, MossFfiError, MossNode, UnspentTokens};
 use crate::plus::fast_tokens::FastToken;
+use crate::private_dm_runtime::transport::call_path::ROUTE_TIMEOUT;
 use crate::private_dm_runtime::transport::{
-    CallOnion, FastRouteError, OnionHop, RendezvousAddress,
+    CallOnion, FastRouteError, OnionHop, RendezvousAddress, RouteRefusal,
 };
 use crate::shared_node::SharedMossNode;
 
 /// Registering a mailbox waits for the relay's answer.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
-/// Building a route waits for a probe to cross it.
-const ROUTE_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Default)]
 struct OnionCall {
@@ -117,7 +116,7 @@ impl CallOnion for MossCallOnion {
         peer: &AccountId,
         remote: &RendezvousAddress,
         max: bool,
-    ) -> Result<(), String> {
+    ) -> Result<(), RouteRefusal> {
         let node = self.node()?;
         let local = self.local(peer)?;
         node.open_onion_rendezvous_route(
@@ -127,7 +126,7 @@ impl CallOnion for MossCallOnion {
             max,
             ROUTE_TIMEOUT,
         )
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| refusal(&node, &error))?;
         self.routed(&node, peer, remote);
         Ok(())
     }
@@ -177,6 +176,15 @@ impl CallOnion for MossCallOnion {
             .collect()
     }
 
+    /// The route keeps the mailbox it was built from, so the peer still
+    /// takes its packets until it routes to the next rendezvous.
+    fn retire_rendezvous(&self, peer: &AccountId) {
+        let local = self.lock().get_mut(peer).and_then(|call| call.local.take());
+        if let (Some(local), Ok(node)) = (local, self.node()) {
+            let _ = node.retire_onion_rendezvous(local.as_str());
+        }
+    }
+
     fn close(&self, peer: &AccountId) {
         let Some(call) = self.lock().remove(peer) else {
             return;
@@ -190,6 +198,18 @@ impl CallOnion for MossCallOnion {
         if let Some(local) = call.local {
             let _ = node.close_onion_rendezvous(local.as_str());
         }
+    }
+}
+
+/// Why Moss refused a route, in its own words when it gave them.
+fn refusal(node: &MossNode, error: &MossFfiError) -> RouteRefusal {
+    let reason = match node.last_error() {
+        Some(said) => format!("{error}: {said}"),
+        None => error.to_string(),
+    };
+    RouteRefusal {
+        shared_subnet: ends_share_subnet(&reason),
+        reason,
     }
 }
 

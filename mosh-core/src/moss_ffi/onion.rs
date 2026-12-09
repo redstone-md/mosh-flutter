@@ -85,6 +85,13 @@ impl MossNode {
         self.close_onion("close_onion_rendezvous", address, |s| s.close_rendezvous)
     }
 
+    /// Closes the rendezvous at `address` and puts its relay last in this
+    /// node's rendezvous picks for 10 minutes, no longer its guard
+    /// (MOSH-191).
+    pub(crate) fn retire_onion_rendezvous(&self, address: &str) -> Result<(), MossFfiError> {
+        self.close_onion("retire_onion_rendezvous", address, |s| s.retire_rendezvous)
+    }
+
     /// Builds and confirms the route from this node's rendezvous at `local`
     /// to the other end's at `remote`, over `relays` relays. The route is
     /// then named by `remote`'s mailbox. Blocks up to `timeout`.
@@ -163,6 +170,16 @@ impl MossNode {
         // SAFETY: the name lives through the call, which copies it.
         check_code(name, unsafe { close(*handle, target.as_ptr()) })
     }
+}
+
+/// What Moss says when it will not put two relays of one subnet at the
+/// ends of a route: "<relay> and <relay> share subnet <prefix>".
+const SHARED_SUBNET: &str = " share subnet ";
+
+/// Whether Moss refused a route for `reason`, as its two end relays share
+/// a subnet.
+pub(crate) fn ends_share_subnet(reason: &str) -> bool {
+    reason.contains(SHARED_SUBNET)
 }
 
 /// Moss reports a rendezvous it could not open as no route.

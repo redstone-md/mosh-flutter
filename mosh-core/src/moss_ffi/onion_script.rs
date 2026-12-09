@@ -15,6 +15,8 @@ pub struct OnionScript {
     pub fast_relay: bool,
     /// The code a paid route returns.
     pub paid: i32,
+    /// The code a route returns.
+    pub route: i32,
     /// What Moss_LastError says of the last failure.
     pub refusal: Option<String>,
     asked: Vec<String>,
@@ -26,6 +28,7 @@ impl OnionScript {
             rendezvous: rendezvous.iter().map(|&address| address.into()).collect(),
             fast_relay: false,
             paid: MOSS_OK,
+            route: MOSS_OK,
             refusal: None,
             asked: Vec::new(),
         }
@@ -120,9 +123,10 @@ unsafe extern "C" fn open_route(
     _: i32,
     _: i32,
 ) -> i32 {
-    ask(format!("route to {} over {relays}", text(remote)), |_| {
-        MOSS_OK
-    })
+    ask(
+        format!("route to {} over {relays}", text(remote)),
+        |script| script.route,
+    )
 }
 
 unsafe extern "C" fn open_paid_route(
@@ -140,6 +144,10 @@ unsafe extern "C" fn open_paid_route(
 
 unsafe extern "C" fn close_rendezvous(_: MossHandle, address: *const c_char) -> i32 {
     ask(format!("close rendezvous {}", text(address)), |_| MOSS_OK)
+}
+
+unsafe extern "C" fn retire_rendezvous(_: MossHandle, address: *const c_char) -> i32 {
+    ask(format!("retire rendezvous {}", text(address)), |_| MOSS_OK)
 }
 
 unsafe extern "C" fn close_route(_: MossHandle, route: *const c_char) -> i32 {
@@ -162,6 +170,7 @@ impl MossFfiRuntime {
         self.onion_calls = Some(OnionCallSymbols {
             open_rendezvous,
             close_rendezvous,
+            retire_rendezvous,
             open_route,
             send,
             close_route,
