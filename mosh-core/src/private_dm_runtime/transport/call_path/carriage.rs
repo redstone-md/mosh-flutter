@@ -45,11 +45,9 @@ impl CallPaths {
         let onion = self.onion.as_ref().ok_or(NO_PATH_YET)?;
         let sent = onion.send(peer, packet);
         if sent.is_err() {
+            let now = (self.clock)();
             if let Some(path) = self.lock().get_mut(peer) {
-                path.route = Leg::Failed;
-                path.fast = false;
-                path.route_attempts += 1;
-                path.route_generation += 1;
+                path.route_broke(now);
             }
         }
         sent

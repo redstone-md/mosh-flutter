@@ -13,6 +13,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use super::jobs::{log_refusal, Side};
 use super::path::{Leg, Path};
 use super::{CallOnion, FastRouteError, FastTokens, PathSignal, RendezvousAddress};
 use crate::account_id::AccountId;
@@ -56,10 +57,15 @@ pub(super) fn open_paid(
     };
     let kept = match onion.open_fast_route(peer, remote, &paid) {
         Ok(()) => return true,
-        Err(FastRouteError::Unpaid) => &paid[..],
-        Err(FastRouteError::Spent { kept, .. }) => kept
-            .and_then(|index| paid.get(index..=index))
-            .unwrap_or_default(),
+        Err(FastRouteError::Unpaid) => {
+            log_refusal(Side::Route, "no fast relay took the tokens");
+            &paid[..]
+        }
+        Err(FastRouteError::Spent { reason, kept }) => {
+            log_refusal(Side::Route, &reason);
+            kept.and_then(|index| paid.get(index..=index))
+                .unwrap_or_default()
+        }
     };
     if !kept.is_empty() {
         tokens.restore(kept);

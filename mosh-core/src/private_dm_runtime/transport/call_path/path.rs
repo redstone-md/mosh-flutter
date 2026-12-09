@@ -6,13 +6,10 @@ use std::time::Instant;
 
 use super::fast::{Gift, TokenAsk};
 use super::jobs::Side;
+use super::tries::Tries;
 use super::{OnionHop, RendezvousAddress};
 use crate::node_addresses::NodeAddress;
 use crate::plus::fast_tokens::FastToken;
-
-/// Route attempts before the anonymous path counts as failed: Moss draws
-/// new relays each time.
-pub(super) const ROUTE_ATTEMPTS: u8 = 2;
 
 /// What the route policy says about a call with one counterpart now.
 #[derive(Debug, Clone, Copy)]
@@ -58,7 +55,8 @@ pub(super) struct Path {
     pub(super) route: Leg<Vec<OnionHop>>,
     /// The open route was paid with tokens and carries full video.
     pub(super) fast: bool,
-    pub(super) route_attempts: u8,
+    pub(super) local_tries: Tries,
+    pub(super) route_tries: Tries,
     /// This side's user agreed to a direct call.
     pub(super) agreed: bool,
     /// This side's user took that agreement back, which is told until the
@@ -86,9 +84,33 @@ pub(super) struct Path {
 }
 
 impl Path {
+    /// Moss refused a leg for the whole window, or nothing can open it.
     pub(super) fn failed(&self) -> bool {
-        self.local == Leg::Failed
-            || (self.route == Leg::Failed && self.route_attempts >= ROUTE_ATTEMPTS)
+        self.local_tries.gave_up() || self.route_tries.gave_up()
+    }
+
+    /// Whether to open this side's rendezvous now.
+    pub(super) fn opens_local(&self, now: Instant) -> bool {
+        self.local_tries.opens(&self.local, now)
+    }
+
+    /// Whether to open the route now.
+    pub(super) fn opens_route(&self, now: Instant) -> bool {
+        self.route_tries.opens(&self.route, now)
+    }
+
+    /// No onion runs on this side: the rendezvous fails for good.
+    pub(super) fn without_onion(&mut self) {
+        self.local = Leg::Failed;
+        self.local_tries.give_up();
+    }
+
+    /// Sending over the open route failed at `now`: it opens again at once.
+    pub(super) fn route_broke(&mut self, now: Instant) {
+        self.route = Leg::Failed;
+        self.fast = false;
+        self.route_tries.broke(now);
+        self.route_generation += 1;
     }
 
     /// The user has to answer: the anonymous path failed, or the other
@@ -127,6 +149,7 @@ impl Path {
     /// Opens this side's rendezvous again, and with it the route.
     pub(super) fn restart_local(&mut self) {
         self.local = Leg::Idle;
+        self.local_tries = Tries::default();
         self.local_generation += 1;
         self.restart_route();
     }
@@ -135,28 +158,34 @@ impl Path {
     pub(super) fn restart_route(&mut self) {
         self.route = Leg::Idle;
         self.fast = false;
-        self.route_attempts = 0;
+        self.route_tries = Tries::default();
         self.route_generation += 1;
         self.announced = None;
         self.carrier = None;
     }
 
-    /// What came of opening this side's rendezvous; it is told anew.
-    pub(super) fn rendezvous_opened(&mut self, opened: Option<RendezvousAddress>) {
-        self.local = opened.map_or(Leg::Failed, Leg::Ready);
+    /// What came of opening this side's rendezvous at `now`; it is told anew.
+    pub(super) fn rendezvous_opened(&mut self, opened: Option<RendezvousAddress>, now: Instant) {
+        match opened {
+            Some(address) => {
+                (self.local, self.local_tries) = (Leg::Ready(address), Tries::default())
+            }
+            None => {
+                self.local = Leg::Failed;
+                self.local_tries.refused(now);
+            }
+        }
         self.announced = None;
     }
 
-    pub(super) fn route_opened(&mut self, opened: Option<Vec<OnionHop>>, paid: bool) {
+    /// What came of opening the route at `now`.
+    pub(super) fn route_opened(&mut self, opened: Option<Vec<OnionHop>>, paid: bool, now: Instant) {
         self.fast = paid && opened.is_some();
         match opened {
-            Some(hops) => {
-                self.route_attempts = 0;
-                self.route = Leg::Ready(hops);
-            }
+            Some(hops) => (self.route, self.route_tries) = (Leg::Ready(hops), Tries::default()),
             None => {
-                self.route_attempts += 1;
                 self.route = Leg::Failed;
+                self.route_tries.refused(now);
             }
         }
     }

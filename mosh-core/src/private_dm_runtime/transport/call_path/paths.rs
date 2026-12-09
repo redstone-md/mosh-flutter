@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use super::fast::{accept_gift, hear_ask, payer, token_signals, FAST_PAYLOAD};
 use super::jobs::{lock, open_rendezvous, open_route, run, Job, JobContext, Side};
 pub use super::path::Facts;
-use super::path::{Carrier, Leg, Path, ROUTE_ATTEMPTS};
+use super::path::{Carrier, Leg, Path};
 use super::{CallOnion, CallRoute, CallRouteKind, FastTokens, PathSignal};
 use crate::account_id::AccountId;
 use crate::node_addresses::NodeAddress;
@@ -67,6 +67,7 @@ impl CallPaths {
         let mut jobs = Vec::new();
         let signals = {
             let mut paths = self.lock();
+            let now = (self.clock)();
             let path = paths.entry(peer.clone()).or_default();
             path.anonymous |= facts.anonymous;
             (path.max, path.may_ask) = (facts.max, facts.may_ask);
@@ -76,17 +77,20 @@ impl CallPaths {
                 path.withdraw();
             }
             if path.anonymous && !path.direct() {
-                jobs.extend(self.open_missing(peer, path));
+                jobs.extend(self.open_missing(peer, path, now));
             }
-            announce(path, self.tokens.as_ref(), (self.clock)(), local_node)
+            announce(path, self.tokens.as_ref(), now, local_node)
         };
         jobs.into_iter().for_each(run);
         signals
     }
 
-    fn open_missing(&self, peer: &AccountId, path: &mut Path) -> Option<Job> {
+    /// The job that opens what the path lacks now: its rendezvous, else
+    /// the route to the other side's. A refused one opens again after a
+    /// pause for as long as the call lasts (`tries.rs`).
+    fn open_missing(&self, peer: &AccountId, path: &mut Path, now: Instant) -> Option<Job> {
         let Some(onion) = &self.onion else {
-            path.local = Leg::Failed;
+            path.without_onion();
             return None;
         };
         if path.yields_relay() {
@@ -94,22 +98,25 @@ impl CallPaths {
             path.local_generation += 1;
         }
         match (&path.local, &path.remote) {
-            (Leg::Idle, remote) => {
-                let job = self.job(peer, path, onion, Side::Local);
-                path.local = Leg::Opening;
-                Some(open_rendezvous(job, remote.clone()))
-            }
             (Leg::Ready(local), Some(remote)) if local.relay() != remote.relay() => {
-                let retry = path.route == Leg::Failed && path.route_attempts < ROUTE_ATTEMPTS;
-                if path.route != Leg::Idle && !retry {
+                let remote = remote.clone();
+                if !path.opens_route(now) {
                     return None;
                 }
-                let remote = remote.clone();
                 let job = self.job(peer, path, onion, Side::Route);
                 path.route = Leg::Opening;
                 Some(open_route(job, remote))
             }
-            _ => None,
+            (Leg::Ready(_), _) => None,
+            (_, remote) => {
+                let remote = remote.clone();
+                if !path.opens_local(now) {
+                    return None;
+                }
+                let job = self.job(peer, path, onion, Side::Local);
+                path.local = Leg::Opening;
+                Some(open_rendezvous(job, remote))
+            }
         }
     }
 
@@ -126,6 +133,7 @@ impl CallPaths {
             tokens: payer(path, &self.tokens),
             peer: peer.clone(),
             generation: path.generation(side),
+            clock: Arc::clone(&self.clock),
             side,
             max: path.max,
         }
