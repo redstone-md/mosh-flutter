@@ -3,16 +3,16 @@ use std::time::{Duration, Instant};
 /// How long a call stays up without a connected path. It covers ICE's own
 /// failure timeout (about 15 seconds without packets) and the restart that
 /// follows once the path returns.
-const WINDOW: Duration = Duration::from_secs(30);
+pub(crate) const WINDOW: Duration = Duration::from_secs(30);
 
 /// How long an anonymous call may wait for its path through Moss relays,
 /// or for its user to answer whether to go direct, before the recovery
 /// window starts: opening a rendezvous and a route can take two attempts.
-const PATH_WINDOW: Duration = Duration::from_secs(120);
+pub(crate) const PATH_WINDOW: Duration = Duration::from_secs(120);
 
 /// Whether the call is held without a connection because its path is still
 /// being built (`waiting`), within [`PATH_WINDOW`] of when that began.
-pub(super) fn held(since: &mut Option<Instant>, waiting: bool, now: Instant) -> bool {
+pub(crate) fn held(since: &mut Option<Instant>, waiting: bool, now: Instant) -> bool {
     if !waiting {
         *since = None;
         return false;
@@ -22,7 +22,7 @@ pub(super) fn held(since: &mut Option<Instant>, waiting: bool, now: Instant) -> 
 
 /// Whether the current connection loss has outlasted [`WINDOW`]; each loss
 /// starts a new one.
-pub(super) fn expired(lost: &mut Option<Instant>, connected: bool, now: Instant) -> bool {
+pub(crate) fn expired(lost: &mut Option<Instant>, connected: bool, now: Instant) -> bool {
     if connected {
         *lost = None;
     } else {

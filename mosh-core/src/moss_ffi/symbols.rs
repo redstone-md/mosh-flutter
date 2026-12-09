@@ -75,7 +75,8 @@ pub(super) type MossOpenOnionPaidRouteFn = unsafe extern "C" fn(
     *const c_char,
     i32,
 ) -> i32;
-/// `Moss_CloseOnionRendezvous` and `Moss_CloseOnionRoute`: handle and a name.
+/// `Moss_CloseOnionRendezvous`, `Moss_RetireOnionRendezvous` and
+/// `Moss_CloseOnionRoute`: handle and a name.
 pub(super) type MossCloseOnionFn = unsafe extern "C" fn(MossHandle, *const c_char) -> i32;
 /// `Moss_OnionRouteRelays`: handle and the route's name; a JSON heap string.
 pub(super) type MossOnionRouteRelaysFn =
@@ -87,6 +88,8 @@ pub(super) type MossOnionRouteRelaysFn =
 pub(super) struct OnionCallSymbols {
     pub open_rendezvous: MossOpenOnionRendezvousFn,
     pub close_rendezvous: MossCloseOnionFn,
+    /// `Moss_RetireOnionRendezvous` (MOSH-191).
+    pub retire_rendezvous: MossCloseOnionFn,
     pub open_route: MossOpenOnionRendezvousRouteFn,
     pub send: MossSendToPeerFn,
     pub close_route: MossCloseOnionFn,
@@ -107,6 +110,7 @@ impl OnionCallSymbols {
         Some(Self {
             open_rendezvous: try_load_symbol(library, b"Moss_OpenOnionRendezvous\0")?,
             close_rendezvous: try_load_symbol(library, b"Moss_CloseOnionRendezvous\0")?,
+            retire_rendezvous: try_load_symbol(library, b"Moss_RetireOnionRendezvous\0")?,
             open_route: try_load_symbol(library, b"Moss_OpenOnionRendezvousRoute\0")?,
             send: try_load_symbol(library, b"Moss_SendOnion\0")?,
             close_route: try_load_symbol(library, b"Moss_CloseOnionRoute\0")?,

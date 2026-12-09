@@ -34,7 +34,7 @@ pub mod tor;
 pub use call_packets::CallPackets;
 pub use call_path::{
     CallOnion, CallPathControl, CallPaths, CallRoute, CallRouteKind, FastRouteError, FastTokens,
-    OnionHop, PathSignal, RendezvousAddress,
+    OnionHop, PathSignal, RendezvousAddress, RouteRefusal,
 };
 pub use contact_routes::ContactRoutes;
 pub use moss::MossDmTransport;

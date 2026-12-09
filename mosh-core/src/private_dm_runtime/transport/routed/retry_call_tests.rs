@@ -37,3 +37,30 @@ fn a_cold_onion_asks_to_go_direct_only_after_the_retries_ran_out() {
     assert_eq!(route.kind, CallRouteKind::Failed);
     assert!(route.ask_direct);
 }
+
+// Moss will not put relays of one subnet at the two ends of a route, and
+// says so. As when both sides chose one relay, the side with the greater
+// address waits elsewhere, and the call opens.
+#[test]
+fn a_route_between_relays_of_one_subnet_moves_one_rendezvous() {
+    let call = Call::strangers();
+    call.settle();
+    let relays = [ALICE, BOB].map(|side| call.net.rendezvous_relay(side).unwrap());
+    call.net.share_subnet(&[&relays[0], &relays[1]]);
+    call.net.break_onion(true);
+    let _ = (Call::send(&call.alice), Call::send(&call.bob));
+    call.net.break_onion(false);
+
+    for _ in 0..2 {
+        call.wait(RETRY_EVERY);
+        call.settle();
+    }
+
+    Call::send(&call.alice).unwrap();
+    Call::send(&call.bob).unwrap();
+    assert_eq!(Call::received(&call.bob), 1);
+    assert_eq!(Call::received(&call.alice), 1);
+    let now = [ALICE, BOB].map(|side| call.net.rendezvous_relay(side).unwrap());
+    let moved = now.iter().zip(&relays).filter(|(now, was)| now != was);
+    assert_eq!(moved.count(), 1, "{relays:?} became {now:?}");
+}

@@ -19,6 +19,7 @@ mod info;
 mod node;
 mod onion;
 mod onion_fast;
+pub(crate) use onion::ends_share_subnet;
 pub use onion::OnionRelayInfo;
 pub(crate) use onion_fast::{unspent_tokens, UnspentTokens};
 #[cfg(test)]

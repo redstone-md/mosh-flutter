@@ -1,6 +1,10 @@
-//! Media on a call path: the packet goes the way the call allows, and the header reads what carried the last one.
+//! Media on a call path: the packet goes the way the call allows, the
+//! header reads what carried the last one, and what arrives tells whether
+//! the onion route still carries the call.
 
 use super::*;
+use crate::moss_ffi::MossReceivedMessage;
+use crate::private_dm_runtime::transport::call_packet_channel;
 
 impl CallPaths {
     /// Sends one packet the way the call allows: over the onion while it is
@@ -35,10 +39,25 @@ impl CallPaths {
             (true, false, true) => (Carrier::Onion, self.send_onion(peer, packet)),
             (true, false, false) => (Carrier::Onion, Err(NO_PATH_YET.into())),
         };
+        let now = (self.clock)();
         if let Some(path) = self.lock().get_mut(peer) {
             path.carrier = sent.is_ok().then_some(carrier);
+            if sent.is_ok() && carrier == Carrier::Onion {
+                path.sent_onion(now);
+            }
         }
         sent
+    }
+
+    /// Notes, for every call, whether its peer's packets are among
+    /// `packets`, just drained; a call silent too long renews its
+    /// rendezvous on its next step (`watch.rs`).
+    pub fn drained(&self, packets: &[MossReceivedMessage]) {
+        let now = (self.clock)();
+        for (peer, path) in self.lock().iter_mut() {
+            let channel = call_packet_channel(peer);
+            path.drained(packets.iter().any(|p| p.channel == channel), now);
+        }
     }
 
     fn send_onion(&self, peer: &AccountId, packet: &[u8]) -> Result<(), String> {
@@ -62,7 +81,7 @@ impl CallPaths {
             };
             let failed = path.anonymous && path.failed() && !path.direct();
             let hops = match &path.route {
-                Leg::Ready(hops) => hops.clone(),
+                Leg::Ready(route) => route.hops.clone(),
                 _ => Vec::new(),
             };
             let fast = path.fast && path.carrier == Some(Carrier::Onion);

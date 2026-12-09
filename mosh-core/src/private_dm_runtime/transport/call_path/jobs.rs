@@ -79,6 +79,28 @@ pub(super) fn open_rendezvous(job: JobContext, avoid: Option<RendezvousAddress>)
     })
 }
 
+/// Runs `open`, which opens the next rendezvous of a call where nothing
+/// from the peer arrived. With `retires`, the current one is retired first,
+/// so its relay goes last in that pick.
+pub(super) fn renew_rendezvous(
+    onion: Arc<dyn CallOnion>,
+    peer: AccountId,
+    retires: bool,
+    open: Job,
+) -> Job {
+    Box::new(move || {
+        let message = match retires {
+            true => "nothing arrived at the call rendezvous; its relay retired",
+            false => "nothing arrived at the call rendezvous; renewed at its relay",
+        };
+        write_repeating(LogLevel::Warn, kinds::CALL, "", message);
+        if retires {
+            onion.retire_rendezvous(&peer);
+        }
+        open();
+    })
+}
+
 /// Opens the route, paid with tokens when the call may be and the device
 /// holds them, else as any other.
 pub(super) fn open_route(job: JobContext, remote: RendezvousAddress) -> Job {
@@ -89,12 +111,12 @@ pub(super) fn open_route(job: JobContext, remote: RendezvousAddress) -> Job {
             true => Ok(()),
             false => job.onion.open_route(&job.peer, &remote, job.max),
         };
-        if let Err(error) = &opened {
-            log_refusal(job.side, error);
+        if let Err(refusal) = &opened {
+            log_refusal(job.side, &refusal.reason);
         }
         let hops = opened.map(|()| job.onion.route(&job.peer));
         let now = (job.clock)();
-        job.update(|path| path.route_opened(hops.ok(), paid, now));
+        job.update(|path| path.route_opened(hops, paid, now));
     })
 }
 

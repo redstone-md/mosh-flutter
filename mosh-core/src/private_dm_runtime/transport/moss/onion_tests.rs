@@ -149,6 +149,51 @@ fn ending_a_call_closes_its_route_and_rendezvous() {
     assert!(call.onion.send(&call.peer, b"packet").is_err());
 }
 
+// A rendezvous nothing arrived at is retired, so Moss picks its relay last
+// for a while. The route stays, and the counterpart's packets still count,
+// until one opens anew.
+#[test]
+fn a_silent_call_retires_its_rendezvous_and_keeps_its_route() {
+    let call = Onion::scripted(OnionScript::new(&[LOCAL, NEXT_LOCAL]));
+    call.rendezvous(None).unwrap();
+    call.route(REMOTE, false);
+    onion_asked();
+
+    call.onion.retire_rendezvous(&call.peer);
+    call.rendezvous(None).unwrap();
+
+    assert_eq!(onion_asked(), ["retire rendezvous a1.01.ff", "rendezvous"]);
+    assert_eq!(call.onion.account_of("b1"), Some(call.peer.clone()));
+}
+
+// Moss will not put two relays of one subnet at the ends of a route, and
+// says so; the path moves a rendezvous for that alone (MOSH-191).
+#[test]
+fn a_route_refused_for_ends_of_one_subnet_says_so() {
+    for (refusal, shared_subnet) in [
+        (
+            "onion: no route: 0a1b2c and 3d4e5f share subnet 203.0.113.0/24",
+            true,
+        ),
+        (
+            "onion: no route: no 2 relays from distinct subnets found",
+            false,
+        ),
+    ] {
+        let mut script = OnionScript::new(&[LOCAL]);
+        (script.route, script.refusal) = (NO_ROUTE, Some(refusal.into()));
+        let call = Onion::scripted(script);
+        call.rendezvous(None).unwrap();
+
+        let refused = call.onion.open_route(&call.peer, &address(REMOTE), false);
+
+        let refused = refused.unwrap_err();
+        assert_eq!(refused.shared_subnet, shared_subnet, "{refusal}");
+        assert!(refused.reason.contains(refusal), "{}", refused.reason);
+        assert_eq!(call.onion.account_of("b1"), None);
+    }
+}
+
 #[test]
 fn a_call_without_a_rendezvous_opens_no_route_and_spends_no_token() {
     let call = Onion::scripted(OnionScript::new(&[]));

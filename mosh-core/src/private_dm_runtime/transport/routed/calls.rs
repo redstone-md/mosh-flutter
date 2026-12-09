@@ -88,8 +88,12 @@ impl CallPackets for RoutedDmTransport {
         self.calls.send(peer, packet, &*self.direct, direct_allowed)
     }
 
+    /// What arrived also tells each call whether its onion route still
+    /// carries the peer's packets (MOSH-191).
     fn drain_call_packets(&self) -> Vec<MossReceivedMessage> {
-        self.direct.drain_call_packets()
+        let packets = self.direct.drain_call_packets();
+        self.calls.drained(&packets);
+        packets
     }
 }
 
