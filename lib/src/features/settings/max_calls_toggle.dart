@@ -8,7 +8,7 @@ import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
 import 'settings_toggle_card.dart';
 
 /// The maximum mode of anonymous calls (MOSH-179): three Moss relays of
-/// different operators instead of two.
+/// different operators, Mosh's counted per server (MOSH-193), instead of two.
 class MaxCallsToggle extends ConsumerWidget {
   const MaxCallsToggle({super.key});
 

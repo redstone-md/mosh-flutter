@@ -123,8 +123,11 @@ FAST_RELAY_AUTHORITY_KEY_FILE=/path/authority.pem FAST_TOKEN_KEY_FILE=/path/toke
 
 and puts the printed `certificate` into that relay's Moss config
 (`onion_relay.fast.certificate`). Every relay Mosh runs, fast or not, also
-sets `onion_relay.operator` to `mosh`, so a maximum-anonymity route takes at
-most one of them. The printed `authority` is what builds
+sets `onion_relay.operator` to `mosh/<host>`, one name per hosting provider
+and site (`mosh/dedi`, `mosh/ovh-waw`, `mosh/ovh-fra`), so a maximum-anonymity
+route takes relays on three different hosts; the app shows each as Mosh
+(MOSH-193). Relays configured before the release that knows these tags
+declare plain `mosh` and switch once it ships. The printed `authority` is what builds
 pin as `MOSH_FAST_RELAY_AUTHORITY`. A certificate covers the relay's node
 id, the token key id and its expiry, and is revoked only by expiring.
 
