@@ -42,7 +42,11 @@ and a relay may claim `mosh` falsely. The header names each relay "Mosh" or
 
 A call is anonymous when either side wants it, and then never goes direct by
 itself: when the onion path cannot be built the user is asked to call directly,
-which shows the other side the IP. Declining ends the call. A side tells its
+which shows the other side the IP. Declining ends the call. A node that just
+started or woke knows no relay until adverts reach it, so a leg Moss refuses
+opens again every 5 s for as long as the call lasts; the path counts as failed,
+and the user is asked, only once one leg has been refused for 90 s, and a leg
+that opens later still carries the call (MOSH-192). A side tells its
 node only once its own user agreed, the call goes direct only once both did,
 and the node moves after such a call as it does when trust is taken back
 ([ADR 0059](0059-the-node-id-rotates-and-only-room-members-learn-it.md)).

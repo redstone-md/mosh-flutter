@@ -10,6 +10,8 @@ use super::fast::{open_paid, rendezvous_issuer};
 use super::path::Path;
 use super::paths::Table;
 use crate::account_id::AccountId;
+use crate::diagnostics_log::{kinds, write_repeating, LogLevel};
+use crate::private_dm_runtime::transport::routed::Clock;
 use crate::private_dm_runtime::transport::{CallOnion, FastTokens, RendezvousAddress};
 
 pub(super) type Job = Box<dyn FnOnce() + Send>;
@@ -21,6 +23,15 @@ pub(super) enum Side {
     Route,
 }
 
+impl Side {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Local => "rendezvous",
+            Self::Route => "route",
+        }
+    }
+}
+
 /// What a job needs to do its work and write back what came of it.
 pub(super) struct JobContext {
     pub paths: Table,
@@ -30,6 +41,8 @@ pub(super) struct JobContext {
     pub side: Side,
     pub generation: u64,
     pub max: bool,
+    /// What a refusal is timed by.
+    pub clock: Clock,
 }
 
 impl JobContext {
@@ -53,8 +66,12 @@ pub(super) fn open_rendezvous(job: JobContext, avoid: Option<RendezvousAddress>)
         let opened = job
             .onion
             .open_rendezvous(&job.peer, avoid.as_ref(), job.max, issuer);
+        if let Err(error) = &opened {
+            log_refusal(job.side, error);
+        }
+        let now = (job.clock)();
         let ongoing = job.update(|path| {
-            path.rendezvous_opened(opened.clone().ok());
+            path.rendezvous_opened(opened.clone().ok(), now);
         });
         if !ongoing && opened.is_ok() {
             job.onion.close(&job.peer);
@@ -72,9 +89,20 @@ pub(super) fn open_route(job: JobContext, remote: RendezvousAddress) -> Job {
             true => Ok(()),
             false => job.onion.open_route(&job.peer, &remote, job.max),
         };
+        if let Err(error) = &opened {
+            log_refusal(job.side, error);
+        }
         let hops = opened.map(|()| job.onion.route(&job.peer));
-        job.update(|path| path.route_opened(hops.ok(), paid));
+        let now = (job.clock)();
+        job.update(|path| path.route_opened(hops.ok(), paid, now));
     })
+}
+
+/// Why Moss would not open a leg, which opens again every few seconds:
+/// the same reason is written once in a while, not on every try.
+pub(super) fn log_refusal(side: Side, reason: &str) {
+    let message = format!("call {} not opened: {reason}", side.name());
+    write_repeating(LogLevel::Warn, kinds::CALL, "", &message);
 }
 
 pub(super) fn lock(paths: &Table) -> MutexGuard<'_, HashMap<AccountId, Path>> {
@@ -94,8 +122,8 @@ pub(super) fn run(job: Job) {
         .spawn(job)
     {
         crate::diagnostics_log::write(
-            crate::diagnostics_log::LogLevel::Error,
-            crate::diagnostics_log::kinds::CALL,
+            LogLevel::Error,
+            kinds::CALL,
             "",
             &format!("call path job not started: {error}"),
         );

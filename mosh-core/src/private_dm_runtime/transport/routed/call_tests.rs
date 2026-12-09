@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::account_id::AccountId;
+use crate::private_dm_runtime::transport::call_path::tries::{GIVE_UP_AFTER, RETRY_EVERY};
 use crate::private_dm_runtime::transport::call_path::RelayOperator;
 use crate::private_dm_runtime::transport::memory::MemoryNet;
 use crate::private_dm_runtime::transport::{
@@ -15,6 +16,8 @@ use fast_call_tests::Wallet;
 
 #[path = "fast_call_tests.rs"]
 mod fast_call_tests;
+#[path = "retry_call_tests.rs"]
+mod retry_call_tests;
 #[path = "withdrawn_call_tests.rs"]
 mod withdrawn_call_tests;
 
@@ -146,6 +149,18 @@ impl Call {
         told
     }
 
+    /// [`Self::settle`] for as long as a path that never opens takes to
+    /// count as failed; each side opens it again meanwhile.
+    fn settle_retries(&self) {
+        let mut waited = Duration::ZERO;
+        while waited <= GIVE_UP_AFTER {
+            self.settle();
+            self.wait(RETRY_EVERY);
+            waited += RETRY_EVERY;
+        }
+        self.settle();
+    }
+
     fn route(side: &Side) -> CallRoute {
         Self::paths(side).call_route(&side.peer)
     }
@@ -207,7 +222,7 @@ fn nothing_one_side_is_told_names_the_other_node() {
 fn a_failed_onion_asks_and_goes_direct_only_once_both_agree() {
     let call = Call::strangers();
     call.net.break_onion(true);
-    call.settle();
+    call.settle_retries();
 
     for side in [&call.alice, &call.bob] {
         let route = Call::route(side);
@@ -252,7 +267,7 @@ fn always_anonymous_never_asks_to_go_direct() {
     let call = Call::new(false, false);
     call.alice.settings.set_always_anonymous(true);
     call.net.break_onion(true);
-    call.settle();
+    call.settle_retries();
 
     let route = Call::route(&call.alice);
     assert_eq!(route.kind, CallRouteKind::Failed);
@@ -342,7 +357,7 @@ fn maximum_mode_routes_through_three_operators() {
 fn maximum_mode_without_a_third_operator_asks_instead() {
     let call = Call::with_relays(false, false, &["op-a", "op-b", "op-b"]);
     call.alice.settings.set_max_calls(true);
-    call.settle();
+    call.settle_retries();
 
     let route = Call::route(&call.alice);
     assert_eq!(route.kind, CallRouteKind::Failed);

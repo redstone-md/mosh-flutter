@@ -15,6 +15,7 @@ mod fast;
 mod jobs;
 mod path;
 pub(super) mod paths;
+pub(crate) mod tries;
 
 use flutter_rust_bridge::frb;
 use serde::{Deserialize, Serialize};

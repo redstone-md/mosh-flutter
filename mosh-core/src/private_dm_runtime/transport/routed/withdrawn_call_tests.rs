@@ -62,7 +62,7 @@ fn a_withdrawn_direct_call_moves_both_sides_to_the_onion() {
 fn a_withdrawn_call_builds_the_onion_that_had_failed() {
     let call = Call::strangers();
     call.net.break_onion(true);
-    call.settle();
+    call.settle_retries();
     direct_call(&call);
     let direct = call.direct_packets();
     call.net.break_onion(false);
