@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mosh/src/routing/pane_stack.dart';
 import 'package:mosh/src/app/mosh_theme.dart';
 import 'package:mosh/src/routing/app_router.dart' show AppRoutes;
 import 'package:mosh/src/routing/mosh_title_bar.dart';
@@ -119,11 +120,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       );
 
-  Widget _narrow(SettingsSection section) => _showSection
-      ? SettingsContent(
-          key: ValueKey(section),
-          section: section,
-          wide: false,
-          onBack: () => _back(false))
-      : SettingsNav(selected: section, onSelect: _select, onExit: _exit);
+  /// The open section is a page over the list, so it slides like one and
+  /// the iOS edge swipe returns to the list.
+  Widget _narrow(SettingsSection section) => PaneStack(
+        base: SettingsNav(selected: section, onSelect: _select, onExit: _exit),
+        top: _showSection
+            ? SettingsContent(
+                key: ValueKey(section),
+                section: section,
+                wide: false,
+                onBack: () => _back(false))
+            : null,
+        onPop: () => setState(() => _showSection = false),
+      );
 }

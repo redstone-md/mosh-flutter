@@ -15,6 +15,7 @@ import 'package:mosh/src/app/mosh_dimensions.dart';
 import 'package:mosh/src/features/sessions/rail_compact.dart'
     show expandChatList;
 import 'package:mosh/src/routing/mosh_title_bar.dart';
+import 'package:mosh/src/routing/pane_stack.dart';
 import 'package:mosh/src/routing/rail_pane.dart';
 
 /// The two-pane shell container -- wired as the StatefulShellRoute
@@ -36,8 +37,8 @@ class MoshShell extends ConsumerStatefulWidget {
     required this.children,
   });
 
-  /// The active branch index (0 = rail, 1 = chat). Drives the mobile
-  /// IndexedStack index; ignored on desktop (both branches are live).
+  /// The active branch index (0 = rail, 1 = chat). On mobile it decides
+  /// whether the chat page sits over the rail; desktop shows both.
   final int currentIndex;
 
   /// The per-branch Navigator widgets (index 0 = rail, index 1 = chat).
@@ -77,9 +78,7 @@ class _MoshShellState extends ConsumerState<MoshShell> {
 
   Widget _panes(BuildContext context) {
     // Desktop: rail + chat side-by-side, both ALWAYS visible (the rail
-    // stays while a DM is open). Mobile: the go_router default
-    // IndexedStack container, so only the active branch shows while the
-    // inactive branch's Navigator state is preserved.
+    // stays while a DM is open). Mobile: the chat is a page over the rail.
     if (isMobileBreakpoint(context)) {
       return _MobileShell(
         currentIndex: widget.currentIndex,
@@ -139,51 +138,61 @@ class _SemanticsPane extends StatelessWidget {
       Semantics(container: true, explicitChildNodes: true, child: child);
 }
 
-/// Mobile shell -- the go_router default _IndexedStackedRouteBranchContainer
-/// port (Offstage + TickerMode + IndexedStack) so the inactive branch's
-/// Navigator state is preserved across the rail <-> chat round trip
-/// (keep-alive). Replicated here (not re-imported: the go_router default is
-/// private) so the mobile path keeps byte-identical keep-alive semantics to
-/// the upstream StatefulShellRoute.indexedStack default.
-class _MobileShell extends StatelessWidget {
+/// Mobile shell: the chat branch is a page over the rail branch, so the
+/// chat slides in and the iOS edge swipe returns to the rail. Leaving the
+/// chat removes its page; the rail page stays mounted beneath it.
+class _MobileShell extends StatefulWidget {
   const _MobileShell({required this.currentIndex, required this.children});
 
   final int currentIndex;
   final List<Widget> children;
 
   @override
+  State<_MobileShell> createState() => _MobileShellState();
+}
+
+class _MobileShellState extends State<_MobileShell> {
+  /// The chat branch handles Back itself (a pushed route, or a PopScope such
+  /// as message selection), so the swipe must not close the chat.
+  bool _chatHoldsBack = false;
+
+  bool get _chatOpen => widget.currentIndex != 0;
+
+  @override
+  void didUpdateWidget(_MobileShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_chatOpen) _chatHoldsBack = false;
+  }
+
+  bool _trackChatBack(NavigationNotification notification) {
+    if (notification.canHandlePop != _chatHoldsBack) {
+      setState(() => _chatHoldsBack = notification.canHandlePop);
+    }
+    return false;
+  }
+
+  void _leaveChat() => context.go(AppRoutes.sessions);
+
+  @override
   Widget build(BuildContext context) {
-    final List<Widget> stackItems = children
-        .asMap()
-        .entries
-        .map((e) => _branchContainer(currentIndex == e.key, e.value))
-        .toList();
+    // go_router sends system Back to its own navigators, never to the
+    // PaneStack's, so this PopScope turns Back on an open chat into leaving.
     return PopScope(
-      canPop: currentIndex == 0,
+      canPop: !_chatOpen,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && currentIndex != 0) context.go(AppRoutes.sessions);
+        if (!didPop && _chatOpen) _leaveChat();
       },
-      child: NotificationListener<NavigationNotification>(
-        onNotification: (notification) => _claimBack(context, notification),
-        child: IndexedStack(index: currentIndex, children: stackItems),
+      child: PaneStack(
+        base: widget.children[0],
+        top: _chatOpen
+            ? NotificationListener<NavigationNotification>(
+                onNotification: _trackChatBack,
+                child: PopScope(
+                    canPop: !_chatHoldsBack, child: widget.children[1]),
+              )
+            : null,
+        onPop: _leaveChat,
       ),
-    );
-  }
-
-  /// A branch Navigator that cannot pop reports `canHandlePop: false` after
-  /// the PopScope above, so with predictive back Android would close the app
-  /// from an open chat. While the chat branch is shown the shell handles Back,
-  /// so restate it upward -- the same rewrite Navigator does for nested ones.
-  bool _claimBack(BuildContext context, NavigationNotification notification) {
-    if (notification.canHandlePop || currentIndex == 0) return false;
-    const NavigationNotification(canHandlePop: true).dispatch(context);
-    return true;
-  }
-
-  Widget _branchContainer(bool isActive, Widget child) {
-    return Offstage(
-      offstage: !isActive,
-      child: TickerMode(enabled: isActive, child: child),
     );
   }
 }

@@ -126,6 +126,23 @@ void main() {
     expect(find.text('Connection'), findsOneWidget);
   });
 
+  testWidgets('an iOS edge swipe returns from a narrow section to the list',
+      (tester) async {
+    _size(tester, const Size(390, 844));
+    await _route(tester);
+    await tester.tap(find.text('Sound and video'));
+    await tester.pumpAndSettle();
+
+    await tester.dragFrom(const Offset(4, 400), const Offset(300, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Microphone'), findsNothing);
+    expect(find.text('Connection'), findsOneWidget);
+    await tester.tap(find.text('Sound and video'));
+    await tester.pumpAndSettle();
+    expect(find.text('Microphone'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('system Back and Escape unwind narrow detail before settings',
       (tester) async {
     _size(tester, const Size(390, 844));
