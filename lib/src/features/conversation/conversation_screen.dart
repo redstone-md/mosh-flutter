@@ -169,13 +169,15 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   }
 
   void _restoreRefusedDraft(ConversationSendOutcome outcome, int revision) {
-    if (!mounted || _composerRevision != revision) return;
-    if (!outcome.sent && outcome.body.isNotEmpty && _composer.text.isEmpty) {
-      _composer.value = TextEditingValue(
-        text: outcome.body,
-        selection: TextSelection.collapsed(offset: outcome.body.length),
-      );
-    }
+    if (outcome.sent || outcome.body.isEmpty) return;
+    final draft = TextEditingValue(
+      text: outcome.body,
+      selection: TextSelection.collapsed(offset: outcome.body.length),
+    );
+    // A chat closed while sending shows the text on its next visit.
+    if (!mounted) return _drafts.offer(_target.key, draft);
+    if (_composerRevision != revision || _composer.text.isNotEmpty) return;
+    _composer.value = draft;
   }
 
   /// Opens an attachment: in the app for media, in the desktop's own app for

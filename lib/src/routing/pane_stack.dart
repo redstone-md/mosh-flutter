@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 /// Shows [top] as a page over [base] on one Navigator, so leaving it is a
 /// real page pop: the iOS edge swipe and the platform page transitions come
 /// from the framework. [onPop] runs when the user pops [top] here; the owner
-/// then drops [top] from its own state. Android system Back does not reach
-/// this Navigator (go_router dispatches it), so the owner keeps a PopScope
-/// for that path. Page storage (scroll offsets, open disclosures) outlives
+/// then drops [top] from its own state. go_router sends system Back only to
+/// its own Navigators: this one claims Back just for a route pushed over a
+/// page (a licenses page, a sheet), and the owner keeps a PopScope for the
+/// pages themselves. Page storage (scroll offsets, open disclosures) outlives
 /// [top], as it did when both shared one route.
 class PaneStack extends StatefulWidget {
   const PaneStack({
@@ -34,6 +35,7 @@ class _PaneStackState extends State<PaneStack> {
   /// Keeps the page from being pushed again in between.
   bool _popped = false;
   final PageStorageBucket _storage = PageStorageBucket();
+  final GlobalKey<NavigatorState> _navigator = GlobalKey();
 
   @override
   void didUpdateWidget(PaneStack oldWidget) {
@@ -47,10 +49,24 @@ class _PaneStackState extends State<PaneStack> {
     widget.onPop();
   }
 
+  /// Pops the topmost route when it is not one of the two pages.
+  Future<bool> _popPushedRoute() async {
+    final navigator = _navigator.currentState;
+    if (navigator == null) return false;
+    Route<Object?>? topmost;
+    navigator.popUntil((route) {
+      topmost = route;
+      return true;
+    });
+    if (topmost == null || topmost!.settings is Page) return false;
+    return navigator.maybePop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final top = _popped ? null : widget.top;
-    return Navigator(
+    final navigator = Navigator(
+      key: _navigator,
       pages: [
         MaterialPage(
             key: _baseKey,
@@ -61,5 +77,8 @@ class _PaneStackState extends State<PaneStack> {
       ],
       onDidRemovePage: _removed,
     );
+    if (Router.maybeOf(context)?.backButtonDispatcher == null) return navigator;
+    return BackButtonListener(
+        onBackButtonPressed: _popPushedRoute, child: navigator);
   }
 }

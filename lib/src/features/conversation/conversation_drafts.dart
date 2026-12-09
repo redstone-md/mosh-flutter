@@ -19,4 +19,9 @@ class ConversationDrafts {
   void keep(String key, TextEditingValue draft) {
     if (draft.text.isNotEmpty) _byKey[key] = draft;
   }
+
+  /// Keeps [draft] for conversation [key] unless a newer one is waiting.
+  void offer(String key, TextEditingValue draft) {
+    if (!_byKey.containsKey(key)) keep(key, draft);
+  }
 }

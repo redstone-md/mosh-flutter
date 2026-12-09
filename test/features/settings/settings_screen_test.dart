@@ -143,6 +143,24 @@ void main() {
     expect(find.text('Microphone'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
+  testWidgets('system Back closes a page opened from a narrow section first',
+      (tester) async {
+    _size(tester, const Size(390, 844));
+    await _route(tester);
+    await tester.tap(find.text('About'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Open source licenses'));
+    await tester.tap(find.text('Open source licenses'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LicensePage), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LicensePage), findsNothing);
+    expect(find.text('Open source licenses'), findsOneWidget);
+  });
+
   testWidgets('system Back and Escape unwind narrow detail before settings',
       (tester) async {
     _size(tester, const Size(390, 844));
