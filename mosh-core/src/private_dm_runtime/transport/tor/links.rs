@@ -102,7 +102,8 @@ impl Links {
         }
     }
 
-    fn hurried(&self, peer: &AccountId) -> Option<Arc<Notify>> {
+    /// What [`Self::hurry`] signals to `peer`'s dialer.
+    fn hurry_signal(&self, peer: &AccountId) -> Option<Arc<Notify>> {
         Some(Arc::clone(&lock(&self.0).get(peer)?.hurry))
     }
 
@@ -121,7 +122,7 @@ impl Links {
 pub(super) async fn dial(shared: Weak<Shared>, peer: AccountId) {
     let Some(hurry) = shared
         .upgrade()
-        .and_then(|owner| owner.links.hurried(&peer))
+        .and_then(|owner| owner.links.hurry_signal(&peer))
     else {
         return;
     };
@@ -137,7 +138,7 @@ pub(super) async fn dial(shared: Weak<Shared>, peer: AccountId) {
         async move { carry(&owner, &peer, stream).await }
     };
     let label = peer.to_string();
-    super::dialing::keep_dialing(shared, label, wanted, carried, &hurry).await;
+    super::dialing::keep_dialing(shared, label, wanted, carried, Some(&hurry)).await;
 }
 
 /// Writes queued frames to `stream` until either side gives up on it.

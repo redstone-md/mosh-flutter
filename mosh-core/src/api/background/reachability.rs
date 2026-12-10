@@ -5,6 +5,24 @@ use super::{BackgroundMode as Mode, BackgroundReachability as Reach};
 use crate::moss_ffi::{ActivityMode, ActivitySnapshot};
 use crate::private_dm_runtime::TorPhase;
 
+/// Moss's reachability and whether a Tor some room needs is down.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) struct Delivery {
+    pub moss: Reach,
+    pub tor_down: bool,
+}
+
+impl Delivery {
+    /// A Tor that no room needs, such as one hosting a contact address,
+    /// never stops delivery, however it fares.
+    pub(super) fn new(moss: Reach, tor: TorPhase, rooms_need_tor: bool) -> Self {
+        Self {
+            moss,
+            tor_down: rooms_need_tor && tor_down(tor),
+        }
+    }
+}
+
 /// Moss delivers while its waiting attachment is ready, or on screen while
 /// it has a peer. Android's waiting notification shows this alone.
 pub(super) fn reachability(snapshot: Option<&ActivitySnapshot>, actual: Mode) -> Reach {
@@ -23,10 +41,9 @@ pub(super) fn reachability(snapshot: Option<&ActivitySnapshot>, actual: Mode) ->
     }
 }
 
-/// Whether a Tor that was asked for is not up: rooms reached only over it
-/// get nothing then, so Mosh is not delivering and their wake pushes must
-/// be shown.
-pub(super) fn tor_down(tor: TorPhase) -> bool {
+/// Whether Tor is not up yet or failed: a room that needs it gets nothing
+/// then, so Mosh is not delivering and its wake pushes must be shown.
+fn tor_down(tor: TorPhase) -> bool {
     matches!(tor, TorPhase::Starting | TorPhase::Failed)
 }
 
@@ -86,5 +103,14 @@ mod tests {
         assert!(!tor_down(TorPhase::Idle), "nothing needs Tor");
         assert!(tor_down(TorPhase::Starting));
         assert!(tor_down(TorPhase::Failed));
+    }
+
+    // Regression: a Tor that only a hosted address wanted read as down
+    // while it started, so an open Mosh showed wake pushes for its chats.
+    #[test]
+    fn a_tor_no_room_needs_never_stops_delivery() {
+        let starting = |needed| Delivery::new(Reach::Ready, TorPhase::Starting, needed);
+        assert!(!starting(false).tor_down);
+        assert!(starting(true).tor_down);
     }
 }

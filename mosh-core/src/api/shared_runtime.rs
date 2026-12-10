@@ -135,15 +135,19 @@ pub(crate) fn allow_tor(allowed: bool) {
     }
 }
 
-/// Whether Android's background waiting runs (`waits`): Tor then stays up
-/// off screen too, but only while some room needs it, as the route policy
-/// says now: one reached over Tor, or a trusted one whose counterpart was
-/// not heard on Moss and may reach us only at our onion. An installation
-/// whose contacts are all trusted and heard still stops it on leaving.
-pub(crate) fn wait_for_tor_rooms(waits: bool) {
-    let needed = waits && ROUTES.get().is_some_and(|routes| routes.any_needs_tor());
+/// Whether some room needs Tor now, as the route policy says: one reached
+/// over Tor, or a trusted one whose counterpart was not heard on Moss and
+/// may reach us only at our onion. A hosted contact address alone does not.
+pub(crate) fn rooms_need_tor() -> bool {
+    ROUTES.get().is_some_and(|routes| routes.any_needs_tor())
+}
+
+/// Whether Android waits in the background for a room that needs Tor: Tor
+/// then stays up off screen too. An installation whose contacts are all
+/// trusted and heard still stops it on leaving.
+pub(crate) fn keep_tor_waiting(waiting: bool) {
     if let Some(anonymity) = ANONYMITY.get() {
-        anonymity.tor.set_waiting(needed);
+        anonymity.tor.set_waiting(waiting);
     }
 }
 

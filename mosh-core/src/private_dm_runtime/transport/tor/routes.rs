@@ -327,14 +327,7 @@ async fn dial(shared: Weak<Shared>, room: String, onion: OnionAddress) {
     };
     // Nothing hurries a route's dialer: its host is not heard from apart
     // from the stream itself.
-    super::dialing::keep_dialing(
-        shared,
-        room.clone(),
-        wanted,
-        carried,
-        &tokio::sync::Notify::new(),
-    )
-    .await;
+    super::dialing::keep_dialing(shared, room.clone(), wanted, carried, None).await;
 }
 
 /// Carries one stream to the host at `onion`: the listen frame first, then

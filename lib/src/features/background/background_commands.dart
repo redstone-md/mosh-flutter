@@ -34,7 +34,6 @@ class BackgroundCommands {
       transfers.resumeUserAttachmentTransfer(id: id);
 
   Future<BackgroundStatus> status() => api.backgroundStatus();
-
   Future<SessionSnapshot> callSnapshot(String id) =>
       dm.pollSession(sessionId: id);
   Future<BackgroundCallActionResult> callAction(String capability) =>

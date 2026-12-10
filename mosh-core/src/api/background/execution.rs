@@ -1,4 +1,5 @@
 //! One serialized execution authority. Lock order: authority, one runtime, node.
+use super::reachability::Delivery;
 use super::{changes, BackgroundMode as Mode, BackgroundReachability as Reach, BackgroundStatus};
 use crate::{
     api::shared_runtime,
@@ -31,9 +32,8 @@ struct State {
     limitation: Option<String>,
     calls: u32,
     transfers: u32,
-    /// Moss's reachability and whether a wanted Tor is down, as last
-    /// reconciled, so a change of either alone is reported too.
-    reachability: Option<(Reach, bool)>,
+    /// As last reconciled, so a change of either side alone is reported.
+    delivery: Option<Delivery>,
 }
 
 pub(super) fn store() -> Result<Arc<Persistence>, String> {
@@ -89,7 +89,7 @@ fn construct_owner() -> Result<Owner, String> {
             limitation: None,
             calls: 0,
             transfers: 0,
-            reachability: None,
+            delivery: None,
         }),
     })
 }
@@ -215,33 +215,30 @@ pub(crate) fn reconcile() {
     };
     let facts = work_facts();
     let mut state = owner.state.lock().unwrap_or_else(|e| e.into_inner());
-    let before = (
-        state.applied_mode,
-        state.calls,
-        state.transfers,
-        state.limitation.clone(),
-        state.reachability,
-    );
+    let before = reported(&state);
     update_execution(owner, &mut state, facts);
+    let rooms_need_tor = shared_runtime::rooms_need_tor();
     // Known while still on screen, so leaving it never stops Tor first.
-    shared_runtime::wait_for_tor_rooms(state.waiting_enabled);
+    shared_runtime::keep_tor_waiting(state.waiting_enabled && rooms_need_tor);
     let tor = shared_runtime::anonymity().tor.status().phase;
-    state.reachability = Some((
-        native_state(&owner.node, &state).1,
-        super::reachability::tor_down(tor),
-    ));
-    let changed = before
-        != (
-            state.applied_mode,
-            state.calls,
-            state.transfers,
-            state.limitation.clone(),
-            state.reachability,
-        );
+    let moss = native_state(&owner.node, &state).1;
+    state.delivery = Some(Delivery::new(moss, tor, rooms_need_tor));
+    let changed = before != reported(&state);
     drop(state);
     if changed {
         changes::changed();
     }
+}
+
+/// What a status reports, to tell whether a turn changed it.
+fn reported(state: &State) -> impl PartialEq + use<> {
+    (
+        state.applied_mode,
+        state.calls,
+        state.transfers,
+        state.limitation.clone(),
+        state.delivery,
+    )
 }
 
 fn update_execution(owner: &Owner, state: &mut State, facts: Result<(u32, u32), String>) {
@@ -342,7 +339,7 @@ pub(super) fn status() -> Result<BackgroundStatus, String> {
         .lock()
         .map_err(|_| "background execution unavailable")?;
     let (actual, reachability, attachment_count) = native_state(&owner.node, &state);
-    let tor_down = state.reachability.is_some_and(|(_, down)| down);
+    let tor_down = state.delivery.is_some_and(|delivery| delivery.tor_down);
     let limitations: Vec<_> = [
         state.limitation.as_deref(),
         owner.initialization_limitation.as_deref(),

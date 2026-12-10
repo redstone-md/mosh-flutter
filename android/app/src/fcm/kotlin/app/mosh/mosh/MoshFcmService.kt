@@ -14,8 +14,8 @@ import com.google.firebase.messaging.RemoteMessage
  * opened from its sealed preview, or "New message", under the lock screen
  * settings. While Mosh is connected its own delivery shows the message, so the
  * push shows nothing; a request push still opens its window then, as the
- * address is hosted over Tor, which a connected phone may not run. Every other push ends in a notification, as FCM expects
- * of high priority.
+ * address is hosted over Tor, which a connected phone may not run. Every
+ * other push ends in a notification, as FCM expects of high priority.
  */
 class MoshFcmService : FirebaseMessagingService() {
     override fun onRegistered(installationId: String) {
