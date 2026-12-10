@@ -242,12 +242,13 @@ impl Policy {
         self.room_route(room, always_anonymous) == Route::Tor
     }
 
-    /// Whether some described room is reached only over Tor, so nothing
-    /// arrives for it while Tor is down.
-    pub fn any_tor_only(&self, always_anonymous: bool) -> bool {
-        self.rooms
-            .iter()
-            .any(|(room, state)| state.party.is_some() && self.tor_only(room, always_anonymous))
+    /// Whether some room needs Tor running now ([`Self::needs_tor`]), in
+    /// either direction: nothing arrives for it while Tor is down.
+    pub fn any_needs_tor(&mut self, always_anonymous: bool, now: Instant, grace: Duration) -> bool {
+        self.room_ids().iter().any(|room| {
+            let route = self.room_route(room, always_anonymous);
+            self.needs_tor(room, route, now, grace)
+        })
     }
 
     /// The chats other than `room`: their route may change with `room`'s.

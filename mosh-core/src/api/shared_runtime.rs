@@ -136,11 +136,12 @@ pub(crate) fn allow_tor(allowed: bool) {
 }
 
 /// Whether Android's background waiting runs (`waits`): Tor then stays up
-/// off screen too, but only while some room is reached over nothing else,
-/// as the route policy says now. A trusted-only installation still stops
-/// it on leaving the screen.
+/// off screen too, but only while some room needs it, as the route policy
+/// says now: one reached over Tor, or a trusted one whose counterpart was
+/// not heard on Moss and may reach us only at our onion. An installation
+/// whose contacts are all trusted and heard still stops it on leaving.
 pub(crate) fn wait_for_tor_rooms(waits: bool) {
-    let needed = waits && ROUTES.get().is_some_and(|routes| routes.any_tor_only());
+    let needed = waits && ROUTES.get().is_some_and(|routes| routes.any_needs_tor());
     if let Some(anonymity) = ANONYMITY.get() {
         anonymity.tor.set_waiting(needed);
     }

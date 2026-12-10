@@ -150,9 +150,11 @@ impl RoutedDmTransport {
             .room_route(room, self.settings.always_anonymous())
     }
 
-    /// Whether some chat, group or org here is reached only over Tor.
-    pub(crate) fn any_tor_only(&self) -> bool {
-        self.policy().any_tor_only(self.settings.always_anonymous())
+    /// Whether some chat, group or org here needs Tor running now.
+    pub(crate) fn any_needs_tor(&self) -> bool {
+        let anonymous = self.settings.always_anonymous();
+        self.policy()
+            .any_needs_tor(anonymous, (self.clock)(), TRUSTED_GRACE)
     }
 
     fn account_route(&self, account: &AccountId) -> Route {
