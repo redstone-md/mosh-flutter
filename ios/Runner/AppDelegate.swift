@@ -14,10 +14,7 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    // A write to a socket or pipe whose peer is gone raises SIGPIPE, which
-    // kills the app unless ignored; ignored, the write returns EPIPE. Moss's
-    // networking and the audio streams rely on that, as on macOS.
-    signal(SIGPIPE, SIG_IGN)
+    ignoreBrokenPipes()
     CallMedia.register()
     SystemCalls.shared.start()
     engine.run()
@@ -31,6 +28,24 @@ import UIKit
     // notification permission the app asks for on its own.
     application.registerForRemoteNotifications()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// A write to a socket or pipe whose peer is gone raises SIGPIPE, which
+  /// kills the app unless ignored; ignored, the write returns EPIPE. Moss's
+  /// networking and the audio streams rely on that, as on macOS. Builds that
+  /// ignored it at launch still died of SIGPIPE in the background (Sentry
+  /// FLUTTER-9), so something linked in sets it back: it is ignored again
+  /// at every move between foreground and background.
+  private func ignoreBrokenPipes() {
+    signal(SIGPIPE, SIG_IGN)
+    for name in [
+      UIApplication.didEnterBackgroundNotification,
+      UIApplication.willEnterForegroundNotification,
+    ] {
+      NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in
+        signal(SIGPIPE, SIG_IGN)
+      }
+    }
   }
 
   override func application(
