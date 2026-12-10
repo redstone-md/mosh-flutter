@@ -32,10 +32,10 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
     private val media = MoshWaitingMedia(context, { calls.interactive }, ::start)
     val transfers = MoshUserTransfers(context, { interactive }, ::transferExecutionChanged,
         { channel.transferActionsChanged() })
-    @Volatile private var reachable = false
+    @Volatile private var delivering = false
     /** Mosh's own delivery works on screen or in the background, over Moss and
      * over a Tor some room needs, so it shows what wake pushes stand for. */
-    val connected: Boolean get() = reachable && (MoshWaitingService.running || interactive)
+    val connected: Boolean get() = delivering && (MoshWaitingService.running || interactive)
     val interactive: Boolean get() = resumed && activity != null &&
         context.getSystemService(PowerManager::class.java).isInteractive &&
         !context.getSystemService(KeyguardManager::class.java).isDeviceLocked
@@ -104,8 +104,8 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
             val reachability = value["reachability"] as? String ?: "unavailable"
             // The quiet notification below follows Moss alone; a Tor that is
             // down shows on its chats and only brings their wake pushes back.
-            reachable = value["delivering"] == true
-            if (reachable && interactive) notifications.clearWoken()
+            delivering = value["delivering"] == true
+            if (delivering && interactive) notifications.clearWoken()
             if (!policy.snapshot().waitingEnabled && !wakeWindow.open && execution.canRelease(interactive)) {
                 MoshWaitingService.finishWaiting()
             } else MoshWaitingService.updateStatus(reachability == "ready",

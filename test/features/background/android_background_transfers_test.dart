@@ -131,8 +131,7 @@ void main() {
     final platform = AndroidWaitingPlatform();
     addTearDown(platform.dispose);
     await BackgroundExecutionMirror(platform).update(
-        backgroundStatus(transfers: [transfer(UserTransferState.paused)]), 7,
-        torDown: false);
+        backgroundStatus(transfers: [transfer(UserTransferState.paused)]), 7);
     final facts = calls.single.arguments as Map;
     expect(facts['intentRevision'], 7);
     expect(facts['transfers'], [

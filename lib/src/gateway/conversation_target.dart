@@ -1,3 +1,5 @@
+import 'package:mosh/src/rust/api/conversation.dart'
+    show BridgeConversationKind, BridgeConversationRef;
 import 'package:mosh/src/rust/channel_runtime/types.dart';
 import 'package:mosh/src/rust/channel_runtime/types.dart' show ChannelSnapshot;
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart'
@@ -32,6 +34,17 @@ final class ConversationRef {
   /// The DM session id, the channel name, or the group id. It may itself
   /// contain colons -- only the first one separates it from [kind].
   final String id;
+
+  /// The conversation the core names in a [BridgeConversationRef].
+  factory ConversationRef.ofBridge(BridgeConversationRef bridge) =>
+      ConversationRef(
+        kind: switch (bridge.kind) {
+          BridgeConversationKind.dm => ConversationKind.dm,
+          BridgeConversationKind.channel => ConversationKind.channel,
+          BridgeConversationKind.group => ConversationKind.group,
+        },
+        id: bridge.id,
+      );
 
   /// How the app names this conversation: `dm:<id>`, `channel:<name>` or
   /// `group:<id>`. [tryParse] reads this format back, so the two have to

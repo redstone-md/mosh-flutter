@@ -5185,8 +5185,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BackgroundStatus dco_decode_background_status(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return BackgroundStatus(
       revision: dco_decode_u_64(arr[0]),
       interactive: dco_decode_bool(arr[1]),
@@ -5194,11 +5194,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       requestedMode: dco_decode_background_mode(arr[3]),
       actualMode: dco_decode_background_mode(arr[4]),
       reachability: dco_decode_background_reachability(arr[5]),
-      attachmentCount: dco_decode_u_32(arr[6]),
-      currentCalls: dco_decode_u_32(arr[7]),
-      currentUserTransfers: dco_decode_u_32(arr[8]),
-      limitation: dco_decode_opt_String(arr[9]),
-      userTransfers: dco_decode_list_user_transfer(arr[10]),
+      delivering: dco_decode_bool(arr[6]),
+      attachmentCount: dco_decode_u_32(arr[7]),
+      currentCalls: dco_decode_u_32(arr[8]),
+      currentUserTransfers: dco_decode_u_32(arr[9]),
+      limitation: dco_decode_opt_String(arr[10]),
+      userTransfers: dco_decode_list_user_transfer(arr[11]),
     );
   }
 
@@ -7868,6 +7869,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_requestedMode = sse_decode_background_mode(deserializer);
     var var_actualMode = sse_decode_background_mode(deserializer);
     var var_reachability = sse_decode_background_reachability(deserializer);
+    var var_delivering = sse_decode_bool(deserializer);
     var var_attachmentCount = sse_decode_u_32(deserializer);
     var var_currentCalls = sse_decode_u_32(deserializer);
     var var_currentUserTransfers = sse_decode_u_32(deserializer);
@@ -7880,6 +7882,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         requestedMode: var_requestedMode,
         actualMode: var_actualMode,
         reachability: var_reachability,
+        delivering: var_delivering,
         attachmentCount: var_attachmentCount,
         currentCalls: var_currentCalls,
         currentUserTransfers: var_currentUserTransfers,
@@ -11098,6 +11101,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_background_mode(self.requestedMode, serializer);
     sse_encode_background_mode(self.actualMode, serializer);
     sse_encode_background_reachability(self.reachability, serializer);
+    sse_encode_bool(self.delivering, serializer);
     sse_encode_u_32(self.attachmentCount, serializer);
     sse_encode_u_32(self.currentCalls, serializer);
     sse_encode_u_32(self.currentUserTransfers, serializer);

@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/features/lock/android_app_access.dart';
+import 'package:mosh/src/gateway/conversation_target.dart';
 import 'package:mosh/src/state/active_conversation_key_provider.dart';
 
 import 'android_waiting_owner.dart';
-import 'background_delivery_pump.dart';
 
 /// Tells Android's background delivery which chat the user is reading, so
 /// its messages raise no notification while every other chat's do, and
@@ -27,7 +27,8 @@ final chatOnScreenProvider = Provider<void>((ref) {
     if (chat != null) platform.clearChatNotifications(chat).ignore();
   }
 
-  waiting.delivery.onScreen = (target) => reading() == chatKey(target);
+  waiting.delivery.onScreen =
+      (target) => reading() == ConversationRef.ofBridge(target).key;
   ref.listen(activeConversationKeyProvider, (_, __) => changed());
   platform.addListener(changed);
   access?.addListener(changed);

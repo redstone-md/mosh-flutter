@@ -70,6 +70,7 @@ class _AttachedCommands extends BackgroundCommands {
       requestedMode: BackgroundMode.offline,
       actualMode: BackgroundMode.offline,
       reachability: BackgroundReachability.ready,
+      delivering: true,
       attachmentCount: 0,
       currentCalls: 0,
       currentUserTransfers: 0,

@@ -29,6 +29,9 @@ pub struct BackgroundStatus {
     pub requested_mode: BackgroundMode,
     pub actual_mode: BackgroundMode,
     pub reachability: BackgroundReachability,
+    /// Mosh brings every chat's messages in by itself: Moss is ready and
+    /// no Tor a room needs is down. Android drops wake pushes only then.
+    pub delivering: bool,
     pub attachment_count: u32,
     pub current_calls: u32,
     pub current_user_transfers: u32,

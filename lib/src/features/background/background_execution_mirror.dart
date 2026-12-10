@@ -10,15 +10,12 @@ class BackgroundExecutionMirror {
   Object? _appliedWork;
   List<UserTransfer>? _appliedTransfers;
 
-  /// `torDown`: a Tor some room needs is not up. The waiting notification
-  /// follows Moss alone, while wake pushes are dropped only if both deliver.
-  Future<void> update(BackgroundStatus current, int? intentRevision,
-      {required bool torDown}) async {
-    final delivering =
-        current.reachability == BackgroundReachability.ready && !torDown;
+  /// The waiting notification follows Moss's `reachability` alone, while
+  /// wake pushes are dropped only while the core says it is `delivering`.
+  Future<void> update(BackgroundStatus current, int? intentRevision) async {
     final facts = (
       intentRevision,
-      delivering,
+      current.delivering,
       current.requestedMode,
       current.actualMode,
       current.reachability,
@@ -34,7 +31,7 @@ class BackgroundExecutionMirror {
         'requestedMode': current.requestedMode.name,
         'actualMode': current.actualMode.name,
         'reachability': current.reachability.name,
-        'delivering': delivering,
+        'delivering': current.delivering,
         'attachmentCount': current.attachmentCount,
         'currentCalls': current.currentCalls,
         'currentUserTransfers': current.currentUserTransfers,

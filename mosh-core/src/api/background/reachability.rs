@@ -24,8 +24,8 @@ pub(super) fn reachability(snapshot: Option<&ActivitySnapshot>, actual: Mode) ->
 }
 
 /// Whether a Tor that was asked for is not up: rooms reached only over it
-/// get nothing then, so their wake pushes must be shown. Dart reads the
-/// phase itself (`tor_status`); here a change of it asks for a new turn.
+/// get nothing then, so Mosh is not delivering and their wake pushes must
+/// be shown.
 pub(super) fn tor_down(tor: TorPhase) -> bool {
     matches!(tor, TorPhase::Starting | TorPhase::Failed)
 }

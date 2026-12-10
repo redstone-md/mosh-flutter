@@ -32,6 +32,10 @@ class BackgroundStatus {
   final BackgroundMode requestedMode;
   final BackgroundMode actualMode;
   final BackgroundReachability reachability;
+
+  /// Mosh brings every chat's messages in by itself: Moss is ready and
+  /// no Tor a room needs is down. Android drops wake pushes only then.
+  final bool delivering;
   final int attachmentCount;
   final int currentCalls;
   final int currentUserTransfers;
@@ -45,6 +49,7 @@ class BackgroundStatus {
     required this.requestedMode,
     required this.actualMode,
     required this.reachability,
+    required this.delivering,
     required this.attachmentCount,
     required this.currentCalls,
     required this.currentUserTransfers,
@@ -60,6 +65,7 @@ class BackgroundStatus {
       requestedMode.hashCode ^
       actualMode.hashCode ^
       reachability.hashCode ^
+      delivering.hashCode ^
       attachmentCount.hashCode ^
       currentCalls.hashCode ^
       currentUserTransfers.hashCode ^
@@ -77,6 +83,7 @@ class BackgroundStatus {
           requestedMode == other.requestedMode &&
           actualMode == other.actualMode &&
           reachability == other.reachability &&
+          delivering == other.delivering &&
           attachmentCount == other.attachmentCount &&
           currentCalls == other.currentCalls &&
           currentUserTransfers == other.currentUserTransfers &&

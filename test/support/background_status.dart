@@ -9,6 +9,7 @@ BackgroundStatus backgroundStatus({List<UserTransfer> transfers = const []}) =>
         requestedMode: BackgroundMode.offline,
         actualMode: BackgroundMode.offline,
         reachability: BackgroundReachability.unavailable,
+        delivering: false,
         attachmentCount: 0,
         currentCalls: 0,
         currentUserTransfers: 0,

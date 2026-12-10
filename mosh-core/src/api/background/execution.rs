@@ -342,6 +342,7 @@ pub(super) fn status() -> Result<BackgroundStatus, String> {
         .lock()
         .map_err(|_| "background execution unavailable")?;
     let (actual, reachability, attachment_count) = native_state(&owner.node, &state);
+    let tor_down = state.reachability.is_some_and(|(_, down)| down);
     let limitations: Vec<_> = [
         state.limitation.as_deref(),
         owner.initialization_limitation.as_deref(),
@@ -356,6 +357,7 @@ pub(super) fn status() -> Result<BackgroundStatus, String> {
         requested_mode: desired(&state),
         actual_mode: actual,
         reachability,
+        delivering: reachability == Reach::Ready && !tor_down,
         attachment_count,
         current_calls: state.calls,
         current_user_transfers: state.transfers,

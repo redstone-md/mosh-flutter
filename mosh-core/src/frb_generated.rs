@@ -6173,6 +6173,7 @@ impl SseDecode for crate::api::background::types::BackgroundStatus {
             <crate::api::background::types::BackgroundMode>::sse_decode(deserializer);
         let mut var_reachability =
             <crate::api::background::types::BackgroundReachability>::sse_decode(deserializer);
+        let mut var_delivering = <bool>::sse_decode(deserializer);
         let mut var_attachmentCount = <u32>::sse_decode(deserializer);
         let mut var_currentCalls = <u32>::sse_decode(deserializer);
         let mut var_currentUserTransfers = <u32>::sse_decode(deserializer);
@@ -6188,6 +6189,7 @@ impl SseDecode for crate::api::background::types::BackgroundStatus {
             requested_mode: var_requestedMode,
             actual_mode: var_actualMode,
             reachability: var_reachability,
+            delivering: var_delivering,
             attachment_count: var_attachmentCount,
             current_calls: var_currentCalls,
             current_user_transfers: var_currentUserTransfers,
@@ -10359,6 +10361,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::background::types::Background
             self.requested_mode.into_into_dart().into_dart(),
             self.actual_mode.into_into_dart().into_dart(),
             self.reachability.into_into_dart().into_dart(),
+            self.delivering.into_into_dart().into_dart(),
             self.attachment_count.into_into_dart().into_dart(),
             self.current_calls.into_into_dart().into_dart(),
             self.current_user_transfers.into_into_dart().into_dart(),
@@ -13396,6 +13399,7 @@ impl SseEncode for crate::api::background::types::BackgroundStatus {
             self.reachability,
             serializer,
         );
+        <bool>::sse_encode(self.delivering, serializer);
         <u32>::sse_encode(self.attachment_count, serializer);
         <u32>::sse_encode(self.current_calls, serializer);
         <u32>::sse_encode(self.current_user_transfers, serializer);

@@ -100,24 +100,32 @@ class _UnreadLifecycleNotifier extends Notifier<Map<String, int>> {
     // has none in view from inside a chat, so there every chat but the one
     // on screen alerts (the diff already leaves that one out).
     if (focused && activeKey != null) await _read(activeKey);
-    if (!focused || defaultTargetPlatform == TargetPlatform.iOS) {
+    if (!focused || _alertsWhileOpen) {
       await _toast(diff.newMessages);
     }
     state = _unread;
   }
 
+  /// Whether an open app alerts for the chats not on screen. Only an
+  /// iPhone's does here: a focused desktop window shows badges, and
+  /// Android's native publisher alerts on its own.
+  bool get _alertsWhileOpen => defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// One toast per conversation `key`, so a newer one replaces it.
+  static int _toastId(String key) => key.hashCode.abs();
+
   /// An open iPhone alerts for the other chats, so opening one takes its
   /// alert away, as Telegram and Signal do. Android's native publisher
   /// clears its own (`chatOnScreenProvider`).
   Future<void> _read(String key) async {
-    if (defaultTargetPlatform != TargetPlatform.iOS ||
+    if (!_alertsWhileOpen ||
         !(ref.read(notificationsReadyProvider).value ?? false)) {
       return;
     }
     try {
       await ref
           .read(flutterLocalNotificationsPluginProvider)
-          .cancel(id: key.hashCode.abs());
+          .cancel(id: _toastId(key));
     } catch (_) {
       // Notification host unavailable; nothing to take away.
     }
@@ -141,7 +149,7 @@ class _UnreadLifecycleNotifier extends Notifier<Map<String, int>> {
           : const NotificationBody(title: 'Mosh', body: 'New message');
       try {
         await plugin.show(
-          id: message.id.hashCode.abs(),
+          id: _toastId(message.id),
           title: body.title,
           body: body.body,
           notificationDetails: moshNotificationDetails,

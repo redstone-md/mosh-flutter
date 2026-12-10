@@ -1,3 +1,4 @@
+import 'package:mosh/src/gateway/conversation_target.dart';
 import 'package:mosh/src/platform/android_waiting_platform.dart';
 import 'package:mosh/src/rust/api/conversation.dart';
 import 'package:mosh/src/rust/persistence/background_delivery.dart';
@@ -46,15 +47,10 @@ class BackgroundDeliveryPump {
             id: entry.id,
             revision: entry.revision.toInt(),
             messageCount: entry.messageCount,
-            chat: chatKey(entry.target),
+            chat: ConversationRef.ofBridge(entry.target).key,
             sender: entry.sender,
             text: entry.text,
           );
     return await shown == 'posted';
   }
 }
-
-/// How the app names `target`'s conversation (`ConversationRef.key`); the
-/// bridge and the app spell the kinds alike.
-String chatKey(BridgeConversationRef target) =>
-    '${target.kind.name}:${target.id}';

@@ -159,8 +159,7 @@ class AndroidWaitingOwner extends ChangeNotifier {
     } else {
       status = await commands.status();
     }
-    await _mirror.update(status!, state?.intentRevision,
-        torDown: await commands.torDown());
+    await _mirror.update(status!, state?.intentRevision);
     await transfers.scheduleDeferred(status!);
     await calls.flushActions();
     final more = await delivery.flush();
