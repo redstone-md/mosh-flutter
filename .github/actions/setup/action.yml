@@ -99,6 +99,13 @@ runs:
         choco install nasm -y --no-progress
         echo 'C:\Program Files\NASM' >> "$GITHUB_PATH"
 
+    # flutter-action unpacks the SDK with `unzip`, which Git for Windows
+    # stopped shipping with image 20261207 (actions/runner-images#15504).
+    - if: inputs.flutter == 'true' && runner.os == 'Windows'
+      name: unzip for the Flutter SDK archive
+      shell: bash
+      run: command -v unzip || choco install unzip -y --no-progress
+
     # Pinned in .fvmrc, not `channel: stable`: a runner picking up a newer
     # Flutter than the one the release was built with is a drift nobody asked
     # for. F-Droid's build reads the same file (fdroid/app.mosh.mosh.yml).
