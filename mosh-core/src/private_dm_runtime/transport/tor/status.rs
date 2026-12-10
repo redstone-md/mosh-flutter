@@ -12,7 +12,7 @@ use serde::Serialize;
 #[serde(rename_all = "snake_case")]
 pub enum TorPhase {
     /// Not running: nothing has needed Tor yet, or the phone is in the
-    /// background.
+    /// background without background waiting.
     Idle,
     /// Bootstrapping: anonymous chats wait.
     Starting,

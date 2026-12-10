@@ -105,14 +105,23 @@ trusted-only installation runs Tor just for that while. The onion addresses
 are read from arti's keystore without the network, so an invitation carries
 one while Tor is down.
 
-A phone also has to allow it: Android while Mosh is on screen or a push's
-wake window is open, an iPhone while Mosh is on screen or a call has not
+A phone also has to allow it: Android while Mosh is on screen, while
+background waiting runs (its service is up and the waiting choice is on) or
+while a push's wake window is open, an iPhone while Mosh is on screen or a call has not
 ended, as CallKit keeps the app running through it: one placed or answered
 on screen, or one a VoIP push woke it for.
 Leaving stops Tor, which closes its streams and services; coming back
 starts it again from the warm state dirs with the same addresses, and
 dials again every peer and route asked for before. A sleeping phone's first
 frame may take 10 to 30 s. Desktops always allow it.
+
+Until 2026-12-10 Android stopped Tor in the background with waiting on too.
+An anonymous chat has no Moss path, so its messages did not arrive, and the
+wake push that stood for them was dropped, because a phone whose Moss is
+reachable shows no push (ADR 0055, "Connected phones"). Background waiting is
+the user's choice to stay reachable, so Tor now runs for as long as it does,
+at the battery cost of keeping the onion service's circuits up. An Android
+phone that does not wait still stops Tor on leaving.
 
 Debug test runs set `MOSH_TEST_TOR=off` or `loopback`, so no harness
 worker reaches the live Tor network. Real-process scenarios set

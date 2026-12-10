@@ -5,9 +5,9 @@
 //! route or the "always anonymous" switch. A user that needs Tor only for a
 //! while, such as a wake tunnel, holds it instead, and Tor that nothing
 //! demanded stops once the last hold is let go. A phone also allows it only
-//! while Mosh is on screen or handling a push; leaving the foreground stops
-//! it, and coming back starts it again from the warm state dirs with the
-//! same onion addresses. Stopping drops the tokio runtime, which takes
+//! while Mosh is on screen, waits in the background (Android) or handles a
+//! push; leaving without background waiting stops it, and coming back
+//! starts it again from the warm state dirs with the same onion addresses. Stopping drops the tokio runtime, which takes
 //! arti, every onion service and every stream with it.
 
 use std::sync::{Arc, Mutex};
@@ -173,7 +173,8 @@ mod tests {
         assert_eq!(starts.load(Ordering::SeqCst), 1);
     }
 
-    // A phone runs Tor only in the foreground or while it handles a push.
+    // A phone that does not wait in the background runs Tor only in the
+    // foreground or while it handles a push.
     #[test]
     fn leaving_the_foreground_stops_tor_and_coming_back_starts_it_again() {
         let dir = TempDirectory::new("mosh-tor-engine-foreground");

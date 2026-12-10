@@ -15,14 +15,14 @@ import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
 import '../support/scriptable_bridge.dart';
 
 Map<String, Object?> _state(int revision,
-        {bool interactive = false, bool woken = false}) =>
+        {bool interactive = false, bool woken = false, bool waiting = false}) =>
     {
       'revision': revision,
       'intentRevision': 1,
       'interactive': interactive,
       'woken': woken,
-      'waitingEnabled': true,
-      'serviceRunning': true,
+      'waitingEnabled': waiting,
+      'serviceRunning': waiting || woken,
       'setupComplete': true,
       'notificationsAllowed': true,
       'batteryExempt': false,
@@ -43,8 +43,8 @@ void main() {
   tearDown(() =>
       binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
 
-  test('an Android phone runs Tor on screen and for a push, not in background',
-      () async {
+  Future<List<bool>> torAllowedThrough(
+      List<Map<String, Object?>> states) async {
     binding.defaultBinaryMessenger.setMockMethodCallHandler(
         channel, (_) async => _state(1, interactive: true));
     final platform = AndroidWaitingPlatform();
@@ -62,13 +62,38 @@ void main() {
     await platform.refresh();
     container.listen(torForegroundProvider, (_, __) {});
 
-    await nativeSays(_state(2));
-    await nativeSays(_state(3, woken: true));
-    await nativeSays(_state(4, woken: true, interactive: true));
-    await nativeSays(_state(5));
+    for (final state in states) {
+      await nativeSays(state);
+    }
+    return bridge.argValues<bool>(BridgeMethod.setTorAllowed, 'allowed');
+  }
 
-    expect(bridge.argValues<bool>(BridgeMethod.setTorAllowed, 'allowed'),
-        [true, false, true, false]);
+  test(
+      'an Android phone without background waiting runs Tor on screen and for a push',
+      () async {
+    final allowed = await torAllowedThrough([
+      _state(2),
+      _state(3, woken: true),
+      _state(4, woken: true, interactive: true),
+      _state(5),
+    ]);
+
+    expect(allowed, [true, false, true, false]);
+  });
+
+  // An anonymous chat arrives over Tor alone, so a phone that waits in the
+  // background and stopped Tor received nothing until it was opened.
+  test('an Android phone that waits in the background keeps Tor running',
+      () async {
+    final allowed = await torAllowedThrough([
+      _state(2, waiting: true),
+      _state(3, waiting: true, interactive: true),
+      _state(4, waiting: true),
+      _state(5),
+    ]);
+
+    expect(allowed, [true, false],
+        reason: 'Tor stops only once waiting is stopped');
   });
 
   // A VoIP push wakes an iPhone in the background, where its anonymous

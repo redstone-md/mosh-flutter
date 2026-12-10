@@ -6,9 +6,11 @@ import 'package:mosh/src/features/background/android_waiting_owner.dart';
 import 'package:mosh/src/platform/ios_system_calls.dart';
 import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
 
-/// Lets a phone run Tor only while Mosh is on screen or handling a push
-/// (MOSH-177). Android's waiting service knows both: a push opens a wake
-/// window. An iPhone has its lifecycle, so a push that starts the app
+/// Lets a phone run Tor only while Mosh is on screen, waits in the
+/// background or handles a push (MOSH-177). Android's waiting service knows
+/// all three: an anonymous chat arrives over Tor alone, so Tor runs for as
+/// long as background waiting does, and a push opens a wake window. An
+/// iPhone is suspended in the background and has its lifecycle, so a push that starts the app
 /// without a window counts until the app goes to the background, and a
 /// call keeps Tor allowed in the background until it ends: one CallKit
 /// shows, placed or answered on screen, or one a VoIP push woke it for.
@@ -27,7 +29,9 @@ final torForegroundProvider = Provider<void>((ref) {
     final platform = waiting.platform;
     void changed() {
       final state = platform.state;
-      if (state != null) apply(state.interactive || state.woken);
+      if (state == null) return;
+      final waits = state.waitingEnabled && state.serviceRunning;
+      apply(state.interactive || state.woken || waits);
     }
 
     platform.addListener(changed);
