@@ -15,6 +15,7 @@ import 'call_video_surfaces.dart';
 import 'call_view_state.dart';
 import 'call_window_parts.dart' show CallFullScreen;
 import 'main_window_call_frame.dart';
+import 'package:mosh/src/routing/system_back_owner.dart';
 import 'voice_call_layer.dart';
 
 /// The call in the main window. Open it takes the window, and on desktop
@@ -148,32 +149,35 @@ class _MainWindowCallHostState extends ConsumerState<MainWindowCallHost> {
 
   Widget _controls(String session, CallForm form) {
     final window = _window;
-    return BackButtonListener(
-      onBackButtonPressed: () async {
-        if (form != CallForm.open ||
-            Navigator.of(context, rootNavigator: true).canPop()) {
-          return false;
-        }
-        _minimize();
-        return true;
-      },
-      child: VoiceCallLayer(
-          key: ValueKey(session),
-          sessionId: session,
-          peerOverride: widget.call?.peer,
-          l: AppLocalizations.of(context)!,
-          form: form,
-          video: widget.video,
-          fullScreen: window == null
-              ? null
-              : CallFullScreen(
-                  window: window, onToggle: () => _toggleFullScreen(window)),
-          onMinimize: _minimize,
-          onOpen: ref.read(callPresentationProvider.notifier).open,
-          onOpenConversation: () {
+    return SystemBackClaim(
+        holds: form == CallForm.open,
+        child: BackButtonListener(
+          onBackButtonPressed: () async {
+            if (form != CallForm.open ||
+                Navigator.of(context, rootNavigator: true).canPop()) {
+              return false;
+            }
             _minimize();
-            widget.onOpenConversation?.call(session);
-          }),
-    );
+            return true;
+          },
+          child: VoiceCallLayer(
+              key: ValueKey(session),
+              sessionId: session,
+              peerOverride: widget.call?.peer,
+              l: AppLocalizations.of(context)!,
+              form: form,
+              video: widget.video,
+              fullScreen: window == null
+                  ? null
+                  : CallFullScreen(
+                      window: window,
+                      onToggle: () => _toggleFullScreen(window)),
+              onMinimize: _minimize,
+              onOpen: ref.read(callPresentationProvider.notifier).open,
+              onOpenConversation: () {
+                _minimize();
+                widget.onOpenConversation?.call(session);
+              }),
+        ));
   }
 }
