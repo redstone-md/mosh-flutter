@@ -222,6 +222,8 @@ pub(crate) fn reconcile() {
         state.reachability,
     );
     update_execution(owner, &mut state, facts);
+    // Known while still on screen, so leaving it never stops Tor first.
+    shared_runtime::wait_for_tor_rooms(state.waiting_enabled);
     state.reachability = Some(native_state(&owner.node, &state).1);
     let changed = before
         != (

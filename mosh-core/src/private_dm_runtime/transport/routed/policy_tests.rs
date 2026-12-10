@@ -140,3 +140,26 @@ fn a_room_with_many_members_is_direct_only_while_every_one_is_trusted() {
     policy.room_mut("group").describe(Party::Members(members));
     assert_eq!(policy.room_route("group", false), Route::Tor);
 }
+
+// A phone that waits in the background keeps Tor only for a chat that
+// arrives over it, and lets it go once the last such chat is trusted.
+#[test]
+fn some_room_is_tor_only_until_every_described_one_is_trusted() {
+    let mut policy = Policy::default();
+    policy.room_mut("undescribed");
+    assert!(!policy.any_tor_only(false), "nobody is behind it yet");
+    policy
+        .room_mut("trusted")
+        .describe(Party::Counterpart(counterpart("a", true)));
+    assert!(!policy.any_tor_only(false));
+    assert!(policy.any_tor_only(true), "always anonymous");
+
+    policy
+        .room_mut("stranger")
+        .describe(Party::Counterpart(counterpart("b", false)));
+    assert!(policy.any_tor_only(false));
+    policy
+        .room_mut("stranger")
+        .describe(Party::Counterpart(counterpart("b", true)));
+    assert!(!policy.any_tor_only(false));
+}

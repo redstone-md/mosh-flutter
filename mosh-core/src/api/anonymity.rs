@@ -4,8 +4,8 @@
 //! Tor starts the first time something needs it (MOSH-177): an anonymous
 //! chat, a contact address or request, or the switch; a wake tunnel holds
 //! it only while its connection lasts. A phone runs it only
-//! while Mosh is on screen, waits in the background (Android) or handles a
-//! push. Its state and the onion
+//! while Mosh is on screen or handles a push, and Android while it waits
+//! in the background with a room that only Tor reaches. Its state and the onion
 //! service keys stay in the app's data dir, so the installation keeps its
 //! .onion across launches.
 
@@ -50,8 +50,8 @@ pub fn tor_status() -> TorStatus {
 }
 
 /// Whether the app may run Tor now: a phone says so as Mosh comes on
-/// screen, waits in the background or takes a push, and takes it back
-/// once none of these holds. Desktops never call it, so they always may.
+/// screen or takes a push, and takes it back in the background. Desktops
+/// never call it, so they always may.
 pub fn set_tor_allowed(allowed: bool) {
     allow_tor(allowed);
 }

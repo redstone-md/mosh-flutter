@@ -242,6 +242,14 @@ impl Policy {
         self.room_route(room, always_anonymous) == Route::Tor
     }
 
+    /// Whether some described room is reached only over Tor, so nothing
+    /// arrives for it while Tor is down.
+    pub fn any_tor_only(&self, always_anonymous: bool) -> bool {
+        self.rooms
+            .iter()
+            .any(|(room, state)| state.party.is_some() && self.tor_only(room, always_anonymous))
+    }
+
     /// The chats other than `room`: their route may change with `room`'s.
     pub fn other_chats(&self, room: &str) -> Vec<String> {
         self.rooms

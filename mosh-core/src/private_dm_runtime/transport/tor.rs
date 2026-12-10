@@ -180,10 +180,15 @@ impl TorDmTransport {
     }
 
     /// Whether the app may run Tor now. A phone allows it only while Mosh
-    /// is on screen, waits in the background or handles a push; a desktop
-    /// always does.
+    /// is on screen or handles a push; a desktop always does.
     pub fn set_allowed(&self, allowed: bool) {
         self.engine.allow(allowed, &self.shared, &self.dirs);
+    }
+
+    /// Whether Android waits in the background with a room only Tor
+    /// reaches: Tor then runs without [`Self::set_allowed`] too.
+    pub fn set_waiting(&self, waiting: bool) {
+        self.engine.wait(waiting, &self.shared, &self.dirs);
     }
 
     /// A loopback port that carries one connection through Tor to

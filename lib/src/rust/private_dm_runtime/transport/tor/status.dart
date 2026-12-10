@@ -8,7 +8,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 enum TorPhase {
   /// Not running: nothing has needed Tor yet, or the phone is in the
-  /// background without background waiting.
+  /// background with no room that only Tor reaches.
   idle,
 
   /// Bootstrapping: anonymous chats wait.

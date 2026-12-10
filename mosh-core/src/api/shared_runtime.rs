@@ -135,6 +135,17 @@ pub(crate) fn allow_tor(allowed: bool) {
     }
 }
 
+/// Whether Android's background waiting runs (`waits`): Tor then stays up
+/// off screen too, but only while some room is reached over nothing else,
+/// as the route policy says now. A trusted-only installation still stops
+/// it on leaving the screen.
+pub(crate) fn wait_for_tor_rooms(waits: bool) {
+    let needed = waits && ROUTES.get().is_some_and(|routes| routes.any_tor_only());
+    if let Some(anonymity) = ANONYMITY.get() {
+        anonymity.tor.set_waiting(needed);
+    }
+}
+
 /// The route policy over `shared_node` and Tor: a group is judged by the
 /// trust its members' chats carry, and moving the node leaves every room
 /// the route no longer allows on Moss first (ADR 0059).
