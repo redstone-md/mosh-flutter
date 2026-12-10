@@ -116,6 +116,12 @@ impl<const FIRST_MS: u64, const MAX_MS: u64> Backoff<FIRST_MS, MAX_MS> {
 pub(crate) type OwnerWakes = Backoff<{ 2 * 60_000 }, { 60 * 60_000 }>;
 
 impl OutgoingRequest {
+    /// Whether the saved link still reads: a link of a retired format does
+    /// not, and [`Self::address`] assumes it does.
+    pub fn readable(&self) -> bool {
+        ContactLink::parse(&self.link).is_ok()
+    }
+
     pub fn address(&self) -> ContactLink {
         ContactLink::parse(&self.link).expect("saved links were verified")
     }

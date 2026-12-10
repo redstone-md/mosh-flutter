@@ -98,7 +98,8 @@ public final class MoshAccessPolicy {
 
     /**
      * Leaving starts the grace deadline. It runs on the main thread as the
-     * screen goes off, where a stalled fsync costs an ANR, so it is saved
+     * screen goes off or the Activity stops, where a stalled fsync costs an
+     * ANR, so it is saved
      * behind: the record it replaces is interactive, which a cold process
      * reads as locked, so losing the save never opens anything.
      */
