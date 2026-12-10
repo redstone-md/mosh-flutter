@@ -155,7 +155,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     if (body.isEmpty) return;
     _composer.clear();
     final revision = _composerRevision;
-    _restoreRefusedDraft(await _controller.sendBody(body), revision);
+    final key = _target.key;
+    _restoreRefusedDraft(await _controller.sendBody(body), key, revision);
   }
 
   /// Retry may clear the restored failed draft, never a newer draft.
@@ -165,17 +166,20 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     if (failure == null) return;
     if (_composer.text.trim() == failure.body) _composer.clear();
     final revision = _composerRevision;
-    _restoreRefusedDraft(await _controller.retryFailedSend(), revision);
+    final key = _target.key;
+    _restoreRefusedDraft(await _controller.retryFailedSend(), key, revision);
   }
 
-  void _restoreRefusedDraft(ConversationSendOutcome outcome, int revision) {
+  /// Puts a refused text back for the chat [key] it was sent in.
+  void _restoreRefusedDraft(
+      ConversationSendOutcome outcome, String key, int revision) {
     if (outcome.sent || outcome.body.isEmpty) return;
     final draft = TextEditingValue(
       text: outcome.body,
       selection: TextSelection.collapsed(offset: outcome.body.length),
     );
-    // A chat closed while sending shows the text on its next visit.
-    if (!mounted) return _drafts.offer(_target.key, draft);
+    // A chat closed or swapped out while sending shows it on its next visit.
+    if (!mounted || key != _target.key) return _drafts.offer(key, draft);
     if (_composerRevision != revision || _composer.text.isNotEmpty) return;
     _composer.value = draft;
   }

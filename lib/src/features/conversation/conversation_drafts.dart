@@ -15,9 +15,13 @@ class ConversationDrafts {
   TextEditingValue take(String key) =>
       _byKey.remove(key) ?? TextEditingValue.empty;
 
-  /// Keeps [draft] for conversation [key]; an empty one keeps nothing.
+  /// Keeps [draft] for conversation [key]; an empty one clears it.
   void keep(String key, TextEditingValue draft) {
-    if (draft.text.isNotEmpty) _byKey[key] = draft;
+    if (draft.text.isEmpty) {
+      _byKey.remove(key);
+    } else {
+      _byKey[key] = draft;
+    }
   }
 
   /// Keeps [draft] for conversation [key] unless a newer one is waiting.

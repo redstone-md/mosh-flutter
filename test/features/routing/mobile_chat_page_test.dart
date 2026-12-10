@@ -125,4 +125,33 @@ void main() {
       expect(find.text('half a thought'), findsOneWidget);
     }
   });
+
+  testWidgets('a text refused after the screen moved on waits in its own chat',
+      (tester) async {
+    final sent = Completer<void>();
+    final gateway = ScriptableGateway()
+      ..seedSessions([
+        shellSession(sessionId: 'alice', peer: 'Alice'),
+        shellSession(sessionId: 'bob', peer: 'Bob'),
+      ])
+      ..respondNext(GatewayMethod.send, sent.future);
+    await pumpShellApp(tester,
+        gateway: gateway,
+        physical: const Size(1200, 900),
+        location: AppRoutes.dmFor('alice'));
+    final composer = find.byType(TextField).last;
+    await tester.enterText(composer, 'for alice');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+
+    appRouter.go(AppRoutes.dmFor('bob'));
+    await tester.pumpAndSettle();
+    sent.completeError(StateError('refused'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(composer).controller!.text, isEmpty);
+
+    appRouter.go(AppRoutes.dmFor('alice'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(composer).controller!.text, 'for alice');
+  });
 }
