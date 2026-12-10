@@ -6,6 +6,22 @@ All notable changes to Mosh are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-10
+
+### Added
+
+- On iPhone, a swipe from the left edge leaves a chat for the chat list and a
+  settings section for the section list. Both now slide in as pages.
+
+### Fixed
+
+- On Android, Back no longer closes Mosh from a chat opened by tapping a
+  notification, after a dialog closes, or while a call is open over the chat
+  list.
+- Back from the licenses page returns to About, not to the settings list.
+- A draft waits in a chat you leave, and a message that fails to send after
+  you left comes back as that chat's draft.
+
 ## [0.34.0] - 2026-12-09
 
 ### Fixed

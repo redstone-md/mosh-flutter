@@ -1,0 +1,3 @@
+• Back no longer closes Mosh from a chat opened by a notification.
+• Back stays in Mosh after a dialog closes or with a call open.
+• A draft waits in a chat you leave.
