@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show Size;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -32,6 +33,9 @@ final class NativeCallScenario {
 
   static Future<NativeCallScenario> start() async {
     await windowManager.ensureInitialized();
+    // The macOS runner opens at 800 points, where the chat header moves
+    // the video call into its menu; Windows opens at this size.
+    await windowManager.setSize(const Size(1280, 720));
     final data = Platform.environment['MOSH_CALL_UI_TEST_DATA_DIR'];
     if (data == null) {
       throw StateError('Use node scripts/moss-test.mjs --native-call-ui');
@@ -49,7 +53,10 @@ final class NativeCallScenario {
         request: AcceptInviteRequest(
             displayName: 'Local video caller',
             inviteUri: invite['invite_uri'] as String,
-            listenPort: 0));
+            listenPort: 0,
+            // The peer trusts back, so the call takes the direct path, not
+            // an onion rendezvous the local tracker has no relay for.
+            inPerson: true));
     return NativeCallScenario._(bridge, peer, local.sessionId);
   }
 
