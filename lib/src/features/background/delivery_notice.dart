@@ -84,7 +84,7 @@ class _DeliveryNoticeState extends ConsumerState<DeliveryNotice> {
     try {
       switch (problem) {
         case DeliveryProblem.notificationsOff:
-          await _allowNotifications(platform);
+          await allowNotifications(ref, platform);
         case DeliveryProblem.noBackground || DeliveryProblem.serviceStopped:
           await platform.enable();
           await owner.refresh();
@@ -95,15 +95,16 @@ class _DeliveryNoticeState extends ConsumerState<DeliveryNotice> {
       if (mounted) setState(() => _busy = false);
     }
   }
+}
 
-  /// Android asks only until the user refused twice; after that only its
-  /// settings turn notifications back on.
-  Future<void> _allowNotifications(AndroidWaitingPlatform platform) async {
-    ref.invalidate(notificationsReadyProvider);
-    await ref.read(notificationsReadyProvider.future);
-    await platform.refresh();
-    if (platform.state?.notificationsAllowed != true) {
-      await platform.openNotificationSettings();
-    }
+/// Asks for notifications again. Android asks only until the user refused
+/// twice; after that only its settings turn them back on.
+Future<void> allowNotifications(
+    WidgetRef ref, AndroidWaitingPlatform platform) async {
+  ref.invalidate(notificationsReadyProvider);
+  await ref.read(notificationsReadyProvider.future);
+  await platform.refresh();
+  if (platform.state?.notificationsAllowed != true) {
+    await platform.openNotificationSettings();
   }
 }

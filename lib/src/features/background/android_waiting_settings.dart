@@ -6,9 +6,9 @@ import 'package:mosh/src/app/mosh_switch.dart';
 import 'package:mosh/src/features/settings/settings_card.dart';
 import 'package:mosh/src/features/shared/confirm_dialog.dart';
 import 'package:mosh/src/features/shared/mosh_dialog_route.dart';
-import 'package:mosh/src/state/notifications_provider.dart';
 import 'package:mosh/src/rust/api/background/types.dart';
 import 'android_waiting_owner.dart';
+import 'delivery_notice.dart';
 
 class AndroidWaitingSettings extends ConsumerStatefulWidget {
   const AndroidWaitingSettings({super.key});
@@ -89,11 +89,7 @@ class _WaitingSettingsState extends ConsumerState<AndroidWaitingSettings> {
         TextButton(
             onPressed: _busy
                 ? null
-                : () => _run(() async {
-                      ref.invalidate(notificationsReadyProvider);
-                      await ref.read(notificationsReadyProvider.future);
-                      await platform.refresh();
-                    }),
+                : () => _run(() => allowNotifications(ref, platform)),
             child: Text(l.settingsBackgroundNotifications)),
       if (state?.waitingEnabled == true && state?.batteryExempt != true)
         TextButton(
