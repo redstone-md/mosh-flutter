@@ -1,22 +1,17 @@
 //! Whether Mosh's own delivery brings messages in right now. Android shows
-//! it on the waiting notification and drops wake pushes while it holds, so
-//! it must not claim more than is true.
+//! Moss's side on the waiting notification and drops wake pushes while both
+//! Moss and a wanted Tor deliver, so neither may claim more than is true.
 use super::{BackgroundMode as Mode, BackgroundReachability as Reach};
 use crate::moss_ffi::{ActivityMode, ActivitySnapshot};
 use crate::private_dm_runtime::TorPhase;
 
 /// Moss delivers while its waiting attachment is ready, or on screen while
-/// it has a peer. Anonymous chats arrive over Tor alone, so a Tor that was
-/// asked for and is not up yet keeps the answer at attaching.
-pub(super) fn reachability(
-    snapshot: Option<&ActivitySnapshot>,
-    actual: Mode,
-    tor: TorPhase,
-) -> Reach {
+/// it has a peer. Android's waiting notification shows this alone.
+pub(super) fn reachability(snapshot: Option<&ActivitySnapshot>, actual: Mode) -> Reach {
     let Some(snapshot) = snapshot else {
         return Reach::Unavailable;
     };
-    let moss = match (actual, snapshot.waiting_reachability.as_deref()) {
+    match (actual, snapshot.waiting_reachability.as_deref()) {
         (Mode::Waiting, Some("ready"))
             if snapshot.requested_activity_mode == ActivityMode::Waiting =>
         {
@@ -25,11 +20,14 @@ pub(super) fn reachability(
         (Mode::Active, _) if snapshot.peer_count > 0 => Reach::Ready,
         (_, Some("attaching")) => Reach::Attaching,
         _ => Reach::Unavailable,
-    };
-    match (moss, tor) {
-        (Reach::Ready, TorPhase::Starting | TorPhase::Failed) => Reach::Attaching,
-        (moss, _) => moss,
     }
+}
+
+/// Whether a Tor that was asked for is not up: rooms reached only over it
+/// get nothing then, so their wake pushes must be shown. Dart reads the
+/// phase itself (`tor_status`); here a change of it asks for a new turn.
+pub(super) fn tor_down(tor: TorPhase) -> bool {
+    matches!(tor, TorPhase::Starting | TorPhase::Failed)
 }
 
 #[cfg(test)]
@@ -53,7 +51,7 @@ mod tests {
     fn an_open_mosh_with_a_peer_delivers_and_one_without_does_not() {
         let open = |peers| {
             let snapshot = moss(ActivityMode::Active, None, peers);
-            reachability(Some(&snapshot), Mode::Active, TorPhase::Idle)
+            reachability(Some(&snapshot), Mode::Active)
         };
         assert_eq!(open(1), Reach::Ready);
         assert_eq!(open(0), Reach::Unavailable);
@@ -63,7 +61,7 @@ mod tests {
     fn waiting_delivers_once_its_attachment_is_ready() {
         let waiting = |state| {
             let snapshot = moss(ActivityMode::Waiting, Some(state), 0);
-            reachability(Some(&snapshot), Mode::Waiting, TorPhase::Idle)
+            reachability(Some(&snapshot), Mode::Waiting)
         };
         assert_eq!(waiting("ready"), Reach::Ready);
         assert_eq!(waiting("attaching"), Reach::Attaching);
@@ -72,25 +70,21 @@ mod tests {
         let mut leaving = moss(ActivityMode::Waiting, Some("ready"), 0);
         leaving.requested_activity_mode = ActivityMode::Active;
         assert_eq!(
-            reachability(Some(&leaving), Mode::Waiting, TorPhase::Idle),
+            reachability(Some(&leaving), Mode::Waiting),
             Reach::Unavailable,
             "an attachment being given up is not relied on"
         );
-        assert_eq!(
-            reachability(None, Mode::Offline, TorPhase::Idle),
-            Reach::Unavailable
-        );
+        assert_eq!(reachability(None, Mode::Offline), Reach::Unavailable);
     }
 
     // A wake push is dropped while Mosh delivers by itself, and an
-    // anonymous chat's message has no way in but Tor.
+    // anonymous chat's message has no way in but Tor. The waiting
+    // notification does not follow it: Moss still delivers.
     #[test]
-    fn a_tor_that_is_wanted_and_not_up_keeps_delivery_from_reading_ready() {
-        let snapshot = moss(ActivityMode::Waiting, Some("ready"), 0);
-        let with = |tor| reachability(Some(&snapshot), Mode::Waiting, tor);
-        assert_eq!(with(TorPhase::Running), Reach::Ready);
-        assert_eq!(with(TorPhase::Idle), Reach::Ready, "nothing needs Tor");
-        assert_eq!(with(TorPhase::Starting), Reach::Attaching);
-        assert_eq!(with(TorPhase::Failed), Reach::Attaching);
+    fn only_a_tor_that_is_wanted_and_not_up_counts_as_down() {
+        assert!(!tor_down(TorPhase::Running));
+        assert!(!tor_down(TorPhase::Idle), "nothing needs Tor");
+        assert!(tor_down(TorPhase::Starting));
+        assert!(tor_down(TorPhase::Failed));
     }
 }

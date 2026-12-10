@@ -31,8 +31,9 @@ struct State {
     limitation: Option<String>,
     calls: u32,
     transfers: u32,
-    /// As last reconciled, so a change of it alone is reported too.
-    reachability: Option<Reach>,
+    /// Moss's reachability and whether a wanted Tor is down, as last
+    /// reconciled, so a change of either alone is reported too.
+    reachability: Option<(Reach, bool)>,
 }
 
 pub(super) fn store() -> Result<Arc<Persistence>, String> {
@@ -224,7 +225,11 @@ pub(crate) fn reconcile() {
     update_execution(owner, &mut state, facts);
     // Known while still on screen, so leaving it never stops Tor first.
     shared_runtime::wait_for_tor_rooms(state.waiting_enabled);
-    state.reachability = Some(native_state(&owner.node, &state).1);
+    let tor = shared_runtime::anonymity().tor.status().phase;
+    state.reachability = Some((
+        native_state(&owner.node, &state).1,
+        super::reachability::tor_down(tor),
+    ));
     let changed = before
         != (
             state.applied_mode,
@@ -370,8 +375,7 @@ fn native_state(node: &MossNode, state: &State) -> (Mode, Reach, u32) {
         (_, _) if !node.transport_running() => Mode::Offline,
         _ => Mode::Active,
     };
-    let tor = shared_runtime::anonymity().tor.status().phase;
-    let reachability = super::reachability::reachability(snapshot.as_ref(), actual, tor);
+    let reachability = super::reachability::reachability(snapshot.as_ref(), actual);
     (
         actual,
         reachability,

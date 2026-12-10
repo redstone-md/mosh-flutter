@@ -1,3 +1,4 @@
+import 'package:mosh/src/rust/api/anonymity.dart' as anonymity;
 import 'package:mosh/src/rust/api/background.dart' as api;
 import 'package:mosh/src/rust/api/background/transfers.dart' as transfers;
 import 'package:mosh/src/rust/persistence/user_transfers/types.dart';
@@ -6,6 +7,7 @@ import 'package:mosh/src/rust/api/background/types.dart';
 import 'package:mosh/src/rust/api/background/call_actions.dart';
 import 'package:mosh/src/rust/api/private_dm.dart' as dm;
 import 'package:mosh/src/rust/private_dm_runtime/contracts.dart';
+import 'package:mosh/src/rust/private_dm_runtime/transport/tor/status.dart';
 import 'package:mosh/src/rust/persistence/background_delivery.dart';
 
 /// The approved installation bridge; widgets never own native background work.
@@ -34,6 +36,13 @@ class BackgroundCommands {
       transfers.resumeUserAttachmentTransfer(id: id);
 
   Future<BackgroundStatus> status() => api.backgroundStatus();
+
+  /// Whether a Tor some room needs is not up, so nothing arrives for it.
+  Future<bool> torDown() async {
+    final phase = (await anonymity.torStatus()).phase;
+    return phase == TorPhase.starting || phase == TorPhase.failed;
+  }
+
   Future<SessionSnapshot> callSnapshot(String id) =>
       dm.pollSession(sessionId: id);
   Future<BackgroundCallActionResult> callAction(String capability) =>
