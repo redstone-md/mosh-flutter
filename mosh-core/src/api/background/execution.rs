@@ -31,6 +31,8 @@ struct State {
     limitation: Option<String>,
     calls: u32,
     transfers: u32,
+    /// As last reconciled, so a change of it alone is reported too.
+    reachability: Option<Reach>,
 }
 
 pub(super) fn store() -> Result<Arc<Persistence>, String> {
@@ -86,6 +88,7 @@ fn construct_owner() -> Result<Owner, String> {
             limitation: None,
             calls: 0,
             transfers: 0,
+            reachability: None,
         }),
     })
 }
@@ -216,14 +219,17 @@ pub(crate) fn reconcile() {
         state.calls,
         state.transfers,
         state.limitation.clone(),
+        state.reachability,
     );
     update_execution(owner, &mut state, facts);
+    state.reachability = Some(native_state(&owner.node, &state).1);
     let changed = before
         != (
             state.applied_mode,
             state.calls,
             state.transfers,
             state.limitation.clone(),
+            state.reachability,
         );
     drop(state);
     if changed {
@@ -362,21 +368,8 @@ fn native_state(node: &MossNode, state: &State) -> (Mode, Reach, u32) {
         (_, _) if !node.transport_running() => Mode::Offline,
         _ => Mode::Active,
     };
-    let reachability = match snapshot
-        .as_ref()
-        .and_then(|s| s.waiting_reachability.as_deref())
-    {
-        Some("ready")
-            if actual == Mode::Waiting
-                && snapshot
-                    .as_ref()
-                    .is_some_and(|s| s.requested_activity_mode == ActivityMode::Waiting) =>
-        {
-            Reach::Ready
-        }
-        Some("attaching") => Reach::Attaching,
-        _ => Reach::Unavailable,
-    };
+    let tor = shared_runtime::anonymity().tor.status().phase;
+    let reachability = super::reachability::reachability(snapshot.as_ref(), actual, tor);
     (
         actual,
         reachability,

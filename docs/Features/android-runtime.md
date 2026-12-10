@@ -45,7 +45,11 @@ One default-network observer forwards coalesced hints to the existing native
 Moss owner on a bounded worker. Startup and handover use bounded partial wake
 locks (15 and 10 seconds); continuous CPU wakefulness is not assumed. The quiet
 service notification reflects actual native reachability and permission limits,
-not merely the existence of a foreground service. Android can still reclaim
+not merely the existence of a foreground service. Reachability means Mosh's
+own delivery works now: a ready waiting attachment in the background, a
+connected Moss peer on screen, and in both a Tor that is up whenever an
+anonymous chat needs it. Wake pushes are dropped only while that holds, and
+the ones shown before are cleared when Mosh opens with it. Android can still reclaim
 the process, and Doze/network/energy acceptance requires physical measurements.
 
 The native message publisher reuses the installed notification builder and

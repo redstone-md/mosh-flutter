@@ -37,7 +37,7 @@ mod tests;
 mod transport_owner;
 
 pub use crate::stream_transport::STREAM_INBOX_CHANNEL_PREFIX;
-pub(crate) use activity::ActivityMode;
+pub(crate) use activity::{ActivityMode, ActivitySnapshot};
 pub use announcer::announce_while_alive;
 pub(crate) use callbacks::connected_peer_revision;
 pub use callbacks::{
