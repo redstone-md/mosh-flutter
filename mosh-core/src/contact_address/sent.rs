@@ -2,6 +2,7 @@
 //! they became. They stay on this installation: linked devices never
 //! exchange them.
 use super::book::{decode, encode};
+use super::link::ContactLink;
 use super::records::{OutgoingRequest, Withdrawal};
 use crate::persistence::{Persistence, PersistenceError};
 use std::collections::{BTreeMap, BTreeSet};
@@ -33,14 +34,24 @@ impl Sent {
         }
     }
 
-    /// Takes a sent request or chat row; rows of other kinds are left.
+    /// Takes a sent request or chat row; rows of other kinds are left. A
+    /// request whose link this version no longer reads names an address it
+    /// cannot reach, so its row is deleted.
     pub fn load(&mut self, key: &str, row: &[u8]) -> Result<(), PersistenceError> {
         if let Some(address) = key.strip_prefix(OUTGOING) {
-            self.outgoing.insert(address.to_string(), decode(row)?);
+            let request: OutgoingRequest = decode(row)?;
+            if !readable(&request) {
+                return self.store.delete_contact_address_row(key);
+            }
+            self.outgoing.insert(address.to_string(), request);
         } else if let Some(address) = key.strip_prefix(CHAT) {
             self.chats.insert(address.to_string(), decode(row)?);
         } else if let Some(id) = key.strip_prefix(WITHDRAWN) {
-            self.withdrawn.insert(id.to_string(), decode(row)?);
+            let withdrawal: Withdrawal = decode(row)?;
+            if !readable(&withdrawal.request) {
+                return self.store.delete_contact_address_row(key);
+            }
+            self.withdrawn.insert(id.to_string(), withdrawal);
         }
         Ok(())
     }
@@ -163,4 +174,10 @@ impl Sent {
             .get(&hex::encode(address_key))
             .map(String::as_str)
     }
+}
+
+/// Whether `request`'s link still reads: [`OutgoingRequest::address`]
+/// assumes it does.
+fn readable(request: &OutgoingRequest) -> bool {
+    ContactLink::parse(&request.link).is_ok()
 }

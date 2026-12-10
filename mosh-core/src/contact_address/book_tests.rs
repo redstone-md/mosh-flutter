@@ -1,7 +1,7 @@
 use super::*;
 use crate::contact_address::frames::RequestIntro;
 use crate::contact_address::link::ContactLink;
-use crate::contact_address::records::OutgoingRequest;
+use crate::contact_address::records::{OutgoingRequest, Withdrawal};
 use crate::contact_address::tests::open_book;
 use crate::contact_address::WakeRotation;
 use crate::test_temp_directory::TempDirectory;
@@ -248,13 +248,8 @@ fn a_merged_request_comes_without_an_accept_a_withdrawal_cancelled() {
 /// A withdrawal that cannot be saved whole keeps the request it would have
 /// replaced, never both: a request left beside its withdrawal would be sent
 /// again once the withdrawal expires.
-#[test]
-fn a_withdrawal_that_cannot_be_saved_keeps_only_the_request() {
-    let directory = TempDirectory::new("mosh-contact-withdraw-unsaved");
-    let store = store(&directory);
-    let mut book = open_book(store.clone()).unwrap();
-    let link = book.show("Аня").unwrap();
-    let request = OutgoingRequest {
+fn outgoing(link: String) -> OutgoingRequest {
+    OutgoingRequest {
         link,
         intro: RequestIntro {
             request_id: [3; 16],
@@ -274,7 +269,15 @@ fn a_withdrawal_that_cannot_be_saved_keeps_only_the_request() {
         owner_wakes: Default::default(),
         in_person: false,
         meeting_nonce: None,
-    };
+    }
+}
+
+#[test]
+fn a_withdrawal_that_cannot_be_saved_keeps_only_the_request() {
+    let directory = TempDirectory::new("mosh-contact-withdraw-unsaved");
+    let store = store(&directory);
+    let mut book = open_book(store.clone()).unwrap();
+    let request = outgoing(book.show("Аня").unwrap());
     let address_key = request.address().address_key;
     book.sent.save_outgoing(request.clone()).unwrap();
     let fault = store.refuse_background_delivery_writes();
@@ -283,4 +286,42 @@ fn a_withdrawal_that_cannot_be_saved_keeps_only_the_request() {
     let reopened = open_book(store).unwrap();
     assert!(reopened.sent.outgoing_to(&address_key).is_some());
     assert_eq!(reopened.sent.withdrawals().count(), 0);
+}
+
+/// A request saved under a link format this version no longer reads (the
+/// version 1 links before MOSH-178) is dropped on open, not a panic later.
+#[test]
+fn a_saved_request_whose_link_no_longer_reads_is_dropped() {
+    let directory = TempDirectory::new("mosh-contact-stale-link");
+    let store = store(&directory);
+    let mut book = open_book(store.clone()).unwrap();
+    let request = outgoing(book.show("Аня").unwrap());
+    let address = hex::encode(request.address().address_key);
+    let stale = OutgoingRequest {
+        link: "mosh:contact/unsupported".into(),
+        ..request.clone()
+    };
+    store
+        .put_contact_address_row(
+            &format!("out:{address}"),
+            &serde_json::to_vec(&stale).unwrap(),
+        )
+        .unwrap();
+    let withdrawn = Withdrawal::new(stale, 0);
+    store
+        .put_contact_address_row("withdrawn:0303", &serde_json::to_vec(&withdrawn).unwrap())
+        .unwrap();
+
+    let reopened = open_book(store.clone()).unwrap();
+    assert_eq!(reopened.sent.outgoing().count(), 0);
+    assert_eq!(reopened.sent.withdrawals().count(), 0);
+    let keys: Vec<String> = store
+        .contact_address_rows()
+        .unwrap()
+        .into_iter()
+        .map(|(key, _)| key)
+        .collect();
+    assert!(!keys
+        .iter()
+        .any(|key| key.starts_with("out:") || key.starts_with("withdrawn:")));
 }
