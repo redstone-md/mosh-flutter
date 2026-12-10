@@ -54,6 +54,18 @@ whole: Moss reachable and no Tor that a room needs still starting or failed
 of the chats it holds up, not as "Connecting…" on the notification. Android can still reclaim
 the process, and Doze/network/energy acceptance requires physical measurements.
 
+A message is queued for notification whether Mosh is on screen or not, once
+the installation saved its first execution intent. As in Telegram and Signal,
+only the chat being read stays silent: the delivery pump asks
+`chatOnScreenProvider`, which names a chat only while Mosh is interactive, the
+app lock does not cover it and that chat is the open one, and acknowledges
+such an entry without posting it. Every other chat, and every chat behind the
+app lock or in the background, notifies under the privacy rules below.
+Message requests are still left to the app while it is on screen. An open
+iPhone follows the same rule through the unread toasts
+(`unread_lifecycle_provider.dart`); a focused desktop window raises none and
+shows its badges.
+
 The native message publisher reuses the installed notification builder and
 checks current app access, device lock and independent name/text consent
 immediately before OS publication. Locked content is generic by default,

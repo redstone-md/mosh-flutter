@@ -62,4 +62,40 @@ void main() {
     ]);
     expect(commands.acknowledged, [request.id]);
   });
+
+  // A message for the chat the user is reading needs no alert; one for any
+  // other chat, or with the app lock over Mosh, alerts as in the background.
+  test('only the chat on screen stays silent while Mosh is open', () async {
+    BackgroundNotification message(String letter, String chat) =>
+        BackgroundNotification(
+          id: 'background-${letter * 32}',
+          revision: BigInt.one,
+          target:
+              BridgeConversationRef(kind: BridgeConversationKind.dm, id: chat),
+          occurrenceId: chat,
+          sentAtMs: BigInt.zero,
+          messageCount: 1,
+          text: 'hello',
+          request: false,
+        );
+    final open = message('a', 'open'), other = message('b', 'other');
+    final commands = _Commands([open, other]);
+    final platform = AndroidWaitingPlatform();
+    addTearDown(platform.dispose);
+    final pump = BackgroundDeliveryPump(
+        commands, platform, AndroidBackgroundCalls(commands, platform))
+      ..onScreen = (target) => target.id == 'open';
+
+    await pump.flush();
+
+    expect(published.map((sent) => sent['id']), [other.id]);
+    expect(commands.acknowledged, [open.id, other.id]);
+
+    commands.queue.add(open);
+    pump.onScreen = (_) => false;
+    await pump.flush();
+
+    expect(published.map((sent) => sent['id']), [other.id, open.id],
+        reason: 'the app lock covers the chat: it alerts');
+  });
 }

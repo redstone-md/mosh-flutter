@@ -108,7 +108,9 @@ impl Persistence {
         tx: &redb::WriteTransaction,
         message: &BackgroundMessageAdmission,
     ) -> Result<bool, PersistenceError> {
-        if !self.background_off_screen(tx)? {
+        // On screen too: the app shows no alert for the chat that is open
+        // and a normal one for any other, which only it can tell apart.
+        if self.background_tx_row::<Control>(tx, CONTROL)?.is_none() {
             return Ok(false);
         }
         let row_key = Self::history_message_key(
@@ -141,8 +143,9 @@ impl Persistence {
         Ok(true)
     }
 
-    /// Whether background delivery owns alerts now: Mosh is off screen and
-    /// has saved that once. Without a saved intent nothing is news yet.
+    /// Whether background delivery owns a message request's alert now: Mosh
+    /// is off screen and has saved that once. Without a saved intent
+    /// nothing is news yet, for messages either.
     pub(super) fn background_off_screen(
         &self,
         tx: &redb::WriteTransaction,

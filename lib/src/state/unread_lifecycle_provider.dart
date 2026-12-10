@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/features/lock/android_app_access.dart';
 import 'package:mosh/src/features/background/android_waiting_owner.dart';
@@ -16,7 +17,8 @@ import 'package:mosh/src/util/unread.dart';
 
 /// The unread badges, keyed by [ConversationRef.key]. Each is the count the
 /// core reports, except for the conversation on screen in a focused window.
-/// A count that grows while the window is unfocused also raises an OS toast.
+/// A count that grows while the window is unfocused also raises an OS toast,
+/// and on an open iPhone one that grows in any chat but the one on screen.
 final unreadLifecycleProvider =
     NotifierProvider<_UnreadLifecycleNotifier, Map<String, int>>(
   _UnreadLifecycleNotifier.new,
@@ -94,7 +96,12 @@ class _UnreadLifecycleNotifier extends Notifier<Map<String, int>> {
             !(focused && conversation.id == activeKey))
           conversation.id: conversation.unread,
     };
-    if (!focused) await _toast(diff.newMessages);
+    // A desktop window in focus shows its badges instead. An open iPhone
+    // has none in view from inside a chat, so there every chat but the one
+    // on screen alerts (the diff already leaves that one out).
+    if (!focused || defaultTargetPlatform == TargetPlatform.iOS) {
+      await _toast(diff.newMessages);
+    }
     state = _unread;
   }
 

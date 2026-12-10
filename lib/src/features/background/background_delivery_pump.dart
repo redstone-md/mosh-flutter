@@ -1,4 +1,5 @@
 import 'package:mosh/src/platform/android_waiting_platform.dart';
+import 'package:mosh/src/rust/api/conversation.dart';
 import 'package:mosh/src/rust/persistence/background_delivery.dart';
 import 'background_commands.dart';
 import 'android_background_calls.dart';
@@ -9,6 +10,11 @@ class BackgroundDeliveryPump {
   final BackgroundCommands commands;
   final AndroidWaitingPlatform platform;
   final AndroidBackgroundCalls calls;
+
+  /// Whether the user is looking at `target`'s chat right now: its message
+  /// needs no alert, as in Telegram and Signal. Null before the app wires
+  /// it, when nothing is on screen.
+  bool Function(BridgeConversationRef target)? onScreen;
 
   /// Bounded batches yield to foreground work. True requests another turn.
   Future<bool> flush() async {
@@ -31,6 +37,8 @@ class BackgroundDeliveryPump {
 
   Future<bool> _publish(BackgroundNotification entry) async {
     if (entry.call != null) return calls.publish(entry);
+    // Taken as shown: the chat on screen has it already.
+    if (!entry.request && onScreen?.call(entry.target) == true) return true;
     final shown = entry.request
         ? platform.publishRequestNotification(
             id: entry.id, revision: entry.revision.toInt())

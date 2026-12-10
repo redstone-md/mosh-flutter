@@ -121,3 +121,27 @@ fn upgrade_history_and_a_later_tombstone_never_publish_old_or_erased_content() {
         .unwrap()
         .is_empty());
 }
+
+// Regression: nothing was queued while Mosh was on screen, so a message for
+// a chat other than the open one, or behind the app lock, alerted nowhere.
+#[test]
+fn a_message_is_queued_on_screen_too_once_an_intent_was_saved() {
+    let directory = TempDirectory::new("background-on-screen");
+    let path = directory.path().join("history.redb");
+    let store = Persistence::open_with_dek(&path, [33; 32]).unwrap();
+    append(&store, "before", "old history").unwrap();
+    assert!(
+        store
+            .pending_background_notifications(16)
+            .unwrap()
+            .is_empty(),
+        "history from before the first intent is not news"
+    );
+
+    store.save_background_intent(true, true).unwrap();
+    append(&store, "open", "while Mosh is open").unwrap();
+
+    let pending = store.pending_background_notifications(16).unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].text.as_deref(), Some("while Mosh is open"));
+}

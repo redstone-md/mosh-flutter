@@ -14,6 +14,7 @@
 //    or close the toast gate without running the real plugin init.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -125,6 +126,25 @@ void main() {
       expect(show.body, '#general - new message');
       expect(show.details?.android?.channelId, 'mosh_notifications');
       expect(show.details?.android?.channelName, 'Mosh notifications');
+    });
+
+    // An open iPhone app gets its messages itself, with no wake push to
+    // alert: as in Telegram and Signal only the chat being read is silent.
+    test('an open iPhone alerts for every chat but the one on screen',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final h = _Harness();
+      addTearDown(h.container.dispose);
+      h.container.read(activeConversationKeyProvider.notifier).set('dm:a');
+      h.gateway.seedSessions([_dmSession(sessionId: 'a', unread: 1)]);
+      h.gateway.seedChannels([_channel(name: 'general', unread: 1)]);
+      await _poll(h.container);
+      h.gateway.seedSessions([_dmSession(sessionId: 'a', unread: 2)]);
+      h.gateway.seedChannels([_channel(name: 'general', unread: 2)]);
+      await _poll(h.container);
+
+      expect(h.notifications.shows.single.body, '#general - new message');
     });
 
     test('no toast fires when the window is focused or notifications are off',
