@@ -11,6 +11,16 @@ class MoshWokenWindowReasonTest {
         assertEquals(MoshWokenWindow.Reason.REQUEST, MoshWokenWindow.Reason.of("request"))
     }
 
+    // Regression: a connected phone dropped every push before reading its
+    // kind, so one waiting without Tor never hosted its address for a request.
+    @Test
+    fun aRequestPushStartsMoshWhileConnectedAndACallPushDoesNot() {
+        assertEquals(MoshWokenWindow.Reason.REQUEST, MoshWokenWindow.Reason.starting("request", true))
+        assertEquals(null, MoshWokenWindow.Reason.starting("call", true))
+        assertEquals(MoshWokenWindow.Reason.CALL, MoshWokenWindow.Reason.starting("call", false))
+        assertEquals(null, MoshWokenWindow.Reason.starting("message", false))
+    }
+
     @Test
     fun anyOtherKindStandsForAMessage() {
         for (kind in listOf("message", null, "future-kind")) {

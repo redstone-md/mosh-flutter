@@ -81,7 +81,9 @@ any announced address through the build's service.
   runs and such a room exists Tor runs too
   ([ADR 0058](0058-anonymous-dms-over-tor.md), "When Tor runs"), or the
   dropped push would have been the message's only way in. While that Tor is
-  starting or has failed, pushes are shown.
+  starting or has failed, pushes are shown. A `request` push starts its
+  90 s window while connected too: the address is hosted over Tor, which a
+  phone waiting only for trusted chats does not run.
   Groups have no keepalive. A phone repeats its group announcements every 10 s
   only while Mosh is on screen, behind its app lock too. Off screen, a group's members take it for
   absent after 25 s and wake it, so a connected phone may receive pushes it
