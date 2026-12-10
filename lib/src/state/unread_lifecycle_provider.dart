@@ -86,6 +86,10 @@ class _UnreadLifecycleNotifier extends Notifier<Map<String, int>> {
         ref.read(androidAppAccessProvider)?.chatsInteractive != false;
     // A newer run superseded this one: drop it.
     if (token != _runToken) return;
+    if (focused && activeKey != null) await _read(activeKey);
+    // A chat opened while its alert was taken away starts a newer run,
+    // which diffs and alerts instead, before anything here is marked seen.
+    if (token != _runToken) return;
 
     final diff = diffConversations(counts, _lastSeen, activeKey, !focused);
     _lastSeen = diff.nextLastSeen;
@@ -99,7 +103,6 @@ class _UnreadLifecycleNotifier extends Notifier<Map<String, int>> {
     // A desktop window in focus shows its badges instead. An open iPhone
     // has none in view from inside a chat, so there every chat but the one
     // on screen alerts (the diff already leaves that one out).
-    if (focused && activeKey != null) await _read(activeKey);
     if (!focused || _alertsWhileOpen) {
       await _toast(diff.newMessages);
     }
