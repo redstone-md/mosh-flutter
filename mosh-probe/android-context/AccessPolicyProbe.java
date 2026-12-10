@@ -65,8 +65,14 @@ public final class AccessPolicyProbe {
         MoshAccessPolicy policy = new MoshAccessPolicy(store, clock);
         policy.authenticated();
         store.fail = true;
+        // A departure is saved behind the caller: the open process keeps its
+        // grace, and a cold one finds the interactive record, which is locked.
+        policy.departed();
+        require(policy.snapshot().state.equals("grace"), "Departure lost its grace");
+        require(!new MoshAccessPolicy(store, clock).allowed(),
+            "Lost departure granted a cold process");
         try {
-            policy.departed();
+            policy.authenticated();
             throw new AssertionError("Refused persistence reported success");
         } catch (IllegalStateException expected) {
             require(!policy.allowed(), "Refused persistence left chat access granted");
@@ -125,6 +131,10 @@ public final class AccessPolicyProbe {
             if (fail) throw new IllegalStateException("Refused persistence");
             record = value;
             writes++;
+        }
+        /** Like `apply()`, a refused write is never reported. */
+        @Override public void writeBehind(MoshAccessPolicy.Record value) {
+            if (!fail) record = value;
         }
     }
 
