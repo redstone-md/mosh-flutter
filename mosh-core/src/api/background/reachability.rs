@@ -24,7 +24,8 @@ impl Delivery {
 }
 
 /// Moss delivers while its waiting attachment is ready, or on screen while
-/// it has a peer. Android's waiting notification shows this alone.
+/// it has a peer. Leaving the screen for waiting is not on screen any more:
+/// until the attachment is ready, nothing carries messages there. Android's waiting notification shows this alone.
 pub(super) fn reachability(snapshot: Option<&ActivitySnapshot>, actual: Mode) -> Reach {
     let Some(snapshot) = snapshot else {
         return Reach::Unavailable;
@@ -35,7 +36,12 @@ pub(super) fn reachability(snapshot: Option<&ActivitySnapshot>, actual: Mode) ->
         {
             Reach::Ready
         }
-        (Mode::Active, _) if snapshot.peer_count > 0 => Reach::Ready,
+        (Mode::Active, _)
+            if snapshot.requested_activity_mode == ActivityMode::Active
+                && snapshot.peer_count > 0 =>
+        {
+            Reach::Ready
+        }
         (_, Some("attaching")) => Reach::Attaching,
         _ => Reach::Unavailable,
     }
@@ -72,6 +78,14 @@ mod tests {
         };
         assert_eq!(open(1), Reach::Ready);
         assert_eq!(open(0), Reach::Unavailable);
+
+        let mut leaving = moss(ActivityMode::Active, None, 1);
+        leaving.requested_activity_mode = ActivityMode::Waiting;
+        assert_eq!(
+            reachability(Some(&leaving), Mode::Active),
+            Reach::Unavailable,
+            "peers about to be left for a carrier not yet ready"
+        );
     }
 
     #[test]
