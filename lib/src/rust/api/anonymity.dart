@@ -27,8 +27,8 @@ Future<TorStatus> torStatus() =>
     RustLib.instance.api.crateApiAnonymityTorStatus();
 
 /// Whether the app may run Tor now: a phone says so as Mosh comes on
-/// screen or takes a push, and takes it back in the background. Desktops
-/// never call it, so they always may.
+/// screen, waits in the background or takes a push, and takes it back
+/// once none of these holds. Desktops never call it, so they always may.
 Future<void> setTorAllowed({required bool allowed}) =>
     RustLib.instance.api.crateApiAnonymitySetTorAllowed(allowed: allowed);
 
