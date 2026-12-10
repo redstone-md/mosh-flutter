@@ -113,7 +113,10 @@ on screen, or one a VoIP push woke it for.
 Leaving stops Tor, which closes its streams and services; coming back
 starts it again from the warm state dirs with the same addresses, and
 dials again every peer and route asked for before. A sleeping phone's first
-frame may take 10 to 30 s. Desktops always allow it.
+frame may take 10 to 30 s. The other side redials a lost peer on a backoff
+of up to a minute; an authenticated frame from a peer it has no path to ends
+that wait, so the phone is reached again as soon as it is heard, not only
+after it sent a message of its own. Desktops always allow it.
 
 Until 2026-12-10 Android stopped Tor in the background with waiting on too.
 An anonymous chat has no Moss path, so its messages did not arrive, and the

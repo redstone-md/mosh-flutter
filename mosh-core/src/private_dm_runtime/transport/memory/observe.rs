@@ -73,6 +73,15 @@ impl MemoryNet {
             .unwrap_or_default()
     }
 
+    /// The peers `from` told the transport it heard again, in order.
+    pub fn heard_peers(&self, from: &str) -> Vec<String> {
+        self.lock()
+            .endpoints
+            .get(from)
+            .map(|endpoint| endpoint.heard.clone())
+            .unwrap_or_default()
+    }
+
     /// The rooms `from` has open now, in name order.
     pub fn open_room_names(&self, from: &str) -> Vec<String> {
         let state = self.lock();

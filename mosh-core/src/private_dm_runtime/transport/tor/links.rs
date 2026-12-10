@@ -6,10 +6,10 @@
 //! once asked for is dialled again by every later start of the engine.
 
 use std::collections::HashMap;
-use std::sync::{Mutex, Weak};
+use std::sync::{Arc, Mutex, Weak};
 
 use tokio::io::AsyncReadExt as _;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, Notify};
 
 use super::framing::write_frame;
 use super::network::Connection;
@@ -26,6 +26,8 @@ struct Link {
     writer: Option<mpsc::Sender<Vec<u8>>>,
     /// Someone asked to reach this peer; a running engine has a dialer for it.
     asked: bool,
+    /// Ends the dialer's wait before its next connect ([`Links::hurry`]).
+    hurry: Arc<Notify>,
 }
 
 #[derive(Default)]
@@ -90,6 +92,20 @@ impl Links {
             .map_err(|error| error.to_string())
     }
 
+    /// `peer` was just heard, so its onion service is up: a dialer waiting
+    /// out a backoff connects now. Nothing to do while its stream is up.
+    pub(super) fn hurry(&self, peer: &AccountId) {
+        if let Some(link) = lock(&self.0).get(peer) {
+            if link.writer.as_ref().is_none_or(mpsc::Sender::is_closed) {
+                link.hurry.notify_one();
+            }
+        }
+    }
+
+    fn hurried(&self, peer: &AccountId) -> Option<Arc<Notify>> {
+        Some(Arc::clone(&lock(&self.0).get(peer)?.hurry))
+    }
+
     fn attach(&self, peer: &AccountId, writer: mpsc::Sender<Vec<u8>>) {
         lock(&self.0).entry(peer.clone()).or_default().writer = Some(writer);
     }
@@ -103,6 +119,12 @@ impl Links {
 
 /// Keeps a stream to `peer` open for as long as the transport lives.
 pub(super) async fn dial(shared: Weak<Shared>, peer: AccountId) {
+    let Some(hurry) = shared
+        .upgrade()
+        .and_then(|owner| owner.links.hurried(&peer))
+    else {
+        return;
+    };
     let wanted = |owner: &Shared| match owner.links.onion_of(&peer) {
         Some(onion) => Some((onion, ())),
         None => {
@@ -115,7 +137,7 @@ pub(super) async fn dial(shared: Weak<Shared>, peer: AccountId) {
         async move { carry(&owner, &peer, stream).await }
     };
     let label = peer.to_string();
-    super::dialing::keep_dialing(shared, label, wanted, carried).await;
+    super::dialing::keep_dialing(shared, label, wanted, carried, &hurry).await;
 }
 
 /// Writes queued frames to `stream` until either side gives up on it.

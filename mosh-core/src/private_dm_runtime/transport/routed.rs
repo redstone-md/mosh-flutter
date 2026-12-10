@@ -261,6 +261,13 @@ impl DmTransport for RoutedDmTransport {
         self.reach_on_route(peer, || self.direct.reach(peer))
     }
 
+    /// Only a peer reached through Tor: one heard over Moss may run no Tor.
+    fn peer_heard(&self, peer: &AccountId) {
+        if self.account_route(peer) == Route::Tor {
+            self.tor.peer_heard(peer);
+        }
+    }
+
     fn reach_in(&self, peer: &AccountId, info: &MeshInfo) -> PeerTransport {
         self.reach_on_route(peer, || self.direct.reach_in(peer, info))
     }

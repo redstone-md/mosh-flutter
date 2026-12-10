@@ -37,6 +37,7 @@ struct Endpoint {
     inbox: Vec<MossReceivedMessage>,
     packet_inbox: Vec<MossReceivedMessage>,
     connect_requests: Vec<String>,
+    heard: Vec<String>,
     room_discovery: HashMap<String, Vec<String>>,
     /// The transport turns every publish away, the way moss answers a
     /// node with nobody to hand the frame to.

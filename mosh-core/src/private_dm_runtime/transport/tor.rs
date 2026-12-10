@@ -259,6 +259,10 @@ impl DmTransport for TorDmTransport {
         }
     }
 
+    fn peer_heard(&self, peer: &AccountId) {
+        self.shared.links.hurry(peer);
+    }
+
     fn reach_in(&self, peer: &AccountId, _info: &MeshInfo) -> PeerTransport {
         self.reach(peer)
     }

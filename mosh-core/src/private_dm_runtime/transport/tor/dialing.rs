@@ -4,11 +4,14 @@
 //! A connect gets [`CONNECT_TIMEOUT`]: arti can leave one pending for
 //! minutes, and a dialer waiting on it never tries again. A failed connect,
 //! or a stream that ended, waits a backoff that doubles up to a minute and
-//! starts over once a stream carried something.
+//! starts over once a stream carried something, or once the far side was
+//! heard another way and so is known to be back.
 
 use std::future::Future;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
+
+use tokio::sync::Notify;
 
 use super::network::{Connection, Network, PORT};
 use super::Shared;
@@ -41,12 +44,14 @@ pub(super) async fn connect(
 /// Keeps one stream open while `wanted` names an onion to reach and the
 /// transport lives: each stream goes to `carry` until it ends. `wanted`
 /// returns what `carry` needs along with the onion; None stops the loop.
-/// `label` names the dialer in the log.
+/// `label` names the dialer in the log. `hurry` ends a wait between two
+/// connects and starts the backoff over.
 pub(super) async fn keep_dialing<T, Carry, Carried>(
     shared: Weak<Shared>,
     label: String,
     mut wanted: impl FnMut(&Shared) -> Option<(OnionAddress, T)>,
     mut carry: Carry,
+    hurry: &Notify,
 ) where
     Carry: FnMut(Arc<Shared>, T, Connection) -> Carried,
     Carried: Future<Output = ()>,
@@ -75,7 +80,9 @@ pub(super) async fn keep_dialing<T, Carry, Carried>(
                 }
             }
         }
-        tokio::time::sleep(retry).await;
-        retry = (retry * 2).min(LAST_RETRY);
+        retry = tokio::select! {
+            () = tokio::time::sleep(retry) => (retry * 2).min(LAST_RETRY),
+            () = hurry.notified() => FIRST_RETRY,
+        };
     }
 }
