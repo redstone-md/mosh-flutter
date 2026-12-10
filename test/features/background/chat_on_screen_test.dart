@@ -15,23 +15,30 @@ const _other =
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
+  late List<String> cleared;
+  setUp(() => cleared = []);
 
   /// The pump's rule with Mosh on screen or not, behind `access` when the
   /// app lock exists, and the chat `open` being read.
   Future<bool Function(BridgeConversationRef)> rule(
       {required bool interactive, AndroidAppAccess? access}) async {
-    binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        AndroidWaitingPlatform.channel,
-        (_) async => {
-              'revision': 1,
-              'intentRevision': 1,
-              'interactive': interactive,
-              'waitingEnabled': true,
-              'serviceRunning': true,
-              'setupComplete': true,
-              'notificationsAllowed': true,
-              'batteryExempt': true,
-            });
+    binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(AndroidWaitingPlatform.channel, (call) async {
+      if (call.method == 'clearChatNotifications') {
+        cleared.add(call.arguments as String);
+        return null;
+      }
+      return {
+        'revision': 1,
+        'intentRevision': 1,
+        'interactive': interactive,
+        'waitingEnabled': true,
+        'serviceRunning': true,
+        'setupComplete': true,
+        'notificationsAllowed': true,
+        'batteryExempt': true,
+      };
+    });
     final platform = AndroidWaitingPlatform();
     final owner = AndroidWaitingOwner(platform, BackgroundCommands());
     final container = ProviderContainer(overrides: [
@@ -59,6 +66,18 @@ void main() {
     expect(onScreen(_other), isFalse);
   });
 
+  // As in Telegram and Signal: what was posted for a chat is read once the
+  // user opens it, and only then.
+  test('opening a chat clears its notifications once', () async {
+    await rule(interactive: true);
+    await pumpEventQueue();
+    expect(cleared, ['dm:open']);
+
+    await rule(interactive: false);
+    await pumpEventQueue();
+    expect(cleared, ['dm:open'], reason: 'a chat off screen is not read');
+  });
+
   test('no chat is on screen behind the app lock or in the background',
       () async {
     // An access owner that has not been let in covers the chats.
@@ -67,5 +86,7 @@ void main() {
 
     final away = await rule(interactive: false);
     expect(away(_open), isFalse);
+    await pumpEventQueue();
+    expect(cleared, isEmpty);
   });
 }

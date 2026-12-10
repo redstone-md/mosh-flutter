@@ -130,6 +130,11 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
             else -> notifications.publish(value)
         }
 
+    /** Only for a chat the user can see: neither off screen nor behind the app lock. */
+    fun clearChatNotifications(chat: String) {
+        if (interactive && access.disclosureAllowed()) notifications.clearChat(chat)
+    }
+
     fun callIntent(intent: Intent) = calls.accept(intent)
     fun takeCallActions() = calls.take()
     fun setMediaTypes(value: Map<*, *>, result: MethodChannel.Result) {

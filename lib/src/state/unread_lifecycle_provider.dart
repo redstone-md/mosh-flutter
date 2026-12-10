@@ -99,10 +99,28 @@ class _UnreadLifecycleNotifier extends Notifier<Map<String, int>> {
     // A desktop window in focus shows its badges instead. An open iPhone
     // has none in view from inside a chat, so there every chat but the one
     // on screen alerts (the diff already leaves that one out).
+    if (focused && activeKey != null) await _read(activeKey);
     if (!focused || defaultTargetPlatform == TargetPlatform.iOS) {
       await _toast(diff.newMessages);
     }
     state = _unread;
+  }
+
+  /// An open iPhone alerts for the other chats, so opening one takes its
+  /// alert away, as Telegram and Signal do. Android's native publisher
+  /// clears its own (`chatOnScreenProvider`).
+  Future<void> _read(String key) async {
+    if (defaultTargetPlatform != TargetPlatform.iOS ||
+        !(ref.read(notificationsReadyProvider).value ?? false)) {
+      return;
+    }
+    try {
+      await ref
+          .read(flutterLocalNotificationsPluginProvider)
+          .cancel(id: key.hashCode.abs());
+    } catch (_) {
+      // Notification host unavailable; nothing to take away.
+    }
   }
 
   /// One OS toast per conversation whose count grew, while the window is

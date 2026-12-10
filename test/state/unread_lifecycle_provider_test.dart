@@ -144,7 +144,16 @@ void main() {
       h.gateway.seedChannels([_channel(name: 'general', unread: 2)]);
       await _poll(h.container);
 
-      expect(h.notifications.shows.single.body, '#general - new message');
+      final shown = h.notifications.shows.single;
+      expect(shown.body, '#general - new message');
+      expect(h.notifications.cancels, isNot(contains(shown.id)));
+
+      // Opening that chat takes its alert away.
+      h.container
+          .read(activeConversationKeyProvider.notifier)
+          .set('channel:general');
+      await _poll(h.container);
+      expect(h.notifications.cancels, contains(shown.id));
     });
 
     test('no toast fires when the window is focused or notifications are off',

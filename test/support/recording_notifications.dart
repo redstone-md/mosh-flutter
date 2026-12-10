@@ -40,6 +40,12 @@ class RecordingNotifications implements FlutterLocalNotificationsPlugin {
     ));
   }
 
+  /// The ids taken away again.
+  final List<int> cancels = [];
+
+  @override
+  Future<void> cancel({required int id, String? tag}) async => cancels.add(id);
+
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError(' ${invocation.memberName}');

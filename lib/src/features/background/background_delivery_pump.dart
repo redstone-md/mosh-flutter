@@ -46,9 +46,15 @@ class BackgroundDeliveryPump {
             id: entry.id,
             revision: entry.revision.toInt(),
             messageCount: entry.messageCount,
+            chat: chatKey(entry.target),
             sender: entry.sender,
             text: entry.text,
           );
     return await shown == 'posted';
   }
 }
+
+/// How the app names `target`'s conversation (`ConversationRef.key`); the
+/// bridge and the app spell the kinds alike.
+String chatKey(BridgeConversationRef target) =>
+    '${target.kind.name}:${target.id}';

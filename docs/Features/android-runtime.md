@@ -61,9 +61,13 @@ only the chat being read stays silent: the delivery pump asks
 app lock does not cover it and that chat is the open one, and acknowledges
 such an entry without posting it. Every other chat, and every chat behind the
 app lock or in the background, notifies under the privacy rules below.
+Once a chat becomes the one being read, the same provider has the native
+publisher cancel what was posted for it, its wake-push notification
+included; each posted notification carries its conversation key for that.
 Message requests are still left to the app while it is on screen. An open
 iPhone follows the same rule through the unread toasts
-(`unread_lifecycle_provider.dart`); a focused desktop window raises none and
+(`unread_lifecycle_provider.dart`), and takes a chat's toast away when the
+chat is opened; alerts the wake service delivered stay until tapped; a focused desktop window raises none and
 shows its badges.
 
 The native message publisher reuses the installed notification builder and

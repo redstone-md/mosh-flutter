@@ -90,6 +90,7 @@ class AndroidWaitingPlatform extends ChangeNotifier {
     required String id,
     required int revision,
     required int messageCount,
+    required String chat,
     String? sender,
     String? text,
   }) async =>
@@ -98,10 +99,16 @@ class AndroidWaitingPlatform extends ChangeNotifier {
         'id': id,
         'revision': revision,
         'messageCount': messageCount,
+        'chat': chat,
         'sender': sender,
         'text': text,
       }) ??
       'failed';
+
+  /// The user opened `chat` (a conversation key): its posted message
+  /// notifications are read.
+  Future<void> clearChatNotifications(String chat) =>
+      channel.invokeMethod<void>('clearChatNotifications', chat);
 
   /// A message request through the contact address: it names no one, so
   /// only its identity crosses (ADR 0056).
