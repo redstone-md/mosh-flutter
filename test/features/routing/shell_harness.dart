@@ -21,7 +21,9 @@ import '../../support/scriptable_gateway.dart';
 
 /// A connected DM with [peer] on the other end.
 SessionSnapshot shellSession(
-        {required String sessionId, required String peer}) =>
+        {required String sessionId,
+        required String peer,
+        List<ChatMessage> messages = const []}) =>
     SessionSnapshot(
       inviteAvailable: false,
       sessionId: sessionId,
@@ -33,7 +35,7 @@ SessionSnapshot shellSession(
       transport: PeerTransport.direct,
       inviteUri: null,
       fingerprint: 'AABB',
-      messages: const [],
+      messages: messages,
       attachments: const [],
       mesh: null,
       events: const [],

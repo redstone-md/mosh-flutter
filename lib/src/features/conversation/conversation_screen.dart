@@ -9,6 +9,7 @@ import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/conversation/conversation_chrome.dart';
 import 'package:mosh/src/features/conversation/conversation_details_panel.dart';
 import 'package:mosh/src/features/conversation/conversation_controller.dart';
+import 'package:mosh/src/features/conversation/conversation_drafts.dart';
 import 'package:mosh/src/features/conversation/conversation_helpers.dart'
     show kChatHeaderHeight, kConversationPanelWidth;
 import 'package:mosh/src/features/conversation/conversation_exit.dart';
@@ -56,10 +57,8 @@ class ConversationScreen extends ConsumerStatefulWidget {
 class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   final TextEditingController _composer = TextEditingController();
   int _composerRevision = 0;
-
-  /// Unsent drafts of the conversations this reused screen has shown, by
-  /// conversation key, so a draft stays with the chat it was typed in.
-  final Map<String, TextEditingValue> _drafts = {};
+  late final ConversationDrafts _drafts;
+  late final ActiveConversationKeyNotifier _active;
   String _search = '';
   ConversationFilter _filter = ConversationFilter.all;
   bool _searchOpen = false;
@@ -83,6 +82,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   @override
   void initState() {
     super.initState();
+    _drafts = ref.read(conversationDraftsProvider);
+    _active = ref.read(activeConversationKeyProvider.notifier);
+    _composer.value = _drafts.take(_target.key);
     _composer.addListener(_draftChanged);
   }
 
@@ -94,8 +96,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
 
   void _draftChanged() => _composerRevision++;
 
-  /// The mobile shell keeps a chat left for the list mounted but offstage,
-  /// with tickers off. Only a chat on screen is active and sends view marks.
+  /// A chat under another page or in a hidden app stays mounted with tickers
+  /// off. Only a chat on screen is active and sends view marks.
   void _syncOnScreen() {
     final onScreen = TickerMode.valuesOf(context).enabled;
     if (onScreen == _onScreen) return;
@@ -113,17 +115,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     final onScreen = _onScreen;
     Future.microtask(() {
       if (!mounted) return;
-      final active = ref.read(activeConversationKeyProvider.notifier);
-      if (onScreen) {
-        active.set(key);
-      } else if (ref.read(activeConversationKeyProvider) == key) {
-        active.clear();
-      }
+      onScreen ? _active.set(key) : _active.release(key);
     });
   }
 
   @override
   void dispose() {
+    final key = _target.key;
+    _drafts.keep(key, _composer.value);
+    // Deferred like [_markActive]: the tree is still being finalized.
+    final active = _active;
+    Future.microtask(() => active.release(key));
     _composer.dispose();
     super.dispose();
   }
@@ -135,11 +137,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     // conversation's draft, close the search so the new one does not
     // inherit it, and point the unread lifecycle at it.
     if (widget.target != oldWidget.target) {
-      if (_composer.text.isNotEmpty) {
-        _drafts[oldWidget.target.key] = _composer.value;
-      }
-      _composer.value =
-          _drafts.remove(widget.target.key) ?? TextEditingValue.empty;
+      _drafts.keep(oldWidget.target.key, _composer.value);
+      _composer.value = _drafts.take(widget.target.key);
       _composerRevision++;
       _searchOpen = false;
       _showPeerStatus = null;
@@ -156,7 +155,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     if (body.isEmpty) return;
     _composer.clear();
     final revision = _composerRevision;
-    _restoreRefusedDraft(await _controller.sendBody(body), revision);
+    final key = _target.key;
+    _restoreRefusedDraft(await _controller.sendBody(body), key, revision);
   }
 
   /// Retry may clear the restored failed draft, never a newer draft.
@@ -166,17 +166,22 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     if (failure == null) return;
     if (_composer.text.trim() == failure.body) _composer.clear();
     final revision = _composerRevision;
-    _restoreRefusedDraft(await _controller.retryFailedSend(), revision);
+    final key = _target.key;
+    _restoreRefusedDraft(await _controller.retryFailedSend(), key, revision);
   }
 
-  void _restoreRefusedDraft(ConversationSendOutcome outcome, int revision) {
-    if (!mounted || _composerRevision != revision) return;
-    if (!outcome.sent && outcome.body.isNotEmpty && _composer.text.isEmpty) {
-      _composer.value = TextEditingValue(
-        text: outcome.body,
-        selection: TextSelection.collapsed(offset: outcome.body.length),
-      );
-    }
+  /// Puts a refused text back for the chat [key] it was sent in.
+  void _restoreRefusedDraft(
+      ConversationSendOutcome outcome, String key, int revision) {
+    if (outcome.sent || outcome.body.isEmpty) return;
+    final draft = TextEditingValue(
+      text: outcome.body,
+      selection: TextSelection.collapsed(offset: outcome.body.length),
+    );
+    // A chat closed or swapped out while sending shows it on its next visit.
+    if (!mounted || key != _target.key) return _drafts.offer(key, draft);
+    if (_composerRevision != revision || _composer.text.isNotEmpty) return;
+    _composer.value = draft;
   }
 
   /// Opens an attachment: in the app for media, in the desktop's own app for

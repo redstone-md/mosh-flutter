@@ -30,6 +30,17 @@ Future<GoRouter> _route(WidgetTester tester,
       gatewayProvider.overrideWithValue(ScriptableGateway()),
     ]);
 
+/// Opens the licenses page from a narrow About section.
+Future<void> _openNarrowLicenses(WidgetTester tester) async {
+  _size(tester, const Size(390, 844));
+  await _route(tester);
+  await tester.tap(find.text('About'));
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(find.text('Open source licenses'));
+  await tester.tap(find.text('Open source licenses'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('gear opens standalone settings and returns to preserved chats',
       (tester) async {
@@ -124,6 +135,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Microphone'), findsNothing);
     expect(find.text('Connection'), findsOneWidget);
+  });
+
+  testWidgets('an iOS edge swipe returns from a narrow section to the list',
+      (tester) async {
+    _size(tester, const Size(390, 844));
+    await _route(tester);
+    await tester.tap(find.text('Sound and video'));
+    await tester.pumpAndSettle();
+
+    await tester.dragFrom(const Offset(4, 400), const Offset(300, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Microphone'), findsNothing);
+    expect(find.text('Connection'), findsOneWidget);
+    await tester.tap(find.text('Sound and video'));
+    await tester.pumpAndSettle();
+    expect(find.text('Microphone'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('system Back closes a page opened from a narrow section first',
+      (tester) async {
+    await _openNarrowLicenses(tester);
+    expect(find.byType(LicensePage), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LicensePage), findsNothing);
+    expect(find.text('Open source licenses'), findsOneWidget);
+  });
+
+  testWidgets('system Back closes a dialog before the page under it',
+      (tester) async {
+    await _openNarrowLicenses(tester);
+    showDialog<void>(
+      context: tester.element(find.byType(LicensePage)),
+      builder: (_) => const AlertDialog(content: Text('Dialog')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(LicensePage), findsOneWidget);
   });
 
   testWidgets('system Back and Escape unwind narrow detail before settings',

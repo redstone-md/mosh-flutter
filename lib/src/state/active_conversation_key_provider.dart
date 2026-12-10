@@ -5,8 +5,8 @@ import 'package:mosh/src/gateway/conversation_target.dart';
 /// Holds the active conversation key ([ConversationRef.key] renders the
 /// format) or null when nothing is open.
 final activeConversationKeyProvider =
-    NotifierProvider<_ActiveConversationKeyNotifier, String?>(
-  _ActiveConversationKeyNotifier.new,
+    NotifierProvider<ActiveConversationKeyNotifier, String?>(
+  ActiveConversationKeyNotifier.new,
 );
 
 /// Parsed active key: the conversation it names, plus the kind
@@ -46,7 +46,7 @@ final activeConversationProvider = Provider<ActiveConversation?>(
   (ref) => ActiveConversation.parse(ref.watch(activeConversationKeyProvider)),
 );
 
-class _ActiveConversationKeyNotifier extends Notifier<String?> {
+class ActiveConversationKeyNotifier extends Notifier<String?> {
   @override
   String? build() => null;
 
@@ -60,5 +60,11 @@ class _ActiveConversationKeyNotifier extends Notifier<String?> {
   void clear() {
     if (state == null) return;
     state = null;
+  }
+
+  /// Clears the active key only while it still names [key], so a screen
+  /// that leaves never clears the one that replaced it.
+  void release(String key) {
+    if (ref.mounted && state == key) state = null;
   }
 }

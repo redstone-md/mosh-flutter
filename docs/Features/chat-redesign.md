@@ -34,10 +34,12 @@ Flutter chat list, messages and details for DMs, private groups and public chann
   returning to the list first on mobile.
 - DM loading and errors stay inside the scrollable list with a retry action.
   Loaded groups, channels and invitations remain visible and filterable.
-- On mobile, system Back returns from the chat pane to the conversation list,
-  preserving the chat. With Android predictive back the shell keeps reporting
-  that it handles Back while a chat is open. Nested dialogs and message selection handle Back first;
-  Back from the list itself can leave the application.
+- On mobile, the chat is a page over the conversation list, also when a
+  notification opens it directly. System Back and the iOS edge swipe return to
+  the list; the draft waits for the next visit. With Android predictive back
+  every new window is told that Mosh handles Back while a chat or settings
+  page is open. Nested dialogs and message selection handle Back first and
+  hold the swipe; Back from the list itself can leave the application.
 - Desktop keeps list and chat together above 580px. The list grows from 268px to
   340px. At window widths of at least 1280px, details occupy a 320px third column
   and open initially. The header information button toggles them. Smaller windows

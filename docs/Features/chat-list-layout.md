@@ -49,7 +49,7 @@ navigation.
   loaded on this device. An empty list, an empty search and a failed load each
   show a notice in place of the rows; a failed load offers to try again.
 - **Returning from settings.** Rail buttons and rows remount their ink when a
-  covering route or an offstage phone branch resumes their tickers, so the
+  covering route or the phone chat page leaves and resumes their tickers, so the
   press ink frozen under settings does not finish fading after Back.
 
 ## Ownership

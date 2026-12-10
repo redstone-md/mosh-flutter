@@ -16,7 +16,8 @@ Read receipts have moved to Privacy.
   Sound and video opens first; the last section survives closing settings during this
   application launch. Restarting the application resets that choice.
 - Narrow windows and Android start with the section list. Selecting a section
-  opens its detail view. Each narrow screen starts with the Page header card:
+  opens its detail view as a page over the list, so the iOS edge swipe also
+  returns to the list. Each narrow screen starts with the Page header card:
   the way back before its name. The header's back button, system Back and
   Escape return to the list before closing settings. Every narrow entry starts
   at the list; only the wide sidebar restores the last section's content.
