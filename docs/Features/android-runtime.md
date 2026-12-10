@@ -25,7 +25,10 @@ older Activity or PiP transition cannot uncover the new window.
 
 The non-exported specialUse service implements execution eligibility for
 [Android background waiting](../ADR/0048-android-background-waiting.md).
-Setup and Stop waiting are durable installation choices. Stop is committed
+Setup and Stop waiting are durable installation choices. First run waits
+only on a phone no push wakes (`MoshPush.available`: no FCM in the build or
+no Google Play services) and then asks once for the battery exemption; the
+chat list's `DeliveryNotice` offers the remaining fix in one tap. Stop is committed
 before acknowledgement; fresh native work facts release the service after
 admitted calls/transfers finish. An intent revision rejects replies captured
 before a later Stop or lifecycle transition.
@@ -72,8 +75,8 @@ shows its badges.
 
 The native message publisher reuses the installed notification builder and
 checks current app access, device lock and independent name/text consent
-immediately before OS publication. Locked content is generic by default,
-including public versions and OS metadata. Existing posted notifications are
+immediately before OS publication. A fresh install shows names and text;
+hidden, locked content is generic, including public versions and OS metadata. Existing posted notifications are
 reduced when native access or consent changes. An older durable revision cannot
 overwrite a newer posted notification. Notification permission failure never
 acknowledges a delivery record.

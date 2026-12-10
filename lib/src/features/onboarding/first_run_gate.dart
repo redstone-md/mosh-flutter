@@ -1,5 +1,7 @@
 import 'package:mosh/src/state/notifications_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
+import 'package:mosh/src/platform/android_waiting_platform.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/diagnostics/field_log_button.dart';
@@ -75,9 +77,27 @@ class FirstRunGate extends ConsumerWidget {
 final _backgroundReadyProvider = FutureProvider<void>((ref) async {
   final waiting = ref.read(androidWaitingOwnerProvider);
   if (waiting == null) return;
-  if (waiting.platform.state?.setupComplete != true &&
-      waiting.platform.state?.interactive == true) {
-    await ref.read(notificationsReadyProvider.future);
-  }
+  final firstRun = waiting.platform.state?.setupComplete != true &&
+      waiting.platform.state?.interactive == true;
+  if (firstRun) await ref.read(notificationsReadyProvider.future);
   await waiting.attach(setupCompleted: true);
+  if (firstRun) await _offerBatteryExemption(waiting.platform);
 });
+
+/// First run asks once to keep the background connection out of battery
+/// optimization, where it waits. Last, as Android's dialog pauses Mosh; a
+/// refusal or a failure leaves the chat list's delivery notice to offer it.
+Future<void> _offerBatteryExemption(AndroidWaitingPlatform platform) async {
+  final state = platform.state;
+  if (state == null ||
+      !state.waitingEnabled ||
+      state.batteryExempt ||
+      state.batteryExemptionOffered) {
+    return;
+  }
+  try {
+    await platform.requestBatteryExemption();
+  } on PlatformException {
+    // Not interactive any more: the notice offers it again.
+  }
+}

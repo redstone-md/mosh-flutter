@@ -13,6 +13,7 @@ class AndroidWaitingState {
     required this.batteryExempt,
     required this.batteryExemptionOffered,
     this.fullScreenCallsAllowed = true,
+    this.pushAvailable = false,
     required this.showNamesWhenLocked,
     required this.showTextWhenLocked,
     this.restriction,
@@ -29,6 +30,10 @@ class AndroidWaitingState {
 
   /// Android 14+: incoming calls may open over the lock screen.
   final bool fullScreenCallsAllowed;
+
+  /// A push service can wake this phone: the build has one and the phone
+  /// runs what it needs, so background waiting is optional.
+  final bool pushAvailable;
   final bool showNamesWhenLocked, showTextWhenLocked;
   final String? restriction;
 
@@ -47,6 +52,7 @@ class AndroidWaitingState {
       batteryExempt: map['batteryExempt'] as bool,
       batteryExemptionOffered: map['batteryExemptionOffered'] as bool? ?? false,
       fullScreenCallsAllowed: map['fullScreenCallsAllowed'] as bool? ?? true,
+      pushAvailable: map['pushAvailable'] as bool? ?? false,
       showNamesWhenLocked: map['showNamesWhenLocked'] as bool? ?? false,
       showTextWhenLocked: map['showTextWhenLocked'] as bool? ?? false,
       restriction: map['restriction'] as String?,

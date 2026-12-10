@@ -1,5 +1,8 @@
 package app.mosh.mosh
 
+import android.content.Context
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.firebase.installations.FirebaseInstallations
 import com.google.firebase.messaging.FirebaseMessaging
 
@@ -11,6 +14,11 @@ import com.google.firebase.messaging.FirebaseMessaging
  */
 internal object MoshPush {
     const val wakeable = true
+
+    /** Whether FCM can reach this phone: not without Google Play services,
+     * which the same build also installs on. */
+    fun available(context: Context) =
+        GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
 
     fun token(done: (String?) -> Unit) {
         try {

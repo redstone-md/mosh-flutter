@@ -64,7 +64,7 @@ class AndroidWaitingOwner extends ChangeNotifier {
         platform.state?.setupComplete != true &&
         platform.state?.interactive == true) {
       try {
-        await platform.enable();
+        await platform.setUp();
       } catch (error) {
         // A refused service start must not leave background events unheard:
         // attach anyway, so each turn retries the start and shows the failure.
@@ -142,7 +142,7 @@ class AndroidWaitingOwner extends ChangeNotifier {
     final state = platform.state;
     if (!_keyReady || !_attached || !_setupReady) return;
     if (state?.interactive == true && state?.setupComplete != true) {
-      await platform.enable();
+      await platform.setUp();
       _dirty = true;
       return;
     }

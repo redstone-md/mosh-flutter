@@ -31,7 +31,9 @@ public final class MoshWaitingPolicy {
         this.store = store;
         try {
             record = store.read();
-            if (record == null) record = new Record(false, true, false, false, false);
+            // A fresh install shows who wrote and what, as messengers do;
+            // first run decides waiting ([#setUp]).
+            if (record == null) record = new Record(false, true, false, true, true);
         } catch (RuntimeException error) {
             record = new Record(false, false, false, false, false);
             unavailable = true;
@@ -43,6 +45,12 @@ public final class MoshWaitingPolicy {
 
     public synchronized void enable() {
         commit(new Record(true, true, record.batteryExemptionOffered,
+                record.showNamesWhenLocked, record.showTextWhenLocked));
+    }
+
+    /** First run: waiting is on unless a push service wakes this phone. */
+    public synchronized void setUp(boolean wait) {
+        commit(new Record(true, wait, record.batteryExemptionOffered,
                 record.showNamesWhenLocked, record.showTextWhenLocked));
     }
 

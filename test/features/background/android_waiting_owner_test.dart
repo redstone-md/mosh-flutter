@@ -23,7 +23,7 @@ void main() {
     binding.defaultBinaryMessenger
         .setMockMethodCallHandler(AndroidWaitingPlatform.channel, (call) async {
       calls.add(call.method);
-      if (call.method == 'enable') {
+      if (call.method == 'setUp') {
         throw PlatformException(code: 'WAITING_UNAVAILABLE');
       }
       return {

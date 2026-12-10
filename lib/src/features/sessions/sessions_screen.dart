@@ -12,6 +12,7 @@ import 'package:mosh/src/features/sessions/sessions_list_controls.dart';
 import 'package:mosh/src/features/sessions/rail_buttons.dart';
 import 'package:mosh/src/features/sessions/rail_compact.dart';
 import 'package:mosh/src/features/sessions/rail_item.dart';
+import 'package:mosh/src/features/background/delivery_notice.dart';
 import 'package:mosh/src/features/sessions/rail_notice.dart';
 import 'package:mosh/src/features/sessions/sessions_rail_actions.dart';
 import 'package:mosh/src/gateway/conversation_target.dart'
@@ -87,6 +88,8 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
       _inset(_search(l, compact)),
       // The search and the filters bring their own gap to the rows.
       if (compact) const SizedBox(height: kRailPadding),
+      // The strip has no room for words; settings say the same.
+      if (!compact) _inset(const DeliveryNotice()),
       Expanded(
         child: SessionsRailList(
           dmSessions: sessionsOf(async.value),

@@ -50,10 +50,18 @@ author. Its receipt does not independently prove pre-removal creation time.
 The owner approved the precise automatic evidence and legacy compatibility
 contract after clarification; the earlier administrator proposal is withdrawn.
 
+On 2026-12-10, the owner adopted Telegram's background defaults: a push
+service is the main channel where the phone has one (ADR 0055), and waiting
+is the main channel only where it has none. First run turns waiting on only
+without FCM, asks for notifications and, when it waits, once for the battery
+exemption. The chat list names the one cause that may delay messages, with
+the action that removes it: notifications off, no background channel at all,
+the system stopping the service, or battery optimization while waiting.
+
 Mosh app lock protects chat access independently of background reception.
-Names and text are hidden in notifications by default while app lock is active;
-the user may explicitly allow their display, including message text on Android's
-lock screen. Android's own disclosure settings still take precedence, and
+The user may hide names and text in notifications while app lock is active,
+including on Android's lock screen; a fresh install shows them, as other
+messengers do (owner decision of 2026-12-10). Android's own disclosure settings still take precedence, and
 showing a notification preview does not unlock the chat interface.
 The configurable UI re-lock delay also applies when Android locks its screen;
 its settings do not change the background key-access policy.
