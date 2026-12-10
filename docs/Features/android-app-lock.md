@@ -14,7 +14,10 @@ Here protected chat access includes the session list and settings: navigating
 those protected screens is ordinary interactive app use, not a call-only action.
 
 The non-secret `app.mosh.access.v1` preferences persist synchronously with
-`SharedPreferences.commit()`. They contain the approved version, delay, boot
+`SharedPreferences.commit()`, except the departure that starts the grace
+deadline: the screen-off broadcast saves it with `apply()`, since a stalled
+fsync on the main thread ends in an ANR. It replaces an interactive record, so
+a lost save leaves a cold process locked. They contain the approved version, delay, boot
 count, elapsed deadline and locked/interactive/grace state. Only valid same-boot
 grace can survive a cold process. Former interactive state, missing boot data,
 expired/future-invalid time or a refused save cannot grant chat access. Corrupt
