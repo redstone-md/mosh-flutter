@@ -8,8 +8,8 @@ use crate::private_dm_runtime::TorPhase;
 /// Moss's reachability and whether a Tor some room needs is down.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) struct Delivery {
-    pub moss: Reach,
-    pub tor_down: bool,
+    pub(super) moss: Reach,
+    pub(super) tor_down: bool,
 }
 
 impl Delivery {
