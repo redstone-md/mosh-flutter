@@ -113,6 +113,10 @@ public final class AccessPolicyProbe {
                 require(store.writes == writes, "Rejected save wrote preferences");
             }
         }
+        int writes = store.writes;
+        policy.saveUiState(60, "grace", false);
+        require(store.writes == writes, "A grace save with its delay unchanged waited on a commit");
+        policy.authenticated();
         policy.saveUiState(300, "grace", false);
         require(policy.snapshot().delaySeconds == 300 &&
             policy.snapshot().deadlineElapsedMs == 301_000, "Valid delay/state save failed");

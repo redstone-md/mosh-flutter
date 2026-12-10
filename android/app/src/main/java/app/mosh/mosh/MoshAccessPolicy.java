@@ -115,9 +115,12 @@ public final class MoshAccessPolicy {
         store.writeBehind(record);
     }
 
+    /** An unchanged delay writes nothing: a grace save from Flutter carries
+     * it too, on the main thread, and must not wait on an fsync. */
     public synchronized void setDelay(int seconds) {
         if (!validDelay(seconds)) throw new IllegalArgumentException("Invalid lock delay");
         Record current = snapshot();
+        if (current.delaySeconds == seconds) return;
         commit(new Record(seconds, current.bootCount, current.deadlineElapsedMs, current.state));
         snapshot();
     }
