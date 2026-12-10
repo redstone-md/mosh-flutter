@@ -11,7 +11,8 @@ import android.content.Context
 internal object MoshPush {
     const val wakeable = false
 
-    fun available(context: Context) = false
+    /** Whether a push can reach this phone: never without a push service. */
+    fun reachesPhone(context: Context) = false
 
     fun token(done: (String?) -> Unit) = done(null)
 }

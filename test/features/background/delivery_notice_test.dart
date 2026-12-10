@@ -18,6 +18,7 @@ Map<String, Object?> _facts({
   bool waiting = true,
   bool push = false,
   bool exempt = true,
+  bool running = true,
   String? restriction,
 }) =>
     {
@@ -25,7 +26,7 @@ Map<String, Object?> _facts({
       'intentRevision': 1,
       'interactive': true,
       'waitingEnabled': waiting,
-      'serviceRunning': waiting,
+      'serviceRunning': waiting && running,
       'setupComplete': setUp,
       'notificationsAllowed': notifications,
       'batteryExempt': exempt,
@@ -47,8 +48,13 @@ void main() {
         reason: 'a push brings messages without waiting or the battery');
     expect(_problem(_facts(waiting: false)), DeliveryProblem.noBackground);
     expect(
-        _problem(_facts(restriction: 'serviceStartRestricted', exempt: false)),
+        _problem(_facts(
+            running: false,
+            restriction: 'serviceStartRestricted',
+            exempt: false)),
         DeliveryProblem.serviceStopped);
+    expect(_problem(_facts(restriction: 'serviceStartRestricted')), isNull,
+        reason: 'a service running again is no longer stopped');
     expect(_problem(_facts(exempt: false)), DeliveryProblem.batteryRestricted);
     expect(_problem(_facts()), isNull);
   });
@@ -96,6 +102,22 @@ void main() {
 
     expect(calls, contains('enable'));
     expect(find.text('Messages may arrive late'), findsNothing);
+  });
+
+  testWidgets('each remaining cause has its own one-tap fix', (tester) async {
+    for (final (facts, label, method) in [
+      (
+        _facts(running: false, restriction: 'serviceStartRestricted'),
+        'Restart',
+        'enable'
+      ),
+      (_facts(exempt: false), 'Allow', 'requestBatteryExemption'),
+    ]) {
+      final calls = await pumpNotice(tester, facts: (_) => {...facts});
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(calls, contains(method), reason: label);
+    }
   });
 
   // Android stops asking once the user refused twice: only its settings

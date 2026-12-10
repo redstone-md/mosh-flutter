@@ -7,11 +7,16 @@ import android.os.PowerManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-/** One retained execution adapter. Native work facts never become user intent. */
+/**
+ * One retained execution adapter. Native work facts never become user intent.
+ * Size exception: past the 200 lines of a type, as it owns the state that
+ * the channel's calls, calls' and transfers' work and the service share;
+ * Android's settings screens live in [MoshSystemSettings].
+ */
 internal class MoshWaiting(private val context: Context, messenger: BinaryMessenger,
     private val access: MoshAccess, ringtone: MoshRingtone) {
     private val policy = MoshWaitingPolicy(MoshWaitingPreferences(context))
-    private val settings = MoshSystemSettings(context, policy)
+    private val settings = MoshSystemSettings(context)
     private val execution = MoshWaitingExecution()
     private val notifications = MoshWaitingNotifications(context, policy, access::disclosureAllowed)
     private val channel = MoshWaitingChannel(messenger, this)
@@ -59,12 +64,13 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
 
     fun paused() { resumed = false; media.paused(); execution.changed(); publish() }
 
-    fun enable(): Map<String, Any?> = choose { policy.enable() }
+    fun enable(): Map<String, Any?> = applyWaitingChoice { policy.enable() }
 
     /** First run waits in the background only where no push wakes the phone. */
-    fun setUp(): Map<String, Any?> = choose { policy.setUp(!MoshPush.available(context)) }
+    fun setUp(): Map<String, Any?> = applyWaitingChoice { policy.setUp(!MoshPush.reachesPhone(context)) }
 
-    private fun choose(choice: () -> Unit): Map<String, Any?> {
+    /** Saves a waiting choice and starts the service if it waits. */
+    private fun applyWaitingChoice(choice: () -> Unit): Map<String, Any?> {
         check(interactive) { "Waiting requires foreground setup" }
         choice()
         restriction = null
@@ -159,7 +165,7 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
         return status()
     }
 
-    fun requestBatteryExemption() = openSettings(settings::openBatteryExemption)
+    fun requestBatteryExemption() = openSettings { settings.openBatteryExemption(it, policy.offerBatteryExemption()) }
     fun requestFullScreenCalls() = openSettings(settings::openFullScreenCalls)
     fun openNotificationSettings() = openSettings(settings::openNotifications)
 
@@ -182,7 +188,7 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
             "notificationsAllowed" to allowed, "batteryExempt" to exempt,
             "batteryExemptionOffered" to choice.batteryExemptionOffered,
             "fullScreenCallsAllowed" to settings.fullScreenCallsAllowed(),
-            "pushAvailable" to MoshPush.available(context),
+            "pushAvailable" to MoshPush.reachesPhone(context),
             "showNamesWhenLocked" to choice.showNamesWhenLocked, "showTextWhenLocked" to choice.showTextWhenLocked,
             "restriction" to when {
                 policy.storageUnavailable() -> "storageUnavailable"

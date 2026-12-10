@@ -23,9 +23,39 @@ enum DeliveryProblem {
     if (!state.setupComplete) return null;
     if (!state.notificationsAllowed) return notificationsOff;
     if (!state.waitingEnabled) return state.pushAvailable ? null : noBackground;
-    if (state.restriction == 'serviceStartRestricted') return serviceStopped;
+    if (!state.serviceRunning &&
+        state.restriction == 'serviceStartRestricted') {
+      return serviceStopped;
+    }
     if (!state.batteryExempt) return batteryRestricted;
     return null;
+  }
+
+  String detail(AppLocalizations l) => switch (this) {
+        notificationsOff => l.deliveryNotificationsOff,
+        noBackground => l.deliveryNoBackground,
+        serviceStopped => l.deliveryServiceStopped,
+        batteryRestricted => l.deliveryBatteryRestricted,
+      };
+
+  String action(AppLocalizations l) => switch (this) {
+        noBackground => l.deliveryTurnOn,
+        serviceStopped => l.deliveryRestart,
+        notificationsOff || batteryRestricted => l.deliveryAllow,
+      };
+
+  /// The one action that removes this cause.
+  Future<void> fix(WidgetRef ref, AndroidWaitingOwner owner) async {
+    final platform = owner.platform;
+    switch (this) {
+      case notificationsOff:
+        await allowNotifications(ref, platform);
+      case noBackground || serviceStopped:
+        await platform.enable();
+        await owner.refresh();
+      case batteryRestricted:
+        await platform.requestBatteryExemption();
+    }
   }
 }
 
@@ -59,18 +89,8 @@ class _DeliveryNoticeState extends ConsumerState<DeliveryNotice> {
               tone: MoshNoticeTone.warning,
               icon: MoshIcons.warning,
               title: l.deliveryDelayedTitle,
-              detail: switch (problem) {
-                DeliveryProblem.notificationsOff => l.deliveryNotificationsOff,
-                DeliveryProblem.noBackground => l.deliveryNoBackground,
-                DeliveryProblem.serviceStopped => l.deliveryServiceStopped,
-                DeliveryProblem.batteryRestricted =>
-                  l.deliveryBatteryRestricted,
-              },
-              actionLabel: switch (problem) {
-                DeliveryProblem.noBackground => l.deliveryTurnOn,
-                DeliveryProblem.serviceStopped => l.deliveryRestart,
-                _ => l.deliveryAllow,
-              },
+              detail: problem.detail(l),
+              actionLabel: problem.action(l),
               busy: _busy,
               onAction: _busy ? null : () => _fix(owner, problem),
             ));
@@ -80,17 +100,8 @@ class _DeliveryNoticeState extends ConsumerState<DeliveryNotice> {
 
   Future<void> _fix(AndroidWaitingOwner owner, DeliveryProblem problem) async {
     setState(() => _busy = true);
-    final platform = owner.platform;
     try {
-      switch (problem) {
-        case DeliveryProblem.notificationsOff:
-          await allowNotifications(ref, platform);
-        case DeliveryProblem.noBackground || DeliveryProblem.serviceStopped:
-          await platform.enable();
-          await owner.refresh();
-        case DeliveryProblem.batteryRestricted:
-          await platform.requestBatteryExemption();
-      }
+      await problem.fix(ref, owner);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

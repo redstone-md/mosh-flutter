@@ -14,7 +14,7 @@ import android.provider.Settings
  * background, and the screens that change them. Each `open` returns the
  * restriction to show when Android has no such screen, or null.
  */
-internal class MoshSystemSettings(private val context: Context, private val policy: MoshWaitingPolicy) {
+internal class MoshSystemSettings(private val context: Context) {
     private val app = Uri.parse("package:${context.packageName}")
 
     fun batteryExempt(): Boolean = context.getSystemService(PowerManager::class.java)
@@ -25,10 +25,10 @@ internal class MoshSystemSettings(private val context: Context, private val poli
     fun fullScreenCallsAllowed(): Boolean = Build.VERSION.SDK_INT < 34 ||
         context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
 
-    /** Android asks once in its own dialog; after that only its list is left. */
-    fun openBatteryExemption(owner: Activity): String? {
+    /** Android asks in its own dialog the [first] time; after that only its list is left. */
+    fun openBatteryExemption(owner: Activity, first: Boolean): String? {
         if (batteryExempt()) return null
-        val intent = if (policy.offerBatteryExemption()) Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, app)
+        val intent = if (first) Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, app)
             else Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         return open(owner, intent, "batterySettingsUnavailable")
     }

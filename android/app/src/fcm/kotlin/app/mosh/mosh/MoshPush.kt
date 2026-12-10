@@ -17,7 +17,7 @@ internal object MoshPush {
 
     /** Whether FCM can reach this phone: not without Google Play services,
      * which the same build also installs on. */
-    fun available(context: Context) =
+    fun reachesPhone(context: Context) =
         GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
 
     fun token(done: (String?) -> Unit) {

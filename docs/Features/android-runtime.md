@@ -26,7 +26,7 @@ older Activity or PiP transition cannot uncover the new window.
 The non-exported specialUse service implements execution eligibility for
 [Android background waiting](../ADR/0048-android-background-waiting.md).
 Setup and Stop waiting are durable installation choices. First run waits
-only on a phone no push wakes (`MoshPush.available`: no FCM in the build or
+only on a phone no push wakes (`MoshPush.reachesPhone`: no FCM in the build or
 no Google Play services) and then asks once for the battery exemption; the
 chat list's `DeliveryNotice` offers the remaining fix in one tap. Stop is committed
 before acknowledgement; fresh native work facts release the service after
