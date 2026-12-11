@@ -15,6 +15,9 @@ pub(crate) struct ActivitySnapshot {
     pub requested_activity_mode: ActivityMode,
     pub waiting_reachability: Option<String>,
     pub waiting_attachment_count: u32,
+    /// Peers Moss is connected to now, in either mode.
+    #[serde(default)]
+    pub peer_count: i32,
 }
 
 impl MossNode {

@@ -140,3 +140,47 @@ fn a_room_with_many_members_is_direct_only_while_every_one_is_trusted() {
     policy.room_mut("group").describe(Party::Members(members));
     assert_eq!(policy.room_route("group", false), Route::Tor);
 }
+
+// A phone that waits in the background keeps Tor only while a room needs
+// it: one reached over Tor here, or a trusted one whose counterpart was
+// not heard on Moss and so may be hiding from us (one-sided trust).
+#[test]
+fn some_room_needs_tor_until_each_is_trusted_and_heard_directly() {
+    let grace = Duration::from_secs(30);
+    let start = Instant::now();
+    let mut policy = Policy::default();
+    policy.room_mut("undescribed");
+    assert!(
+        !policy.any_needs_tor(false, start, grace),
+        "nobody is behind it"
+    );
+
+    let trusted = policy.room_mut("trusted");
+    trusted.describe(Party::Counterpart(counterpart("a", true)));
+    trusted.open = Some(OpenRoom {
+        channels: vec!["trusted-chat".into()],
+        listen_port: 0,
+        static_peer: None,
+    });
+    assert!(
+        !policy.any_needs_tor(false, start, grace),
+        "within the grace"
+    );
+    assert!(policy.any_needs_tor(true, start, grace), "always anonymous");
+    assert!(
+        policy.any_needs_tor(false, start + grace, grace),
+        "silent on Moss: it may reach us only at our onion"
+    );
+    policy.heard_directly("trusted-chat");
+    assert!(!policy.any_needs_tor(false, start + grace, grace));
+
+    policy
+        .room_mut("stranger")
+        .describe(Party::Counterpart(counterpart("b", false)));
+    assert!(policy.any_needs_tor(false, start, grace));
+    policy
+        .room_mut("stranger")
+        .describe(Party::Counterpart(counterpart("b", true)));
+    policy.room_mut("stranger").heard_directly = true;
+    assert!(!policy.any_needs_tor(false, start + grace, grace));
+}

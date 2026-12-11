@@ -211,6 +211,10 @@ pub trait DmTransport: Send + Sync {
 
     fn reach(&self, peer: &AccountId) -> PeerTransport;
 
+    /// An authenticated frame of `peer` just arrived, so it is there now. A
+    /// transport that redials a lost peer on a backoff tries again at once.
+    fn peer_heard(&self, _peer: &AccountId) {}
+
     /// Tell the transport who `room`'s counterpart is. Called before every
     /// outbound frame of the room's session, so a route never lags the
     /// facts it is chosen from.

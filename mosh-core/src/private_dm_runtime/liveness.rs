@@ -14,6 +14,7 @@ impl PrivateDmSession {
     pub(super) fn pump_liveness(&mut self, now_ms: u64, lost_window_ms: u64) {
         if std::mem::take(&mut self.authenticated_since_tick) {
             self.last_authenticated_rx_ms = self.last_authenticated_rx_ms.max(now_ms);
+            self.redial_heard_counterpart();
         }
         let silent_for = now_ms.saturating_sub(self.last_authenticated_rx_ms);
         if self.state == DmSessionState::Connected && silent_for >= lost_window_ms {
@@ -29,6 +30,19 @@ impl PrivateDmSession {
                     self.reach()
                 ),
             );
+        }
+    }
+
+    /// The counterpart was heard while no path leads to it: it is back, a
+    /// phone from the background for one, so every device asked for is
+    /// dialled now instead of when a backoff of up to a minute runs out.
+    fn redial_heard_counterpart(&self) {
+        if self.reach() != PeerTransport::None {
+            return;
+        }
+        let devices = self.device_connect_requested.iter();
+        for peer in self.connect_requested_for.iter().chain(devices) {
+            self.transport.peer_heard(peer);
         }
     }
 

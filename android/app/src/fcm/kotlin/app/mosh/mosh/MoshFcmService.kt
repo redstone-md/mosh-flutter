@@ -13,8 +13,9 @@ import com.google.firebase.messaging.RemoteMessage
  * once through background delivery. A message shows the chat's name and text
  * opened from its sealed preview, or "New message", under the lock screen
  * settings. While Mosh is connected its own delivery shows the message, so the
- * push shows nothing. Every other push ends in a notification, as FCM expects
- * of high priority.
+ * push shows nothing; a request push still opens its window then, as the
+ * address is hosted over Tor, which a connected phone may not run. Every
+ * other push ends in a notification, as FCM expects of high priority.
  */
 class MoshFcmService : FirebaseMessagingService() {
     override fun onRegistered(installationId: String) {
@@ -22,9 +23,10 @@ class MoshFcmService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
-        if (connected()) return
-        val reason = MoshWokenWindow.Reason.of(message.data["kind"])
+        val connected = connected()
+        val reason = MoshWokenWindow.Reason.starting(message.data["kind"], connected)
         if (reason != null) return MoshWaitingService.wake(this, reason)
+        if (connected) return
         // Anything else stands for a message, so no push ends without a notice.
         val shown = opened(message.data["preview"])
         MoshWaitingNotifications.standalone(this).publishWoken(shown?.chat, shown?.title, shown?.author, shown?.text)

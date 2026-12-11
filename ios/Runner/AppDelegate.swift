@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -24,6 +25,11 @@ import UIKit
       callPermissions = CallCamera.handlePermissions(registrar.messenger())
     }
     SystemCalls.shared.attach(engine.binaryMessenger)
+    // iOS shows no banner for an app on screen unless the notification
+    // centre's delegate asks for one. flutter_local_notifications answers
+    // for its own notifications through this delegate (its README), so a
+    // message for a chat other than the open one alerts while Mosh is open.
+    UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
     // The token for "New message" alerts; showing them needs the
     // notification permission the app asks for on its own.
     application.registerForRemoteNotifications()

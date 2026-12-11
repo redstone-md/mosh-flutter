@@ -49,6 +49,29 @@ fn a_chat_over_gossip_stays_connected_without_a_peer_table_row() {
     }
 }
 
+// Regression: a phone back from the background was heard, but the
+// transport went on waiting out its redial backoff, so nothing reached the
+// phone until it sent something itself.
+#[test]
+fn a_counterpart_heard_without_a_path_is_dialled_again_at_once() {
+    let (net, mut alice, mut bob) = memory_pair();
+    let invite = invite(&mut alice);
+    accept(&mut bob, &invite);
+    connect(&mut alice, &mut bob, &invite.session_id);
+    let start = now_ms();
+    bob.send_message(&invite.session_id, "on a live path".into())
+        .expect("Bob should send");
+    alice.drain_inbound_at(start);
+    assert!(net.heard_peers(ALICE_ID).is_empty(), "a path needs no dial");
+
+    net.unlist(ALICE_ID, BOB_ID);
+    bob.send_message(&invite.session_id, "back".into())
+        .expect("Bob should send");
+    alice.drain_inbound_at(start + 1_000);
+
+    assert_eq!(net.heard_peers(ALICE_ID), [BOB_ID]);
+}
+
 #[test]
 fn keepalives_hold_a_quiet_chat_connected() {
     let (_net, mut alice, mut bob, session_id) = unlisted_pair();

@@ -135,6 +135,22 @@ pub(crate) fn allow_tor(allowed: bool) {
     }
 }
 
+/// Whether some room needs Tor now, as the route policy says: one reached
+/// over Tor, or a trusted one whose counterpart was not heard on Moss and
+/// may reach us only at our onion. A hosted contact address alone does not.
+pub(crate) fn rooms_need_tor() -> bool {
+    ROUTES.get().is_some_and(|routes| routes.any_needs_tor())
+}
+
+/// Whether Android waits in the background for a room that needs Tor: Tor
+/// then stays up off screen too. An installation whose contacts are all
+/// trusted and heard still stops it on leaving.
+pub(crate) fn keep_tor_waiting(waiting: bool) {
+    if let Some(anonymity) = ANONYMITY.get() {
+        anonymity.tor.set_waiting(waiting);
+    }
+}
+
 /// The route policy over `shared_node` and Tor: a group is judged by the
 /// trust its members' chats carry, and moving the node leaves every room
 /// the route no longer allows on Moss first (ADR 0059).

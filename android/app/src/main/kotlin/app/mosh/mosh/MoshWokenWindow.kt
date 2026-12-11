@@ -31,13 +31,21 @@ internal class MoshWokenWindow(private val now: () -> Long, private val endIn: (
      * or a message request (ADR 0056), long enough for the opener's repeats,
      * which start again at the wake.
      */
-    enum class Reason(val kind: String, val lengthMs: Long) {
-        CALL("call", 45_000L),
-        REQUEST("request", 90_000L);
+    enum class Reason(val kind: String, val lengthMs: Long, val whileConnected: Boolean) {
+        CALL("call", 45_000L, false),
+        /** Also while Mosh is connected: a contact address is hosted over Tor,
+         * which a phone waiting only for trusted chats does not run. */
+        REQUEST("request", 90_000L, true);
 
         companion object {
             /** Null for any other kind, which stands for a message. */
             fun of(kind: String?): Reason? = entries.firstOrNull { it.kind == kind }
+
+            /** What a push of `kind` starts Mosh for; null when it starts
+             * nothing, as Mosh's own delivery brings a call's offer in while
+             * [connected]. */
+            fun starting(kind: String?, connected: Boolean): Reason? =
+                of(kind)?.takeIf { !connected || it.whileConnected }
         }
     }
 

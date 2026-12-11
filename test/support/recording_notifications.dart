@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 /// A recording fake of the notifications plugin: `show` records every call
@@ -38,6 +40,18 @@ class RecordingNotifications implements FlutterLocalNotificationsPlugin {
       payload: payload,
       details: notificationDetails,
     ));
+  }
+
+  /// The ids taken away again.
+  final List<int> cancels = [];
+
+  /// Holds every cancel until completed, while set.
+  Completer<void>? cancelGate;
+
+  @override
+  Future<void> cancel({required int id, String? tag}) async {
+    cancels.add(id);
+    await cancelGate?.future;
   }
 
   @override

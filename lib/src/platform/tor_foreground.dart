@@ -6,9 +6,10 @@ import 'package:mosh/src/features/background/android_waiting_owner.dart';
 import 'package:mosh/src/platform/ios_system_calls.dart';
 import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
 
-/// Lets a phone run Tor only while Mosh is on screen or handling a push
+/// Lets a phone run Tor while Mosh is on screen or handling a push
 /// (MOSH-177). Android's waiting service knows both: a push opens a wake
-/// window. An iPhone has its lifecycle, so a push that starts the app
+/// window. The core itself keeps Tor up while Android waits in the
+/// background with a chat that is reached only over Tor (ADR 0058). An iPhone has its lifecycle, so a push that starts the app
 /// without a window counts until the app goes to the background, and a
 /// call keeps Tor allowed in the background until it ends: one CallKit
 /// shows, placed or answered on screen, or one a VoIP push woke it for.

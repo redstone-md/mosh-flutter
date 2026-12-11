@@ -14,6 +14,8 @@
 //    or close the toast gate without running the real plugin init.
 library;
 
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -125,6 +127,58 @@ void main() {
       expect(show.body, '#general - new message');
       expect(show.details?.android?.channelId, 'mosh_notifications');
       expect(show.details?.android?.channelName, 'Mosh notifications');
+    });
+
+    // An open iPhone app gets its messages itself, with no wake push to
+    // alert: as in Telegram and Signal only the chat being read is silent.
+    test('an open iPhone alerts for every chat but the one on screen',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final h = _Harness();
+      addTearDown(h.container.dispose);
+      h.container.read(activeConversationKeyProvider.notifier).set('dm:a');
+      h.gateway.seedSessions([_dmSession(sessionId: 'a', unread: 1)]);
+      h.gateway.seedChannels([_channel(name: 'general', unread: 1)]);
+      await _poll(h.container);
+      h.gateway.seedSessions([_dmSession(sessionId: 'a', unread: 2)]);
+      h.gateway.seedChannels([_channel(name: 'general', unread: 2)]);
+      await _poll(h.container);
+
+      final shown = h.notifications.shows.single;
+      expect(shown.body, '#general - new message');
+      expect(h.notifications.cancels, isNot(contains(shown.id)));
+
+      // Opening that chat takes its alert away.
+      h.container
+          .read(activeConversationKeyProvider.notifier)
+          .set('channel:general');
+      await _poll(h.container);
+      expect(h.notifications.cancels, contains(shown.id));
+    });
+
+    // Regression (CodeAnt #253): a run still taking an alert away when the
+    // user opened another chat went on to alert for that chat, now open.
+    test('a chat opened while an alert is taken away raises no alert',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final h = _Harness();
+      addTearDown(h.container.dispose);
+      final active = h.container.read(activeConversationKeyProvider.notifier);
+      active.set('dm:a');
+      h.gateway.seedChannels([_channel(name: 'general', unread: 1)]);
+      await _poll(h.container);
+
+      final gate = h.notifications.cancelGate = Completer<void>();
+      h.gateway.seedChannels([_channel(name: 'general', unread: 2)]);
+      await _poll(h.container);
+      active.set('channel:general');
+      await _poll(h.container);
+      gate.complete();
+      await _poll(h.container);
+
+      expect(h.notifications.shows, isEmpty);
     });
 
     test('no toast fires when the window is focused or notifications are off',

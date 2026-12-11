@@ -248,3 +248,32 @@ fn a_connect_that_never_answers_is_given_up_and_tried_again() {
 
     assert_eq!(stream, 2, "the second connect carried it");
 }
+
+// Regression: a phone back from the background was heard again at once,
+// but the stream to it was dialled only after the backoff ran out, up to a
+// minute in which nothing could be sent to it.
+#[test]
+fn a_peer_heard_again_is_redialled_without_waiting_out_the_backoff() {
+    let dir = TempDirectory::new("mosh-tor-link-heard");
+    let (owner, arrivals) = MemoryOwner::new();
+    let tor = owner.opener(&dir);
+    asked(&tor);
+    send(&tor, &arrivals, b"before the restart");
+    owner.restart();
+
+    // Well inside the 2 s the dialer waits before its first redial.
+    let deadline = Instant::now() + Duration::from_secs(1);
+    let stream = loop {
+        assert!(
+            Instant::now() < deadline,
+            "the heard peer was not redialled"
+        );
+        tor.peer_heard(&peer());
+        let _ = tor.send_to_peer_stream(&peer(), b"after it was heard");
+        if let Ok((stream, _)) = arrivals.recv_timeout(Duration::from_millis(50)) {
+            break stream;
+        }
+    };
+
+    assert_eq!(stream, 2, "one new stream carried it");
+}

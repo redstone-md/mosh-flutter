@@ -5,9 +5,10 @@
 //! route or the "always anonymous" switch. A user that needs Tor only for a
 //! while, such as a wake tunnel, holds it instead, and Tor that nothing
 //! demanded stops once the last hold is let go. A phone also allows it only
-//! while Mosh is on screen or handling a push; leaving the foreground stops
-//! it, and coming back starts it again from the warm state dirs with the
-//! same onion addresses. Stopping drops the tokio runtime, which takes
+//! while Mosh is on screen or handles a push, and Android while it waits in
+//! the background with a room that only Tor reaches; leaving otherwise
+//! stops it, and coming back starts it again from the warm state dirs with
+//! the same onion addresses. Stopping drops the tokio runtime, which takes
 //! arti, every onion service and every stream with it.
 
 use std::sync::{Arc, Mutex};
@@ -25,6 +26,8 @@ struct State {
     wanted: bool,
     holds: usize,
     allowed: bool,
+    /// Android waits in the background with a room only Tor reaches.
+    waiting: bool,
 }
 
 pub(super) struct Engine {
@@ -40,6 +43,7 @@ impl Engine {
                 wanted: false,
                 holds: 0,
                 allowed: true,
+                waiting: false,
             }),
             launch,
         }
@@ -51,6 +55,10 @@ impl Engine {
 
     pub(super) fn allow(&self, allowed: bool, shared: &Arc<Shared>, dirs: &TorDirs) {
         self.change(shared, dirs, |state| state.allowed = allowed);
+    }
+
+    pub(super) fn wait(&self, waiting: bool, shared: &Arc<Shared>, dirs: &TorDirs) {
+        self.change(shared, dirs, |state| state.waiting = waiting);
     }
 
     /// Wants Tor until the returned hold is dropped.
@@ -83,7 +91,8 @@ impl Engine {
     }
 
     fn apply(&self, state: &mut State, shared: &Arc<Shared>, dirs: &TorDirs) {
-        let run = (state.wanted || state.holds > 0) && state.allowed && !isolated_test_run();
+        let may = state.allowed || state.waiting;
+        let run = (state.wanted || state.holds > 0) && may && !isolated_test_run();
         match (run, state.runtime.take()) {
             (true, None) => match build_runtime() {
                 Ok(runtime) => {
@@ -173,7 +182,29 @@ mod tests {
         assert_eq!(starts.load(Ordering::SeqCst), 1);
     }
 
-    // A phone runs Tor only in the foreground or while it handles a push.
+    // Regression: an anonymous chat arrives over Tor alone, and a phone
+    // that waited in the background stopped Tor, so nothing arrived.
+    #[test]
+    fn a_phone_waiting_for_a_tor_only_room_keeps_tor_in_the_background() {
+        let dir = TempDirectory::new("mosh-tor-engine-waiting");
+        let (tor, starts) = transport(&dir);
+        tor.demand();
+        tor.set_waiting(true);
+
+        tor.set_allowed(false);
+        assert_eq!(tor.status().phase, TorPhase::Starting, "kept running");
+        assert_eq!(starts.load(Ordering::SeqCst), 1, "not restarted");
+
+        tor.set_waiting(false);
+        assert_eq!(
+            tor.status().phase,
+            TorPhase::Idle,
+            "the last such room went"
+        );
+    }
+
+    // A phone that does not wait in the background runs Tor only in the
+    // foreground or while it handles a push.
     #[test]
     fn leaving_the_foreground_stops_tor_and_coming_back_starts_it_again() {
         let dir = TempDirectory::new("mosh-tor-engine-foreground");

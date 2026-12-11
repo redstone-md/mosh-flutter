@@ -106,13 +106,35 @@ are read from arti's keystore without the network, so an invitation carries
 one while Tor is down.
 
 A phone also has to allow it: Android while Mosh is on screen or a push's
-wake window is open, an iPhone while Mosh is on screen or a call has not
+wake window is open, and in the background while background waiting runs
+(its service is up and the waiting choice is on) and some chat, group or
+org needs Tor in either direction, as the route policy says at that moment
+(`Policy::needs_tor`): one reached only over Tor, or a trusted one whose
+counterpart has not been heard over Moss and may reach us only at our
+onion; an iPhone while Mosh is on screen or a call has not
 ended, as CallKit keeps the app running through it: one placed or answered
 on screen, or one a VoIP push woke it for.
 Leaving stops Tor, which closes its streams and services; coming back
 starts it again from the warm state dirs with the same addresses, and
 dials again every peer and route asked for before. A sleeping phone's first
-frame may take 10 to 30 s. Desktops always allow it.
+frame may take 10 to 30 s. The other side redials a lost peer on a backoff
+of up to a minute; an authenticated frame from a peer it has no path to ends
+that wait, so the phone is reached again as soon as it is heard, not only
+after it sent a message of its own. Desktops always allow it.
+
+Until 2026-12-10 Android stopped Tor in the background with waiting on too.
+An anonymous chat has no Moss path, so its messages did not arrive, and the
+wake push that stood for them was dropped, because a phone whose Moss is
+reachable shows no push (ADR 0055, "Connected phones"). Background waiting is
+the user's choice to stay reachable, so Tor now runs for as long as it does
+and a room needs it, at the battery cost of keeping the onion service's
+circuits up. The core decides this from the route policy on every service
+tick (`shared_runtime::wait_for_tor_rooms`), so trusting the last untrusted
+contact lets Tor stop in the background within a second, and a new
+untrusted chat keeps it. A phone whose rooms are all trusted and heard over
+Moss, or that does not wait, still stops Tor on leaving, so its battery use
+is unchanged. A hosted contact address alone does not keep Tor up: its
+request push opens a wake window instead (ADR 0055).
 
 Debug test runs set `MOSH_TEST_TOR=off` or `loopback`, so no harness
 worker reaches the live Tor network. Real-process scenarios set

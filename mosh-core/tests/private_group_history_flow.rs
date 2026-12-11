@@ -117,18 +117,19 @@ fn recover(background: bool) {
         let notification = wait_notification(&mut returning, &id);
         assert_eq!(notification["text"], "Original author can be offline");
         assert_eq!(notification["message_count"], 1);
-        (poll(&mut returning, &id), Some(notification))
+        (poll(&mut returning, &id), notification)
     } else {
-        (wait_text(&mut [&mut holder, &mut returning], &id), None)
+        let recovered = wait_text(&mut [&mut holder, &mut returning], &id);
+        // On screen the app is handed the message too, once it saved its
+        // background intent, and acknowledges it as shown.
+        (recovered, wait_notification(&mut returning, &id))
     };
     assert_eq!(
         recovered["messages"][0]["metadata"]["origin"],
         original["messages"][0]["metadata"]["origin"]
     );
     assert_eq!(recovered["history_sync"]["state"], "complete");
-    if let Some(notification) = notification {
-        returning.ask(json!({"action":"background_ack","id":notification["id"],"revision":notification["revision"]}));
-    }
+    returning.ask(json!({"action":"background_ack","id":notification["id"],"revision":notification["revision"]}));
     returning.restart();
     assert_eq!(
         returning.ask(json!({"action":"background_pending"})),

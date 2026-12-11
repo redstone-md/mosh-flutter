@@ -325,7 +325,9 @@ async fn dial(shared: Weak<Shared>, room: String, onion: OnionAddress) {
         let room = room.clone();
         async move { carry(&owner, &room, onion, channels, stream).await }
     };
-    super::dialing::keep_dialing(shared, room.clone(), wanted, carried).await;
+    // Nothing hurries a route's dialer: its host is not heard from apart
+    // from the stream itself.
+    super::dialing::keep_dialing(shared, room.clone(), wanted, carried, None).await;
 }
 
 /// Carries one stream to the host at `onion`: the listen frame first, then

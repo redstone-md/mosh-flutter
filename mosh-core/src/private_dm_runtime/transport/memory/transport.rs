@@ -121,6 +121,13 @@ impl DmTransport for MemoryTransport {
         Ok(())
     }
 
+    fn peer_heard(&self, peer: &AccountId) {
+        let mut state = self.net.lock();
+        if let Some(endpoint) = state.endpoints.get_mut(&self.account) {
+            endpoint.heard.push(peer.to_string());
+        }
+    }
+
     fn reach(&self, peer: &AccountId) -> PeerTransport {
         let state = self.net.lock();
         if state.reports_fail(&self.account) {

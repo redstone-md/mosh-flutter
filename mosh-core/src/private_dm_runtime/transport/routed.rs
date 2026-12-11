@@ -150,6 +150,13 @@ impl RoutedDmTransport {
             .room_route(room, self.settings.always_anonymous())
     }
 
+    /// Whether some chat, group or org here needs Tor running now.
+    pub(crate) fn any_needs_tor(&self) -> bool {
+        let anonymous = self.settings.always_anonymous();
+        self.policy()
+            .any_needs_tor(anonymous, (self.clock)(), TRUSTED_GRACE)
+    }
+
     fn account_route(&self, account: &AccountId) -> Route {
         self.policy()
             .account_route(account, self.settings.always_anonymous())
@@ -259,6 +266,13 @@ impl DmTransport for RoutedDmTransport {
 
     fn reach(&self, peer: &AccountId) -> PeerTransport {
         self.reach_on_route(peer, || self.direct.reach(peer))
+    }
+
+    /// Only a peer reached through Tor: one heard over Moss may run no Tor.
+    fn peer_heard(&self, peer: &AccountId) {
+        if self.account_route(peer) == Route::Tor {
+            self.tor.peer_heard(peer);
+        }
     }
 
     fn reach_in(&self, peer: &AccountId, info: &MeshInfo) -> PeerTransport {

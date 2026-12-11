@@ -20,6 +20,7 @@ internal class MoshWaitingChannel(messenger: BinaryMessenger, private val owner:
                     "setUserWork" -> owner.setUserWork(call.arguments as Map<*, *>)
                     "setNotificationPolicy" -> owner.setNotificationPolicy(call.arguments as Map<*, *>)
                     "publishNotification" -> owner.publishNotification(call.arguments as Map<*, *>)
+                    "clearChatNotifications" -> { owner.clearChatNotifications(call.arguments as String); null }
                     "startupFailed" -> owner.startupFailed(call.arguments as Map<*, *>)
                     "takeCallActions" -> owner.takeCallActions()
                     "beginUserTransfer" -> owner.transfers.begin(call.arguments as Map<*, *>, false)

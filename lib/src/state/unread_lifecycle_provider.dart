@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/features/lock/android_app_access.dart';
 import 'package:mosh/src/features/background/android_waiting_owner.dart';
@@ -16,7 +17,8 @@ import 'package:mosh/src/util/unread.dart';
 
 /// The unread badges, keyed by [ConversationRef.key]. Each is the count the
 /// core reports, except for the conversation on screen in a focused window.
-/// A count that grows while the window is unfocused also raises an OS toast.
+/// A count that grows while the window is unfocused also raises an OS toast,
+/// and on an open iPhone one that grows in any chat but the one on screen.
 final unreadLifecycleProvider =
     NotifierProvider<_UnreadLifecycleNotifier, Map<String, int>>(
   _UnreadLifecycleNotifier.new,
@@ -84,6 +86,10 @@ class _UnreadLifecycleNotifier extends Notifier<Map<String, int>> {
         ref.read(androidAppAccessProvider)?.chatsInteractive != false;
     // A newer run superseded this one: drop it.
     if (token != _runToken) return;
+    if (focused && activeKey != null) await _read(activeKey);
+    // A chat opened while its alert was taken away starts a newer run,
+    // which diffs and alerts instead, before anything here is marked seen.
+    if (token != _runToken) return;
 
     final diff = diffConversations(counts, _lastSeen, activeKey, !focused);
     _lastSeen = diff.nextLastSeen;
@@ -94,8 +100,38 @@ class _UnreadLifecycleNotifier extends Notifier<Map<String, int>> {
             !(focused && conversation.id == activeKey))
           conversation.id: conversation.unread,
     };
-    if (!focused) await _toast(diff.newMessages);
+    // A desktop window in focus shows its badges instead. An open iPhone
+    // has none in view from inside a chat, so there every chat but the one
+    // on screen alerts (the diff already leaves that one out).
+    if (!focused || _alertsWhileOpen) {
+      await _toast(diff.newMessages);
+    }
     state = _unread;
+  }
+
+  /// Whether an open app alerts for the chats not on screen. Only an
+  /// iPhone's does here: a focused desktop window shows badges, and
+  /// Android's native publisher alerts on its own.
+  bool get _alertsWhileOpen => defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// One toast per conversation `key`, so a newer one replaces it.
+  static int _toastId(String key) => key.hashCode.abs();
+
+  /// An open iPhone alerts for the other chats, so opening one takes its
+  /// alert away, as Telegram and Signal do. Android's native publisher
+  /// clears its own (`chatOnScreenProvider`).
+  Future<void> _read(String key) async {
+    if (!_alertsWhileOpen ||
+        !(ref.read(notificationsReadyProvider).value ?? false)) {
+      return;
+    }
+    try {
+      await ref
+          .read(flutterLocalNotificationsPluginProvider)
+          .cancel(id: _toastId(key));
+    } catch (_) {
+      // Notification host unavailable; nothing to take away.
+    }
   }
 
   /// One OS toast per conversation whose count grew, while the window is
@@ -116,7 +152,7 @@ class _UnreadLifecycleNotifier extends Notifier<Map<String, int>> {
           : const NotificationBody(title: 'Mosh', body: 'New message');
       try {
         await plugin.show(
-          id: message.id.hashCode.abs(),
+          id: _toastId(message.id),
           title: body.title,
           body: body.body,
           notificationDetails: moshNotificationDetails,

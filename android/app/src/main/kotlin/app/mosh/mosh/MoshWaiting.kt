@@ -32,10 +32,10 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
     private val media = MoshWaitingMedia(context, { calls.interactive }, ::start)
     val transfers = MoshUserTransfers(context, { interactive }, ::transferExecutionChanged,
         { channel.transferActionsChanged() })
-    @Volatile private var reachable = false
-    /** Moss is reachable on screen or in the background, so Mosh's own delivery
-     * shows what wake pushes stand for. */
-    val connected: Boolean get() = reachable && (MoshWaitingService.running || interactive)
+    @Volatile private var delivering = false
+    /** Mosh's own delivery works on screen or in the background, over Moss and
+     * over a Tor some room needs, so it shows what wake pushes stand for. */
+    val connected: Boolean get() = delivering && (MoshWaitingService.running || interactive)
     val interactive: Boolean get() = resumed && activity != null &&
         context.getSystemService(PowerManager::class.java).isInteractive &&
         !context.getSystemService(KeyguardManager::class.java).isDeviceLocked
@@ -102,8 +102,10 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
             calls.work(count(value["currentCalls"]))
             if (count(value["currentCalls"]) == 0) MoshWaitingService.mediaTypes(false, false)
             val reachability = value["reachability"] as? String ?: "unavailable"
-            reachable = reachability == "ready"
-            if (reachable && interactive) notifications.clearWoken()
+            // The quiet notification below follows Moss alone; a Tor that is
+            // down shows on its chats and only brings their wake pushes back.
+            delivering = value["delivering"] == true
+            if (delivering && interactive) notifications.clearWoken()
             if (!policy.snapshot().waitingEnabled && !wakeWindow.open && execution.canRelease(interactive)) {
                 MoshWaitingService.finishWaiting()
             } else MoshWaitingService.updateStatus(reachability == "ready",
@@ -127,6 +129,11 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
             "request" -> notifications.publishRequest(value)
             else -> notifications.publish(value)
         }
+
+    /** Only for a chat the user can see: neither off screen nor behind the app lock. */
+    fun clearChatNotifications(chat: String) {
+        if (interactive && access.disclosureAllowed()) notifications.clearChat(chat)
+    }
 
     fun callIntent(intent: Intent) = calls.accept(intent)
     fun takeCallActions() = calls.take()

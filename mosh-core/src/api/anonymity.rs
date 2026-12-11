@@ -4,7 +4,8 @@
 //! Tor starts the first time something needs it (MOSH-177): an anonymous
 //! chat, a contact address or request, or the switch; a wake tunnel holds
 //! it only while its connection lasts. A phone runs it only
-//! while Mosh is on screen or handling a push. Its state and the onion
+//! while Mosh is on screen or handles a push, and Android while it waits
+//! in the background with a room that only Tor reaches. Its state and the onion
 //! service keys stay in the app's data dir, so the installation keeps its
 //! .onion across launches.
 

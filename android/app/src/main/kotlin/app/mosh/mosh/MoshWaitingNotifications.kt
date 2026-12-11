@@ -38,6 +38,7 @@ internal class MoshWaitingNotifications(
             val notification = build(arguments["sender"] as? String, arguments["text"] as? String,
                 count, previous == null || revision > previous)
             notification.extras.putLong(REVISION, revision)
+            notification.extras.putString(CHAT, arguments["chat"] as? String)
             manager.notify(tag, MESSAGE_ID, notification)
             "posted"
         } catch (_: SecurityException) { "blocked" }
@@ -97,6 +98,17 @@ internal class MoshWaitingNotifications(
         } catch (_: RuntimeException) { /* Nothing shown can be reached. */ }
     }
 
+    /** The user opened [chat] (`kind:id`, as Dart names it): what was posted
+     * for it is read, whether Mosh's own delivery or a wake push showed it. */
+    fun clearChat(chat: String) {
+        val woken = WOKEN + digest(chat.substringAfter(':'))
+        try {
+            manager.activeNotifications
+                .filter { it.id == MESSAGE_ID && (it.tag == woken || it.notification.extras.getString(CHAT) == chat) }
+                .forEach { manager.cancel(it.tag, it.id) }
+        } catch (_: RuntimeException) { /* Nothing shown can be reached. */ }
+    }
+
     private fun digest(chat: String): String = MessageDigest.getInstance("SHA-256")
         .digest(chat.toByteArray(Charsets.UTF_8)).take(16).joinToString("") { "%02x".format(it) }
 
@@ -110,6 +122,7 @@ internal class MoshWaitingNotifications(
                 val notification = build(old.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
                     text, old.number, false, author)
                 notification.extras.putLong(REVISION, old.extras.getLong(REVISION))
+                notification.extras.putString(CHAT, old.extras.getString(CHAT))
                 notification.extras.putString(AUTHOR, author)
                 notification.extras.putString(TEXT, old.extras.getString(TEXT))
                 manager.notify(entry.tag, entry.id, notification)
@@ -153,6 +166,7 @@ internal class MoshWaitingNotifications(
         /** Outside [TAG]: a request alert has nothing for the privacy policy to hide. */
         private const val REQUEST_TAG = "mosh.request."
         private const val REVISION = "mosh.deliveryRevision"
+        private const val CHAT = "mosh.deliveryChat"
         private const val AUTHOR = "mosh.wakeAuthor"
         private const val TEXT = "mosh.wakeText"
 
