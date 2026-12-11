@@ -43,8 +43,11 @@ void logUncaughtErrors() {
   };
 }
 
-/// The error's type and the start of its first line.
+/// The error's type, and for an [Error] (a bug, worded by the code that
+/// threw it) the start of its first line. An exception's text can quote
+/// the data it failed on, such as a message, so it goes by type alone.
 String _brief(Object error) {
+  if (error is! Error) return '${error.runtimeType}';
   final text = error.toString().split('\n').first;
   final kept = text.length > _errorTextLength
       ? '${text.substring(0, _errorTextLength)}…'

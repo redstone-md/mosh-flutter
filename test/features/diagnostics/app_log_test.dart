@@ -50,7 +50,7 @@ void main() {
 
     expect(written.map((line) => line.$2), [
       'flutter error: StateError: Bad state: layout',
-      'uncaught error: FormatException: FormatException: bad json',
+      'uncaught error: FormatException',
     ]);
     expect(written.every((line) => line.$1 == AppLogLevel.error), isTrue);
     expect(presented, hasLength(1), reason: 'the earlier handler still runs');

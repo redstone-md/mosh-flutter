@@ -91,7 +91,8 @@ line and, with consent, a crash report.
 
 Flutter, the Android runner and the iOS runner write their transitions
 and failures into the same file under the `app` kind, with the layer
-(`flutter`, the Android log tag, `ios`) as context. Flutter writes through
+(`flutter`, `android`, `ios`) as context; Android lines start with their
+log tag. Flutter writes through
 `appLog` (`lib/src/features/diagnostics/app_log.dart`), which also logs
 uncaught framework and async errors by type and first line. Android
 writes through `MoshLog` and `MoshNative.log`, iOS through `FieldLog` and
@@ -99,8 +100,9 @@ the exported `mosh_log_write`. Causes go by their class or a short
 description, never a stack. Their repeats fold. A runner line written
 before Flutter names the data dir, as a wake push does on Android, is held
 in memory (64 at most) and written with the time it happened once the dir
-is known, so the log never opens in the temp dir. The desktop runners have
-no failure paths of their own to report.
+is known, so the log never opens in the temp dir. The desktop runners log
+one failure of their own, the Linux runner's application registration,
+and it ends the process before Flutter starts, so it stays on stderr.
 
 ## Detailed diagnostics
 

@@ -17,6 +17,8 @@ const _rendezvous =
     'a1b2c3d4e5f6a7b8.00112233445566778899aabbccddeeff.8899aabbccddeeff00112233';
 const _callId = '4f1b2c3d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const _key = 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0U1v2W3x4';
+const _route = 'contact-0f1e2d3c4b5a69788796a5b4c3d2e1f0';
+const _pushCall = '6A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D';
 
 const _rotated = [
   '2026-12-11T15:00:01Z info connect $_account connect_peer requested for $_node',
@@ -29,6 +31,12 @@ const _live = [
   '2026-12-11T15:00:04Z warn room $_account could not reach $_onion',
   '2026-12-11T15:00:05Z info call $_callId rendezvous $_rendezvous key $_key',
   '2026-12-11T15:00:06Z info call $_account dialing $_node at 12:34:56',
+  '2026-12-11T15:00:07Z info network $_route onion link open',
+  '2026-12-11T15:00:08Z info app ios VoIP push for call $_pushCall',
+  '2026-12-11T15:00:09Z warn network tor tor failed: no route to 192.0.2.9',
+  '2026-12-11T15:00:10Z warn app flutter chat list layout not saved: '
+      'FileSystemException: Cannot open file, path = '
+      "'/home/olga/.local/share/mosh/rail.json'",
 ];
 
 void main() {
@@ -58,7 +66,7 @@ void main() {
 
     expect(lines, hasLength(_rotated.length + _live.length));
     expect(lines.first, startsWith('2026-12-11T15:00:01Z info connect'));
-    expect(lines.last, startsWith('2026-12-11T15:00:06Z info call'));
+    expect(lines.last, startsWith('2026-12-11T15:00:10Z warn app flutter'));
   });
 
   test('no address, onion, id, key or device name leaves raw', () async {
@@ -75,6 +83,10 @@ void main() {
       '198.51.100.2',
       '2001:db8::1',
       'Olga',
+      _route.substring('contact-'.length),
+      _pushCall,
+      '192.0.2.9',
+      'olga',
     ]) {
       expect(text, isNot(contains(raw)), reason: raw);
     }
