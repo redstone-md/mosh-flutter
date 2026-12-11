@@ -247,10 +247,11 @@ impl Connection {
             return Ok(());
         };
         self.engine.ask(json!({"action":"audio_packets","ms":ms}))?;
-        self.packet_ms = Some(ms);
         if self.context.caller {
             self.renegotiate(state)?;
         }
+        // Kept only once the offer went out, so a failed restart is retried.
+        self.packet_ms = Some(ms);
         Ok(())
     }
 
