@@ -5,7 +5,7 @@ use super::{
     state::State,
     types::{Binding, Choices, Context, Description, Signal, Surface},
 };
-use crate::private_dm_runtime::transport::DmTransport;
+use crate::private_dm_runtime::transport::{CallRoute, DmTransport};
 use rand::RngCore;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
@@ -38,11 +38,13 @@ pub(crate) struct Connection {
 
 // Size exception (AGENTS.md): one media connection's lifecycle as a single state machine.
 impl Connection {
-    /// The engine's packets travel over a link from `sender`, never through `pump`.
+    /// The engine's packets travel over a link from `sender`, never through
+    /// `pump`. `route` is the call's path as negotiation starts.
     pub fn new(
         context: Context,
         offer: Option<Description>,
         sender: &Sender,
+        route: &CallRoute,
     ) -> Result<Self, String> {
         let mut nonce = vec![0; 16];
         rand::thread_rng().fill_bytes(&mut nonce);
@@ -61,6 +63,9 @@ impl Connection {
         let peer = context.peer.as_ref().ok_or("call has no remote account")?;
         let wire = sender.link(peer, &binding.media_session);
         let mut engine = Engine::new(&binding, context.caller, wire)?;
+        if let Some(ms) = super::telemetry::audio_packet_ms(route) {
+            engine.ask(json!({"action":"audio_packets","ms":ms}))?;
+        }
         let local = parse_local(if let Some(offer) = offer {
             engine.ask(json!({"action":"remote","description":offer}))?
         } else {

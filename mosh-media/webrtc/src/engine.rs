@@ -63,6 +63,10 @@ pub struct Engine {
     /// The caller's ICE restart offer is out and its answer is not yet in.
     restarting: bool,
     started: bool,
+    /// Audio per packet that both sides are asked to send, when the route
+    /// charges per packet (`audio::with_packet_length`); libwebrtc's own
+    /// 20 ms otherwise.
+    packet_ms: Option<u32>,
     microphone_on: bool,
     camera_on: bool,
     recording: bool,
@@ -105,6 +109,7 @@ impl Engine {
             remote: None,
             restarting: false,
             started: false,
+            packet_ms: None,
             microphone_on: false,
             camera_on: false,
             recording: false,
@@ -152,6 +157,18 @@ impl Engine {
             "devices" => Ok(audio::devices(&self.factory)),
             "select" => Ok(audio::select(&self.factory, &value)),
             "budget" => self.budget(&value),
+            "audio_packets" => {
+                anyhow::ensure!(
+                    self.local.is_none(),
+                    "audio packets are set before negotiation"
+                );
+                let ms = value["ms"]
+                    .as_u64()
+                    .filter(|ms| matches!(ms, 20 | 40 | 60))
+                    .context("invalid audio packet length")?;
+                self.packet_ms = Some(ms as u32);
+                Ok(json!({"ok": true}))
+            }
             "surface" => {
                 self.frames.show_at(serde_json::from_value(value)?);
                 Ok(Value::Null)
@@ -199,7 +216,7 @@ impl Engine {
         if !advances(&remote, self.remote.as_ref(), expects)? {
             return self.local.clone().context("missing local description");
         }
-        let description = parse_description(&remote)?;
+        let description = parse_description(&self.heard(&remote))?;
         self.runtime
             .block_on(self.pc.set_remote_description(description))
             .map_err(|error| anyhow::anyhow!("remote description: {error:?}"))?;
@@ -225,10 +242,31 @@ impl Engine {
         let local = Description {
             binding: self.binding.clone(),
             offer,
-            parameters: sdp.into_bytes(),
+            parameters: self.said(&sdp).into_bytes(),
         };
         self.local = Some(local.clone());
         Ok(local)
+    }
+
+    /// This side's SDP as the peer gets it: asking for [Self::packet_ms].
+    fn said(&self, sdp: &str) -> String {
+        self.packet_ms
+            .map_or_else(|| sdp.to_string(), |ms| audio::with_packet_length(sdp, ms))
+    }
+
+    /// The peer's description as this side applies it, so its own sender
+    /// uses [Self::packet_ms] too, whatever the peer asked for.
+    fn heard(&self, remote: &Description) -> Description {
+        let Some(ms) = self.packet_ms else {
+            return remote.clone();
+        };
+        let Ok(sdp) = std::str::from_utf8(&remote.parameters) else {
+            return remote.clone();
+        };
+        Description {
+            parameters: audio::with_packet_length(sdp, ms).into_bytes(),
+            ..remote.clone()
+        }
     }
 
     fn tick(&mut self, value: &Value) -> Result<Value> {
