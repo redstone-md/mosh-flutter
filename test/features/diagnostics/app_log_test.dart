@@ -49,7 +49,7 @@ void main() {
         const FormatException('bad json'), StackTrace.empty);
 
     expect(written.map((line) => line.$2), [
-      'flutter error: StateError: Bad state: layout',
+      'flutter error: StateError',
       'uncaught error: FormatException',
     ]);
     expect(written.every((line) => line.$1 == AppLogLevel.error), isTrue);

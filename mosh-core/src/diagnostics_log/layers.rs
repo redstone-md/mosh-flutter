@@ -16,6 +16,7 @@ use crate::api::shared_runtime::data_dir_injected;
 const HELD_LINES: usize = 64;
 
 /// One line a runner wrote before the data dir was known.
+#[derive(PartialEq)]
 struct Held {
     level: LogLevel,
     layer: String,
@@ -60,17 +61,25 @@ fn hold(lines: &mut Vec<Held>, level: LogLevel, layer: &str, message: &str, at: 
 /// Writes the lines held before the data dir was known, each with when it
 /// happened. Called once the dir is set, and by every later line.
 pub(crate) fn release_held() {
-    let mut lines = std::mem::take(&mut *held());
-    if let Some(spool) = SPOOL.get() {
-        // The spool holds this process's lines too, so it replaces them.
-        if let Ok(text) = std::fs::read_to_string(spool) {
-            lines = text.lines().filter_map(Held::parse).collect();
-        }
-        let _ = std::fs::remove_file(spool);
+    // Held for the whole release, so two releases never write a line twice.
+    let mut memory = held();
+    let mut lines = std::mem::take(&mut *memory);
+    let spool = SPOOL.get();
+    if let Some(Ok(text)) = spool.map(std::fs::read_to_string) {
+        // The spool holds earlier processes' lines and most of this one's;
+        // a line it failed to take is still in memory.
+        let mut spooled: Vec<Held> = text.lines().filter_map(Held::parse).collect();
+        lines.retain(|line| !spooled.contains(line));
+        spooled.append(&mut lines);
+        lines = spooled;
     }
     for line in lines {
         let message = format!("{} (held from {})", line.message, line.at);
         write_repeating(line.level, kinds::APP, &line.layer, &message);
+    }
+    // Removed once written, so a process that stops mid-release keeps them.
+    if let Some(spool) = spool {
+        let _ = std::fs::remove_file(spool);
     }
 }
 

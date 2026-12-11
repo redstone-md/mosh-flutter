@@ -94,7 +94,7 @@ and failures into the same file under the `app` kind, with the layer
 (`flutter`, `android`, `ios`) as context; Android lines start with their
 log tag. Flutter writes through
 `appLog` (`lib/src/features/diagnostics/app_log.dart`), which also logs
-uncaught framework and async errors by type and first line. Android
+uncaught framework and async errors by type alone. Android
 writes through `MoshLog` and `MoshNative.log`, iOS through `FieldLog` and
 the exported `mosh_log_write`. Causes go by their class or a short
 description, never a stack. Their repeats fold. A runner line written

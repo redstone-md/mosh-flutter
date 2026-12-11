@@ -74,7 +74,9 @@ impl Reported {
 
     /// Records `status` and writes a change of it to the field log.
     pub(super) fn set(&self, status: TorStatus) {
-        let previous = std::mem::replace(&mut *super::lock(&self.status), status.clone());
+        // Written under the lock, so lines keep the order of the changes.
+        let mut current = super::lock(&self.status);
+        let previous = std::mem::replace(&mut *current, status.clone());
         self.changed.notify_all();
         if previous == status {
             return;
