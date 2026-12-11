@@ -6,6 +6,36 @@ All notable changes to Mosh are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-11
+
+### Added
+
+- On Android, the chat list says when messages may arrive late and offers a
+  one-tap fix for the cause: notifications off, no way to receive in the
+  background, a background service Android refused to start, or battery
+  optimization.
+- While Mosh is open, other chats notify. The chat on screen stays quiet, and
+  opening a chat clears its notifications. On iPhone, an open Mosh shows
+  banners too.
+
+### Changed
+
+- On Android with Google Play services, Mosh relies on push from the first
+  run and no longer waits in the background unless you turn it on. F-Droid
+  builds and phones without Play services still wait, and ask once to be
+  exempt from battery optimization.
+- A new install shows the sender's name and the text in notifications.
+  Hiding them stays a setting.
+
+### Fixed
+
+- Messages from contacts reached over Tor keep arriving while Mosh waits in
+  the background, and resume at once when the phone comes back instead of
+  after a delay of up to a minute.
+- Android no longer kills Mosh in the background when the screen turns off.
+- Mosh no longer crashes on start with a contact request saved before 0.33.
+- iPhone: fewer crashes in the background from a closed connection.
+
 ## [0.35.0] - 2026-12-10
 
 ### Added

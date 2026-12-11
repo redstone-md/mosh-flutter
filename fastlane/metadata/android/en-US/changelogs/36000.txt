@@ -1,0 +1,5 @@
+• Messages over Tor keep arriving in the background.
+• The chat list says when messages may arrive late, with a fix.
+• Other chats notify while Mosh is open.
+• Push by default on phones with Google Play services.
+• Fixed a background shutdown and a crash on start.
