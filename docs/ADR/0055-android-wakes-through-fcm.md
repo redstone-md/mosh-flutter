@@ -92,7 +92,8 @@ any announced address through the build's service.
 ## Consequences
 
 - The FCM build depends on Google Play services. Without them only
-  background waiting delivers. After the user force-stops Mosh nothing does,
+  background waiting delivers, so first run turns waiting on only on such a
+  phone or in a build without FCM; elsewhere it stays an option. After the user force-stops Mosh nothing does,
   neither pushes nor waiting, until Mosh is opened again.
 - Google learns when a phone is woken and whether for a call or a message
   request, as Apple does for iPhones. Previews stay sealed end to end.

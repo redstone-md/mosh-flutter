@@ -26,9 +26,13 @@ class AndroidWaitingPlatform extends ChangeNotifier {
 
   Future<void> refresh() => _read('status');
   Future<void> enable() => _read('enable');
+
+  /// First run: Android waits in the background unless a push wakes it.
+  Future<void> setUp() => _read('setUp');
   Future<void> stop() => _read('stop');
   Future<void> requestBatteryExemption() => _read('requestBatteryExemption');
   Future<void> requestFullScreenCalls() => _read('requestFullScreenCalls');
+  Future<void> openNotificationSettings() => _read('openNotificationSettings');
 
   Future<void> startupFailed(String reason) => _read('startupFailed', {
         'reason': reason,

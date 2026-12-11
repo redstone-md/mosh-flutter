@@ -16,6 +16,8 @@ internal class MoshWaitingChannel(messenger: BinaryMessenger, private val owner:
                 val value = when (call.method) {
                     "status" -> owner.status()
                     "enable" -> owner.enable()
+                    "setUp" -> owner.setUp()
+                    "openNotificationSettings" -> owner.openNotificationSettings()
                     "stop" -> owner.stop()
                     "setUserWork" -> owner.setUserWork(call.arguments as Map<*, *>)
                     "setNotificationPolicy" -> owner.setNotificationPolicy(call.arguments as Map<*, *>)

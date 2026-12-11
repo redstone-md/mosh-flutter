@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/platform/android_waiting_platform.dart';
 import 'package:mosh/src/rust/api/background/types.dart';
@@ -64,7 +65,7 @@ class AndroidWaitingOwner extends ChangeNotifier {
         platform.state?.setupComplete != true &&
         platform.state?.interactive == true) {
       try {
-        await platform.enable();
+        await platform.setUp();
       } catch (error) {
         // A refused service start must not leave background events unheard:
         // attach anyway, so each turn retries the start and shows the failure.
@@ -94,6 +95,27 @@ class AndroidWaitingOwner extends ChangeNotifier {
       // A permitted cold service must not remain “Connecting” without its
       // installation owner. The saved waiting choice survives this failure.
       await startupFailed('nativeUnavailable');
+    }
+  }
+
+  /// Asks once to keep the background connection out of battery
+  /// optimization, where Mosh waits. Until Android's dialog was offered,
+  /// a launch on screen asks again; after it, the chat list's delivery
+  /// notice is left to offer Android's list.
+  Future<void> offerBatteryExemption() async {
+    final state = platform.state;
+    if (state == null ||
+        !state.setupComplete ||
+        !state.interactive ||
+        !state.waitingEnabled ||
+        state.batteryExempt ||
+        state.batteryExemptionOffered) {
+      return;
+    }
+    try {
+      await platform.requestBatteryExemption();
+    } on PlatformException {
+      // Mosh left the screen first: the next launch asks.
     }
   }
 
@@ -142,7 +164,7 @@ class AndroidWaitingOwner extends ChangeNotifier {
     final state = platform.state;
     if (!_keyReady || !_attached || !_setupReady) return;
     if (state?.interactive == true && state?.setupComplete != true) {
-      await platform.enable();
+      await platform.setUp();
       _dirty = true;
       return;
     }

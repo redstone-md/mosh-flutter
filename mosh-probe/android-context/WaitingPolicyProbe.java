@@ -6,8 +6,11 @@ public final class WaitingPolicyProbe {
         Memory store = new Memory();
         MoshWaitingPolicy policy = new MoshWaitingPolicy(store);
         require(!policy.shouldWait(), "Waiting started before setup");
+        policy.setUp(false);
+        require(policy.snapshot().setupComplete && !policy.shouldWait(),
+            "A push-woken first run waited in the background");
         policy.enable();
-        require(policy.shouldWait(), "Completed setup did not enable waiting");
+        require(policy.shouldWait(), "Enable did not start waiting");
         policy.stop();
         require(!policy.shouldWait(), "Stop did not release idle waiting");
         policy = new MoshWaitingPolicy(store);
@@ -109,8 +112,15 @@ public final class WaitingPolicyProbe {
     }
 
     private static void checkPrivacy(MoshWaitingPolicy policy) {
-        require(!policy.namesAllowed(false, false), "Locked names visible by default");
-        require(!policy.textAllowed(true, true), "System-locked text visible by default");
+        // A fresh install shows names and text, as other messengers do.
+        MoshWaitingPolicy fresh = new MoshWaitingPolicy(new Memory());
+        fresh.setUp(true);
+        require(fresh.shouldWait(), "A first run without push did not wait");
+        require(fresh.namesAllowed(false, true) && fresh.textAllowed(false, true),
+            "A fresh install hid names or text");
+        policy.notificationPolicy(false, false);
+        require(!policy.namesAllowed(false, false), "Hidden names shown while locked");
+        require(!policy.textAllowed(true, true), "Hidden text shown on a locked phone");
         require(policy.textAllowed(true, false), "Unlocked disclosure unexpectedly denied");
         policy.notificationPolicy(false, true);
         require(!policy.namesAllowed(false, true), "Text consent disclosed caller names");

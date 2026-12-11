@@ -80,4 +80,6 @@ final _backgroundReadyProvider = FutureProvider<void>((ref) async {
     await ref.read(notificationsReadyProvider.future);
   }
   await waiting.attach(setupCompleted: true);
+  // Last, as Android's dialog pauses Mosh.
+  await waiting.offerBatteryExemption();
 });

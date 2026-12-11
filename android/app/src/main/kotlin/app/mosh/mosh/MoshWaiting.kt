@@ -1,20 +1,22 @@
 package app.mosh.mosh
 
 import android.app.KeyguardManager
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
-import android.os.Build
 import android.os.PowerManager
-import android.provider.Settings
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-/** One retained execution adapter. Native work facts never become user intent. */
+/**
+ * One retained execution adapter. Native work facts never become user intent.
+ * Size exception: past the 200 lines of a type, as it owns the state that
+ * the channel's calls, calls' and transfers' work and the service share;
+ * Android's settings screens live in [MoshSystemSettings].
+ */
 internal class MoshWaiting(private val context: Context, messenger: BinaryMessenger,
     private val access: MoshAccess, ringtone: MoshRingtone) {
     private val policy = MoshWaitingPolicy(MoshWaitingPreferences(context))
+    private val settings = MoshSystemSettings(context)
     private val execution = MoshWaitingExecution()
     private val notifications = MoshWaitingNotifications(context, policy, access::disclosureAllowed)
     private val channel = MoshWaitingChannel(messenger, this)
@@ -62,12 +64,18 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
 
     fun paused() { resumed = false; media.paused(); execution.changed(); publish() }
 
-    fun enable(): Map<String, Any?> {
+    fun enable(): Map<String, Any?> = applyWaitingChoice { policy.enable() }
+
+    /** First run waits in the background only where no push wakes the phone. */
+    fun setUp(): Map<String, Any?> = applyWaitingChoice { policy.setUp(!MoshPush.reachesPhone(context)) }
+
+    /** Saves a waiting choice and starts the service if it waits. */
+    private fun applyWaitingChoice(choice: () -> Unit): Map<String, Any?> {
         check(interactive) { "Waiting requires foreground setup" }
-        policy.enable()
+        choice()
         restriction = null
         execution.changed()
-        start()
+        if (policy.snapshot().waitingEnabled) start()
         publish()
         return status()
     }
@@ -157,44 +165,21 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
         return status()
     }
 
-    fun requestBatteryExemption(): Map<String, Any?> {
+    fun requestBatteryExemption() = openSettings { settings.openBatteryExemption(it, policy.offerBatteryExemption()) }
+    fun requestFullScreenCalls() = openSettings(settings::openFullScreenCalls)
+    fun openNotificationSettings() = openSettings(settings::openNotifications)
+
+    private fun openSettings(open: (MainActivity) -> String?): Map<String, Any?> {
         val owner = activity
         check(interactive && owner != null)
-        val power = context.getSystemService(PowerManager::class.java)
-        if (!power.isIgnoringBatteryOptimizations(context.packageName)) {
-            val first = policy.offerBatteryExemption()
-            val intent = if (first) Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                Uri.parse("package:${context.packageName}"))
-                else Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-            try { owner.startActivity(intent) }
-            catch (_: RuntimeException) { restriction = "batterySettingsUnavailable" }
-        }
+        open(owner)?.let { restriction = it }
         publish()
         return status()
     }
-
-    /** Android 14+ lets the user withhold full-screen intents; without them an
-     * incoming call only shows a heads-up alert, also on the lock screen. */
-    fun requestFullScreenCalls(): Map<String, Any?> {
-        val owner = activity
-        check(interactive && owner != null)
-        if (!fullScreenCallsAllowed()) {
-            try {
-                owner.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
-                    Uri.parse("package:${context.packageName}")))
-            } catch (_: RuntimeException) { restriction = "fullScreenSettingsUnavailable" }
-        }
-        publish()
-        return status()
-    }
-
-    private fun fullScreenCallsAllowed(): Boolean = Build.VERSION.SDK_INT < 34 ||
-        context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
 
     fun status(): Map<String, Any?> {
         val choice = policy.snapshot()
-        val exempt = context.getSystemService(PowerManager::class.java)
-            .isIgnoringBatteryOptimizations(context.packageName)
+        val exempt = settings.batteryExempt()
         val allowed = notifications.allowed()
         return mapOf("revision" to ++revision, "intentRevision" to execution.revision(),
             "interactive" to interactive, "waitingEnabled" to choice.waitingEnabled, "woken" to wakeWindow.open,
@@ -202,7 +187,8 @@ internal class MoshWaiting(private val context: Context, messenger: BinaryMessen
             "serviceRunning" to MoshWaitingService.running, "setupComplete" to choice.setupComplete,
             "notificationsAllowed" to allowed, "batteryExempt" to exempt,
             "batteryExemptionOffered" to choice.batteryExemptionOffered,
-            "fullScreenCallsAllowed" to fullScreenCallsAllowed(),
+            "fullScreenCallsAllowed" to settings.fullScreenCallsAllowed(),
+            "pushAvailable" to MoshPush.reachesPhone(context),
             "showNamesWhenLocked" to choice.showNamesWhenLocked, "showTextWhenLocked" to choice.showTextWhenLocked,
             "restriction" to when {
                 policy.storageUnavailable() -> "storageUnavailable"

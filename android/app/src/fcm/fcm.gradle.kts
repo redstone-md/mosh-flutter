@@ -37,6 +37,9 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
 
 dependencies {
     "implementation"("com.google.firebase:firebase-messaging:26.0.2")
+    // Already in the app through Firebase, which keeps it off the compile
+    // classpath: asks whether Google Play services can deliver FCM here.
+    "implementation"("com.google.android.gms:play-services-base:18.9.0")
     // Ed25519 for group previews' signatures, which Android has only from API 33.
     "implementation"("com.google.crypto.tink:tink-android:1.24.0")
     "testImplementation"("junit:junit:4.13.2")
