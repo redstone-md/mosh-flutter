@@ -6,6 +6,24 @@ All notable changes to Mosh are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-11
+
+### Added
+
+- Settings → About has Detailed diagnostics. When it is on, the log records
+  a call's quality each second and changes in the network.
+- The log can be sent to the developers from Settings → About after you
+  confirm. Addresses, ids, keys and device names are replaced before it
+  leaves the device, and sharing the log removes them too.
+
+### Fixed
+
+- Anonymous calls over Moss relays show the other side's video. Audio uses
+  longer packets on that route, so video has room.
+- Writing to a pending contact request no longer hides the keyboard and
+  shows it again.
+- The log no longer repeats the same connection error every second.
+
 ## [0.36.0] - 2026-12-11
 
 ### Added

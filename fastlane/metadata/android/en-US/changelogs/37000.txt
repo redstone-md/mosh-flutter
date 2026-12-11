@@ -1,0 +1,3 @@
+• Anonymous calls show the other side's video.
+• Detailed diagnostics, and sending the log to the developers.
+• The keyboard stays up when you write to a pending request.
