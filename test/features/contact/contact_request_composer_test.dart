@@ -107,4 +107,19 @@ void main() {
     expect(find.text('первый'), findsOneWidget,
         reason: 'the failed text is back in the field');
   });
+
+  testWidgets('the keyboard stays up while a text is on its way',
+      (tester) async {
+    await pumpComposer(tester, 0);
+    final first = Completer<ContactRequestSnapshot>();
+    bridge.respondNext(BridgeMethod.sendContactRequestText, first.future);
+
+    await tester.showKeyboard(find.byType(TextField));
+    await send(tester, 'первый');
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+
+    first.complete(_request(1));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+  });
 }
