@@ -58,6 +58,21 @@ mixin _BridgeDiagnostics on _ScriptableBridgeState {
       runScripted(BridgeMethod.logFiles, const {}, () => _logFiles);
 
   @override
+  Future<bool> detailedDiagnostics() => runScripted(
+      BridgeMethod.detailedDiagnostics, const {}, () => _detailedDiagnostics);
+
+  @override
+  Future<void> setDetailedDiagnostics({required bool enabled}) =>
+      runScripted(BridgeMethod.setDetailedDiagnostics, {'enabled': enabled},
+          () {
+        _detailedDiagnostics = enabled;
+      });
+
+  @override
+  Future<void> writeAppLog(AppLogLevel level, String message) => runScripted(
+      BridgeMethod.writeAppLog, {'level': level, 'message': message}, () {});
+
+  @override
   Future<void> disableCrashReporting() =>
       runScripted(BridgeMethod.disableCrashReporting, const {}, () {
         _crashReportingSalt = null;

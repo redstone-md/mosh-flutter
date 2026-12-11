@@ -40,6 +40,20 @@ fn shown(peer: &mut Peer) -> Value {
     peer.ask(json!({"action":"contact_address","name":OWNER}))
 }
 
+/// The link a device just paired shows, once it heard its new sibling's
+/// book: until then it answers `Syncing`, the first device too.
+fn linked_address(peer: &mut Peer) -> String {
+    let shown = peer.wait_reply(
+        "an answer past syncing",
+        json!({"action":"contact_address","name":OWNER}),
+        |shown| shown["error"] != "Syncing",
+    );
+    shown["link"]
+        .as_str()
+        .expect("a link past syncing")
+        .to_string()
+}
+
 /// Waits until `peer` shows `link`. A linked device answers `Syncing`
 /// while it still fetches the address from its sibling.
 fn shows(peer: &mut Peer, link: &Value) {
@@ -59,13 +73,7 @@ fn linked_devices_show_one_contact_address_through_a_restart_and_a_reset() {
     let mut first = Peer::new_api();
     let mut second = Peer::new_api();
     pair(&mut first, &mut second);
-    // The first device too waits a moment to hear its new sibling's book.
-    let link = first.wait_reply(
-        "an answer past syncing",
-        json!({"action":"contact_address","name":OWNER}),
-        |shown| shown["error"] != "Syncing",
-    )["link"]
-        .clone();
+    let link = json!(linked_address(&mut first));
     assert!(link.is_string(), "{link}");
     shows(&mut second, &link);
 
@@ -120,7 +128,7 @@ fn accepted_by_a_linked_owner() -> (Peer, Peer, Peer, String) {
     let mut first = Peer::new_api();
     let mut second = Peer::new_api();
     pair(&mut first, &mut second);
-    let link = address(&mut first);
+    let link = linked_address(&mut first);
     shows(&mut second, &json!(link));
 
     first.stop();

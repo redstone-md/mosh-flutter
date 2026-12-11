@@ -32,7 +32,11 @@ internal class MoshWaitingNetwork(context: Context, private val unavailable: () 
         try {
             if (enabled) manager.registerDefaultNetworkCallback(callback, handler)
             else manager.unregisterNetworkCallback(callback)
-        } catch (_: RuntimeException) { observing = false; unavailable() }
+        } catch (error: RuntimeException) {
+            MoshLog.warn("MoshWaitingNetwork", "network changes cannot be observed", error)
+            observing = false
+            unavailable()
+        }
         if (!observing) { dirty = false; handler.removeCallbacks(deliver) }
     }
 

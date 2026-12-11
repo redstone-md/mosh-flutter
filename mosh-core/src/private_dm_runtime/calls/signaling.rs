@@ -24,7 +24,7 @@ impl PrivateDmSession {
             return;
         };
         match self.publish_authenticated_call(&call_id, action) {
-            Err(error) => dlog::write(
+            Err(error) => dlog::write_repeating(
                 LogLevel::Error,
                 kinds::CALL,
                 &call_id,

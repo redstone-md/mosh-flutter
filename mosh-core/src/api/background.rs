@@ -2,6 +2,7 @@
 pub(crate) mod call_actions;
 mod changes;
 mod execution;
+mod mode_log;
 mod reachability;
 #[cfg(any(target_os = "android", test))]
 pub(crate) mod transfer_grants;

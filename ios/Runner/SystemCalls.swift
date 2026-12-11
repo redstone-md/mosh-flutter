@@ -115,7 +115,7 @@ final class SystemCalls: NSObject {
       let known = (error as? CXErrorCodeIncomingCallError)?.code == .callUUIDAlreadyExists
       // Do Not Disturb or a blocked caller: the app's own screen still rings.
       if let error = error, !known {
-        NSLog("mosh: CallKit refused call %@: %@", id, error.localizedDescription)
+        FieldLog.warn("CallKit refused call \(id): \(error.localizedDescription)")
         self?.forget(id)
       }
       completion()
@@ -259,7 +259,7 @@ extension SystemCalls: PKPushRegistryDelegate {
     for type: PKPushType, completion: @escaping () -> Void
   ) {
     let id = payload.dictionaryPayload["call"] as? String ?? UUID().uuidString
-    NSLog("mosh: VoIP push for call %@", id)
+    FieldLog.info("VoIP push for call \(id)")
     let known = calls[id] != nil
     reportIncoming(id, update: Self.update(""), confirmed: false, completion: completion)
     // Tor may run for the call while the app stays in the background.

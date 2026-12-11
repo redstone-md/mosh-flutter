@@ -172,3 +172,33 @@ fn a_panic_lands_in_the_field_log() {
     );
     reset_sink_for_tests();
 }
+
+#[test]
+fn a_runner_line_lands_in_the_log_with_its_repeats_folded() {
+    // No sink reset: other tests share the sink, and the file it opened is
+    // read back wherever it lives.
+    let _ = crate::api::shared_runtime::set_app_data_dir(
+        temp_dir("layers").to_string_lossy().into_owned(),
+    );
+    let layer = std::ffi::CString::new("ios").unwrap();
+    let message = std::ffi::CString::new("CallKit refused a call: layers test").unwrap();
+    for _ in 0..3 {
+        // SAFETY: both strings are NUL-terminated and outlive the call.
+        unsafe { layers::mosh_log_write(1, layer.as_ptr(), message.as_ptr()) };
+    }
+    // SAFETY: a null string is refused before it is read.
+    unsafe { layers::mosh_log_write(0, std::ptr::null(), message.as_ptr()) };
+
+    let path =
+        current_log_path().unwrap_or_else(|| resolved_data_dir().join(LOGS_DIR).join(FILE_NAME));
+    let lines: Vec<String> = read_lines(path.parent().unwrap(), FILE_NAME)
+        .into_iter()
+        .filter(|line| line.contains("layers test"))
+        .collect();
+    assert_eq!(lines.len(), 1, "repeats fold: {lines:?}");
+    assert!(
+        lines[0].contains(" warn app ios CallKit refused a call"),
+        "{}",
+        lines[0]
+    );
+}

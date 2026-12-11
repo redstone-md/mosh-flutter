@@ -1,4 +1,5 @@
 //! One serialized execution authority. Lock order: authority, one runtime, node.
+use super::mode_log;
 use super::reachability::Delivery;
 use super::{changes, BackgroundMode as Mode, BackgroundReachability as Reach, BackgroundStatus};
 use crate::{
@@ -306,7 +307,21 @@ fn desired(state: &State) -> Mode {
     }
 }
 
+/// Moves the node to `mode` and writes the change to the field log.
 fn apply(owner: &Owner, state: &mut State, mode: Mode) -> Result<(), String> {
+    let previous = state.applied_mode;
+    let result = switch(owner, state, mode);
+    let reasons = mode_log::Reasons {
+        calls: state.calls,
+        transfers: state.transfers,
+        interactive: state.interactive,
+        waiting: state.waiting_enabled,
+    };
+    mode_log::applied(previous, state.applied_mode, mode, &result, &reasons);
+    result
+}
+
+fn switch(owner: &Owner, state: &mut State, mode: Mode) -> Result<(), String> {
     if mode == Mode::Offline || (mode == Mode::Waiting && !owner.node.supports_activity_mode()) {
         owner.node.suspend_transport().map_err(|e| e.to_string())?;
         state.applied_mode = Some(if mode == Mode::Offline {

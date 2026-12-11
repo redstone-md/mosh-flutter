@@ -28,6 +28,10 @@ use crate::node_addresses::NodeAddress;
 use crate::plus::fast_tokens::FastToken;
 pub use paths::CallPaths;
 
+/// Why a packet larger than the anonymous route carries was refused; the
+/// call's sender counts these apart from other refusals.
+pub(crate) const TOO_LARGE_FOR_ONION: &str = "the packet is too large for the onion";
+
 /// One side of a rendezvous as Moss names it: `<mailbox>.<relay>.<key>` in
 /// hex. The mailbox is also the sender id the other side's packets arrive
 /// under.

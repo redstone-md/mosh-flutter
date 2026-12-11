@@ -9,7 +9,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Vibrator
 import android.os.VibrationEffect
-import android.util.Log
 import io.flutter.FlutterInjector
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -80,7 +79,7 @@ internal class MoshRingtone(private val context: Context, messenger: BinaryMesse
             }
         }
         next.setOnErrorListener { failed, what, extra ->
-            Log.w("MoshRingtone", "Playback failed: $what/$extra")
+            MoshLog.warn("MoshRingtone", "playback failed: $what/$extra")
             if (player === failed) stop()
             true
         }

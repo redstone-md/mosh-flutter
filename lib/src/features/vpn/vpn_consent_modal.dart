@@ -12,6 +12,7 @@ import 'package:mosh/src/features/shared/mosh_dialog_motion.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/vpn/bypass_adapter.dart';
 import 'package:mosh/src/gateway/bridge_facade.dart' show BridgeFacade;
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 
 /// The two phases the modal cycles through.
 enum VpnConsentPhase { asking, saving }
@@ -100,8 +101,10 @@ class _VpnConsentModalState extends ConsumerState<VpnConsentModal> {
       // onAccept relaunches; if it returns (test), stay saving so the
       // dialog does not flicker back to asking.
     } catch (err) {
-      debugPrint('VPN consent not applied: '
-          '${err is NetworkChoiceError ? err.cause : err}');
+      appLogFailure(
+          'VPN consent not applied'
+          '${err is NetworkChoiceError ? ' (${err.kind.name})' : ''}',
+          err);
       if (!mounted) return;
       setState(() {
         _phase = VpnConsentPhase.asking;

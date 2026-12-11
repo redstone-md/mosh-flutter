@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
-import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 
 import 'package:mosh/src/deeplink/join_link_gate.dart';
 import 'package:mosh/src/routing/app_router.dart';
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 
 /// Handle returned by [startMoshDeepLinkIntake]; cancel it (e.g. in tests)
 /// to stop the subscription and clear the replay buffer.
@@ -69,8 +70,7 @@ MoshDeepLinkIntake startMoshDeepLinkIntake({Stream<Uri>? linkStream}) {
   final source = linkStream ?? AppLinks().uriLinkStream;
   final subscription = source.listen(
     _handleLink,
-    onError: (Object e, StackTrace st) =>
-        debugPrint('mosh: deep-link stream error: $e\n$st'),
+    onError: (Object e) => appLogFailure('deep-link stream error', e),
   );
   // Mark the router ready on the first frame. Any link that arrived before
   // this point is held by the gate and replayed here once.
@@ -101,8 +101,8 @@ void _handleLink(Uri uri) {
 void _goJoin(String inviteUri) {
   try {
     appRouter.go(AppRoutes.join, extra: inviteUri);
-  } catch (e, st) {
+  } catch (e) {
     // Never let a navigation failure crash the link stream listener.
-    debugPrint('mosh: failed to navigate to /join: $e\n$st');
+    appLogFailure('failed to navigate to /join', e);
   }
 }

@@ -105,10 +105,19 @@ fn audio_receiver(s: &InboundRtpStats) -> Value {
     })
 }
 
+/// `pli`, `fir` and `nack` count the keyframe and resend requests this side
+/// sent for the peer's video.
 fn video_receiver(s: &InboundRtpStats, codec: Option<String>) -> Value {
     let decoded = s.inbound.frames_decoded.max(1);
     json!({
+        "received": s.inbound.frames_received,
         "decoded": s.inbound.frames_decoded,
+        "dropped": s.inbound.frames_dropped,
+        "keyframes": s.inbound.key_frames_decoded,
+        "freezes": s.inbound.freeze_count,
+        "pli": s.inbound.pli_count,
+        "fir": s.inbound.fir_count,
+        "nack": s.inbound.nack_count,
         "fps": s.inbound.frames_per_second,
         "width": s.inbound.frame_width, "height": s.inbound.frame_height,
         "packets_lost": s.received.packets_lost,
@@ -128,10 +137,18 @@ fn jitter_buffer_ms(s: &InboundRtpStats) -> f64 {
     s.inbound.jitter_buffer_delay * 1000.0 / s.inbound.jitter_buffer_emitted_count as f64
 }
 
-/// `hardware` is libwebrtc's powerEfficientEncoder.
+/// `hardware` is libwebrtc's powerEfficientEncoder; `pli`, `fir` and
+/// `nack` count the keyframe and resend requests the peer sent.
 fn video_sender(s: &OutboundRtpStats, codec: Option<String>) -> Value {
     let encoded = s.outbound.frames_encoded.max(1);
     json!({
+        "encoded": s.outbound.frames_encoded,
+        "sent": s.outbound.frames_sent,
+        "keyframes": s.outbound.key_frames_encoded,
+        "target_bps": s.outbound.target_bitrate,
+        "pli": s.outbound.pli_count,
+        "fir": s.outbound.fir_count,
+        "nack": s.outbound.nack_count,
         "fps": s.outbound.frames_per_second,
         "width": s.outbound.frame_width, "height": s.outbound.frame_height,
         "bytes_sent": s.sent.bytes_sent,
@@ -141,4 +158,51 @@ fn video_sender(s: &OutboundRtpStats, codec: Option<String>) -> Value {
         "encode_ms": s.outbound.total_encode_time * 1000.0 / f64::from(encoded),
         "quality_limitation": format!("{:?}", s.outbound.quality_limitation_reason),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn video<T: Default>(mut fill: impl FnMut(&mut T)) -> T {
+        let mut stats = T::default();
+        fill(&mut stats);
+        stats
+    }
+
+    #[test]
+    fn keyframe_requests_and_frame_counts_reach_the_snapshot() {
+        let inbound = video(|s: &mut InboundRtpStats| {
+            s.stream.kind = "video".into();
+            s.inbound.frames_received = 40;
+            s.inbound.frames_decoded = 31;
+            s.inbound.pli_count = 3;
+            s.inbound.fir_count = 1;
+        });
+        let outbound = video(|s: &mut OutboundRtpStats| {
+            s.stream.kind = "video".into();
+            s.outbound.key_frames_encoded = 4;
+            s.outbound.pli_count = 2;
+            s.outbound.target_bitrate = 96_000.0;
+        });
+        let measurements = Measurements::default();
+        measurements.update(&[
+            RtcStats::InboundRtp(inbound),
+            RtcStats::OutboundRtp(outbound),
+        ]);
+        let snapshot = measurements.snapshot();
+        let video = &snapshot["video"];
+        assert_eq!(
+            (video["received"].as_u64(), video["decoded"].as_u64()),
+            (Some(40), Some(31))
+        );
+        assert_eq!(
+            (video["pli"].as_u64(), video["fir"].as_u64()),
+            (Some(3), Some(1))
+        );
+        let encoder = &snapshot["encoder"];
+        assert_eq!(encoder["keyframes"].as_u64(), Some(4));
+        assert_eq!(encoder["pli"].as_u64(), Some(2));
+        assert_eq!(encoder["target_bps"].as_f64(), Some(96_000.0));
+    }
 }

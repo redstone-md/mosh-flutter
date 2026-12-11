@@ -402,7 +402,13 @@ thread; about 2 ms is the baseline). The thread only sleeps and copies, so a
 `step` holds beyond its phases went to call negotiation. The `video` and `audio` metrics include
 `jitter_buffer_ms`, the average wait before playout. While the engine or the
 sender keeps dropping, the line repeats every 10 seconds even if the call
-status holds.
+status holds. Its `sender` metric splits the Moss sender's drops by lane,
+`audio` (audio and control) and `video`, and by cause: `aged` (past 500 ms in
+the queue), `full` (the lane was full), `too_large` (bigger than any carrier
+takes) and `refused` (the carrier refused it; the onion's size refusal counts
+as `too_large`), next to each lane's `queued` depth. With detailed
+diagnostics on, a `call metrics` line follows every second
+([field log](field-log.md#detailed-diagnostics)).
 Route and encoder limits apply before packets are transferred, independently of
 the 250 ms statistics refresh. Unknown routes use relay limits until a direct
 path is confirmed. Direct sending allows 500,000 bytes/s total

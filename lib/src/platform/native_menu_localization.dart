@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/platform/native_menu_labels.dart';
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 
 final nativeMenuChannelProvider = Provider<MethodChannel?>((ref) =>
     Platform.isMacOS ? const MethodChannel('mosh/interface-menu') : null);
@@ -44,9 +45,9 @@ class _NativeMenuLocalizationState
     try {
       await channel.invokeMethod<void>('localize', labels);
     } on PlatformException catch (error) {
-      debugPrint('Native menu localization failed: $error');
-    } on MissingPluginException catch (error) {
-      debugPrint('Native menu localization is unavailable: $error');
+      appLogFailure('native menu localization failed', error);
+    } on MissingPluginException {
+      appLog(AppLogLevel.info, 'native menu localization is unavailable');
     }
   }
 

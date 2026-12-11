@@ -6,6 +6,7 @@ import 'package:mosh/src/features/voice_call/native_call_session.dart';
 import 'package:mosh/src/features/voice_call/call_video_surfaces.dart';
 import 'package:mosh/src/features/voice_call/call_video_textures.dart';
 import 'package:mosh/src/gateway/bridge_facade.dart';
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 
 /// Production supplies the presentation client for compatible native platforms.
 final nativeCallOwnerProvider = Provider<NativeCallOwner?>((ref) => null);
@@ -90,7 +91,7 @@ class NativeCallOwner extends ChangeNotifier {
     try {
       await textures.attach(bridge);
     } catch (error) {
-      debugPrint('Call video textures unavailable: ${error.runtimeType}');
+      appLogFailure('call video textures unavailable', error);
     }
   }
 

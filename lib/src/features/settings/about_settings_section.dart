@@ -4,7 +4,8 @@ import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/distribution_channel_provider.dart';
-import 'package:mosh/src/features/diagnostics/field_log_button.dart';
+import 'package:mosh/src/features/diagnostics/detailed_diagnostics_toggle.dart';
+import 'package:mosh/src/features/diagnostics/field_log_actions.dart';
 
 import 'about_update_notice.dart';
 import 'app_package_info_provider.dart';
@@ -51,9 +52,12 @@ class AboutSettingsSection extends ConsumerWidget {
               child: Text(l.settingsAboutLicenses),
             ),
           ),
+          const SizedBox(height: SettingsSurface.gap),
+          const DetailedDiagnosticsToggle(),
+          const SizedBox(height: 8),
           const Align(
             alignment: AlignmentDirectional.centerStart,
-            child: FieldLogButton(),
+            child: FieldLogActions(),
           ),
         ],
       ),

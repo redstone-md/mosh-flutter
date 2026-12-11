@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 import 'call_view_state.dart';
 
 final androidCallPresentationProvider =
@@ -50,7 +51,7 @@ class AndroidCallPresentation extends ChangeNotifier {
       await channel
           .invokeMethod<void>('configure', {'call': key, 'video': video});
     } catch (error) {
-      debugPrint('Android PiP unavailable: ${error.runtimeType}');
+      appLogFailure('Android PiP unavailable', error);
     }
   }
 

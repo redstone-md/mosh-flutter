@@ -1,10 +1,16 @@
 use super::*;
+use crate::native_call::sender_lanes::Cause;
 use crate::native_call::types::Context;
 use std::time::Duration;
 
-fn sent(sender_dropped: u64) -> Pipeline {
+/// A pipeline whose sender aged `video_dropped` video packets out.
+fn sent(video_dropped: u64) -> Pipeline {
+    let mut sender = Lanes::default();
+    for _ in 0..video_dropped {
+        sender.count(false, Cause::Aged);
+    }
     Pipeline {
-        sender_dropped,
+        sender,
         ..Default::default()
     }
 }
@@ -46,7 +52,7 @@ fn video_stall_recovery_camera_off_and_route_changes_log_once() {
         .observe(route, &state, &engine, sent(7), later)
         .unwrap();
     assert!(event.contains("remote_video=stalled"));
-    assert!(event.contains("\"sender_dropped\":7"));
+    assert!(event.contains("\"aged\":7"), "{event}");
     assert!(monitor
         .observe(route, &state, &engine, sent(8), later)
         .is_none());
@@ -190,7 +196,7 @@ fn losses_are_logged_with_the_longest_stalls_while_status_holds() {
     assert!(event.contains("\"engine_dropped\":{\"full\":2,\"stale\":5}"));
     assert!(event.contains("\"stalls_max_ms\":{\"capture\":0,\"choices\":0,\"drain\":4,\"lock_wait\":31,\"present\":0,\"statistics\":0,\"step\":310,\"tick\":155}"));
     let sender_losing = Pipeline {
-        sender_dropped: 3,
+        sender: sent(3).sender,
         ..stalled(40, 2)
     };
     let event = monitor
@@ -202,7 +208,10 @@ fn losses_are_logged_with_the_longest_stalls_while_status_holds() {
             later + Duration::from_secs(10),
         )
         .unwrap();
-    assert!(event.contains("\"sender_dropped\":3"));
+    assert!(
+        event.contains(r#""video":{"aged":3,"full":0,"queued":0,"refused":0,"too_large":0}"#),
+        "{event}"
+    );
     let quiet = later + Duration::from_secs(30);
     assert!(
         monitor

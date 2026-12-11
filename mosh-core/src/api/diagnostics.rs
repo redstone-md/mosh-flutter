@@ -312,6 +312,37 @@ pub fn report_startup_failure(message: String) {
     dlog::report_failure(kinds::STARTUP, "app", &message);
 }
 
+/// How severe a line from Flutter is.
+pub enum AppLogLevel {
+    Error,
+    Warn,
+    Info,
+}
+
+/// A transition or failure on the Flutter side, written into the field log
+/// under the `app` kind; repeats fold (`write_repeating`).
+pub fn write_app_log(level: AppLogLevel, message: String) {
+    let level = match level {
+        AppLogLevel::Error => LogLevel::Error,
+        AppLogLevel::Warn => LogLevel::Warn,
+        AppLogLevel::Info => LogLevel::Info,
+    };
+    dlog::layers::write_layer(level, "flutter", &message);
+}
+
+/// Whether the field log writes call and network measurements each second.
+/// A file read, so settings can show it before any runtime exists.
+pub fn detailed_diagnostics() -> bool {
+    dlog::detailed::enabled()
+}
+
+/// Switches the per-second measurements on or off; off by default.
+pub fn set_detailed_diagnostics(enabled: bool) -> Result<(), String> {
+    dlog::detailed::set_enabled(enabled).map_err(|error| error.to_string())?;
+    crate::conversation::mesh_log::follow();
+    Ok(())
+}
+
 /// The field log's files that exist, freshest first, for the user to share.
 pub fn log_files() -> Vec<String> {
     dlog::log_files()

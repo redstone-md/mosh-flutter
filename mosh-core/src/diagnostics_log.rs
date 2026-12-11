@@ -10,6 +10,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::api::shared_runtime::resolved_data_dir;
 mod crash_output;
+pub mod detailed;
+pub mod layers;
 mod repeats;
 mod timestamp;
 use timestamp::{iso8601_utc, now_unix_secs};
@@ -56,6 +58,15 @@ pub mod kinds {
     pub const PANIC: &str = "panic";
     /// A store, a runtime or the launch itself that did not come up.
     pub const STARTUP: &str = "startup";
+    /// The log itself: detailed diagnostics switched on or off.
+    pub const DIAGNOSTICS: &str = "diagnostics";
+    /// Flutter and the platform runners, with the layer as context.
+    pub const APP: &str = "app";
+    /// The execution mode the node runs in: active, waiting or offline.
+    pub const BACKGROUND: &str = "background";
+    /// Tor phases, always; Moss peers and onion links under detailed
+    /// diagnostics.
+    pub const NETWORK: &str = "network";
     pub const TEST: &str = "test";
 }
 

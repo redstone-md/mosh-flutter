@@ -7,6 +7,8 @@ use std::time::Duration;
 use flutter_rust_bridge::frb;
 use serde::Serialize;
 
+use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
+
 #[frb(non_opaque)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -70,9 +72,26 @@ impl Reported {
         }
     }
 
+    /// Records `status` and writes a change of it to the field log.
     pub(super) fn set(&self, status: TorStatus) {
-        *super::lock(&self.status) = status;
+        // Written under the lock, so lines keep the order of the changes.
+        let mut current = super::lock(&self.status);
+        let previous = std::mem::replace(&mut *current, status.clone());
         self.changed.notify_all();
+        if previous == status {
+            return;
+        }
+        // A start that keeps failing cycles Starting and Failed, so those fold
+        // their repeats; reaching Running or Idle is always written, so the
+        // log never ends on a stale phase.
+        let line = status.to_string();
+        match status.phase {
+            TorPhase::Failed => dlog::write_repeating(LogLevel::Warn, kinds::NETWORK, "tor", &line),
+            TorPhase::Starting => {
+                dlog::write_repeating(LogLevel::Info, kinds::NETWORK, "tor", &line)
+            }
+            _ => dlog::write(LogLevel::Info, kinds::NETWORK, "tor", &line),
+        }
     }
 
     pub(super) fn get(&self) -> TorStatus {

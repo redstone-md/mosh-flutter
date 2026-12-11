@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 
 /// The one switch that keeps the display awake, shared by everything that
 /// needs it: a video call, a video in the media viewer. Each takes a [hold]
@@ -45,6 +46,6 @@ abstract final class ScreenAwake {
     if (awake == _awake) return;
     _awake = awake;
     unawaited(WakelockPlus.toggle(enable: awake).catchError((Object error) =>
-        debugPrint('Keeping the display awake failed: ${error.runtimeType}')));
+        appLogFailure('keeping the display awake failed', error)));
   }
 }

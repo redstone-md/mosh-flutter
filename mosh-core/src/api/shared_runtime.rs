@@ -83,6 +83,8 @@ pub fn set_app_data_dir(path: String) -> Result<(), String> {
     )?;
     #[cfg(target_os = "ios")]
     crate::diagnostics_log::capture_crash_output();
+    crate::diagnostics_log::layers::release_held();
+    crate::conversation::mesh_log::follow();
     Ok(())
 }
 
@@ -216,6 +218,12 @@ pub(crate) fn resolve_data_dir(app_data_dir: Option<&std::path::Path>) -> PathBu
 /// the temp `mosh` dir is used (tests, hosts without path_provider).
 pub(crate) fn resolved_data_dir() -> PathBuf {
     resolve_data_dir(APP_DATA_DIR.get().map(PathBuf::as_path))
+}
+
+/// Whether the app named its data dir; before that, [`resolved_data_dir`]
+/// answers the temp dir.
+pub(crate) fn data_dir_injected() -> bool {
+    APP_DATA_DIR.get().is_some()
 }
 
 /// Build the shared resources once. Loads Moss, opens the encrypted

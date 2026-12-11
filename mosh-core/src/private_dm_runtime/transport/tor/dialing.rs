@@ -72,7 +72,7 @@ pub(super) async fn keep_dialing<T, Carry, Carried>(
                         retry = FIRST_RETRY;
                         carry(owner, context, stream).await;
                     }
-                    Err(error) => dlog::write(
+                    Err(error) => dlog::write_repeating(
                         LogLevel::Info,
                         kinds::CONNECT,
                         &label,

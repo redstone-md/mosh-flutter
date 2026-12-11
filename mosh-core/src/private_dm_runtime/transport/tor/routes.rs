@@ -350,6 +350,7 @@ pub(super) async fn carry<S>(
     }
     let (sender, mut queued) = mpsc::channel::<Vec<u8>>(QUEUE);
     with_link(shared, room, onion, |link| link.writer = Some(sender));
+    let _logged = LinkLog::open(room);
     let sending = async {
         while let Some(frame) = queued.recv().await {
             if write_frame(&mut writer, &frame).await.is_err() {
@@ -376,6 +377,23 @@ pub(super) async fn carry<S>(
     with_link(shared, room, onion, |link| {
         link.writer.take_if(|writer| writer.is_closed());
     });
+}
+
+/// Writes a link's open line, and its closed line however the link ends,
+/// an aborted dialer included.
+struct LinkLog<'a>(&'a str);
+
+impl<'a> LinkLog<'a> {
+    fn open(room: &'a str) -> Self {
+        dlog::detailed::write_detailed(kinds::NETWORK, room, "onion link open");
+        Self(room)
+    }
+}
+
+impl Drop for LinkLog<'_> {
+    fn drop(&mut self) {
+        dlog::detailed::write_detailed(kinds::NETWORK, self.0, "onion link closed");
+    }
 }
 
 /// Changes the link to `onion` that `room` keeps, while there is one.

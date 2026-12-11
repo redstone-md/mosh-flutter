@@ -1,7 +1,7 @@
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:mosh/src/rust/api/plus.dart' as api;
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 
 import 'plus_commands.dart';
 import 'plus_config.dart';
@@ -19,7 +19,7 @@ Future<void> pinFastRelayAuthority(
     if (key.isEmpty) return;
     await pin(keyB64: key);
   } on Object catch (error) {
-    debugPrint('Fast relays stay off: $error');
+    appLogFailure('fast relays stay off', error);
   }
 }
 

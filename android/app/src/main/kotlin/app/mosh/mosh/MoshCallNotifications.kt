@@ -6,7 +6,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Log
 
 /** Exact OS identity/revision and deadline; current native state remains authoritative. */
 internal class MoshCallNotifications(private val context: Context, policy: MoshWaitingPolicy,
@@ -66,7 +65,7 @@ internal class MoshCallNotifications(private val context: Context, policy: MoshW
             "posted"
         } catch (_: SecurityException) { "blocked" }
         catch (error: RuntimeException) {
-            Log.w("MoshCall", "Call notification not posted", error)
+            MoshLog.warn("MoshCall", "call notification not posted", error)
             "failed"
         }
     }

@@ -27,7 +27,10 @@ class MoshWaitingService : Service() {
             else startForeground(MoshWaitingNotifications.FOREGROUND_ID, notification)
             current = this
             (application as MoshApplication).existingRuntime?.waiting?.serviceChanged()
-        } catch (_: RuntimeException) { stopSelf() }
+        } catch (error: RuntimeException) {
+            MoshLog.warn(TAG, "waiting service could not go foreground", error)
+            stopSelf()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -83,8 +86,14 @@ class MoshWaitingService : Service() {
         prepare(runtime)
         runtime.startInBackground()
         true
-    } catch (_: RuntimeException) { finishWaiting(); false }
-    catch (_: LinkageError) { finishWaiting(); false }
+    } catch (error: RuntimeException) { notStarted(error) }
+    catch (error: LinkageError) { notStarted(error) }
+
+    private fun notStarted(error: Throwable): Boolean {
+        MoshLog.warn(TAG, "background runtime did not start", error)
+        finishWaiting()
+        return false
+    }
 
     private fun eligible(): Boolean {
         if (getSystemService(UserManager::class.java).isUserUnlocked != true) return false
@@ -106,6 +115,7 @@ class MoshWaitingService : Service() {
 
     companion object {
         const val STOP = "app.mosh.mosh.STOP_WAITING"
+        private const val TAG = "MoshWaiting"
         private const val WAKE = "app.mosh.mosh.WAKE"
         private var current: MoshWaitingService? = null
         val running: Boolean get() = current != null
@@ -155,7 +165,10 @@ class MoshWaitingService : Service() {
             try {
                 context.startForegroundService(
                     Intent(context, MoshWaitingService::class.java).setAction(WAKE).putExtra(WAKE, reason.kind))
-            } catch (_: RuntimeException) { refused(context, reason) }
+            } catch (error: RuntimeException) {
+                MoshLog.warn(TAG, "Android refused a ${reason.kind} wake", error)
+                refused(context, reason)
+            }
         }
 
         /** Android refused the start, or Mosh could not start in it. A call
@@ -164,6 +177,7 @@ class MoshWaitingService : Service() {
          * the request arrives when Mosh next connects. */
         private fun refused(context: Context, reason: MoshWokenWindow.Reason) {
             if (reason == MoshWokenWindow.Reason.CALL) {
+                MoshLog.info(TAG, "a call wake could not ring; showing a missed call")
                 MoshWaitingNotifications.standalone(context).publishMissedCall()
             }
         }

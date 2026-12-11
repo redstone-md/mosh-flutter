@@ -15,6 +15,7 @@ pub mod dedup;
 pub mod dm_offers;
 pub mod history;
 pub mod mesh;
+pub(crate) mod mesh_log;
 pub mod message_log;
 pub mod outbound;
 pub mod previews;

@@ -241,7 +241,7 @@ final class CallKitAudio {
   }
 
   func activated(_ session: AVAudioSession) {
-    NSLog("mosh: CallKit activated the call's audio")
+    FieldLog.info("CallKit activated the call's audio")
     lock.lock()
     self.session = session
     told = false

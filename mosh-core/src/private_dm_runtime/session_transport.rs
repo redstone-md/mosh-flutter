@@ -372,7 +372,7 @@ impl PrivateDmSession {
         }
         self.last_peer_announce_ms = now_ms;
         if let Err(error) = self.publish_peer_announce() {
-            dlog::write(
+            dlog::write_repeating(
                 LogLevel::Error,
                 kinds::ANNOUNCE,
                 &self.session_id,

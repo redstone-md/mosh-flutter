@@ -104,7 +104,7 @@ fn dispatch(job: Job) {
         .node_of(&job.recipient)
         .is_some_and(|route| job.node.send_to_peer(&route, &job.carrier).is_ok());
     if !sent {
-        crate::diagnostics_log::write(
+        crate::diagnostics_log::write_repeating(
             crate::diagnostics_log::LogLevel::Warn,
             crate::diagnostics_log::kinds::FRAME,
             "history",

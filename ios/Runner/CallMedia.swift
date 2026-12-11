@@ -55,3 +55,20 @@ enum CallMedia {
 enum CallMediaError: Error {
   case malformed, unknownAction, noCamera
 }
+
+/// Transitions and failures of the iOS runner: the device log, and
+/// mosh-core's field log through `mosh_log_write`, which holds lines written
+/// before Flutter names the data dir until it does.
+enum FieldLog {
+  private typealias Write = @convention(c) (Int32, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Void
+  private static let write: Write? = CallMedia.symbol("mosh_log_write")
+
+  static func warn(_ message: String) { log(1, message) }
+  static func info(_ message: String) { log(2, message) }
+
+  private static func log(_ level: Int32, _ message: String) {
+    NSLog("mosh: %@", message)
+    guard let write = write else { return }
+    "ios".withCString { layer in message.withCString { text in write(level, layer, text) } }
+  }
+}
