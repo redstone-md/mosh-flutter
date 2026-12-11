@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/shared/confirm_dialog.dart';
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 
 import 'field_log_upload.dart';
 
@@ -64,7 +65,7 @@ class _FieldLogSendButtonState extends ConsumerState<FieldLogSendButton> {
       try {
         outcome = await deliver() ? l.fieldLogSent : l.fieldLogEmpty;
       } catch (error) {
-        debugPrint('mosh: field log not sent: ${error.runtimeType}');
+        appLog(AppLogLevel.warn, 'field log not sent: ${error.runtimeType}');
         outcome = l.fieldLogSendFailed;
       }
     }

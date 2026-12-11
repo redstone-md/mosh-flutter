@@ -143,7 +143,7 @@ void main() {
       expect(container.read(railLayoutProvider), _chosen);
       expect(store.saved, isNull);
       expect(logs, [
-        'Chat list layout not saved: '
+        'mosh: chat list layout not saved: '
             '${const FileSystemException('disk full')}'
       ]);
     });

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/platform/app_data_dir.dart';
 import 'package:mosh/src/platform/preference_file.dart';
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 
 /// The desktop chat list's chosen width and whether it is collapsed to its
 /// avatar strip. A null [width] means the window-relative default.
@@ -79,7 +80,7 @@ class RailLayoutNotifier extends Notifier<RailLayout> {
     try {
       await ref.read(railLayoutStoreProvider).write(state);
     } on Object catch (error) {
-      debugPrint('Chat list layout not saved: $error');
+      appLog(AppLogLevel.warn, 'chat list layout not saved: $error');
     }
   }
 }

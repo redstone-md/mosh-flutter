@@ -2,7 +2,7 @@ import 'dart:async' show FutureOr, StreamSubscription;
 import 'dart:convert' show jsonDecode;
 import 'dart:io' show Directory;
 
-import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge.dart'
     show PanicException;
@@ -11,6 +11,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:mosh/src/gateway/bridge_facade.dart';
 import 'package:mosh/src/platform/app_data_dir.dart' show appDataDir;
 import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 
 import 'crash_report_scrubber.dart';
 
@@ -65,13 +66,13 @@ class CrashReporting {
       final salt = available ? await _bridge.crashReportingSalt() : null;
       if (salt != null) return await _begin(salt);
     } catch (error) {
-      debugPrint('mosh: crash reporting did not start: $error');
+      appLog(AppLogLevel.warn, 'crash reporting did not start: $error');
     }
     try {
       await _bridge.stopEventCapture();
       if (available) await _deleteNativeDatabase();
     } catch (error) {
-      debugPrint('mosh: held failures not dropped: $error');
+      appLog(AppLogLevel.warn, 'held failures not dropped: $error');
     }
   }
 
@@ -113,7 +114,7 @@ class CrashReporting {
     _rustEvents = _bridge.startEventCapture(dsn: dsn).listen(
           _captureRustEvent,
           onError: (Object error) =>
-              debugPrint('mosh: rust event capture failed: $error'),
+              appLog(AppLogLevel.warn, 'rust event capture failed: $error'),
         );
   }
 
@@ -121,7 +122,8 @@ class CrashReporting {
     try {
       await _capture(rustEventFromJson(json));
     } catch (error) {
-      debugPrint('mosh: rust event capture failed (${error.runtimeType})');
+      appLog(
+          AppLogLevel.warn, 'rust event capture failed (${error.runtimeType})');
     }
   }
 }
@@ -188,6 +190,6 @@ Future<void> _deleteNativeDatabase() async {
     final dir = Directory(path);
     if (await dir.exists()) await dir.delete(recursive: true);
   } catch (error) {
-    debugPrint('mosh: sentry queue not deleted yet: $error');
+    appLog(AppLogLevel.warn, 'sentry queue not deleted yet: $error');
   }
 }

@@ -1,13 +1,13 @@
 import 'dart:async' show TimeoutException, unawaited;
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/features/device_link/device_link_provider.dart';
 import 'package:mosh/src/gateway/bridge_facade.dart';
 import 'package:mosh/src/platform/app_data_dir.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
 import 'package:mosh/src/state/session_providers.dart';
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 
 import 'display_name_limit.dart';
 import 'first_run_profile.dart';
@@ -107,7 +107,7 @@ class FirstRunController extends AsyncNotifier<FirstRunProfile> {
     try {
       await bridge.reportStartupFailure('setup check: ${failures.join('; ')}');
     } catch (error) {
-      debugPrint('mosh: setup failure not recorded: $error');
+      appLog(AppLogLevel.warn, 'setup failure not recorded: $error');
     }
   }
 

@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 import 'ringtone_player.dart';
 
 /// Android uses ringtone/call volume, rather than CPAL's media-volume stream.
@@ -20,7 +20,8 @@ class AndroidRingtonePlayer implements RingtonePlayer {
     try {
       await channel.invokeMethod<void>(method, args);
     } catch (error) {
-      debugPrint('Android ringtone $method failed: ${error.runtimeType}');
+      appLog(AppLogLevel.warn,
+          'Android ringtone $method failed: ${error.runtimeType}');
     }
   }
 }

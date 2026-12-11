@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/rust/api/wake.dart';
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 
 import 'wake_client.dart';
 
@@ -36,7 +36,7 @@ class WakeSender {
   Future<void> send() async {
     for (final request in {..._retry.keys, ...await take()}) {
       final outcome = await _client.wake(request);
-      debugPrint('wake ${request.kind.name}: ${outcome.name}');
+      appLog(AppLogLevel.info, 'wake ${request.kind.name}: ${outcome.name}');
       final left = (_retry.remove(request) ?? _tries) - 1;
       switch ((request.kind, outcome, request.chat)) {
         // The runtime paces request wakes and the service limits them per

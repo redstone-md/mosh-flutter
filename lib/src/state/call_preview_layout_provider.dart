@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/platform/app_data_dir.dart';
 import 'package:mosh/src/platform/preference_file.dart';
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 
 /// A corner of the open call your own camera stands in.
 enum CallPreviewCorner {
@@ -100,7 +101,7 @@ class CallPreviewLayoutNotifier extends Notifier<CallPreviewLayout> {
     try {
       await ref.read(callPreviewLayoutStoreProvider).write(state);
     } on Object catch (error) {
-      debugPrint('Call preview layout not saved: $error');
+      appLog(AppLogLevel.warn, 'call preview layout not saved: $error');
     }
   }
 }

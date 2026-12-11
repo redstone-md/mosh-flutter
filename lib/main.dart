@@ -22,6 +22,7 @@ import 'package:mosh/src/deeplink/mosh_url_scheme_windows.dart';
 import 'package:mosh/src/gateway/bridge_facade.dart';
 import 'package:mosh/src/features/shared/toasts/toast_host.dart';
 import 'package:mosh/src/features/crash_reporting/crash_reporting.dart';
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 import 'package:mosh/src/features/lock/mosh_lock_screen.dart';
 import 'package:mosh/src/platform/app_data_dir.dart';
 import 'package:mosh/src/platform/desktop_app_relauncher.dart';
@@ -107,13 +108,17 @@ void main(List<String> args) async {
   // open. Must run BEFORE `initMobileDek()` and the first runtime
   // construct; idempotent-once on the Rust side.
   await setAppDataDirBridge();
+  // The data dir is known, so Flutter's own lines can join the field log.
+  final bridge = BridgeFacade();
+  attachAppLog(bridge.writeAppLog);
+  logUncaughtErrors();
   // ADR 0035: start opt-in crash reporting once the consent file is
   // readable (it lives in the data dir just bridged). Not awaited: the SDK
   // init must not hold back the first frame. Rust holds the failures it
   // reports meanwhile; a Dart error in those moments may go unreported.
   // Without consent or a build DSN it only drops what Rust held; never
   // throws.
-  final crashReporting = CrashReporting(bridge: BridgeFacade());
+  final crashReporting = CrashReporting(bridge: bridge);
   unawaited(crashReporting.resume());
   // Subscribe to the `mosh://` link stream BEFORE runApp so the cold-start
   // initial link is captured (app_links delivers it just after the first

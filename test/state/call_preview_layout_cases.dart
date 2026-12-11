@@ -140,7 +140,7 @@ void main() {
       expect(container.read(callPreviewLayoutProvider), _topLeft);
       expect(store.saved, isNull);
       expect(logs, [
-        'Call preview layout not saved: '
+        'mosh: call preview layout not saved: '
             '${const FileSystemException('disk full')}'
       ]);
     });

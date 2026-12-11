@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/shared/attachment_launcher.dart';
+import 'package:mosh/src/features/diagnostics/app_log.dart';
 
 import 'field_log_export.dart';
 
@@ -78,7 +79,7 @@ class _FieldLogButtonState extends ConsumerState<FieldLogButton> {
         await ref.read(fieldLogSendProvider)(export, origin);
       }
     } catch (error) {
-      debugPrint('mosh: field log not shared: $error');
+      appLog(AppLogLevel.warn, 'field log not shared: ${error.runtimeType}');
       problem = l.fieldLogFailed;
     }
     if (mounted) {
