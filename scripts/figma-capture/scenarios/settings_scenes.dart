@@ -13,7 +13,7 @@ import 'package:mosh/src/app/distribution_channel.dart';
 import 'package:mosh/src/app/distribution_channel_provider.dart';
 import 'package:mosh/src/app/mosh_select.dart';
 import 'package:mosh/src/features/crash_reporting/crash_reporting.dart';
-import 'package:mosh/src/features/diagnostics/field_log_button.dart';
+import 'package:mosh/src/features/diagnostics/field_log_export.dart';
 import 'package:mosh/src/features/onboarding/first_run_profile.dart';
 import 'package:mosh/src/features/onboarding/first_run_provider.dart';
 import 'package:mosh/src/features/settings/about_update_notice.dart';

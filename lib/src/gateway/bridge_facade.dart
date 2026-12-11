@@ -28,7 +28,9 @@ import 'package:mosh/src/rust/private_dm_runtime/contracts.dart'
         SessionSnapshot,
         StartSessionRequest;
 import 'package:mosh/src/rust/api/diagnostics.dart'
-    show AppDiagnostics, MossLibraryInfo, NativeRuntimeStatus;
+    show AppDiagnostics, AppLogLevel, MossLibraryInfo, NativeRuntimeStatus;
+import 'package:mosh/src/rust/api/diagnostics.dart' as field_log_api
+    show detailedDiagnostics, setDetailedDiagnostics, writeAppLog;
 import 'package:mosh/src/rust/api/diagnostics.dart' as api
     show
         appDiagnostics,
@@ -90,6 +92,7 @@ import 'package:mosh/src/rust/private_dm_runtime/transport/tor/status.dart'
 
 part 'bridge_facade_anonymity.dart';
 part 'bridge_facade_contact_address.dart';
+part 'bridge_facade_field_log.dart';
 part 'bridge_facade_native_calls.dart';
 
 /// The 1:1 bridge mirrors, outside the [Gateway] seam (ADR 0025).
@@ -100,7 +103,11 @@ part 'bridge_facade_native_calls.dart';
 /// or a scripted failure (test/support/scriptable_bridge.dart).
 
 class BridgeFacade
-    with NativeCallBridge, ContactAddressBridge, AnonymityBridge {
+    with
+        NativeCallBridge,
+        ContactAddressBridge,
+        AnonymityBridge,
+        FieldLogBridge {
   Future<ChatNameSnapshot> personalNames() => names_api.personalNames();
 
   // Diagnostics: app identity + native runtime readiness (S4.8).

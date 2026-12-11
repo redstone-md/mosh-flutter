@@ -7,7 +7,7 @@ import 'package:mosh/src/rust/api/contact_address.dart'
     show ContactMeeting, ContactMeetingStatus, ContactOpenResult;
 import 'package:mosh/src/rust/contact_address/snapshot.dart';
 import 'package:mosh/src/rust/api/diagnostics.dart'
-    show AppDiagnostics, MossLibraryInfo, NativeRuntimeStatus;
+    show AppDiagnostics, AppLogLevel, MossLibraryInfo, NativeRuntimeStatus;
 import 'package:mosh/src/rust/api/vpn.dart' show VpnDetection;
 import 'package:mosh/src/rust/channel_runtime.dart' show JoinChannelRequest;
 import 'package:mosh/src/rust/channel_runtime/types.dart'
@@ -86,6 +86,9 @@ enum BridgeMethod {
   stopEventCapture,
   reportStartupFailure,
   logFiles,
+  detailedDiagnostics,
+  setDetailedDiagnostics,
+  writeAppLog,
   listChannels,
   listGroups,
   joinChannel,
@@ -172,6 +175,7 @@ abstract class _ScriptableBridgeState
   bool _onionRelayEnabled = false;
   native_media.Snapshot? _nativeCallSnapshot;
   bool _readReceiptsEnabled = false;
+  bool _detailedDiagnostics = false;
   String? _crashReportingSalt;
   List<String> _logFiles = const [];
 

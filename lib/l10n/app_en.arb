@@ -361,6 +361,46 @@
   "@fieldLogFailed": {
     "description": "Shown under the share button when the log could not be exported or shared"
   },
+  "fieldLogSendToDevelopers": "Send to developers",
+  "@fieldLogSendToDevelopers": {
+    "description": "Sends the scrubbed app log to the developers after a confirmation"
+  },
+  "fieldLogSendConfirmTitle": "Send the log to the developers?",
+  "@fieldLogSendConfirmTitle": {
+    "description": "Title of the confirmation before the app log is sent"
+  },
+  "fieldLogSendConfirmBody": "The app log goes to Sentry, where the developers read it: connection, call and error events. It holds no message text or keys, and addresses, nodes, ids and device names are replaced with labels.",
+  "@fieldLogSendConfirmBody": {
+    "description": "Says what the sent log holds and what is replaced"
+  },
+  "fieldLogSendConfirm": "Send",
+  "@fieldLogSendConfirm": {
+    "description": "Confirms sending the app log"
+  },
+  "fieldLogSent": "Log sent.",
+  "@fieldLogSent": {
+    "description": "Shown under the send button once the log was sent"
+  },
+  "fieldLogSendFailed": "Could not send the log.",
+  "@fieldLogSendFailed": {
+    "description": "Shown under the send button when the log could not be sent"
+  },
+  "detailedDiagnosticsTitle": "Detailed diagnostics",
+  "@detailedDiagnosticsTitle": {
+    "description": "Switch that makes the app log record calls and the network every second"
+  },
+  "detailedDiagnosticsSubtitle": "Record calls and the network every second.",
+  "@detailedDiagnosticsSubtitle": {
+    "description": "Subtitle of the detailed diagnostics switch"
+  },
+  "detailedDiagnosticsDetailsTitle": "What is recorded",
+  "@detailedDiagnosticsDetailsTitle": {
+    "description": "Opens what detailed diagnostics record"
+  },
+  "detailedDiagnosticsDetails": "Each second the log records how a call is going and how the network is doing, in the background too. The log fills faster and covers less time, so turn it on while tracking down a problem.",
+  "@detailedDiagnosticsDetails": {
+    "description": "Explains detailed diagnostics"
+  },
   "settingsAboutUpdateChecking": "Checking for updates…",
   "settingsAboutUpdateCurrent": "This is the newest release.",
   "@settingsAboutUpdateCurrent": {
