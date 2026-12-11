@@ -19,4 +19,8 @@ internal object MoshNative {
 
     @JvmStatic
     external fun setTransferInteractive(interactive: Boolean): Int
+
+    /** One field log line; [level] 0 error, 1 warn, 2 info. See [MoshLog]. */
+    @JvmStatic
+    external fun log(level: Int, message: String)
 }

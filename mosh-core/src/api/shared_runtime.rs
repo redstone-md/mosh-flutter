@@ -83,6 +83,7 @@ pub fn set_app_data_dir(path: String) -> Result<(), String> {
     )?;
     #[cfg(target_os = "ios")]
     crate::diagnostics_log::capture_crash_output();
+    crate::diagnostics_log::layers::release_held();
     Ok(())
 }
 
