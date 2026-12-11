@@ -35,7 +35,7 @@ you'll keep building on it.
 ## Checks
 - Flutter: `flutter analyze`; `flutter test`; `dart format lib test integration_test`.
 - Rust: `cargo fmt --manifest-path mosh-core/Cargo.toml`; `cargo test --manifest-path mosh-core/Cargo.toml`.
-- Lint: `cargo clippy --manifest-path mosh-core/Cargo.toml --all-targets -- -D warnings`.
+- Lint: `cargo clippy --manifest-path mosh-core/Cargo.toml --all-targets --features call-video-bench -- -D warnings`.
 - Prepare Moss before runtime tests: `node scripts/moss-prepare.mjs`.
 - Rust API changes require `flutter_rust_bridge_codegen generate` and a binding drift check.
 - Windows integration requires debug; Android builds require `--target-platform android-arm64`.

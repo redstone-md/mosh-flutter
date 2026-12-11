@@ -67,7 +67,7 @@ fn engines() -> [Engine; 2] {
         caller: true,
         caller_signer: "caller".into(),
         callee_signer: Some("callee".into()),
-        peer: "peer".into(),
+        peer: Some("peer".into()),
     };
     let binding = context.binding(vec![7; 16]).expect("an active call");
     let mut caller = Engine::new(&binding, true, Box::new(Silent)).expect("caller");

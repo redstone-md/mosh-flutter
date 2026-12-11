@@ -39,7 +39,10 @@ final class LinkedDmUi {
     await eventually(
         () async => tester.widget<TextField>(input).enabled != false);
     await tester.enterText(input, body);
-    await tap(find.byKey(kComposerSendButtonKey));
+    // Send takes the microphone's place once a frame shows the text.
+    final send = find.byKey(kComposerSendButtonKey);
+    await visible(send);
+    await tap(send);
     await eventually(
         () async => tester.widget<TextField>(input).controller!.text.isEmpty);
     await visible(find.text(body));

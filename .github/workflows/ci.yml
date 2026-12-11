@@ -201,9 +201,10 @@ jobs:
       - name: Pinned source preparation tests
         run: node --test scripts/openmls-prepare.test.mjs scripts/livekit-webrtc-prepare.test.mjs scripts/libwebrtc-maven.test.mjs scripts/libwebrtc-headers.test.mjs scripts/source-lock.test.mjs
 
-      # Strict lint gate (ADR 0015): warnings fail the job.
+      # Strict lint gate (ADR 0015): warnings fail the job. The benchmark
+      # feature is on so the code only call-video-bench.yml runs still builds.
       - name: Clippy check
-        run: cargo clippy --manifest-path mosh-core/Cargo.toml --all-targets -- -D warnings
+        run: cargo clippy --manifest-path mosh-core/Cargo.toml --all-targets --features call-video-bench -- -D warnings
 
       # Real Moss + automatic discovery use a local tracker, independent of
       # public tracker availability or unrelated public peers. Every test
