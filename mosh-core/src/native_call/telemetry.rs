@@ -132,7 +132,7 @@ impl Reporter {
         let mut stalls = std::mem::take(&mut state.stalls);
         stalls.drain = Longest(engine.take_longest_pass_gap());
         let pipeline = super::diagnostics::Pipeline {
-            sender_dropped: sender.dropped(),
+            sender: sender.lanes(),
             stalls,
         };
         self.diagnostics.update(route, state, &snapshot, pipeline);

@@ -1,4 +1,7 @@
 //! Log media state transitions, not frames, so field logs can locate a stall.
+//! Detailed diagnostics add a line of measurements each second.
+use super::diagnostics_detail::Detail;
+use super::packets::Lanes;
 use super::state::State;
 use crate::private_dm_runtime::transport::PeerTransport;
 use serde::{Serialize, Serializer};
@@ -106,7 +109,7 @@ impl Stalls {
 /// Where outgoing media waits on its way to Moss.
 #[derive(Clone, Copy, Default)]
 pub(super) struct Pipeline {
-    pub sender_dropped: u64,
+    pub sender: Lanes,
     pub stalls: Stalls,
 }
 
@@ -129,6 +132,7 @@ pub(super) struct Monitor {
     logged: Option<(Instant, u64)>,
     microphone_silence: Silence,
     peer_silence: Silence,
+    detail: Detail,
 }
 
 /// How long one side of a connected call has been without sound, told once
@@ -190,6 +194,15 @@ impl Monitor {
         let session = &state.snapshot.session_id;
         if let Some(message) = self.observe(route, state, engine, pipeline, now) {
             write(LogLevel::Info, kinds::CALL, session, &message);
+        }
+        let carrier = super::telemetry::carrier(&state.snapshot.route, route);
+        let detailed = crate::diagnostics_log::detailed::enabled();
+        let sender = pipeline.sender;
+        if let Some(line) = self
+            .detail
+            .line(carrier, route, engine, sender, now, detailed)
+        {
+            write(LogLevel::Info, kinds::CALL, session, &line);
         }
         for silence in self.silences(engine, now) {
             report_failure(kinds::CALL, session, &silence);
@@ -259,14 +272,14 @@ impl Monitor {
             .iter()
             .filter_map(|cause| engine["queue_dropped"][cause].as_u64())
             .sum::<u64>()
-            + pipeline.sender_dropped;
+            + pipeline.sender.dropped();
         let losing = self.logged.is_some_and(|(at, logged)| {
             dropped > logged && now.saturating_duration_since(at) >= LOSS_LOG_INTERVAL
         });
         if self.status.as_ref() == Some(&status) && !losing {
             return None;
         }
-        let message = status.describe(state, &self.metrics(engine, age, pipeline.sender_dropped));
+        let message = status.describe(state, &self.metrics(engine, age, pipeline.sender));
         self.status = Some(status);
         self.stalls = Stalls::default();
         self.logged = Some((now, dropped));
@@ -276,9 +289,9 @@ impl Monitor {
     /// The engine's measurements a status line carries, with the pauses
     /// since the last line. `adm` is whether libwebrtc's audio device module
     /// initialized playout and recording.
-    fn metrics(&self, engine: &Value, age: Option<u128>, sender_dropped: u64) -> Value {
+    fn metrics(&self, engine: &Value, age: Option<u128>, sender: Lanes) -> Value {
         json!({"video_age_ms": age.map(|age| age.min(u128::from(u32::MAX)) as u32),
-            "decoded": engine["decoded"], "sender_dropped": sender_dropped,
+            "decoded": engine["decoded"], "sender": sender,
             "engine_dropped": engine["queue_dropped"],
             "stalls_max_ms": self.stalls, "audio": engine["audio"],
             "audio_sender": engine["audio_sender"], "adm": engine["adm"],

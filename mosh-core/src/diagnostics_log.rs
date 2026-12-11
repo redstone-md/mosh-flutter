@@ -10,6 +10,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::api::shared_runtime::resolved_data_dir;
 mod crash_output;
+pub mod detailed;
 mod repeats;
 mod timestamp;
 use timestamp::{iso8601_utc, now_unix_secs};
@@ -56,6 +57,8 @@ pub mod kinds {
     pub const PANIC: &str = "panic";
     /// A store, a runtime or the launch itself that did not come up.
     pub const STARTUP: &str = "startup";
+    /// The log itself: detailed diagnostics switched on or off.
+    pub const DIAGNOSTICS: &str = "diagnostics";
     pub const TEST: &str = "test";
 }
 

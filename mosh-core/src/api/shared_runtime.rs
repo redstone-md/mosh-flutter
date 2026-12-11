@@ -218,6 +218,12 @@ pub(crate) fn resolved_data_dir() -> PathBuf {
     resolve_data_dir(APP_DATA_DIR.get().map(PathBuf::as_path))
 }
 
+/// Whether the app named its data dir; before that, [`resolved_data_dir`]
+/// answers the temp dir.
+pub(crate) fn data_dir_injected() -> bool {
+    APP_DATA_DIR.get().is_some()
+}
+
 /// Build the shared resources once. Loads Moss, opens the encrypted
 /// at-rest store under the resolved data dir, wires the keystore, and
 /// builds the attachment store + shared node. Returns `Err` on any failure

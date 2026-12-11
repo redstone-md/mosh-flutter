@@ -3,6 +3,7 @@ mod connection;
 mod courier;
 mod devices;
 mod diagnostics;
+mod diagnostics_detail;
 mod library;
 mod packets;
 mod path;
