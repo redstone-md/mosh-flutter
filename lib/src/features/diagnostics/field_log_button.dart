@@ -1,5 +1,3 @@
-import 'dart:io' show Directory, File;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,34 +6,8 @@ import 'package:share_plus/share_plus.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/shared/attachment_launcher.dart';
-import 'package:mosh/src/gateway/bridge_facade.dart';
-import 'package:mosh/src/state/gateway_provider.dart';
 
-/// The one file the log is shared as; rewritten on every share.
-const String _exportName = 'mosh-log.txt';
-
-/// Joins the field log's files, oldest first, into one text file in
-/// [directory]. `null` while nothing has been logged.
-Future<File?> exportFieldLog(BridgeFacade bridge, Directory directory) async {
-  final files = await bridge.logFiles();
-  if (files.isEmpty) return null;
-  final export = File('${directory.path}/$_exportName');
-  final sink = export.openWrite();
-  try {
-    for (final path in files.reversed) {
-      await sink.addStream(File(path).openRead());
-    }
-  } finally {
-    await sink.close();
-  }
-  return export;
-}
-
-/// Writes the log for sharing and answers its path; `null` while empty.
-final fieldLogExportProvider = Provider<Future<String?> Function()>((ref) {
-  final bridge = ref.watch(bridgeFacadeProvider);
-  return () async => (await exportFieldLog(bridge, Directory.systemTemp))?.path;
-});
+import 'field_log_export.dart';
 
 /// Sends an exported log file on; [origin] anchors an iPad's popover.
 typedef FieldLogSend = Future<void> Function(String path, Rect? origin);
