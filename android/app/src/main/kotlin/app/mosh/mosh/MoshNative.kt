@@ -20,6 +20,10 @@ internal object MoshNative {
     @JvmStatic
     external fun setTransferInteractive(interactive: Boolean): Int
 
+    /** The dir where log lines wait until Dart names the data dir. See [MoshLog]. */
+    @JvmStatic
+    external fun holdLogsIn(dir: String)
+
     /** One field log line; [level] 0 error, 1 warn, 2 info. See [MoshLog]. */
     @JvmStatic
     external fun log(level: Int, message: String)

@@ -80,7 +80,7 @@ class RailLayoutNotifier extends Notifier<RailLayout> {
     try {
       await ref.read(railLayoutStoreProvider).write(state);
     } on Object catch (error) {
-      appLog(AppLogLevel.warn, 'chat list layout not saved: $error');
+      appLogFailure('chat list layout not saved', error);
     }
   }
 }

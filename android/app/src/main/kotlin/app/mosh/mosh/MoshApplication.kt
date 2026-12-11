@@ -9,6 +9,11 @@ class MoshApplication : Application() {
     private val owner = lazy { MoshAndroidRuntime(this) }
     internal val runtime get() = owner.value
     internal val existingRuntime get() = if (owner.isInitialized()) owner.value else null
+
+    override fun onCreate() {
+        super.onCreate()
+        MoshLog.holdIn(filesDir)
+    }
 }
 
 internal class MoshAndroidRuntime(application: Application) {

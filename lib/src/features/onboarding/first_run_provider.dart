@@ -107,7 +107,7 @@ class FirstRunController extends AsyncNotifier<FirstRunProfile> {
     try {
       await bridge.reportStartupFailure('setup check: ${failures.join('; ')}');
     } catch (error) {
-      appLog(AppLogLevel.warn, 'setup failure not recorded: $error');
+      appLogFailure('setup failure not recorded', error);
     }
   }
 

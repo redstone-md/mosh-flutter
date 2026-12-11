@@ -99,8 +99,10 @@ writes through `MoshLog` and `MoshNative.log`, iOS through `FieldLog` and
 the exported `mosh_log_write`. Causes go by their class or a short
 description, never a stack. Their repeats fold. A runner line written
 before Flutter names the data dir, as a wake push does on Android, is held
-in memory (64 at most) and written with the time it happened once the dir
-is known, so the log never opens in the temp dir. The desktop runners log
+(64 at most) and written with the time it happened once the dir is known,
+so the log never opens in the temp dir. Android also keeps held lines in
+`mosh-log-held.tsv` in the app's files dir, so a wake whose process ends
+before Flutter starts leaves them for the next launch. The desktop runners log
 one failure of their own, the Linux runner's application registration,
 and it ends the process before Flutter starts, so it stays on stderr.
 

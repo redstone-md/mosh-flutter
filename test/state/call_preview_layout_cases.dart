@@ -139,10 +139,8 @@ void main() {
       await notifier.set(_topLeft);
       expect(container.read(callPreviewLayoutProvider), _topLeft);
       expect(store.saved, isNull);
-      expect(logs, [
-        'mosh: call preview layout not saved: '
-            '${const FileSystemException('disk full')}'
-      ]);
+      expect(
+          logs, ['mosh: call preview layout not saved: FileSystemException']);
     });
   });
 }

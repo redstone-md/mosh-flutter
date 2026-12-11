@@ -51,7 +51,7 @@ class AndroidCallPresentation extends ChangeNotifier {
       await channel
           .invokeMethod<void>('configure', {'call': key, 'video': video});
     } catch (error) {
-      appLog(AppLogLevel.warn, 'Android PiP unavailable: ${error.runtimeType}');
+      appLogFailure('Android PiP unavailable', error);
     }
   }
 

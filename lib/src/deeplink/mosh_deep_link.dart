@@ -70,8 +70,7 @@ MoshDeepLinkIntake startMoshDeepLinkIntake({Stream<Uri>? linkStream}) {
   final source = linkStream ?? AppLinks().uriLinkStream;
   final subscription = source.listen(
     _handleLink,
-    onError: (Object e) =>
-        appLog(AppLogLevel.warn, 'deep-link stream error: ${e.runtimeType}'),
+    onError: (Object e) => appLogFailure('deep-link stream error', e),
   );
   // Mark the router ready on the first frame. Any link that arrived before
   // this point is held by the gate and replayed here once.
@@ -104,6 +103,6 @@ void _goJoin(String inviteUri) {
     appRouter.go(AppRoutes.join, extra: inviteUri);
   } catch (e) {
     // Never let a navigation failure crash the link stream listener.
-    appLog(AppLogLevel.warn, 'failed to navigate to /join: ${e.runtimeType}');
+    appLogFailure('failed to navigate to /join', e);
   }
 }

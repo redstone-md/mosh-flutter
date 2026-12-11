@@ -28,6 +28,12 @@ void appLog(AppLogLevel level, String message) {
       Future.sync(() => writer(level, message)).catchError((Object _) {}));
 }
 
+/// A failure named by [what], its [error] by type (see [_brief]) so the
+/// line never quotes the data it failed on.
+void appLogFailure(String what, Object error,
+        {AppLogLevel level = AppLogLevel.warn}) =>
+    appLog(level, '$what: ${_brief(error)}');
+
 /// Framework errors and uncaught async errors go into the field log, then
 /// on to the handlers set before; Sentry, when on, wraps these in turn.
 void logUncaughtErrors() {

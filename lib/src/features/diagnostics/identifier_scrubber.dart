@@ -36,15 +36,20 @@ final RegExp _opaque = RegExp(r'(?=[A-Za-z+/_-]*\d)[A-Za-z0-9+/_-]{40,}={0,2}');
 /// token gets the same label wherever it recurs under one salt. Invites go
 /// whole and OS user names are cut out of paths.
 class IdentifierScrubber {
-  const IdentifierScrubber({required this.salt});
+  const IdentifierScrubber({required this.salt, this.hashAddresses = true});
 
   final String salt;
 
+  /// Whether addresses and onions get a label each, as a log needs to follow
+  /// one relay; crash reports pass false so the same failure at two
+  /// addresses stays one issue.
+  final bool hashAddresses;
+
   String scrub(String text) => text
       .replaceAll(_invite, '<invite>')
-      .replaceAllMapped(_multiaddr, (m) => label('addr', m[0]!))
-      .replaceAllMapped(_onion, (m) => label('onion', m[0]!))
-      .replaceAllMapped(_ipv4, (m) => label('ip', m[0]!))
+      .replaceAllMapped(_multiaddr, (m) => _address('addr', m[0]!))
+      .replaceAllMapped(_onion, (m) => _address('onion', m[0]!))
+      .replaceAllMapped(_ipv4, (m) => _address('ip', m[0]!))
       .replaceAllMapped(_ipv6Candidate, _maskIpv6)
       .replaceAllMapped(_homeDir, (m) => '${m[1]}<user>')
       .replaceAllMapped(_id, (m) => label('id', m[0]!))
@@ -53,10 +58,13 @@ class IdentifierScrubber {
   /// `<kind:hash>` for [token].
   String label(String kind, String token) => '<$kind:${_hash(token)}>';
 
+  String _address(String kind, String token) =>
+      hashAddresses ? label(kind, token) : '<$kind>';
+
   String _maskIpv6(Match match) {
     final address = InternetAddress.tryParse(match[0]!);
     return address?.type == InternetAddressType.IPv6
-        ? label('ip', match[0]!)
+        ? _address('ip', match[0]!)
         : match[0]!;
   }
 

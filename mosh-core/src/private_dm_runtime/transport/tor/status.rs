@@ -76,12 +76,19 @@ impl Reported {
     pub(super) fn set(&self, status: TorStatus) {
         let previous = std::mem::replace(&mut *super::lock(&self.status), status.clone());
         self.changed.notify_all();
-        if previous != status {
-            let level = match status.phase {
-                TorPhase::Failed => LogLevel::Warn,
-                _ => LogLevel::Info,
-            };
-            dlog::write_repeating(level, kinds::NETWORK, "tor", &status.to_string());
+        if previous == status {
+            return;
+        }
+        // A start that keeps failing cycles Starting and Failed, so those fold
+        // their repeats; reaching Running or Idle is always written, so the
+        // log never ends on a stale phase.
+        let line = status.to_string();
+        match status.phase {
+            TorPhase::Failed => dlog::write_repeating(LogLevel::Warn, kinds::NETWORK, "tor", &line),
+            TorPhase::Starting => {
+                dlog::write_repeating(LogLevel::Info, kinds::NETWORK, "tor", &line)
+            }
+            _ => dlog::write(LogLevel::Info, kinds::NETWORK, "tor", &line),
         }
     }
 

@@ -21,8 +21,12 @@ pub(super) fn applied(
     result: &Result<(), String>,
     reasons: &Reasons,
 ) {
-    if let Some((level, line)) = line(previous, now, wanted, result, reasons) {
-        dlog::write_repeating(level, kinds::BACKGROUND, "mode", &line);
+    match line(previous, now, wanted, result, reasons) {
+        Some((LogLevel::Warn, line)) => {
+            dlog::write_repeating(LogLevel::Warn, kinds::BACKGROUND, "mode", &line)
+        }
+        Some((level, line)) => dlog::write(level, kinds::BACKGROUND, "mode", &line),
+        None => {}
     }
 }
 

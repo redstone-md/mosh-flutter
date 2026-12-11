@@ -388,3 +388,7 @@ mod tests {
 #[cfg(test)]
 #[path = "packet_tests.rs"]
 mod packet_tests;
+
+#[cfg(test)]
+#[path = "packet_lane_tests.rs"]
+mod packet_lane_tests;

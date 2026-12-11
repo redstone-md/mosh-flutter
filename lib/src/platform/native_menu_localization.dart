@@ -45,7 +45,7 @@ class _NativeMenuLocalizationState
     try {
       await channel.invokeMethod<void>('localize', labels);
     } on PlatformException catch (error) {
-      appLog(AppLogLevel.warn, 'native menu localization failed: $error');
+      appLogFailure('native menu localization failed', error);
     } on MissingPluginException {
       appLog(AppLogLevel.info, 'native menu localization is unavailable');
     }

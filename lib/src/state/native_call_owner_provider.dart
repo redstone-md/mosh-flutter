@@ -91,8 +91,7 @@ class NativeCallOwner extends ChangeNotifier {
     try {
       await textures.attach(bridge);
     } catch (error) {
-      appLog(AppLogLevel.warn,
-          'call video textures unavailable: ${error.runtimeType}');
+      appLogFailure('call video textures unavailable', error);
     }
   }
 

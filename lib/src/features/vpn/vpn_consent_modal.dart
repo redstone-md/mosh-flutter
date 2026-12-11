@@ -101,10 +101,10 @@ class _VpnConsentModalState extends ConsumerState<VpnConsentModal> {
       // onAccept relaunches; if it returns (test), stay saving so the
       // dialog does not flicker back to asking.
     } catch (err) {
-      appLog(
-          AppLogLevel.warn,
-          'VPN consent not applied: '
-          '${err is NetworkChoiceError ? err.cause : err}');
+      appLogFailure(
+          'VPN consent not applied'
+          '${err is NetworkChoiceError ? ' (${err.kind.name})' : ''}',
+          err);
       if (!mounted) return;
       setState(() {
         _phase = VpnConsentPhase.asking;

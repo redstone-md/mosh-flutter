@@ -66,13 +66,13 @@ class CrashReporting {
       final salt = available ? await _bridge.crashReportingSalt() : null;
       if (salt != null) return await _begin(salt);
     } catch (error) {
-      appLog(AppLogLevel.warn, 'crash reporting did not start: $error');
+      appLogFailure('crash reporting did not start', error);
     }
     try {
       await _bridge.stopEventCapture();
       if (available) await _deleteNativeDatabase();
     } catch (error) {
-      appLog(AppLogLevel.warn, 'held failures not dropped: $error');
+      appLogFailure('held failures not dropped', error);
     }
   }
 
@@ -114,7 +114,7 @@ class CrashReporting {
     _rustEvents = _bridge.startEventCapture(dsn: dsn).listen(
           _captureRustEvent,
           onError: (Object error) =>
-              appLog(AppLogLevel.warn, 'rust event capture failed: $error'),
+              appLogFailure('rust event capture failed', error),
         );
   }
 
@@ -190,6 +190,6 @@ Future<void> _deleteNativeDatabase() async {
     final dir = Directory(path);
     if (await dir.exists()) await dir.delete(recursive: true);
   } catch (error) {
-    appLog(AppLogLevel.warn, 'sentry queue not deleted yet: $error');
+    appLogFailure('sentry queue not deleted yet', error);
   }
 }

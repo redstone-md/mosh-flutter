@@ -19,7 +19,7 @@ Future<void> pinFastRelayAuthority(
     if (key.isEmpty) return;
     await pin(keyB64: key);
   } on Object catch (error) {
-    appLog(AppLogLevel.warn, 'fast relays stay off: $error');
+    appLogFailure('fast relays stay off', error);
   }
 }
 

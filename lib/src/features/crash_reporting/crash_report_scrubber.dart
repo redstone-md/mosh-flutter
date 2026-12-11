@@ -4,7 +4,7 @@ import 'package:mosh/src/features/diagnostics/identifier_scrubber.dart';
 
 class CrashReportScrubber {
   CrashReportScrubber({required this.salt})
-      : _identifiers = IdentifierScrubber(salt: salt);
+      : _identifiers = IdentifierScrubber(salt: salt, hashAddresses: false);
 
   /// The install's salt from the consent file; see `crash_reporting.rs`.
   final String salt;

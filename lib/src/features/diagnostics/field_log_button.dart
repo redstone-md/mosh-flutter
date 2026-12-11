@@ -79,7 +79,7 @@ class _FieldLogButtonState extends ConsumerState<FieldLogButton> {
         await ref.read(fieldLogSendProvider)(export, origin);
       }
     } catch (error) {
-      appLog(AppLogLevel.warn, 'field log not shared: ${error.runtimeType}');
+      appLogFailure('field log not shared', error);
       problem = l.fieldLogFailed;
     }
     if (mounted) {

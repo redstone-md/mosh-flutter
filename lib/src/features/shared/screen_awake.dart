@@ -46,7 +46,6 @@ abstract final class ScreenAwake {
     if (awake == _awake) return;
     _awake = awake;
     unawaited(WakelockPlus.toggle(enable: awake).catchError((Object error) =>
-        appLog(AppLogLevel.warn,
-            'keeping the display awake failed: ${error.runtimeType}')));
+        appLogFailure('keeping the display awake failed', error)));
   }
 }

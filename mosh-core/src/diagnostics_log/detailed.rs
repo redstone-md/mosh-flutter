@@ -8,7 +8,7 @@
 
 use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
@@ -28,6 +28,15 @@ struct Stored {
 /// The stored answer, cached after the first read.
 static DETAILED: OnceLock<AtomicBool> = OnceLock::new();
 
+/// How many times the switch went on in this process, so a sampler can tell
+/// a new capture from the one it was writing.
+static TURNED_ON: AtomicU64 = AtomicU64::new(0);
+
+/// Changes each time detailed diagnostics are switched on.
+pub fn capture() -> u64 {
+    TURNED_ON.load(Ordering::Relaxed)
+}
+
 /// Whether detailed diagnostics are on. Off until the data dir is known.
 pub fn enabled() -> bool {
     data_dir_injected() && cached().load(Ordering::Relaxed)
@@ -37,6 +46,9 @@ pub fn enabled() -> bool {
 pub fn set_enabled(enabled: bool) -> io::Result<()> {
     save(&resolved_data_dir(), enabled)?;
     if cached().swap(enabled, Ordering::Relaxed) != enabled {
+        if enabled {
+            TURNED_ON.fetch_add(1, Ordering::Relaxed);
+        }
         let state = if enabled { "on" } else { "off" };
         write(
             LogLevel::Info,

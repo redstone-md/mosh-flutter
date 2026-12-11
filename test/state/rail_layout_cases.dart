@@ -142,10 +142,7 @@ void main() {
       await notifier.set(_chosen);
       expect(container.read(railLayoutProvider), _chosen);
       expect(store.saved, isNull);
-      expect(logs, [
-        'mosh: chat list layout not saved: '
-            '${const FileSystemException('disk full')}'
-      ]);
+      expect(logs, ['mosh: chat list layout not saved: FileSystemException']);
     });
 
     test('toggle: an open list collapses, keeping its width', () async {

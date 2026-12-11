@@ -101,7 +101,7 @@ class CallPreviewLayoutNotifier extends Notifier<CallPreviewLayout> {
     try {
       await ref.read(callPreviewLayoutStoreProvider).write(state);
     } on Object catch (error) {
-      appLog(AppLogLevel.warn, 'call preview layout not saved: $error');
+      appLogFailure('call preview layout not saved', error);
     }
   }
 }

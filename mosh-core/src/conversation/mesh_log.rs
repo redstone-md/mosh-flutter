@@ -59,7 +59,13 @@ pub(crate) fn follow() {
 
 fn sample() {
     let mut last = None;
+    let mut capture = detailed::capture();
     loop {
+        // A new capture starts with the counts, even unchanged ones.
+        if detailed::capture() != capture {
+            capture = detailed::capture();
+            last = None;
+        }
         if !detailed::enabled() {
             RUNNING.store(false, Ordering::Release);
             // Switched back on between the check and the store: carry on.

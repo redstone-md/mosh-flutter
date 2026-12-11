@@ -4,7 +4,9 @@
 //! `app` kind with the layer as context, and fold their repeats.
 
 use std::ffi::{c_char, CStr};
-use std::sync::Mutex;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 
 use super::timestamp::{iso8601_utc, now_unix_secs};
 use super::{kinds, write_repeating, LogLevel};
@@ -22,6 +24,22 @@ struct Held {
 }
 
 static HELD: Mutex<Vec<Held>> = Mutex::new(Vec::new());
+
+/// Where held lines also go when the runner named a place for them, so a
+/// process that ends before Flutter starts (a refused wake push) leaves
+/// them for the next one.
+static SPOOL: OnceLock<PathBuf> = OnceLock::new();
+
+/// The spool's file name inside the runner's dir.
+const SPOOL_FILE: &str = "mosh-log-held.tsv";
+
+/// Lets held lines outlive the process: they are kept in `dir` until a
+/// process with a data dir writes them. Only the first call counts.
+pub fn hold_in(dir: &Path) {
+    if SPOOL.set(dir.join(SPOOL_FILE)).is_ok() && data_dir_injected() {
+        release_held();
+    }
+}
 
 fn held() -> std::sync::MutexGuard<'static, Vec<Held>> {
     HELD.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -42,7 +60,14 @@ fn hold(lines: &mut Vec<Held>, level: LogLevel, layer: &str, message: &str, at: 
 /// Writes the lines held before the data dir was known, each with when it
 /// happened. Called once the dir is set, and by every later line.
 pub(crate) fn release_held() {
-    let lines = std::mem::take(&mut *held());
+    let mut lines = std::mem::take(&mut *held());
+    if let Some(spool) = SPOOL.get() {
+        // The spool holds this process's lines too, so it replaces them.
+        if let Ok(text) = std::fs::read_to_string(spool) {
+            lines = text.lines().filter_map(Held::parse).collect();
+        }
+        let _ = std::fs::remove_file(spool);
+    }
     for line in lines {
         let message = format!("{} (held from {})", line.message, line.at);
         write_repeating(line.level, kinds::APP, &line.layer, &message);
@@ -59,6 +84,14 @@ impl LogLevel {
             _ => Self::Info,
         }
     }
+
+    fn code(self) -> i32 {
+        match self {
+            Self::Error => 0,
+            Self::Warn => 1,
+            Self::Info => 2,
+        }
+    }
 }
 
 /// Writes one line from `layer`. A line written before the app named its
@@ -66,18 +99,69 @@ impl LogLevel {
 /// lives, and a runner starting ahead of Flutter, as a wake push does on
 /// Android, must not leave the log in the temp dir.
 pub fn write_layer(level: LogLevel, layer: &str, message: &str) {
-    if !data_dir_injected() {
-        hold(
-            &mut held(),
-            level,
-            layer,
-            message,
-            iso8601_utc(now_unix_secs()),
-        );
-        return;
+    {
+        let mut lines = held();
+        // Checked under the lock `release_held` takes, so no line is held
+        // after the last release.
+        if !data_dir_injected() {
+            let at = iso8601_utc(now_unix_secs());
+            if let Some(spool) = SPOOL.get() {
+                spool_line(spool, level, layer, message, &at);
+            }
+            hold(&mut lines, level, layer, message, at);
+            return;
+        }
     }
     release_held();
     write_repeating(level, kinds::APP, layer, message);
+}
+
+/// Appends one held line to the spool, up to [`HELD_LINES`] of them.
+fn spool_line(spool: &Path, level: LogLevel, layer: &str, message: &str, at: &str) {
+    let kept = std::fs::read_to_string(spool).map_or(0, |text| text.lines().count());
+    if kept >= HELD_LINES {
+        return;
+    }
+    let line = Held {
+        level,
+        layer: layer.to_owned(),
+        message: message.to_owned(),
+        at: at.to_owned(),
+    };
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(spool)
+    {
+        let _ = writeln!(file, "{}", line.to_spool());
+    }
+}
+
+impl Held {
+    /// `level<TAB>at<TAB>layer<TAB>message`, the message on one line.
+    fn to_spool(&self) -> String {
+        let message = self.message.replace(['\t', '\n', '\r'], " ");
+        format!(
+            "{}\t{}\t{}\t{message}",
+            self.level.code(),
+            self.at,
+            self.layer
+        )
+    }
+
+    fn parse(line: &str) -> Option<Self> {
+        let mut fields = line.splitn(4, '\t');
+        let level = LogLevel::from_code(fields.next()?.parse().ok()?);
+        let at = fields.next()?.to_owned();
+        let layer = fields.next()?.to_owned();
+        let message = fields.next()?.to_owned();
+        Some(Self {
+            level,
+            layer,
+            message,
+            at,
+        })
+    }
 }
 
 /// The C entry for runners without a JVM (iOS): `level` as in
@@ -120,5 +204,20 @@ mod tests {
         assert_eq!(lines.len(), HELD_LINES);
         assert_eq!(lines[0].message, "wake 0", "the oldest are kept");
         assert_eq!(lines[0].at, "2026-12-11T15:00:00Z");
+    }
+
+    #[test]
+    fn a_spooled_line_reads_back_whole() {
+        let line = Held {
+            level: LogLevel::Warn,
+            layer: "android".into(),
+            message: "MoshWake: refused\tagain\n".into(),
+            at: "2026-12-11T15:00:00Z".into(),
+        };
+        let back = Held::parse(&line.to_spool()).unwrap();
+        assert!(matches!(back.level, LogLevel::Warn));
+        assert_eq!(back.layer, "android");
+        assert_eq!(back.message, "MoshWake: refused again ");
+        assert_eq!(back.at, "2026-12-11T15:00:00Z");
     }
 }

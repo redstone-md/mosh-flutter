@@ -65,7 +65,7 @@ class _FieldLogSendButtonState extends ConsumerState<FieldLogSendButton> {
       try {
         outcome = await deliver() ? l.fieldLogSent : l.fieldLogEmpty;
       } catch (error) {
-        appLog(AppLogLevel.warn, 'field log not sent: ${error.runtimeType}');
+        appLogFailure('field log not sent', error);
         outcome = l.fieldLogSendFailed;
       }
     }
