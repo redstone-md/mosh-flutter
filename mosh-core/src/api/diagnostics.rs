@@ -338,7 +338,9 @@ pub fn detailed_diagnostics() -> bool {
 
 /// Switches the per-second measurements on or off; off by default.
 pub fn set_detailed_diagnostics(enabled: bool) -> Result<(), String> {
-    dlog::detailed::set_enabled(enabled).map_err(|error| error.to_string())
+    dlog::detailed::set_enabled(enabled).map_err(|error| error.to_string())?;
+    crate::conversation::mesh_log::follow();
+    Ok(())
 }
 
 /// The field log's files that exist, freshest first, for the user to share.

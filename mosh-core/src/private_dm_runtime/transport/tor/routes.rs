@@ -350,6 +350,7 @@ pub(super) async fn carry<S>(
     }
     let (sender, mut queued) = mpsc::channel::<Vec<u8>>(QUEUE);
     with_link(shared, room, onion, |link| link.writer = Some(sender));
+    dlog::detailed::write_detailed(kinds::NETWORK, room, "onion link open");
     let sending = async {
         while let Some(frame) = queued.recv().await {
             if write_frame(&mut writer, &frame).await.is_err() {
@@ -373,6 +374,7 @@ pub(super) async fn carry<S>(
         () = hearing => {}
     }
     drop(queued);
+    dlog::detailed::write_detailed(kinds::NETWORK, room, "onion link closed");
     with_link(shared, room, onion, |link| {
         link.writer.take_if(|writer| writer.is_closed());
     });

@@ -62,6 +62,10 @@ pub mod kinds {
     pub const DIAGNOSTICS: &str = "diagnostics";
     /// Flutter and the platform runners, with the layer as context.
     pub const APP: &str = "app";
+    /// The execution mode the node runs in: active, waiting or offline.
+    pub const BACKGROUND: &str = "background";
+    /// Moss peers, Tor and onion routes, written under detailed diagnostics.
+    pub const NETWORK: &str = "network";
     pub const TEST: &str = "test";
 }
 
