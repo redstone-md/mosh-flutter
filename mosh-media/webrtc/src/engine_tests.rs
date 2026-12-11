@@ -36,6 +36,55 @@ fn pair() -> (Engine, Engine) {
     (caller, callee)
 }
 
+fn sdp(description: &Value) -> String {
+    let parameters: Vec<u8> = serde_json::from_value(description["parameters"].clone()).unwrap();
+    String::from_utf8(parameters).unwrap()
+}
+
+#[test]
+fn a_side_set_to_longer_audio_packets_asks_the_peer_for_them_when_it_negotiates() {
+    let binding = MediaBinding {
+        session_id: "dm".into(),
+        call_id: "call".into(),
+        caller: "caller".into(),
+        callee: "callee".into(),
+        media_session: vec![9; 16],
+    };
+    let mut caller = Engine::new(Config {
+        binding: binding.clone(),
+        caller: true,
+    })
+    .unwrap();
+    let mut callee = Engine::new(Config {
+        binding,
+        caller: false,
+    })
+    .unwrap();
+    caller
+        .command(json!({"action":"audio_packets","ms":40}))
+        .unwrap();
+    let offer = caller.command(json!({"action":"offer"})).unwrap();
+    assert!(sdp(&offer).contains("a=ptime:40\r\n"));
+    let answer = callee
+        .command(json!({"action":"remote", "description":offer}))
+        .unwrap();
+    assert!(!sdp(&answer).contains("a=ptime:"), "only the side set asks");
+    caller
+        .command(json!({"action":"remote", "description":answer}))
+        .unwrap();
+    callee
+        .command(json!({"action":"audio_packets","ms":40}))
+        .unwrap();
+    let restart = caller.command(json!({"action":"restart"})).unwrap();
+    let answer = callee
+        .command(json!({"action":"remote", "description":restart}))
+        .unwrap();
+    assert!(
+        sdp(&answer).contains("a=ptime:40\r\n"),
+        "a side set mid-call asks from the next negotiation"
+    );
+}
+
 fn camera(engine: &mut Engine, on: bool) {
     engine
         .command(json!({"action":"choices", "microphone":false, "video":on}))

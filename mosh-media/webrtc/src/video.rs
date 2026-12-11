@@ -20,7 +20,10 @@ use crate::{engine::transceiver, frames::i420_length};
 
 /// The largest picture and frame rate a send budget carries. Under
 /// 300 kbit/s a detailed 360p keyframe takes about a second to send, longer
-/// than the renderer keeps a frame, so relayed calls send 270p15.
+/// than the renderer keeps a frame, so relayed calls send 270p15. Under
+/// 150 kbit/s the route is the Moss onion, where every packet costs a whole
+/// Sphinx packet however small: 5 frames a second keeps video to a few
+/// packets a second beside the audio.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Format {
     height: u32,
@@ -30,6 +33,10 @@ struct Format {
 impl Format {
     fn for_budget(max_bps: u64) -> Self {
         match max_bps {
+            64_000..150_000 => Self {
+                height: 270,
+                fps: 5.0,
+            },
             ..300_000 => Self {
                 height: 270,
                 fps: 15.0,
@@ -226,6 +233,13 @@ mod tests {
 
     #[test]
     fn budgets_map_to_the_route_formats_and_never_upscale() {
+        assert_eq!(
+            Format::for_budget(96_000),
+            Format {
+                height: 270,
+                fps: 5.0
+            }
+        );
         assert_eq!(
             Format::for_budget(224_000),
             Format {

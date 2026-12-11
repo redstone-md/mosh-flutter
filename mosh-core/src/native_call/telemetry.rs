@@ -152,6 +152,14 @@ fn read_encoder(snapshot: &mut Snapshot, encoder: &Value) {
     snapshot.video_fps = encoder["fps"].as_f64().unwrap_or(0.0);
 }
 
+/// Audio per packet in an anonymous call, asked of both sides before they
+/// negotiate. The onion charges a whole Sphinx packet for each, so 20 ms
+/// audio alone (50 packets/s) would leave video almost nothing; at 40 ms
+/// libwebrtc sends about 19 a second. `None` keeps libwebrtc's 20 ms.
+pub(super) fn audio_packet_ms(route: &CallRoute) -> Option<u32> {
+    (route.kind == CallRouteKind::Onion || route.waits).then_some(40)
+}
+
 /// What carries the packets: the route the call's last packet took, or
 /// while none did, how the peer is reached.
 pub(super) fn carrier(route: &CallRoute, reach: PeerTransport) -> Carrier {

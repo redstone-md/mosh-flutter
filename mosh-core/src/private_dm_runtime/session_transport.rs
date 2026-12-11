@@ -246,8 +246,9 @@ impl PrivateDmSession {
             }
             // Leave connect_requested_for unset so the next tick retries the
             // registration itself (e.g. node not started yet during rehydrate).
+            // Every tick retries, so the line is written once per window.
             Err(error) => {
-                dlog::write(
+                dlog::write_repeating(
                     LogLevel::Error,
                     kinds::CONNECT,
                     id.as_str(),

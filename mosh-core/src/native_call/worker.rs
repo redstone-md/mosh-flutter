@@ -303,16 +303,19 @@ impl Owner {
             state.snapshot.failed = true;
             return Ok(());
         }
+        let route = state.snapshot.route.clone();
         if self.connection.is_none() && context.caller {
-            self.install(Connection::new(context.clone(), None, &self.sender)?, state)?;
+            self.install(
+                Connection::new(context.clone(), None, &self.sender, &route)?,
+                state,
+            )?;
         }
         for signal in state.inbound.drain(..).collect::<Vec<_>>() {
             if self.connection.is_none() {
                 if let Signal::Description(offer) = signal {
-                    self.install(
-                        Connection::new(context.clone(), Some(offer), &self.sender)?,
-                        state,
-                    )?;
+                    let connection =
+                        Connection::new(context.clone(), Some(offer), &self.sender, &route)?;
+                    self.install(connection, state)?;
                 }
                 continue;
             }

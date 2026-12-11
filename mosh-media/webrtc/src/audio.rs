@@ -83,3 +83,56 @@ pub fn prefer_red(factory: &PeerConnectionFactory, transceiver: &RtpTransceiver)
         .set_codec_preferences(codecs)
         .map_err(|error| anyhow::anyhow!("codec preferences: {error:?}"))
 }
+
+/// Asks for `ms` of audio in each packet: `a=ptime` in the SDP's audio
+/// section, which libwebrtc's Opus encoder takes as its frame length. On a
+/// description this side sends it sets the peer's sender; on one it
+/// receives, its own. Any `a=ptime` or `a=maxptime` there gives way.
+pub fn with_packet_length(sdp: &str, ms: u32) -> String {
+    let mut out = Vec::new();
+    let mut audio = false;
+    for line in sdp.split_terminator("\r\n") {
+        if line.starts_with("m=") {
+            if audio {
+                out.push(format!("a=ptime:{ms}"));
+            }
+            audio = line.starts_with("m=audio");
+        }
+        if !(audio && (line.starts_with("a=ptime:") || line.starts_with("a=maxptime:"))) {
+            out.push(line.to_string());
+        }
+    }
+    if audio {
+        out.push(format!("a=ptime:{ms}"));
+    }
+    out.push(String::new());
+    out.join("\r\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SDP: &str = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 63 111\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:111 opus/48000/2\r\na=maxptime:20\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtpmap:96 VP8/90000\r\n";
+
+    #[test]
+    fn the_audio_section_alone_asks_for_the_packet_length() {
+        assert_eq!(
+            with_packet_length(SDP, 60),
+            "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 63 111\r\nc=IN IP4 0.0.0.0\r\na=rtpmap:111 opus/48000/2\r\na=ptime:60\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=rtpmap:96 VP8/90000\r\n"
+        );
+    }
+
+    #[test]
+    fn a_last_audio_section_and_an_earlier_ask_are_handled() {
+        let sdp = "v=0\r\nm=audio 9 RTP 111\r\na=ptime:20\r\n";
+        assert_eq!(
+            with_packet_length(sdp, 60),
+            "v=0\r\nm=audio 9 RTP 111\r\na=ptime:60\r\n"
+        );
+        assert_eq!(
+            with_packet_length(&with_packet_length(sdp, 60), 60),
+            with_packet_length(sdp, 60)
+        );
+    }
+}

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/contact/contact_request_composer.dart';
+import 'package:mosh/src/features/contact/contact_request_screen.dart';
 import 'package:mosh/src/rust/api/contact_address.dart';
 import 'package:mosh/src/rust/contact_address/snapshot.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
@@ -106,5 +107,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('первый'), findsOneWidget,
         reason: 'the failed text is back in the field');
+  });
+
+  testWidgets('the keyboard stays up while a text is on its way',
+      (tester) async {
+    // The whole request screen, so the sent text comes back through the
+    // provider and rebuilds the screen as in the app.
+    bridge.seedContactRequests([_request(1)]);
+    bridge.hold(BridgeMethod.sendContactRequestText);
+    await pumpScreen(tester, const ContactRequestScreen(requestId: 'r1'),
+        overrides: [bridgeFacadeProvider.overrideWithValue(bridge)]);
+
+    await tester.showKeyboard(find.byType(TextField));
+    await send(tester, 'первый');
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+
+    bridge.release(BridgeMethod.sendContactRequestText);
+    await tester.pumpAndSettle();
+    expect(find.text('первый'), findsOneWidget, reason: 'the sent bubble');
+    expect(tester.testTextInput.hasAnyClients, isTrue);
   });
 }
