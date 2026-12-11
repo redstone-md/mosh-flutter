@@ -99,7 +99,7 @@ async fn run(shared: Arc<Shared>, dirs: TorDirs, handle: tokio::runtime::Handle)
         }
     });
     while let Err(error) = client.bootstrap().await {
-        dlog::write(
+        dlog::write_repeating(
             LogLevel::Warn,
             kinds::CONNECT,
             "tor",
