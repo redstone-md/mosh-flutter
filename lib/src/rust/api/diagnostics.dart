@@ -67,6 +67,23 @@ Future<void> reportStartupFailure({required String message}) =>
     RustLib.instance.api
         .crateApiDiagnosticsReportStartupFailure(message: message);
 
+/// A transition or failure on the Flutter side, written into the field log
+/// under the `app` kind; repeats fold (`write_repeating`).
+Future<void> writeAppLog(
+        {required AppLogLevel level, required String message}) =>
+    RustLib.instance.api
+        .crateApiDiagnosticsWriteAppLog(level: level, message: message);
+
+/// Whether the field log writes call and network measurements each second.
+/// A file read, so settings can show it before any runtime exists.
+Future<bool> detailedDiagnostics() =>
+    RustLib.instance.api.crateApiDiagnosticsDetailedDiagnostics();
+
+/// Switches the per-second measurements on or off; off by default.
+Future<void> setDetailedDiagnostics({required bool enabled}) =>
+    RustLib.instance.api
+        .crateApiDiagnosticsSetDetailedDiagnostics(enabled: enabled);
+
 /// The field log's files that exist, freshest first, for the user to share.
 Future<List<String>> logFiles() =>
     RustLib.instance.api.crateApiDiagnosticsLogFiles();
@@ -101,6 +118,14 @@ class AppDiagnostics {
           privacyModel == other.privacyModel &&
           discoveryModel == other.discoveryModel &&
           mossLinkMode == other.mossLinkMode;
+}
+
+/// How severe a line from Flutter is.
+enum AppLogLevel {
+  error,
+  warn,
+  info,
+  ;
 }
 
 /// What the loaded moss library itself reports, plus the panel rows that

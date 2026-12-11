@@ -11,6 +11,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use crate::api::shared_runtime::resolved_data_dir;
 mod crash_output;
 pub mod detailed;
+pub mod layers;
 mod repeats;
 mod timestamp;
 use timestamp::{iso8601_utc, now_unix_secs};
@@ -59,6 +60,8 @@ pub mod kinds {
     pub const STARTUP: &str = "startup";
     /// The log itself: detailed diagnostics switched on or off.
     pub const DIAGNOSTICS: &str = "diagnostics";
+    /// Flutter and the platform runners, with the layer as context.
+    pub const APP: &str = "app";
     pub const TEST: &str = "test";
 }
 

@@ -5,7 +5,7 @@ pub(crate) mod media;
 mod transfer_execution;
 use jni::{
     errors::{Error, ThrowRuntimeExAndDefault},
-    objects::{JClass, JObject},
+    objects::{JClass, JObject, JString},
     refs::{Global, Reference},
     Env, EnvUnowned, JavaVM,
 };
@@ -64,4 +64,23 @@ pub extern "system" fn Java_app_mosh_mosh_MoshNative_notifyNetworkChanged(
     _class: JClass<'_>,
 ) -> i32 {
     crate::api::background::notify_network_changed()
+}
+
+/// A transition or failure from the Android runner (`MoshLog.kt`), written
+/// into the field log; `level` as in `LogLevel::from_code`.
+#[no_mangle]
+pub extern "system" fn Java_app_mosh_mosh_MoshNative_log<'caller>(
+    mut unowned: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    level: i32,
+    message: JString<'caller>,
+) {
+    use crate::diagnostics_log::{layers::write_layer, LogLevel};
+    unowned
+        .with_env(|env| -> Result<(), Error> {
+            let message = message.mutf8_chars(env)?.to_str().into_owned();
+            write_layer(LogLevel::from_code(level), "android", &message);
+            Ok(())
+        })
+        .resolve::<ThrowRuntimeExAndDefault>();
 }

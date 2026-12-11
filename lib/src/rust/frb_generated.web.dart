@@ -137,6 +137,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AppDiagnostics dco_decode_app_diagnostics(dynamic raw);
 
   @protected
+  AppLogLevel dco_decode_app_log_level(dynamic raw);
+
+  @protected
   AttachmentDescriptor dco_decode_attachment_descriptor(dynamic raw);
 
   @protected
@@ -1011,6 +1014,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AppDiagnostics sse_decode_app_diagnostics(SseDeserializer deserializer);
+
+  @protected
+  AppLogLevel sse_decode_app_log_level(SseDeserializer deserializer);
 
   @protected
   AttachmentDescriptor sse_decode_attachment_descriptor(
@@ -2003,6 +2009,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_app_diagnostics(
       AppDiagnostics self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_app_log_level(AppLogLevel self, SseSerializer serializer);
 
   @protected
   void sse_encode_attachment_descriptor(
