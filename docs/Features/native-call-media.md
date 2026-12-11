@@ -445,8 +445,10 @@ even when the peer runs an older build. libwebrtc rounds the frame length
 up and sends about 19 packets a second (12.5 for `ptime:60`, measured with a
 PulseAudio source), about 40,000 bytes/s on the onion. Under 150 kbit/s the
 camera sends 5 frames a second, so video stays at a few packets a second.
-The packet length is fixed when the call negotiates; a call that goes
-direct later keeps it. A packet larger than a
+A call that turns anonymous after it negotiated (always anonymous switched
+on mid-call, or a direct call withdrawn) asks for the same packets: the
+caller sends a restart offer, and the callee takes them with the offer it
+answers. A call that goes direct later keeps 40 ms. A packet larger than a
 rendezvous route carries (1,785 bytes over two relays, 1,720 over three) is
 dropped without closing the route. The snapshot's route names what carried
 the last packet; while nothing did, limits follow how the peer is reached.

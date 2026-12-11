@@ -42,7 +42,7 @@ fn sdp(description: &Value) -> String {
 }
 
 #[test]
-fn a_side_set_to_longer_audio_packets_asks_the_peer_for_them_before_negotiating() {
+fn a_side_set_to_longer_audio_packets_asks_the_peer_for_them_when_it_negotiates() {
     let binding = MediaBinding {
         session_id: "dm".into(),
         call_id: "call".into(),
@@ -72,11 +72,16 @@ fn a_side_set_to_longer_audio_packets_asks_the_peer_for_them_before_negotiating(
     caller
         .command(json!({"action":"remote", "description":answer}))
         .unwrap();
+    callee
+        .command(json!({"action":"audio_packets","ms":40}))
+        .unwrap();
+    let restart = caller.command(json!({"action":"restart"})).unwrap();
+    let answer = callee
+        .command(json!({"action":"remote", "description":restart}))
+        .unwrap();
     assert!(
-        caller
-            .command(json!({"action":"audio_packets","ms":40}))
-            .is_err(),
-        "a negotiated call keeps its packets"
+        sdp(&answer).contains("a=ptime:40\r\n"),
+        "a side set mid-call asks from the next negotiation"
     );
 }
 

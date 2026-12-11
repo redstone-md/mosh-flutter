@@ -65,7 +65,7 @@ pub struct Engine {
     started: bool,
     /// Audio per packet that both sides are asked to send, when the route
     /// charges per packet (`audio::with_packet_length`); libwebrtc's own
-    /// 20 ms otherwise.
+    /// 20 ms otherwise. It holds from the next description made or taken.
     packet_ms: Option<u32>,
     microphone_on: bool,
     camera_on: bool,
@@ -157,18 +157,7 @@ impl Engine {
             "devices" => Ok(audio::devices(&self.factory)),
             "select" => Ok(audio::select(&self.factory, &value)),
             "budget" => self.budget(&value),
-            "audio_packets" => {
-                anyhow::ensure!(
-                    self.local.is_none(),
-                    "audio packets are set before negotiation"
-                );
-                let ms = value["ms"]
-                    .as_u64()
-                    .filter(|ms| matches!(ms, 20 | 40 | 60))
-                    .context("invalid audio packet length")?;
-                self.packet_ms = Some(ms as u32);
-                Ok(json!({"ok": true}))
-            }
+            "audio_packets" => self.audio_packets(&value),
             "surface" => {
                 self.frames.show_at(serde_json::from_value(value)?);
                 Ok(Value::Null)
@@ -216,7 +205,7 @@ impl Engine {
         if !advances(&remote, self.remote.as_ref(), expects)? {
             return self.local.clone().context("missing local description");
         }
-        let description = parse_description(&self.heard(&remote))?;
+        let description = parse_description(&self.heard(&remote)?)?;
         self.runtime
             .block_on(self.pc.set_remote_description(description))
             .map_err(|error| anyhow::anyhow!("remote description: {error:?}"))?;
@@ -256,17 +245,15 @@ impl Engine {
 
     /// The peer's description as this side applies it, so its own sender
     /// uses [Self::packet_ms] too, whatever the peer asked for.
-    fn heard(&self, remote: &Description) -> Description {
+    fn heard(&self, remote: &Description) -> Result<Description> {
         let Some(ms) = self.packet_ms else {
-            return remote.clone();
+            return Ok(remote.clone());
         };
-        let Ok(sdp) = std::str::from_utf8(&remote.parameters) else {
-            return remote.clone();
-        };
-        Description {
+        let sdp = std::str::from_utf8(&remote.parameters)?;
+        Ok(Description {
             parameters: audio::with_packet_length(sdp, ms).into_bytes(),
             ..remote.clone()
-        }
+        })
     }
 
     fn tick(&mut self, value: &Value) -> Result<Value> {
@@ -289,6 +276,17 @@ impl Engine {
         }
         let candidates: Vec<_> = self.candidates.try_iter().take(32).collect();
         Ok(json!({"candidates": candidates}))
+    }
+
+    /// Sets [Self::packet_ms]; a running call takes it at its next
+    /// negotiation, which only the caller's restart offer starts.
+    fn audio_packets(&mut self, value: &Value) -> Result<Value> {
+        let ms = value["ms"]
+            .as_u64()
+            .filter(|ms| matches!(ms, 20 | 40 | 60))
+            .context("invalid audio packet length")?;
+        self.packet_ms = Some(ms as u32);
+        Ok(json!({"ok": true}))
     }
 
     fn budget(&mut self, value: &Value) -> Result<Value> {
