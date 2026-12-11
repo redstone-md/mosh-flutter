@@ -1,6 +1,7 @@
 package app.mosh.mosh
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.provider.Settings
 
@@ -34,12 +35,18 @@ internal class MoshAccessState(context: Context) {
         }
 
         override fun write(value: MoshAccessPolicy.Record) {
+            check(edit(value).commit()) { "Access preferences unavailable" }
+        }
+
+        override fun writeBehind(value: MoshAccessPolicy.Record) = edit(value).apply()
+
+        private fun edit(value: MoshAccessPolicy.Record): SharedPreferences.Editor {
             val edit = preferences.edit().putInt("version", 1)
                 .putInt("delaySeconds", value.delaySeconds).putString("state", value.state)
             if (value.bootCount == null) edit.remove("bootCount") else edit.putInt("bootCount", value.bootCount)
             if (value.deadlineElapsedMs == null) edit.remove("deadlineElapsedMs")
             else edit.putLong("deadlineElapsedMs", value.deadlineElapsedMs)
-            check(edit.commit()) { "Access preferences unavailable" }
+            return edit
         }
     }, clock)
 

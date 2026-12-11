@@ -6,7 +6,13 @@ import java.util.Objects;
 public final class MoshAccessPolicy {
     public interface Store {
         Record read();
+        /** Saves `value` before returning; throws if storage refuses it. */
         void write(Record value);
+        /**
+         * Saves `value` off the calling thread. Only for records whose loss
+         * leaves a cold process no more open than the record it replaces.
+         */
+        void writeBehind(Record value);
     }
     public interface Clock {
         long elapsed();
@@ -90,20 +96,31 @@ public final class MoshAccessPolicy {
         }
     }
 
+    /**
+     * Leaving starts the grace deadline. It runs on the main thread as the
+     * screen goes off or the Activity stops, where a stalled fsync costs an
+     * ANR, so it is saved
+     * behind: the record it replaces is interactive, which a cold process
+     * reads as locked, so losing the save never opens anything.
+     */
     public synchronized void departed() {
         if (!allowed() || record.state.equals("grace")) return;
         long now = clock.elapsed();
         long duration = record.delaySeconds * 1_000L;
         if (duration == 0 || now < 0 || now > Long.MAX_VALUE - duration || clock.boot() == null) {
-            commit(locked());
+            record = locked();
         } else {
-            commit(new Record(record.delaySeconds, clock.boot(), now + duration, "grace"));
+            record = new Record(record.delaySeconds, clock.boot(), now + duration, "grace");
         }
+        store.writeBehind(record);
     }
 
+    /** An unchanged delay writes nothing: a grace save from Flutter carries
+     * it too, on the main thread, and must not wait on an fsync. */
     public synchronized void setDelay(int seconds) {
         if (!validDelay(seconds)) throw new IllegalArgumentException("Invalid lock delay");
         Record current = snapshot();
+        if (current.delaySeconds == seconds) return;
         commit(new Record(seconds, current.bootCount, current.deadlineElapsedMs, current.state));
         snapshot();
     }

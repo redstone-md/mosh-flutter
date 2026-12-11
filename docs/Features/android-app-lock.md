@@ -14,10 +14,16 @@ Here protected chat access includes the session list and settings: navigating
 those protected screens is ordinary interactive app use, not a call-only action.
 
 The non-secret `app.mosh.access.v1` preferences persist synchronously with
-`SharedPreferences.commit()`. They contain the approved version, delay, boot
-count, elapsed deadline and locked/interactive/grace state. Only valid same-boot
-grace can survive a cold process. Former interactive state, missing boot data,
-expired/future-invalid time or a refused save cannot grant chat access. Corrupt
+`SharedPreferences.commit()`, except a departure, which starts the grace
+deadline. Screen-off, a stopped Activity and a grace save from Flutter all
+save it with `apply()`, since a stalled fsync during the screen-off broadcast
+ended in an ANR. A departure always replaces an interactive record, so a lost
+save leaves a cold process locked, while the open process keeps its grace.
+The preferences contain the approved version, delay, boot count, elapsed
+deadline and locked/interactive/grace state. Only valid same-boot grace can
+survive a cold process. Former interactive state, missing boot data,
+expired/future-invalid time or a refused synchronous save cannot grant chat
+access. Corrupt
 non-secret metadata starts locked; successful authentication can replace it
 without changing encrypted key material.
 

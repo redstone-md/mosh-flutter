@@ -65,8 +65,14 @@ public final class AccessPolicyProbe {
         MoshAccessPolicy policy = new MoshAccessPolicy(store, clock);
         policy.authenticated();
         store.fail = true;
+        // A departure is saved behind the caller: the open process keeps its
+        // grace, and a cold one finds the interactive record, which is locked.
+        policy.departed();
+        require(policy.snapshot().state.equals("grace"), "Departure lost its grace");
+        require(!new MoshAccessPolicy(store, clock).allowed(),
+            "Lost departure granted a cold process");
         try {
-            policy.departed();
+            policy.authenticated();
             throw new AssertionError("Refused persistence reported success");
         } catch (IllegalStateException expected) {
             require(!policy.allowed(), "Refused persistence left chat access granted");
@@ -107,6 +113,10 @@ public final class AccessPolicyProbe {
                 require(store.writes == writes, "Rejected save wrote preferences");
             }
         }
+        int writes = store.writes;
+        policy.saveUiState(60, "grace", false);
+        require(store.writes == writes, "A grace save with its delay unchanged waited on a commit");
+        policy.authenticated();
         policy.saveUiState(300, "grace", false);
         require(policy.snapshot().delaySeconds == 300 &&
             policy.snapshot().deadlineElapsedMs == 301_000, "Valid delay/state save failed");
@@ -125,6 +135,10 @@ public final class AccessPolicyProbe {
             if (fail) throw new IllegalStateException("Refused persistence");
             record = value;
             writes++;
+        }
+        /** Like `apply()`, a refused write is never reported. */
+        @Override public void writeBehind(MoshAccessPolicy.Record value) {
+            if (!fail) record = value;
         }
     }
 

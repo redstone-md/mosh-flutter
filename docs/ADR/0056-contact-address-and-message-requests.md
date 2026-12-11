@@ -156,7 +156,8 @@ proof. Parsing rejects:
 A link of one installation is at most 324 bytes (447 characters); each more
 installation adds 32 bytes, so an account of 16 is at most 804 bytes. A link
 without the wake flag still opens. Version 1 links, which named one .onion
-every device shared, are refused: no build hosts that .onion any more.
+every device shared, are refused: no build hosts that .onion any more. A
+request or withdrawal saved with one is dropped when the book loads.
 
 - **The name.** It is truncated to 128 bytes at a character boundary, so 64
   Cyrillic characters fit. A rename re-signs the link with the same secret: the
