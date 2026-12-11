@@ -87,4 +87,5 @@ ingest request itself carries the client's IP.
 - Next layers: a post-crash "send report?" prompt, and a manual report with
   a reviewed `mosh.log`. The field log's context ids must be hashed before
   that last one ships. Until then the user can share the log themselves
-  (field-log doc).
+  (field-log doc). MOSH-196 shipped that send as a scrubbed copy, apart
+  from this consent: see the field-log doc's "Sending the log".
