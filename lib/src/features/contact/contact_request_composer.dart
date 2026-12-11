@@ -1,6 +1,7 @@
 import 'dart:convert' show utf8;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
@@ -40,6 +41,10 @@ class _ContactRequestComposerState
 
   bool get _full => widget.request.messages.length >= _textsMax;
 
+  /// Keeps what the user types out of the field while a text is on its way.
+  late final _holdWhileSending = TextInputFormatter.withFunction(
+      (previous, next) => _sending ? previous : next);
+
   static bool _tooLong(String draft) =>
       utf8.encode(draft.trim()).length > _textBytesMax;
 
@@ -49,8 +54,9 @@ class _ContactRequestComposerState
     super.dispose();
   }
 
-  /// Sends the draft. The field is read-only until the runtime answers, so
-  /// a text that fails returns to it without replacing a newer draft.
+  /// Sends the draft. Until the runtime answers the field takes no typing,
+  /// so a text that fails returns to it without replacing a newer draft.
+  /// The field stays focused and editable, which keeps the keyboard up.
   Future<void> _send() async {
     final body = _text.text.trim();
     if (_sending || body.isEmpty || _full || _tooLong(body)) return;
@@ -122,7 +128,7 @@ class _ContactRequestComposerState
           return TextField(
             controller: _text,
             enabled: !_full,
-            readOnly: _sending,
+            inputFormatters: [_holdWhileSending],
             onSubmitted: (_) => _send(),
             decoration: InputDecoration(
               hintText: _full
