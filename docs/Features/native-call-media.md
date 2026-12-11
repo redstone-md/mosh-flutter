@@ -435,8 +435,20 @@ restores the path, and requires the same call to be media-ready again.
 
 An anonymous call (MOSH-179) sends over the Moss onion. Every packet costs
 2,114 bytes there whatever it carries, so onion sending allows 120,000 bytes/s
-total and 30,000 video counted that way, with a 96 kbit/s encoder ceiling;
-audio alone takes about 106,000 at 50 packets a second. A packet larger than a
+total and 30,000 video counted that way, with a 96 kbit/s encoder ceiling.
+At 20 ms, audio alone took about 106,000 at 50 packets a second and video
+got too few packets to complete a keyframe, so the remote picture never
+appeared. An anonymous call therefore asks for 40 ms audio packets before
+it negotiates: the side that knows the call is anonymous writes `a=ptime:40`
+into the SDP it sends and into the SDP it applies, so both senders use it
+even when the peer runs an older build. libwebrtc rounds the frame length
+up and sends about 19 packets a second (12.5 for `ptime:60`, measured with a
+PulseAudio source), about 40,000 bytes/s on the onion. Under 150 kbit/s the
+camera sends 5 frames a second, so video stays at a few packets a second.
+A call that turns anonymous after it negotiated (always anonymous switched
+on mid-call, or a direct call withdrawn) asks for the same packets: the
+caller sends a restart offer, and the callee takes them with the offer it
+answers. A call that goes direct later keeps 40 ms. A packet larger than a
 rendezvous route carries (1,785 bytes over two relays, 1,720 over three) is
 dropped without closing the route. The snapshot's route names what carried
 the last packet; while nothing did, limits follow how the peer is reached.

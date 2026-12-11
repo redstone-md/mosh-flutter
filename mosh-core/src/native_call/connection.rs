@@ -5,7 +5,7 @@ use super::{
     state::State,
     types::{Binding, Choices, Context, Description, Signal, Surface},
 };
-use crate::private_dm_runtime::transport::DmTransport;
+use crate::private_dm_runtime::transport::{CallRoute, DmTransport};
 use rand::RngCore;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
@@ -24,6 +24,9 @@ pub(crate) struct Connection {
     /// the callee cannot check back until it hears the offer.
     unanswered: bool,
     ready: bool,
+    /// The audio packet length asked for, once the route called for one
+    /// (`telemetry::audio_packet_ms`); kept for the rest of the call.
+    packet_ms: Option<u32>,
     candidates: Vec<String>,
     pending: Vec<String>,
     resend: Instant,
@@ -38,11 +41,13 @@ pub(crate) struct Connection {
 
 // Size exception (AGENTS.md): one media connection's lifecycle as a single state machine.
 impl Connection {
-    /// The engine's packets travel over a link from `sender`, never through `pump`.
+    /// The engine's packets travel over a link from `sender`, never through
+    /// `pump`. `route` is the call's path as negotiation starts.
     pub fn new(
         context: Context,
         offer: Option<Description>,
         sender: &Sender,
+        route: &CallRoute,
     ) -> Result<Self, String> {
         let mut nonce = vec![0; 16];
         rand::thread_rng().fill_bytes(&mut nonce);
@@ -61,6 +66,10 @@ impl Connection {
         let peer = context.peer.as_ref().ok_or("call has no remote account")?;
         let wire = sender.link(peer, &binding.media_session);
         let mut engine = Engine::new(&binding, context.caller, wire)?;
+        let packet_ms = super::telemetry::audio_packet_ms(route);
+        if let Some(ms) = packet_ms {
+            engine.ask(json!({"action":"audio_packets","ms":ms}))?;
+        }
         let local = parse_local(if let Some(offer) = offer {
             engine.ask(json!({"action":"remote","description":offer}))?
         } else {
@@ -74,6 +83,7 @@ impl Connection {
             local,
             answered: None,
             ready: false,
+            packet_ms,
             candidates: Vec::new(),
             pending: Vec::new(),
             resend: Instant::now() - Duration::from_secs(2),
@@ -178,6 +188,7 @@ impl Connection {
         if self.reporter.take_ice_failure() && self.context.caller {
             self.restart_ice(state)?;
         }
+        self.follow_route(state)?;
         let candidates = if self.ready {
             std::mem::take(&mut self.pending)
         } else {
@@ -222,6 +233,31 @@ impl Connection {
             session,
             "ICE failed; restarting it",
         );
+        self.renegotiate(state)
+    }
+
+    /// A call that turns anonymous after it negotiated moves to the longer
+    /// audio packets the onion needs: the caller renegotiates, and the
+    /// callee takes them with the offer it answers next.
+    fn follow_route(&mut self, state: &mut State) -> Result<(), String> {
+        if self.packet_ms.is_some() {
+            return Ok(());
+        }
+        let Some(ms) = super::telemetry::audio_packet_ms(&state.snapshot.route) else {
+            return Ok(());
+        };
+        self.engine.ask(json!({"action":"audio_packets","ms":ms}))?;
+        if self.context.caller {
+            self.renegotiate(state)?;
+        }
+        // Kept only once the offer went out, so a failed restart is retried.
+        self.packet_ms = Some(ms);
+        Ok(())
+    }
+
+    /// Sends a restart offer: new ICE credentials and this side's current
+    /// audio packet length, while the call, its tracks and DTLS stay.
+    fn renegotiate(&mut self, state: &mut State) -> Result<(), String> {
         let offer = self.engine.ask(json!({"action":"restart"}))?;
         self.adopt(offer)?;
         self.unanswered = true;
