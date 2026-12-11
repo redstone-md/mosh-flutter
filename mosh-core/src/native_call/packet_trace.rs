@@ -41,7 +41,7 @@ impl Trace {
             self.samples.pop_front();
         }
         self.samples.push_back(json!({"elapsed_ms":elapsed,"captured":captured,"decoded":decoded,
-            "dropped":queue.dropped,"video_queued":queue.video.len(),"priority_queued":queue.priority.len(),
+            "dropped":queue.lanes.dropped(),"video_queued":queue.video.len(),"priority_queued":queue.priority.len(),
             "oldest_video_ms":queue.video.front().map(|packet| now.saturating_duration_since(packet.queued).as_millis())}));
     }
 
