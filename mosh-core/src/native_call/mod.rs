@@ -7,6 +7,7 @@ mod library;
 mod packets;
 mod path;
 pub(crate) mod recovery;
+mod sender_lanes;
 mod state;
 mod telemetry;
 mod texture;

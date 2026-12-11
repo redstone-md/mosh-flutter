@@ -5,6 +5,7 @@
 use super::*;
 use crate::moss_ffi::MossReceivedMessage;
 use crate::private_dm_runtime::transport::call_packet_channel;
+use crate::private_dm_runtime::transport::call_path::TOO_LARGE_FOR_ONION;
 
 impl CallPaths {
     /// Sends one packet the way the call allows: over the onion while it is
@@ -28,7 +29,7 @@ impl CallPaths {
             )
         };
         if anonymous && !both_agreed && packet.len() > largest {
-            return Err("the packet is too large for the onion".into());
+            return Err(TOO_LARGE_FOR_ONION.into());
         }
         let (carrier, sent) = match (anonymous, both_agreed, onion_open) {
             (false, ..) if direct_allowed => {

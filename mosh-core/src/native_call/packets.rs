@@ -1,7 +1,10 @@
 //! A call's packets over Moss. A slow relay cannot stall capture, decoding
 //! or call commands.
 use super::courier::Wire;
+pub(super) use super::sender_lanes::Lanes;
+use super::sender_lanes::{Cause, Lane};
 use crate::account_id::AccountId;
+use crate::private_dm_runtime::transport::call_path::TOO_LARGE_FOR_ONION;
 use crate::private_dm_runtime::transport::{call_packet_channel, DmTransport};
 use std::{
     collections::VecDeque,
@@ -11,11 +14,16 @@ use std::{
 
 struct Packet {
     peer: AccountId,
+    /// The lane it waits in, kept for a refusal counted after it left.
+    priority: bool,
     bytes: Vec<u8>,
     queued: Instant,
 }
 // Relay keyframe bursts need more than 200 ms to drain, plus scheduler headroom.
 const MAX_QUEUE_AGE: Duration = Duration::from_millis(500);
+/// Packets a lane holds; a new one past this pushes the oldest out.
+const PRIORITY_LANE_CAPACITY: usize = 32;
+const VIDEO_LANE_CAPACITY: usize = 96;
 
 pub(super) struct Capacity {
     pub total_bytes_per_second: usize,
@@ -90,7 +98,7 @@ struct Queue {
     video: VecDeque<Packet>,
     stopped: bool,
     carrier: Carrier,
-    dropped: u64,
+    lanes: Lanes,
 }
 impl Queue {
     fn lane(&mut self, priority: bool) -> &mut VecDeque<Packet> {
@@ -111,7 +119,7 @@ impl Queue {
         let age = now.saturating_duration_since(packet.queued);
         if age >= MAX_QUEUE_AGE {
             self.lane(priority).pop_front();
-            self.dropped = self.dropped.saturating_add(1);
+            self.lanes.count(priority, Cause::Aged);
             return Next::Wait(Duration::ZERO);
         }
         let limits = capacity(self.carrier);
@@ -137,20 +145,24 @@ struct Shared {
 }
 impl Shared {
     fn enqueue(&self, peer: &AccountId, nonce: &[u8], packet: &[u8], priority: bool) {
-        if nonce.len() != 16 || packet.len() > super::library::MAX_PACKET {
+        if nonce.len() != 16 {
+            return;
+        }
+        let mut queue = self.queue.lock().unwrap_or_else(|error| error.into_inner());
+        if packet.len() > super::library::MAX_PACKET {
+            queue.lanes.count(priority, Cause::TooLarge);
             return;
         }
         let mut bytes = b"MCN1".to_vec();
         bytes.extend(nonce);
         bytes.extend(packet);
-        let mut queue = self.queue.lock().unwrap_or_else(|error| error.into_inner());
         let full = if priority {
-            queue.priority.len() >= 32
+            queue.priority.len() >= PRIORITY_LANE_CAPACITY
         } else {
-            queue.video.len() >= 96
+            queue.video.len() >= VIDEO_LANE_CAPACITY
         };
         if full {
-            queue.dropped = queue.dropped.saturating_add(1);
+            queue.lanes.count(priority, Cause::Full);
         }
         let lane = queue.lane(priority);
         if full {
@@ -158,6 +170,7 @@ impl Shared {
         }
         lane.push_back(Packet {
             peer: peer.clone(),
+            priority,
             bytes,
             queued: Instant::now(),
         });
@@ -194,7 +207,7 @@ impl Sender {
         })
     }
 
-    /// Starts a new call: the last call's packets and drop count are gone.
+    /// Starts a new call: the last call's packets and drops are gone.
     pub fn reset(&self) {
         let mut queue = self
             .shared
@@ -203,7 +216,7 @@ impl Sender {
             .unwrap_or_else(|error| error.into_inner());
         queue.priority.clear();
         queue.video.clear();
-        queue.dropped = 0;
+        queue.lanes = Lanes::default();
     }
     pub fn carrier(&self, carrier: Carrier) {
         self.shared
@@ -213,12 +226,28 @@ impl Sender {
             .carrier = carrier;
         self.shared.changed.notify_one();
     }
+    /// Every packet this call dropped before Moss carried it.
     pub fn dropped(&self) -> u64 {
-        self.shared
+        self.lanes().dropped()
+    }
+
+    /// Each lane's depth now and its drops by cause since the call started.
+    pub fn lanes(&self) -> Lanes {
+        let queue = self
+            .shared
             .queue
             .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .dropped
+            .unwrap_or_else(|error| error.into_inner());
+        Lanes {
+            audio: Lane {
+                queued: queue.priority.len(),
+                ..queue.lanes.audio
+            },
+            video: Lane {
+                queued: queue.video.len(),
+                ..queue.lanes.video
+            },
+        }
     }
 }
 impl Drop for Sender {
@@ -293,17 +322,24 @@ fn send_loop(shared: Arc<Shared>, transport: Arc<dyn DmTransport>) {
             }
         };
         drop(queue);
-        if transport
-            .send_call_packet(&packet.peer, &packet.bytes)
-            .is_err()
-        {
+        if let Err(error) = transport.send_call_packet(&packet.peer, &packet.bytes) {
             let mut queue = shared
                 .queue
                 .lock()
                 .unwrap_or_else(|error| error.into_inner());
-            queue.dropped = queue.dropped.saturating_add(1);
+            refused(&mut queue.lanes, packet.priority, &error);
         }
     }
+}
+
+/// Counts a packet the transport refused, by why it did.
+fn refused(lanes: &mut Lanes, priority: bool, error: &str) {
+    let cause = if error == TOO_LARGE_FOR_ONION {
+        Cause::TooLarge
+    } else {
+        Cause::Refused
+    };
+    lanes.count(priority, cause);
 }
 
 struct Budget {

@@ -15,6 +15,7 @@ fn maximum_packet_can_refill_depleted_budgets_before_expiring() {
             let bytes = carrier.cost(size);
             queue.lane(priority).push_back(Packet {
                 peer: "remote".into(),
+                priority,
                 bytes: vec![1; size],
                 queued: started,
             });
@@ -36,7 +37,7 @@ fn maximum_packet_can_refill_depleted_budgets_before_expiring() {
                 queue.next(&mut total, &mut video, refilled),
                 Next::Send(_)
             ));
-            assert_eq!(queue.dropped, 0);
+            assert_eq!(queue.lanes.dropped(), 0);
         }
     }
 }
@@ -50,6 +51,7 @@ fn a_late_sender_wakeup_preserves_a_refilled_video_packet() {
     };
     queue.video.push_back(Packet {
         peer: "remote".into(),
+        priority: false,
         bytes: vec![1; super::super::library::MAX_PACKET + 20],
         queued: started,
     });
@@ -60,7 +62,7 @@ fn a_late_sender_wakeup_preserves_a_refilled_video_packet() {
         queue.next(&mut total, &mut video, started + Duration::from_millis(150)),
         Next::Send(_)
     ));
-    assert_eq!(queue.dropped, 0);
+    assert_eq!(queue.lanes.dropped(), 0);
 }
 
 #[test]
@@ -84,6 +86,7 @@ fn video_bursts_fit_the_direct_and_relay_queue_deadlines() {
         for sequence in 0..packet_count {
             queue.video.push_back(Packet {
                 peer: "remote".into(),
+                priority: false,
                 bytes: vec![sequence as u8; 1473],
                 queued: now,
             });
@@ -100,7 +103,7 @@ fn video_bursts_fit_the_direct_and_relay_queue_deadlines() {
             packet_count,
             "one missing fragment loses the video frame"
         );
-        assert_eq!(queue.dropped, 0);
+        assert_eq!(queue.lanes.dropped(), 0);
         for (sequence, packet) in packets.iter().enumerate() {
             assert_eq!(packet.bytes, vec![sequence as u8; 1473]);
         }
@@ -118,6 +121,7 @@ fn waiting_video_preserves_capacity_for_audio_and_control() {
     let mut video = Budget::new(32_000, started);
     queue.video.push_back(Packet {
         peer: "remote".into(),
+        priority: false,
         bytes: vec![1; 1400],
         queued: started,
     });
@@ -127,6 +131,7 @@ fn waiting_video_preserves_capacity_for_audio_and_control() {
     ));
     queue.priority.push_back(Packet {
         peer: "remote".into(),
+        priority: true,
         bytes: vec![2; 16],
         queued: started,
     });
@@ -141,7 +146,7 @@ fn waiting_video_preserves_capacity_for_audio_and_control() {
         panic!("video must remain queued until both budgets are available");
     };
     assert_eq!(frame.bytes, vec![1; 1400]);
-    assert_eq!(queue.dropped, 0);
+    assert_eq!(queue.lanes.dropped(), 0);
 }
 
 #[test]
@@ -150,6 +155,7 @@ fn packets_older_than_the_queue_deadline_are_never_sent() {
     let mut queue = Queue::default();
     queue.video.push_back(Packet {
         peer: "remote".into(),
+        priority: false,
         bytes: vec![0; 100],
         queued: now - Duration::from_millis(501),
     });
@@ -160,7 +166,51 @@ fn packets_older_than_the_queue_deadline_are_never_sent() {
     );
     assert!(matches!(next, Next::Wait(Duration::ZERO)));
     assert!(queue.video.is_empty());
-    assert_eq!(queue.dropped, 1);
+    assert_eq!(queue.lanes.video.aged, 1);
+    assert_eq!(queue.lanes.dropped(), 1);
+}
+
+#[test]
+fn a_full_lane_drops_its_oldest_packet_and_counts_it_on_that_lane() {
+    let shared = Shared {
+        queue: Mutex::new(Queue::default()),
+        changed: Condvar::new(),
+    };
+    let peer = AccountId::from("remote");
+    for _ in 0..=VIDEO_LANE_CAPACITY {
+        shared.enqueue(&peer, &[9; 16], &[1; 100], false);
+    }
+    for _ in 0..=PRIORITY_LANE_CAPACITY + 1 {
+        shared.enqueue(&peer, &[9; 16], &[2; 16], true);
+    }
+    let queue = shared.queue.lock().unwrap();
+    assert_eq!(queue.lanes.video.full, 1);
+    assert_eq!(queue.lanes.audio.full, 2);
+    assert_eq!(queue.video.len(), VIDEO_LANE_CAPACITY);
+    assert_eq!(queue.priority.len(), PRIORITY_LANE_CAPACITY);
+}
+
+#[test]
+fn a_packet_larger_than_the_engine_sends_counts_as_too_large() {
+    let shared = Shared {
+        queue: Mutex::new(Queue::default()),
+        changed: Condvar::new(),
+    };
+    let oversized = vec![0; super::super::library::MAX_PACKET + 1];
+    shared.enqueue(&"remote".into(), &[9; 16], &oversized, false);
+    let queue = shared.queue.lock().unwrap();
+    assert!(queue.video.is_empty());
+    assert_eq!(queue.lanes.video.too_large, 1);
+}
+
+#[test]
+fn the_onion_refusing_a_large_packet_is_told_apart_from_other_refusals() {
+    let mut lanes = Lanes::default();
+    refused(&mut lanes, false, TOO_LARGE_FOR_ONION);
+    refused(&mut lanes, true, "peer unreachable");
+    assert_eq!(lanes.video.too_large, 1);
+    assert_eq!(lanes.audio.refused, 1);
+    assert_eq!(lanes.dropped(), 2);
 }
 
 #[test]
@@ -179,6 +229,19 @@ fn transport_refusal_is_reported_without_requeueing() {
         std::thread::sleep(Duration::from_millis(1));
     }
     assert_eq!(sender.dropped(), 1);
+    assert_eq!(sender.lanes().audio.refused, 1);
+}
+
+#[test]
+fn a_new_call_starts_with_empty_lanes_and_no_drops() {
+    let net = MemoryNet::new();
+    let sender = Sender::new(net.endpoint("local"));
+    sender
+        .link(&"missing".into(), &[9; 16])
+        .send(&[0; super::super::library::MAX_PACKET + 1], false);
+    assert_eq!(sender.lanes().video.too_large, 1);
+    sender.reset();
+    assert_eq!(sender.lanes(), Lanes::default());
 }
 
 #[cfg(feature = "native-media-tests")]
