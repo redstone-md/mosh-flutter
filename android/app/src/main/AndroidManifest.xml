@@ -18,7 +18,7 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
     <application
-        android:label="mosh"
+        android:label="Mosh"
         android:name=".MoshApplication"
         android:allowBackup="false"
         android:fullBackupContent="false"
