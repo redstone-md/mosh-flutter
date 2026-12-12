@@ -4,10 +4,11 @@
 //! plays into what it records.
 
 use std::collections::HashSet;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use mosh_core::api::native_call::{prepare, set_choices};
 use mosh_core::api::private_dm::{call_accept, call_end};
+use mosh_core::conversation::now_ms;
 use mosh_core::private_dm_runtime::SessionSnapshot;
 
 /// Calls this run answered, and those whose microphone it turned on.
@@ -60,8 +61,5 @@ impl Calls {
 
 /// How long a call that went active at `started_at_ms` has lasted.
 fn lasted(started_at_ms: u64) -> Duration {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    now.saturating_sub(Duration::from_millis(started_at_ms))
+    Duration::from_millis(now_ms().saturating_sub(started_at_ms))
 }
