@@ -1,0 +1,15 @@
+[package]
+name = "mosh-echo"
+version = "0.1.0"
+description = "Always-online Mosh test contact: echoes texts and answers calls"
+license = "GPL-3.0-or-later"
+edition = "2021"
+publish = false
+
+[dependencies]
+mosh-core = { path = "../mosh-core" }
+clap = { version = "4", features = ["derive"] }
+rand = "0.8"
+
+[profile.release]
+strip = true

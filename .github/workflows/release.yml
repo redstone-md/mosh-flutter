@@ -192,3 +192,14 @@ jobs:
           [ "$PRERELEASE" = "true" ] && args+=(--prerelease)
           mapfile -d '' -t assets < <(find dist -type f -print0)
           gh release create "$GITHUB_REF_NAME" "${args[@]}" "${assets[@]}"
+
+  # The test contact for App Review, attached to the published release so its
+  # call engine always matches the apps'. After publishing, so it never holds
+  # a release back.
+  echo-contact:
+    needs: publish
+    uses: ./.github/workflows/build-echo.yml
+    with:
+      release: ${{ github.ref_name }}
+    permissions:
+      contents: write

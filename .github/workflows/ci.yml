@@ -177,6 +177,14 @@ jobs:
       - name: Voice over real Moss
         if: runner.os == 'Linux'
         run: node scripts/webrtc-voice-check.mjs .dart_tool/native-media/debug/libmosh_native_media.so
+      # The App Review test contact runs on a Linux server only.
+      - name: Test contact format, lint and tests
+        if: runner.os == 'Linux'
+        working-directory: mosh-echo
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
 
   rust-core:
     name: Rust core (fmt + clippy + test)

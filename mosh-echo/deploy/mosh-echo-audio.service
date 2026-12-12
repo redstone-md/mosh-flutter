@@ -1,0 +1,12 @@
+[Unit]
+Description=Mosh test contact: audio loop
+
+[Service]
+User=mosh-echo
+RuntimeDirectory=mosh-echo
+Environment=HOME=/var/lib/mosh-echo XDG_RUNTIME_DIR=/run/mosh-echo DBUS_SESSION_BUS_ADDRESS=disabled:
+ExecStart=/usr/bin/pulseaudio -n -F /opt/mosh-echo/echo.pa --daemonize=no --exit-idle-time=-1 --log-target=stderr
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

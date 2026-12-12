@@ -1,0 +1,17 @@
+[Unit]
+Description=Mosh test contact
+Requires=mosh-echo-audio.service
+After=mosh-echo-audio.service network-online.target
+Wants=network-online.target
+
+[Service]
+User=mosh-echo
+StateDirectory=mosh-echo
+WorkingDirectory=/opt/mosh-echo
+Environment=HOME=/var/lib/mosh-echo PULSE_SERVER=unix:/run/mosh-echo/pulse.sock
+ExecStart=/opt/mosh-echo/mosh-echo --data-dir /var/lib/mosh-echo
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
