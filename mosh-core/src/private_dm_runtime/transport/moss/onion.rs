@@ -97,7 +97,7 @@ impl CallOnion for MossCallOnion {
                 .or_else(|_| node.open_onion_rendezvous(avoid, max, OPEN_TIMEOUT)),
             None => node.open_onion_rendezvous(avoid, max, OPEN_TIMEOUT),
         }
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| in_moss_words(&node, &error))?;
         let address = RendezvousAddress::try_from(opened)?;
         let replaced = self
             .lock()
@@ -201,12 +201,17 @@ impl CallOnion for MossCallOnion {
     }
 }
 
-/// Why Moss refused a route, in its own words when it gave them.
-fn refusal(node: &MossNode, error: &MossFfiError) -> RouteRefusal {
-    let reason = match node.last_error() {
+/// `error` with Moss's own words for it, when it gave them.
+fn in_moss_words(node: &MossNode, error: &MossFfiError) -> String {
+    match node.last_error() {
         Some(said) => format!("{error}: {said}"),
         None => error.to_string(),
-    };
+    }
+}
+
+/// Why Moss refused a route.
+fn refusal(node: &MossNode, error: &MossFfiError) -> RouteRefusal {
+    let reason = in_moss_words(node, error);
     RouteRefusal {
         shared_subnet: ends_share_subnet(&reason),
         reason,

@@ -195,6 +195,18 @@ fn a_route_refused_for_ends_of_one_subnet_says_so() {
 }
 
 #[test]
+fn a_rendezvous_moss_would_not_open_says_why() {
+    let why = "onion route unavailable: no consenting relay to wait at";
+    let mut script = OnionScript::new(&[]);
+    script.refusal = Some(why.into());
+    let call = Onion::scripted(script);
+
+    let refused = call.rendezvous(None).unwrap_err();
+
+    assert!(refused.contains(why), "{refused}");
+}
+
+#[test]
 fn a_call_without_a_rendezvous_opens_no_route_and_spends_no_token() {
     let call = Onion::scripted(OnionScript::new(&[]));
 
