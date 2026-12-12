@@ -6,6 +6,10 @@ All notable changes to Mosh are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The Android launcher names the app Mosh, not mosh.
+
 ## [0.37.1] - 2026-12-12
 
 ### Fixed
