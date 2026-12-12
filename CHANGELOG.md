@@ -6,6 +6,15 @@ All notable changes to Mosh are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.37.1] - 2026-12-12
+
+### Fixed
+
+- Anonymous calls between two devices on one home network connect. Mosh
+  relays used to hide themselves from every device but the first behind a
+  shared address, so the other device had no relay to wait at.
+- When a call cannot open its anonymous route, the log says why.
+
 ## [0.37.0] - 2026-12-11
 
 ### Added

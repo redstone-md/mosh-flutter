@@ -1,0 +1,1 @@
+• Anonymous calls connect when both devices are on one home network.
