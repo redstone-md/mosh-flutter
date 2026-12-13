@@ -98,7 +98,7 @@ jobs:
         run: |
           node scripts/livekit-webrtc-prepare.mjs
           node scripts/native-camera-prepare.mjs
-          for crate in mosh-core mosh-media/webrtc mosh-media/capture; do
+          for crate in mosh-core mosh-media/webrtc mosh-media/capture mosh-echo; do
             cargo deny --manifest-path "$crate/Cargo.toml" --config deny.toml check licenses
           done
       - name: Dart packages and Go modules
@@ -117,7 +117,8 @@ jobs:
   # The call engine (mosh-media/webrtc) on our libwebrtc builds and the
   # camera helper: lint, their tests, the relay video regression, call setup
   # and video calls through mosh-core over MLS and real Moss, and on Linux a
-  # voice call over real Moss with PulseAudio devices.
+  # voice call over real Moss with PulseAudio devices and the App Review test
+  # contact (mosh-echo).
   native-call-media:
     name: Native call media (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

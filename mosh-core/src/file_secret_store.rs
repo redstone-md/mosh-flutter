@@ -1,5 +1,6 @@
 //! The macOS home of the history key (DEK): a 0600 file next to the database,
-//! inside the app's sandbox container.
+//! inside the app's sandbox container. The headless test contact (mosh-echo)
+//! keeps its key the same way, since a server has no lasting keyring.
 //!
 //! Why not the keychain: without an Apple Team ID the keychain ties an item
 //! to the exact build that wrote it (a `cdhash:` partition). Every update is a

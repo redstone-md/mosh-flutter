@@ -11,6 +11,7 @@ use mosh_core::api::contact_address::{accept_contact_request, list_contact_reque
 use mosh_core::api::conversation::{send, BridgeConversationKind, BridgeConversationRef};
 use mosh_core::api::private_dm::list_sessions;
 use mosh_core::contact_address::ContactRequestStatus;
+use mosh_core::private_dm_runtime::SessionSnapshot;
 
 mod calls;
 mod echo;
@@ -51,33 +52,51 @@ fn run(args: Args) -> Result<(), String> {
     let longest = Duration::from_secs(args.longest_call_secs);
     let mut calls = calls::Calls::default();
     loop {
-        // A failed step is reported and tried again on the next tick.
-        if let Err(error) = step(&mut calls, longest) {
-            eprintln!("mosh-echo: {error}");
-        }
+        step(&mut calls, longest);
         sleep(TICK);
     }
 }
 
-/// Accepts what waits, answers what was written and moves calls on.
-fn step(calls: &mut calls::Calls, longest: Duration) -> Result<(), String> {
-    for request in list_contact_requests().map_err(|failure| failure.message)? {
+/// Accepts what waits, then answers what was written and moves calls on in
+/// every chat. What fails is reported and tried again on the next tick,
+/// without holding back the other requests and chats.
+fn step(calls: &mut calls::Calls, longest: Duration) {
+    let requests = report(list_contact_requests().map_err(|failure| failure.message));
+    for request in requests.unwrap_or_default() {
         if request.incoming && request.status == ContactRequestStatus::Pending {
-            accept_contact_request(request.request_id).map_err(|failure| failure.message)?;
-            println!("accepted a request from {}", request.name);
+            let name = request.name.clone();
+            let accepted = accept_contact_request(request.request_id);
+            if report(accepted.map_err(|failure| failure.message)).is_some() {
+                println!("accepted a request from {name}");
+            }
         }
     }
-    let chats = list_sessions()?.sessions;
+    let Some(chats) = report(list_sessions()).map(|list| list.sessions) else {
+        return;
+    };
     for chat in &chats {
-        for reply in echo::replies(&chat.messages, &chat.display_name) {
-            let chat_ref = BridgeConversationRef {
-                kind: BridgeConversationKind::Dm,
-                id: chat.session_id.clone(),
-            };
-            send(chat_ref, reply).map_err(|error| error.to_string())?;
-        }
-        calls.step(chat, longest)?;
+        report(answer(chat, calls, longest));
     }
     calls.retain(&chats);
-    Ok(())
+}
+
+/// Writes back in `chat` and moves its call on.
+fn answer(
+    chat: &SessionSnapshot,
+    calls: &mut calls::Calls,
+    longest: Duration,
+) -> Result<(), String> {
+    for reply in echo::replies(&chat.messages, &chat.display_name) {
+        let chat_ref = BridgeConversationRef {
+            kind: BridgeConversationKind::Dm,
+            id: chat.session_id.clone(),
+        };
+        send(chat_ref, reply).map_err(|error| error.to_string())?;
+    }
+    calls.step(chat, longest)
+}
+
+/// The value, or None after printing why there is none.
+fn report<T>(result: Result<T, String>) -> Option<T> {
+    result.map_err(|error| eprintln!("mosh-echo: {error}")).ok()
 }

@@ -15,7 +15,7 @@ The `Dependency licenses` job in [ci.yml](../.github/workflows/ci.yml) fails
 when a shipped dependency brings a license outside these lists:
 
 - **Rust:** `cargo deny check licenses` with [deny.toml](../deny.toml) for
-  `mosh-core`, `mosh-media/webrtc` and `mosh-media/capture`, dev dependencies
+  `mosh-core`, `mosh-media/webrtc`, `mosh-media/capture` and `mosh-echo`, dev dependencies
   excluded and all features on.
 - **Dart and Go:** [license-check.mjs](../scripts/license-check.mjs) reads
   every license file of each non-dev Dart package outside the Flutter SDK and

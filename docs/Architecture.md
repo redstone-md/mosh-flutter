@@ -41,6 +41,7 @@ flowchart LR
 | `mosh-core/src/moss_ffi/` | Native symbols, callbacks and node operations | `symbols.rs`, `callbacks.rs`, `node.rs` |
 | `mosh-core/src/mls_crypto/` | MLS setup, commits, messages and restoration | `setup.rs`, `commits.rs`, `storage.rs` |
 | `mosh-probe/src/` | Headless reachability diagnostics | `cli.rs`, `dm.rs`, `group.rs`, `channel.rs` |
+| `mosh-echo/src/` | Always-online test contact for App Review: echoes texts, answers calls | `main.rs`, `echo.rs`, `calls.rs` |
 | `mosh-wake/src/` | Service that wakes a closed phone with an Apple or FCM push; texts in it are sealed for the phone | `app.ts`, `push.ts` |
 | `test/support/` | Scripted bridge and widget dependencies | `scriptable_gateway.dart`, `scriptable_bridge.dart` |
 | `mosh-core/tests/support/` | Independent native installation fixtures | Device-link and transport harnesses |
