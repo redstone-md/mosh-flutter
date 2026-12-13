@@ -9,6 +9,9 @@ All notable changes to Mosh are documented here. Format follows
 ### Fixed
 
 - The Android launcher names the app Mosh, not mosh.
+- A device that just started carries an anonymous call at once. It used to
+  hear of no relay for its first minutes on a busy network, so its calls
+  connected without sound until then.
 
 ## [0.37.1] - 2026-12-12
 
