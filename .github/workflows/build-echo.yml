@@ -1,0 +1,56 @@
+name: Build test contact
+
+# mosh-echo, the always-online test contact for App Review, packaged for a
+# Linux x64 server with the Moss library, the call engine and the systemd
+# units, and attached to a GitHub release. The release workflow runs it for
+# every tag, building that tag. A manual run builds the branch or tag it is
+# started from ("Use workflow from"), so start it from the release's own tag
+# unless that tag predates mosh-echo and the call engine has not changed.
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Release tag to attach the package to, e.g. v0.37.1.
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Test contact (Linux x64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/setup
+        with:
+          flutter: 'false'
+          rust-cache-key: none
+      - uses: ./.github/actions/native-media-linux
+      - name: Build and attach
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          set -euo pipefail
+          node scripts/native-media-build.mjs --profile release --output build/echo-media
+          cargo build --release --locked --manifest-path mosh-echo/Cargo.toml
+          package=build/mosh-echo
+          mkdir -p "$package"
+          cp mosh-echo/target/release/mosh-echo moss-runtime/libmoss.so \
+            build/echo-media/libmosh_native_media.so mosh-echo/deploy/* "$package"
+          cp -r build/echo-media/licenses "$package"
+          # What a server must provide besides the package's own libraries.
+          ldd "$package/mosh-echo" "$package"/*.so
+          tar -C build -czf mosh-echo-linux-x64.tar.gz mosh-echo
+          gh release upload "$RELEASE" mosh-echo-linux-x64.tar.gz --clobber

@@ -8,6 +8,7 @@ you'll keep building on it.
 ## Scope
 - Read `docs/Architecture.md`, relevant ADRs and the nearest `AGENTS.md`.
 - Flutter: `lib/`. Rust: `mosh-core/`. Native probes: `mosh-probe/`.
+  App Review test contact: `mosh-echo/`.
 - Do not modify `moss/` sources or sibling repositories.
 - Issues/specs: use the itsaplan MCP, project `MOSH`. Before tracker reads,
   publication, triage or status changes, read

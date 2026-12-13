@@ -1,0 +1,9 @@
+# The test contact's sound card: what a call plays goes into `heard`, comes
+# back a second later through the loopback into `voice`, and the call
+# records `voice`. So the caller hears themselves.
+load-module module-native-protocol-unix socket=/run/mosh-echo/pulse.sock auth-anonymous=1
+load-module module-null-sink sink_name=heard rate=48000 channels=1
+load-module module-null-sink sink_name=voice rate=48000 channels=1
+load-module module-loopback source=heard.monitor sink=voice latency_msec=1000
+set-default-sink heard
+set-default-source voice.monitor
