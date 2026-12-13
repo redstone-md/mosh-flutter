@@ -3,7 +3,9 @@ name: Build test contact
 # mosh-echo, the always-online test contact for App Review, packaged for a
 # Linux x64 server with the Moss library, the call engine and the systemd
 # units, and attached to a GitHub release. The release workflow runs it for
-# every tag; run it by hand to rebuild an existing one.
+# every tag, building that tag. A manual run builds the branch or tag it is
+# started from ("Use workflow from"), so start it from the release's own tag
+# unless that tag predates mosh-echo and the call engine has not changed.
 
 on:
   workflow_call:
