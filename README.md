@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/redstone-md/mosh-flutter/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/redstone-md/mosh-flutter?style=flat-square&color=B7D84A&labelColor=161819"></a>
-  <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/license-GPL_v3-B7D84A?style=flat-square&labelColor=161819"></a>
+  <a href="https://github.com/redstone-md/mosh-flutter/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/redstone-md/mosh-flutter?style=flat-square&color=F2B34C&labelColor=282421"></a>
+  <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/license-GPL_v3-F2B34C?style=flat-square&labelColor=282421"></a>
 </p>
 
 <p align="center">
@@ -85,7 +85,7 @@ Link a new installation using a trusted device's QR or private link, then
 confirm the code. Continue your text chats and recover available history.
 Each installation keeps its own keys and encrypted local storage.
 
-![A glass laptop and phone connected by a lime-lit path](docs/assets/linked-devices.png)
+![A glass laptop and phone connected by a saffron-lit path](docs/assets/linked-devices.png)
 
 [How device linking works](docs/Features/device-linking.md)
 
