@@ -250,6 +250,7 @@ fn construct_resources() -> Result<SharedResources, String> {
         Arc::downgrade(&shared_node),
         crate::api::anonymity::move_started_node,
     );
+    crate::vpn_blocked::watch(Arc::downgrade(&shared_node));
     let relay = crate::onion_relay::load(&data_dir, crate::onion_relay::ON_PHONE);
     shared_node
         .set_onion_relay(relay)

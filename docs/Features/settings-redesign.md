@@ -249,9 +249,11 @@ existing override first, as before.
 
 On iOS the node follows whichever physical interface is up, so the card shows
 no saved adapter and no selector: only the switch, the warning and a note that
-changes apply without a restart. When the bypass is on and the VPN appears to
-block it (a kill switch), every platform shows a warning notice under the
-switch naming both ways out; Mosh does not turn the bypass off itself.
+changes apply without a restart. When the bypass is on and the VPN blocks it
+(a kill switch: a tracker answers through the tunnel and not through the
+adapter), every platform shows a warning notice under the switch naming both
+ways out; Mosh does not turn the bypass off itself. Having no contacts online
+does not raise it.
 
 The LAN IP and VPN bypass warning stays beside the controls. A saved adapter is
 labelled as saved, rather than as a live connection. Windows invokes the scoped

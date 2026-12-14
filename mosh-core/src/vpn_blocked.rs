@@ -4,20 +4,31 @@
 //! firewall rule) drops everything that leaves outside its tunnel. A bypass
 //! binds Moss to the physical interface, so under such a VPN it reaches
 //! nobody and looks like an ordinary outage. The OS does not say a kill
-//! switch is on; what can be seen is its effect: Moss is bound, the tunnel
-//! owns the default route, and no peer has been connected for a while.
-//! That is reported as a likely cause, never switched around silently:
-//! unbinding would be the app overriding an answer the person gave.
+//! switch is on; what can be seen is its effect. Moss being bound, the
+//! tunnel owning the default route and no peer for a while is only a reason
+//! to look: a quiet network shows the same. The verdict comes from
+//! [`crate::vpn_probe`], which asks one tracker through both paths.
+//! A blocked bypass is reported, never switched around silently: unbinding
+//! would be the app overriding an answer the person gave.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Weak;
 use std::time::{Duration, Instant};
 
+use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::shared_node::SharedMossNode;
+use crate::vpn_probe::{self, Adapter, Probe};
 
-/// How long a bound node may be peerless under a VPN before it is called
-/// blocked. A node that just started or just moved needs its trackers and a
+/// How long a bound node may be peerless under a VPN before the path is
+/// probed. A node that just started or just moved needs its trackers and a
 /// handshake first; half a minute is several times that.
 const BLOCKED_AFTER: Duration = Duration::from_secs(30);
+
+/// How long one probe's answer stands while the node stays peerless.
+const PROBE_EVERY: Duration = Duration::from_secs(60);
+
+/// How often the three cheap facts are read.
+const WATCH_INTERVAL: Duration = Duration::from_secs(3);
 
 static BLOCKED: AtomicBool = AtomicBool::new(false);
 
@@ -74,144 +85,104 @@ impl Sample {
 pub(crate) struct BlockedWatch {
     suspicious_since: Option<Instant>,
     born_ms: u64,
+    probed_at: Option<Instant>,
+    blocked: bool,
 }
 
 impl BlockedWatch {
     /// Takes one sample and publishes the verdict. Any sample that is not
     /// suspicious clears it at once: one connected peer proves the path.
-    pub(crate) fn observe(&mut self, sample: Sample, now: Instant) -> bool {
-        let blocked = self.verdict(sample, now);
+    /// `probe` is asked only for a node that stayed suspicious past the
+    /// grace, and then no more often than [`PROBE_EVERY`].
+    pub(crate) fn observe(
+        &mut self,
+        sample: Sample,
+        now: Instant,
+        probe: impl FnOnce() -> Probe,
+    ) -> bool {
+        let blocked = self.verdict(sample, now, probe);
         BLOCKED.store(blocked, Ordering::Relaxed);
         blocked
     }
 
-    fn verdict(&mut self, sample: Sample, now: Instant) -> bool {
+    fn verdict(&mut self, sample: Sample, now: Instant, probe: impl FnOnce() -> Probe) -> bool {
         if !sample.suspicious() || sample.born_ms != self.born_ms {
-            self.born_ms = sample.born_ms;
-            self.suspicious_since = None;
+            *self = Self {
+                born_ms: sample.born_ms,
+                ..Self::default()
+            };
         }
         if !sample.suspicious() {
             return false;
         }
         let since = *self.suspicious_since.get_or_insert(now);
-        now.duration_since(since) >= BLOCKED_AFTER
+        if now.duration_since(since) < BLOCKED_AFTER {
+            return false;
+        }
+        let due = self
+            .probed_at
+            .is_none_or(|at| now.duration_since(at) >= PROBE_EVERY);
+        if due {
+            self.probed_at = Some(now);
+            self.settle(probe());
+        }
+        self.blocked
     }
+
+    /// A probe that heard nothing either way leaves the last answer be: a
+    /// host that dropped offline has not stopped being blocked, nor started.
+    fn settle(&mut self, probe: Probe) {
+        let blocked = match probe {
+            Probe::Blocked => true,
+            Probe::Clear => false,
+            Probe::Unknown => return,
+        };
+        if blocked != self.blocked {
+            let state = if blocked {
+                "blocks"
+            } else {
+                "no longer blocks"
+            };
+            log(&format!("the VPN {state} the bypass path"));
+        }
+        self.blocked = blocked;
+    }
+}
+
+/// Watches for a blocked bypass for the life of `node`, on a thread of its
+/// own: a probe waits on the network, and the watcher that moves the node
+/// between interfaces must not wait with it.
+pub(crate) fn watch(node: Weak<SharedMossNode>) {
+    let spawned = std::thread::Builder::new()
+        .name("vpn-blocked".into())
+        .spawn(move || {
+            let mut blocked = BlockedWatch::default();
+            loop {
+                std::thread::sleep(WATCH_INTERVAL);
+                let Some(node) = node.upgrade() else {
+                    return;
+                };
+                blocked.observe(Sample::read(&node), Instant::now(), probe_bound);
+            }
+        });
+    if let Err(error) = spawned {
+        log(&format!("a blocked VPN bypass is not watched: {error}"));
+    }
+}
+
+/// Probes the adapter Moss is bound to now. An adapter that left the
+/// inventory cannot be asked, and says nothing about the VPN.
+fn probe_bound() -> Probe {
+    crate::network_inventory::list_interfaces()
+        .ok()
+        .and_then(|interfaces| Adapter::bound(&interfaces))
+        .map_or(Probe::Unknown, |adapter| vpn_probe::probe(&adapter))
+}
+
+fn log(message: &str) {
+    dlog::write(LogLevel::Warn, kinds::CONNECT, "vpn-bypass", message);
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const BLOCKED_SAMPLE: Sample = Sample {
-        bound: true,
-        vpn_owns_route: true,
-        peers: Some(0),
-        born_ms: 0,
-    };
-
-    #[test]
-    fn a_bound_peerless_node_under_a_vpn_is_blocked_only_after_the_grace() {
-        let mut watch = BlockedWatch::default();
-        let start = Instant::now();
-        assert!(!watch.verdict(BLOCKED_SAMPLE, start));
-        assert!(!watch.verdict(BLOCKED_SAMPLE, start + BLOCKED_AFTER / 2));
-        assert!(watch.verdict(BLOCKED_SAMPLE, start + BLOCKED_AFTER));
-    }
-
-    #[test]
-    fn one_connected_peer_clears_the_verdict_and_restarts_the_grace() {
-        let mut watch = BlockedWatch::default();
-        let start = Instant::now();
-        watch.verdict(BLOCKED_SAMPLE, start);
-        assert!(watch.verdict(BLOCKED_SAMPLE, start + BLOCKED_AFTER));
-        let connected = Sample {
-            peers: Some(1),
-            ..BLOCKED_SAMPLE
-        };
-        assert!(!watch.verdict(connected, start + BLOCKED_AFTER));
-        assert!(!watch.verdict(BLOCKED_SAMPLE, start + BLOCKED_AFTER * 3 / 2));
-        assert!(watch.verdict(BLOCKED_SAMPLE, start + BLOCKED_AFTER * 5 / 2));
-    }
-
-    /// The watcher itself replaces the node when the network changes, and a
-    /// new node has no peers yet: that silence is not the VPN's doing.
-    #[test]
-    fn a_replaced_node_gets_the_grace_again() {
-        let mut watch = BlockedWatch::default();
-        let start = Instant::now();
-        watch.verdict(BLOCKED_SAMPLE, start);
-        let replaced = Sample {
-            born_ms: 7,
-            ..BLOCKED_SAMPLE
-        };
-        assert!(!watch.verdict(replaced, start + BLOCKED_AFTER));
-        assert!(watch.verdict(replaced, start + BLOCKED_AFTER * 2));
-    }
-
-    /// Each fact alone is ordinary: an outage without a bypass, a bypass
-    /// with no VPN, and a node that is not running say nothing of a VPN.
-    #[test]
-    fn an_outage_that_is_not_the_bypass_is_never_blamed_on_the_vpn() {
-        let later = Instant::now() + BLOCKED_AFTER * 4;
-        for sample in [
-            Sample {
-                bound: false,
-                ..BLOCKED_SAMPLE
-            },
-            Sample {
-                vpn_owns_route: false,
-                ..BLOCKED_SAMPLE
-            },
-            Sample {
-                peers: None,
-                ..BLOCKED_SAMPLE
-            },
-        ] {
-            let mut watch = BlockedWatch::default();
-            assert!(!watch.verdict(sample, Instant::now()));
-            assert!(!watch.verdict(sample, later), "{sample:?}");
-        }
-    }
-
-    #[test]
-    fn the_published_verdict_follows_the_observation() {
-        let _lock = crate::moss_ffi::MOSS_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let mut watch = BlockedWatch::default();
-        let start = Instant::now();
-        watch.observe(BLOCKED_SAMPLE, start);
-        assert!(!is_blocked());
-        assert!(watch.observe(BLOCKED_SAMPLE, start + BLOCKED_AFTER));
-        assert!(is_blocked());
-        let unbound = Sample {
-            bound: false,
-            ..BLOCKED_SAMPLE
-        };
-        assert!(!watch.observe(unbound, start + BLOCKED_AFTER));
-        assert!(!is_blocked());
-    }
-
-    /// A process with no bypass reads as unbound without touching a node.
-    #[test]
-    fn a_process_without_a_bypass_samples_as_unbound() {
-        let _lock = crate::moss_ffi::MOSS_TEST_LOCK
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let before = crate::moss_ffi::current_bind_interface();
-        crate::moss_ffi::set_bind_interface(None);
-        let moss = crate::moss_ffi::MossFfiRuntime::load_default().expect("Moss runtime");
-        let node = SharedMossNode::new(std::sync::Arc::new(moss));
-        let sample = Sample::read(&node);
-        crate::moss_ffi::set_bind_interface(before);
-        assert_eq!(
-            sample,
-            Sample {
-                bound: false,
-                vpn_owns_route: false,
-                peers: None,
-                born_ms: 0,
-            }
-        );
-    }
-}
+#[path = "vpn_blocked_tests.rs"]
+mod tests;

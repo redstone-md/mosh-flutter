@@ -48,6 +48,7 @@ pub mod voice_clip;
 mod vpn_blocked;
 pub mod vpn_consent;
 mod vpn_follow;
+mod vpn_probe;
 
 // Flutter-rewrite bridge facade (ADR 0010)
 #[cfg(target_os = "android")]

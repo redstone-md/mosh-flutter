@@ -9,12 +9,11 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Weak;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::network_inventory::NetworkInterfaceInfo;
 use crate::shared_node::SharedMossNode;
-use crate::vpn_blocked::{BlockedWatch, Sample};
 use crate::vpn_consent::{self, VpnBypassConsent};
 
 /// How often the interface list is compared with the binding. Reading it is
@@ -112,26 +111,23 @@ pub(crate) struct Follower {
     refused: Option<String>,
 }
 
-/// Watches the bypass for the life of `node`. Every host learns when a VPN
-/// appears to block it; hosts whose policy is to follow also have the node
-/// moved as the network changes. `moved` replaces the running node the way a
+/// Keeps the bypass on a live interface for the life of `node`, on hosts
+/// whose policy is to follow. `moved` replaces the running node the way a
 /// network id rotation does, so every room and call hears of it.
 pub(crate) fn watch(data_dir: PathBuf, node: Weak<SharedMossNode>, moved: fn()) {
-    let follows = BindingPolicy::host() == BindingPolicy::Follow;
+    if BindingPolicy::host() != BindingPolicy::Follow {
+        return;
+    }
     let spawned = std::thread::Builder::new()
         .name("vpn-follow".into())
         .spawn(move || {
             let mut follower = Follower::default();
-            let mut blocked = BlockedWatch::default();
             loop {
                 std::thread::sleep(WATCH_INTERVAL);
                 let Some(node) = node.upgrade() else {
                     return;
                 };
-                if follows {
-                    follower.check(&data_dir, &node, moved);
-                }
-                blocked.observe(Sample::read(&node), Instant::now());
+                follower.check(&data_dir, &node, moved);
             }
         });
     if let Err(error) = spawned {
