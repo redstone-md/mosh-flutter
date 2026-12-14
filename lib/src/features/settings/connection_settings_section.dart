@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/vpn/bind_interface_field.dart';
+import 'package:mosh/src/features/vpn/network_choice_apply.dart';
 import 'package:mosh/src/platform/desktop_app_relauncher.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
 
@@ -20,19 +21,21 @@ class ConnectionSettingsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
     final relauncher = DesktopAppRelauncherScope.of(context);
+    final live = NetworkChoiceApply.of(relauncher).isLive;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const AndroidWaitingSettings(),
       SettingsDisclosure(
         key: const PageStorageKey('connection-vpn'),
         icon: MoshIcons.network,
         title: l.settingsVpnTitle,
-        summary: l.settingsVpnSummary,
+        summary: live ? l.settingsVpnSummaryLive : l.settingsVpnSummary,
         label: l.settingsVpnSetup,
         child: BindInterfaceField(
           bridge: ref.watch(bridgeFacadeProvider),
           l: l,
           onAccept: relauncher.relaunch,
           canRelaunch: relauncher.supported,
+          appliesLive: live,
         ),
       ),
       SettingsDisclosure(

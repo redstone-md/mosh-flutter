@@ -9,6 +9,7 @@ import 'package:mosh/src/app/mosh_theme.dart';
 import 'package:mosh/src/features/shared/mosh_dialog.dart';
 import 'package:mosh/src/features/shared/mosh_dialog_route.dart';
 import 'package:mosh/src/features/vpn/bypass_adapter.dart';
+import 'package:mosh/src/features/vpn/network_choice_apply.dart';
 import 'package:mosh/src/features/vpn/network_choice_provider.dart';
 import 'package:mosh/src/platform/desktop_app_relauncher.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
@@ -39,7 +40,13 @@ class _FirstRunNetworkFormState extends ConsumerState<FirstRunNetworkForm> {
       _busy ||
       ref.read(networkChoiceProvider(ref.read(bridgeFacadeProvider))).busy;
 
+  /// Whether this host follows the active network itself (iOS). There a
+  /// named adapter is never honoured, so the choice is only on or off.
+  bool get _live =>
+      NetworkChoiceApply.of(DesktopAppRelauncherScope.of(context)).isLive;
+
   bool get _selectionAvailable =>
+      _live ||
       _picked == null ||
       bypassCandidates(
         widget.network.interfaces,
@@ -49,6 +56,7 @@ class _FirstRunNetworkFormState extends ConsumerState<FirstRunNetworkForm> {
     if (_saving || !_selectionAvailable) return;
     final setup = ref.read(firstRunProfileProvider.notifier);
     final relauncher = DesktopAppRelauncherScope.of(context);
+    final live = _live;
     final navigator = Navigator.of(context, rootNavigator: true);
     setState(() {
       _busy = true;
@@ -63,7 +71,7 @@ class _FirstRunNetworkFormState extends ConsumerState<FirstRunNetworkForm> {
         restart: () async {
           if (relauncher.supported) {
             await relauncher.relaunch();
-          } else if (navigator.mounted) {
+          } else if (!live && navigator.mounted) {
             await _manualRestart(navigator.context);
           }
         },
@@ -118,6 +126,7 @@ class _FirstRunNetworkFormState extends ConsumerState<FirstRunNetworkForm> {
     ref.watch(networkChoiceProvider(ref.watch(bridgeFacadeProvider)));
     final l = AppLocalizations.of(context)!;
     final relauncher = DesktopAppRelauncherScope.of(context);
+    final live = _live;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -129,15 +138,19 @@ class _FirstRunNetworkFormState extends ConsumerState<FirstRunNetworkForm> {
           const SizedBox(height: MoshSpace.s4),
         ],
         MoshFieldLabel(l.firstRunNetworkAdapter, enabled: !_saving),
-        _picker(l),
+        live ? _livePicker(l) : _picker(l),
         const SizedBox(height: MoshSpace.s5),
         Text(
-          _picked == null ? l.firstRunAutomaticHint : l.firstRunBypassHint,
+          _picked == null
+              ? l.firstRunAutomaticHint
+              : live
+                  ? l.firstRunBypassHintLive
+                  : l.firstRunBypassHint,
           style: Theme.of(
             context,
           ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
         ),
-        if (_needsRestart) ...[
+        if (_needsRestart && !live) ...[
           const SizedBox(height: MoshSpace.s3),
           Text(l.bindAdapterRestartNeeded),
         ],
@@ -184,6 +197,27 @@ class _FirstRunNetworkFormState extends ConsumerState<FirstRunNetworkForm> {
       ],
       onChanged:
           _saving ? null : (adapter) => setState(() => _picked = adapter),
+    );
+  }
+
+  /// The live host's choice: system routing or the bypass. The adapter saved
+  /// with a yes only records the consent; the core picks the interface.
+  Widget _livePicker(AppLocalizations l) {
+    final adapter = defaultBypassAdapter(widget.network.interfaces);
+    final offered = _picked != null || adapter.isNotEmpty;
+    return MoshSelect<bool>(
+      label: l.firstRunNetworkAdapter,
+      value: _picked != null,
+      options: [
+        MoshSelectOption(false, l.firstRunAutomatic),
+        if (offered) MoshSelectOption(true, l.firstRunBypassLive),
+      ],
+      onChanged: _saving
+          ? null
+          : (bypass) => setState(
+                () => _picked =
+                    bypass ? (adapter.isEmpty ? _picked : adapter) : null,
+              ),
     );
   }
 }

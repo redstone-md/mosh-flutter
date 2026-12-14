@@ -1,8 +1,8 @@
 //! VPN facade.
 //!
 //! Surfaces the VPN-related command group: `detect_vpn`,
-//! `get_bind_interface`, and the `get_vpn_bypass_consent` /
-//! `set_vpn_bypass_consent` consent pair. Plain synchronous returns; no
+//! `get_bind_interface`, `vpn_bypass_blocked`, and the
+//! `get_vpn_bypass_consent` / `set_vpn_bypass_consent` consent pair. Plain synchronous returns; no
 //! streams.
 //!
 //! TYPES (ADR 0010 — 1:1 mapping, DRY): the consent type is the runtime's
@@ -53,6 +53,14 @@ pub fn detect_vpn() -> Result<VpnDetection, String> {
 /// `None` before any node has started.
 pub fn get_bind_interface() -> Option<String> {
     crate::moss_ffi::current_bind_interface()
+}
+
+/// Whether the bypass is on and the VPN appears to block it: Moss is bound
+/// to a physical adapter, the tunnel owns the default route and no peer has
+/// been reachable for a while. The usual cause is a VPN kill switch, which
+/// drops whatever leaves outside the tunnel.
+pub fn vpn_bypass_blocked() -> bool {
+    crate::vpn_blocked::is_blocked()
 }
 
 /// Read the stored VPN-bypass consent. `None` means no prior answer; the

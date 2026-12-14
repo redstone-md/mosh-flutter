@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/features/diagnostics/field_log_actions.dart';
+import 'package:mosh/src/features/vpn/vpn_bypass_blocked_announcer.dart';
 import 'package:mosh/src/features/vpn/vpn_consent_overlay.dart';
 import 'package:mosh/src/state/auto_poll_provider.dart';
 
@@ -45,9 +46,13 @@ class FirstRunGate extends ConsumerWidget {
       }
     }
     ref.watch(autoPollProvider);
-    return ref.watch(firstRunShownProvider)
-        ? child
-        : VpnConsentOverlay(child: child);
+    // The consent question waits for a launch without onboarding; a blocked
+    // bypass is worth saying in any launch.
+    return VpnBypassBlockedAnnouncer(
+      child: ref.watch(firstRunShownProvider)
+          ? child
+          : VpnConsentOverlay(child: child),
+    );
   }
 
   Widget _error(BuildContext context, WidgetRef ref) {

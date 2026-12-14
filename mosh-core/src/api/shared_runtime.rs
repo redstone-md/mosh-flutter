@@ -26,6 +26,7 @@ use crate::moss_ffi::MossFfiRuntime;
 use crate::persistence::Persistence;
 use crate::private_dm_runtime::{MossDmTransport, RoutedDmTransport};
 use crate::shared_node::SharedMossNode;
+use crate::vpn_follow::BindingPolicy;
 
 /// The at-rest DEK injected by the mobile platform channel (ADR 0011).
 static INJECTED_DEK: OnceLock<[u8; 32]> = OnceLock::new();
@@ -244,6 +245,12 @@ fn construct_resources() -> Result<SharedResources, String> {
     set_account_keystore(persistence.clone());
     restore_vpn_bypass(&data_dir);
     let shared_node = SharedMossNode::new(Arc::new(moss));
+    crate::vpn_follow::watch(
+        data_dir.clone(),
+        Arc::downgrade(&shared_node),
+        crate::api::anonymity::move_started_node,
+    );
+    crate::vpn_blocked::watch(Arc::downgrade(&shared_node));
     let relay = crate::onion_relay::load(&data_dir, crate::onion_relay::ON_PHONE);
     shared_node
         .set_onion_relay(relay)
@@ -259,6 +266,7 @@ fn construct_resources() -> Result<SharedResources, String> {
 
 /// Restore the saved adapter once, before the shared node can start. A stale
 /// choice must not block startup, and explicit process overrides take priority.
+/// A host that follows the network binds the adapter that is up right now.
 fn restore_vpn_bypass(data_dir: &Path) {
     if crate::moss_ffi::current_bind_interface().is_some() {
         return;
@@ -267,8 +275,7 @@ fn restore_vpn_bypass(data_dir: &Path) {
         return;
     };
     let binding = crate::network_inventory::list_interfaces().and_then(|interfaces| {
-        crate::vpn_consent::resolve(&consent, &interfaces)
-            .map(|iface| iface.name.clone())
+        crate::vpn_follow::binding(&consent, &interfaces, BindingPolicy::host())
             .ok_or_else(|| "saved VPN adapter unavailable".to_string())
     });
     match binding {

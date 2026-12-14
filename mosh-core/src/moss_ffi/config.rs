@@ -95,6 +95,23 @@ pub(super) fn shipping_config_json(config: &MossNodeConfig) -> String {
     value.to_string()
 }
 
+/// A node config with its `bind_interface` replaced by a later choice:
+/// `Some(Some(name))` pins it, `Some(None)` removes the pin, and `None`
+/// keeps the config as the node was born with it.
+pub(super) fn with_bind(config_json: &str, bind: Option<&Option<String>>) -> String {
+    let Some(bind) = bind else {
+        return config_json.to_string();
+    };
+    let Ok(serde_json::Value::Object(mut value)) = serde_json::from_str(config_json) else {
+        return config_json.to_string();
+    };
+    match bind {
+        Some(name) => value.insert("bind_interface".into(), name.as_str().into()),
+        None => value.remove("bind_interface"),
+    };
+    serde_json::Value::Object(value).to_string()
+}
+
 /// A port currently free for both TCP and UDP (their port spaces are
 /// separate), or 0 to let Moss pick when no probe succeeds. Hand Moss this
 /// rather than 0: its default Masq listener binds TCP first, then UDP on that

@@ -4,6 +4,7 @@ import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/app/mosh_select.dart';
 import 'package:mosh/src/app/mosh_switch.dart';
 import 'package:mosh/src/app/mosh_theme.dart';
+import 'package:mosh/src/features/shared/mosh_notice.dart';
 import 'package:mosh/src/rust/network_inventory.dart';
 
 import 'bypass_adapter.dart';
@@ -22,6 +23,8 @@ class BindInterfaceControls extends StatelessWidget {
     required this.error,
     required this.needsRestart,
     required this.canRelaunch,
+    this.appliesLive = false,
+    this.blocked = false,
     required this.onPick,
     required this.onToggle,
     required this.onRefresh,
@@ -37,6 +40,10 @@ class BindInterfaceControls extends StatelessWidget {
   final String? error;
   final bool needsRestart;
   final bool canRelaunch;
+  final bool appliesLive;
+
+  /// The bypass is on and the VPN appears to block it (a kill switch).
+  final bool blocked;
   final ValueChanged<String> onPick;
   final ValueChanged<bool> onToggle;
   final VoidCallback onRefresh;
@@ -49,46 +56,60 @@ class BindInterfaceControls extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _toggle(),
-        if (stateKnown) ...[
+        if (blocked && current != null) ..._blockedNotice(),
+        // A host that follows the network binds whichever interface is up,
+        // so there is no adapter to show or pick.
+        if (stateKnown && !appliesLive) ...[
           const SizedBox(height: 16),
           Text(
               current == null
                   ? l.bindAdapterUnboundBody
                   : l.bindAdapterBoundBody(current!),
               style: text.bodyMedium),
-        ],
-        if (!loading || stateKnown || error != null) ...[
           const SizedBox(height: 16),
-          if (stateKnown)
-            _pickerRow(context, candidates)
-          else
-            Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: _refresh(MoshColors.of(context))),
-          if (error != null) ...[
-            const SizedBox(height: 12),
-            Semantics(
-                liveRegion: true,
-                child: Text(error!,
-                    style: text.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.error))),
-          ],
+          _pickerRow(context, candidates),
+        ],
+        if (!stateKnown && (!loading || error != null)) ...[
+          const SizedBox(height: 16),
+          Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _refresh(MoshColors.of(context))),
+        ],
+        if (error != null) ...[
+          const SizedBox(height: 12),
+          Semantics(
+              liveRegion: true,
+              child: Text(error!,
+                  style: text.bodySmall
+                      ?.copyWith(color: Theme.of(context).colorScheme.error))),
         ],
         const SizedBox(height: 16),
         Text(l.bindAdapterHint, style: text.bodySmall),
         const SizedBox(height: 8),
         Semantics(
-          liveRegion: needsRestart,
-          child: Text(
-              needsRestart
-                  ? l.bindAdapterRestartNeeded
-                  : canRelaunch
-                      ? l.bindAdapterAutoRestart
-                      : l.bindAdapterManualRestart,
-              style: text.bodySmall),
+          liveRegion: needsRestart && !appliesLive,
+          child: Text(_applyNote(), style: text.bodySmall),
         ),
       ],
     );
+  }
+
+  List<Widget> _blockedNotice() => [
+        const SizedBox(height: 12),
+        MoshNotice(
+          tone: MoshNoticeTone.warning,
+          icon: MoshIcons.warning,
+          title: l.vpnBypassBlockedTitle,
+          detail: l.vpnBypassBlockedDetail,
+          inline: true,
+          announced: true,
+        ),
+      ];
+
+  String _applyNote() {
+    if (appliesLive) return l.bindAdapterLiveApply;
+    if (needsRestart) return l.bindAdapterRestartNeeded;
+    return canRelaunch ? l.bindAdapterAutoRestart : l.bindAdapterManualRestart;
   }
 
   Widget _toggle() => MoshSwitchRow(

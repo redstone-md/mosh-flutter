@@ -17,6 +17,13 @@ Future<VpnDetection> detectVpn() => RustLib.instance.api.crateApiVpnDetectVpn();
 Future<String?> getBindInterface() =>
     RustLib.instance.api.crateApiVpnGetBindInterface();
 
+/// Whether the bypass is on and the VPN appears to block it: Moss is bound
+/// to a physical adapter, the tunnel owns the default route and no peer has
+/// been reachable for a while. The usual cause is a VPN kill switch, which
+/// drops whatever leaves outside the tunnel.
+Future<bool> vpnBypassBlocked() =>
+    RustLib.instance.api.crateApiVpnVpnBypassBlocked();
+
 /// Read the stored VPN-bypass consent. `None` means no prior answer; the
 /// bridge asks again next launch.
 Future<VpnBypassConsent?> getVpnBypassConsent() =>

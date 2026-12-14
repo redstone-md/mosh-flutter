@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/onboarding/first_run_profile.dart';
@@ -228,4 +230,48 @@ void main() {
     expect(harness.bridge.countOf(BridgeMethod.setVpnBypassConsent), 0);
     expect(find.text('Route around the VPN'), findsNothing);
   });
+
+  // An iPhone follows whichever radio is up and ignores a named adapter
+  // (mosh-core/src/vpn_follow.rs), so setup offers the bypass itself, not a
+  // list of adapters that would be saved and never honoured.
+  testWidgets('an iPhone is offered the bypass, not adapters it would ignore',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final harness = FirstRunHarness(
+        profile:
+            const FirstRunProfile(displayName: 'Juno', step: SetupStep.network),
+        bridge: ScriptableBridge()
+          ..seedInterfaces([
+            _phoneLink('en0', '192.168.1.23'),
+            _phoneLink('pdp_ip0', '10.20.30.40'),
+          ]));
+    await harness.pump(tester);
+    expect(find.textContaining('physical network interface'), findsNothing);
+
+    await tapSetup(tester, 'Automatic, system connection');
+    expect(find.textContaining('en0'), findsNothing);
+    expect(find.textContaining('pdp_ip0'), findsNothing);
+    await tapSetup(tester, 'Go around the VPN');
+    expect(find.textContaining('Wi-Fi or mobile data'), findsOneWidget);
+    expect(find.textContaining('this interface'), findsNothing);
+
+    await tapSetup(tester, 'Save and finish');
+    expect(harness.bridge.countOf(BridgeMethod.setVpnBypassConsent), 1);
+    expect(find.text('Restart Mosh to apply the connection'), findsNothing);
+    expect(find.byType(SessionsScreen), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
 }
+
+NetworkInterfaceInfo _phoneLink(String name, String ipv4) =>
+    NetworkInterfaceInfo(
+        name: name,
+        description: '',
+        index: 1,
+        ipv4: ipv4,
+        isUp: true,
+        isLoopback: false,
+        isVirtual: false,
+        isVpn: false,
+        isDefaultRoute: false);

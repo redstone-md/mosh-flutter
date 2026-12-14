@@ -5,9 +5,9 @@
 //! adapter — far more reliable than name heuristics (Tailscale, ClearVPN,
 //! corporate VPNs all show up as `IF_TYPE_TUNNEL` regardless of label).
 //!
-//! On non-Windows we fall back to `if-addrs` plus a name-pattern guess so
-//! the rest of the app keeps compiling, even if the VPN detection there is
-//! less precise.
+//! Elsewhere `fallback_impl` reads `if-addrs`, classifies by BSD/Linux
+//! interface name, and finds the egress interface by asking the routing table
+//! which source address it would use.
 
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct NetworkInterfaceInfo {
@@ -321,38 +321,4 @@ mod windows_impl {
 }
 
 #[cfg(not(windows))]
-mod fallback_impl {
-    use super::{name_looks_virtual, name_looks_vpn, NetworkInterfaceInfo};
-    use std::collections::BTreeMap;
-
-    pub fn enumerate() -> Result<Vec<NetworkInterfaceInfo>, String> {
-        let raw = if_addrs::get_if_addrs().map_err(|e| e.to_string())?;
-        let mut by_name: BTreeMap<String, NetworkInterfaceInfo> = BTreeMap::new();
-        for iface in raw {
-            let entry = by_name
-                .entry(iface.name.clone())
-                .or_insert_with(|| NetworkInterfaceInfo {
-                    name: iface.name.clone(),
-                    description: String::new(),
-                    index: iface.index.unwrap_or(0),
-                    ipv4: None,
-                    is_loopback: iface.is_loopback(),
-                    is_up: true,
-                    is_virtual: name_looks_virtual(&iface.name),
-                    is_vpn: !iface.is_loopback() && name_looks_vpn(&iface.name),
-                    is_default_route: false,
-                });
-            if entry.ipv4.is_none() {
-                if let std::net::IpAddr::V4(v4) = iface.ip() {
-                    entry.ipv4 = Some(v4.to_string());
-                }
-            }
-            if let Some(idx) = iface.index {
-                if entry.index == 0 {
-                    entry.index = idx;
-                }
-            }
-        }
-        Ok(by_name.into_values().collect())
-    }
-}
+mod fallback_impl;

@@ -52,6 +52,9 @@ approved on 2026-10-02.
   delivery. If approval races cancellation, show the resulting linked profile.
 - Save setup completion before Windows relaunch. Other platforms explain that
   the user must fully close and reopen Mosh to apply the adapter.
+- iOS follows the active network and ignores a named adapter, so its network
+  step offers only system routing or going around the VPN, lists no adapters
+  and needs no restart.
 
 ## Components and persistence
 

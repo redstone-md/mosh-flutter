@@ -22,6 +22,7 @@ import 'package:mosh/src/platform/ios_system_calls.dart';
 import 'package:mosh/src/features/voice_call/voice_call_binding.dart'
     show voiceCallBinding;
 import 'dart:io' show Platform;
+import 'package:mosh/src/features/vpn/vpn_bypass_blocked_provider.dart';
 import 'package:mosh/src/state/auto_poll_provider.dart'
     show autoPollIntervalProvider, kAutoPollInterval;
 import 'package:mosh/src/state/voice_call_orchestrator_provider.dart'
@@ -64,6 +65,7 @@ final List<Override> productionOverrides = <Override>[
     return owner;
   }),
   autoPollIntervalProvider.overrideWithValue(kAutoPollInterval),
+  vpnBypassBlockedIntervalProvider.overrideWithValue(kVpnBypassBlockedInterval),
   // The one place the conversation module's call slots meet the module
   // that fills them.
   conversationCallBindingProvider.overrideWithValue(voiceCallBinding),
