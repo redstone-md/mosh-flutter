@@ -248,7 +248,7 @@ fn construct_resources() -> Result<SharedResources, String> {
     crate::vpn_follow::watch(
         data_dir.clone(),
         Arc::downgrade(&shared_node),
-        crate::api::anonymity::move_node,
+        crate::api::anonymity::move_started_node,
     );
     let relay = crate::onion_relay::load(&data_dir, crate::onion_relay::ON_PHONE);
     shared_node

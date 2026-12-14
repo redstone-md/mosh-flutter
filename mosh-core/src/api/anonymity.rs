@@ -158,17 +158,29 @@ fn update(data_dir: &Path, change: impl FnOnce(&mut AlwaysAnonymous)) -> Result<
 
 /// Moves the node once every chat left the direct path. Without a chat
 /// runtime there is no chat to leave, so the node, if any, moves at once.
-pub(crate) fn move_node() {
+fn move_node() {
     match crate::api::private_dm::ensure_runtime() {
         Ok(runtime) => runtime.move_node(),
-        Err(_) => {
-            if let Some(node) = crate::api::shared_runtime::ensure_shared_resources()
-                .ok()
-                .and_then(|resources| resources.shared_node.current())
-            {
-                node.rotate_network_id();
-            }
-        }
+        Err(_) => move_bare_node(),
+    }
+}
+
+/// Moves the node for a caller that must not start anything: the bypass
+/// watcher runs from launch, before the person has unlocked or opened a
+/// chat, and building the chat runtime is not its decision to make.
+pub(crate) fn move_started_node() {
+    let moved = crate::api::private_dm::with_started(|runtime| runtime.move_node());
+    if moved.is_none() {
+        move_bare_node();
+    }
+}
+
+fn move_bare_node() {
+    if let Some(node) = crate::api::shared_runtime::ensure_shared_resources()
+        .ok()
+        .and_then(|resources| resources.shared_node.current())
+    {
+        node.rotate_network_id();
     }
 }
 

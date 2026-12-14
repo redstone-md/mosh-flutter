@@ -22,6 +22,15 @@ impl MossNode {
         AccountId::of_signer(&self.account_signer)
     }
 
+    /// When the node running now was born, which changes with every
+    /// replacement.
+    pub(crate) fn born_ms(&self) -> u64 {
+        self.native
+            .read()
+            .unwrap_or_else(|error| error.into_inner())
+            .born_ms
+    }
+
     /// This node's network id and since when it runs, for announcing to
     /// trusted contacts and own devices. None while suspended.
     pub fn network_address(&self) -> Option<NodeAddress> {

@@ -184,8 +184,30 @@ impl MossNode {
 
     /// Births a native node with a network id of its own and moves every
     /// registration onto it.
+    ///
+    /// An adapter can vanish between the inventory and the bind: Moss then
+    /// refuses to build the node, or builds it and fails to start. Either
+    /// must cost the binding, never the node, so the replacement is repeated
+    /// on default routing. The app-wide binding is set to what the node
+    /// really got, and to none when no node came up, since the UI reports it.
     fn replace_native(&self, state: &mut NativeNode) -> Result<(), MossFfiError> {
-        let replacement = self.born_on_its_binding(state)?;
+        let replaced = match self.born_and_restored(state) {
+            Err(error) if matches!(state.bind, Some(Some(_))) => {
+                log_rebind(&format!("binding refused, using default routing: {error}"));
+                state.bind = Some(None);
+                self.born_and_restored(state)
+            }
+            replaced => replaced,
+        };
+        if let Some(bind) = &state.bind {
+            set_bind_interface(bind.clone().filter(|_| replaced.is_ok()));
+        }
+        replaced
+    }
+
+    fn born_and_restored(&self, state: &mut NativeNode) -> Result<(), MossFfiError> {
+        let config = with_bind(&self.config_json, state.bind.as_ref());
+        let replacement = self.runtime.init_node(&self.mesh_id, &config)?;
         replacement.restore(&state.registrations)?;
         let handle = replacement
             .native
@@ -196,30 +218,6 @@ impl MossNode {
         state.handle = handle;
         state.born_ms = crate::conversation::now_ms();
         Ok(())
-    }
-
-    /// Births the replacement on the binding chosen for it. An adapter can
-    /// vanish between the inventory and the bind, and Moss refuses to build
-    /// a node on one it cannot resolve; that must cost the binding, never the
-    /// node, so the birth is then repeated on default routing. The app-wide
-    /// binding is set to what the node really got, since that is what the UI
-    /// reports.
-    fn born_on_its_binding(&self, state: &mut NativeNode) -> Result<MossNode, MossFfiError> {
-        let Some(bind) = state.bind.clone() else {
-            return self.runtime.init_node(&self.mesh_id, &self.config_json);
-        };
-        let config = with_bind(&self.config_json, Some(&bind));
-        let born = match self.runtime.init_node(&self.mesh_id, &config) {
-            Err(error) if bind.is_some() => {
-                log_rebind(&format!("binding refused, using default routing: {error}"));
-                state.bind = Some(None);
-                self.runtime
-                    .init_node(&self.mesh_id, &with_bind(&self.config_json, Some(&None)))
-            }
-            born => born,
-        }?;
-        set_bind_interface(state.bind.clone().flatten());
-        Ok(born)
     }
 
     fn restore(&self, registrations: &Registrations) -> Result<(), MossFfiError> {
