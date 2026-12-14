@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
@@ -5,6 +7,7 @@ import 'package:mosh/src/gateway/bridge_facade.dart' show BridgeFacade;
 import 'package:mosh/src/rust/network_inventory.dart' show NetworkInterfaceInfo;
 
 import 'bind_interface_controls.dart';
+import 'vpn_bypass_blocked_provider.dart';
 import 'bypass_adapter.dart';
 import 'network_choice_provider.dart';
 
@@ -47,6 +50,7 @@ class _BindInterfaceFieldState extends ConsumerState<BindInterfaceField> {
     setState(() {
       _loading = true;
     });
+    unawaited(ref.read(vpnBypassBlockedProvider.notifier).refresh());
     try {
       final saved = await ref
           .read(networkChoiceProvider(widget.bridge).notifier)
@@ -106,6 +110,7 @@ class _BindInterfaceFieldState extends ConsumerState<BindInterfaceField> {
       needsRestart: choice.needsRestart,
       canRelaunch: widget.canRelaunch,
       appliesLive: widget.appliesLive,
+      blocked: ref.watch(vpnBypassBlockedProvider),
       onPick: (value) => setState(() => _picked = value),
       onToggle: _setEnabled,
       onRefresh: _refresh,

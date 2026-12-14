@@ -14,6 +14,10 @@ mixin _BridgeNetwork on _ScriptableBridgeState {
       BridgeMethod.getBindInterface, const {}, () => _bindInterface);
 
   @override
+  Future<bool> vpnBypassBlocked() => runScripted(
+      BridgeMethod.vpnBypassBlocked, const {}, () => _vpnBypassBlocked);
+
+  @override
   Future<VpnBypassConsent?> getVpnBypassConsent() => runScripted(
       BridgeMethod.getVpnBypassConsent, const {}, () => _vpnConsent);
 

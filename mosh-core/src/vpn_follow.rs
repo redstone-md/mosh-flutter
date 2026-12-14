@@ -9,11 +9,12 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Weak;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::network_inventory::NetworkInterfaceInfo;
 use crate::shared_node::SharedMossNode;
+use crate::vpn_blocked::{BlockedWatch, Sample};
 use crate::vpn_consent::{self, VpnBypassConsent};
 
 /// How often the interface list is compared with the binding. Reading it is
@@ -111,30 +112,32 @@ pub(crate) struct Follower {
     refused: Option<String>,
 }
 
-/// Starts following network changes for the life of `node`, on hosts whose
-/// policy is to follow. Elsewhere it does nothing. `moved` replaces the
-/// running node the way a network id rotation does, so every room and call
-/// hears of it.
+/// Watches the bypass for the life of `node`. Every host learns when a VPN
+/// appears to block it; hosts whose policy is to follow also have the node
+/// moved as the network changes. `moved` replaces the running node the way a
+/// network id rotation does, so every room and call hears of it.
 pub(crate) fn watch(data_dir: PathBuf, node: Weak<SharedMossNode>, moved: fn()) {
-    if BindingPolicy::host() != BindingPolicy::Follow {
-        return;
-    }
+    let follows = BindingPolicy::host() == BindingPolicy::Follow;
     let spawned = std::thread::Builder::new()
         .name("vpn-follow".into())
         .spawn(move || {
             let mut follower = Follower::default();
+            let mut blocked = BlockedWatch::default();
             loop {
                 std::thread::sleep(WATCH_INTERVAL);
                 let Some(node) = node.upgrade() else {
                     return;
                 };
-                follower.check(&data_dir, &node, moved);
+                if follows {
+                    follower.check(&data_dir, &node, moved);
+                }
+                blocked.observe(Sample::read(&node), Instant::now());
             }
         });
     if let Err(error) = spawned {
         log(
             LogLevel::Warn,
-            &format!("network changes are not followed: {error}"),
+            &format!("the VPN bypass is not watched: {error}"),
         );
     }
 }

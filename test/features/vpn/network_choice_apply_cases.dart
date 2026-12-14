@@ -9,7 +9,10 @@ import 'package:mosh/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/src/app/mosh_select.dart';
 import 'package:mosh/src/app/mosh_switch.dart';
+import 'package:mosh/src/features/shared/toasts/toaster.dart';
 import 'package:mosh/src/features/vpn/network_choice_provider.dart';
+import 'package:mosh/src/features/vpn/vpn_bypass_blocked_provider.dart';
+import 'package:mosh/src/rust/vpn_consent.dart';
 import 'package:mosh/src/features/vpn/bind_interface_field.dart';
 import 'package:mosh/src/features/vpn/network_choice_apply.dart';
 import 'package:mosh/src/features/vpn/vpn_consent_modal.dart';
@@ -189,5 +192,88 @@ void main() {
     expect(find.textContaining('with no restart'), findsOneWidget);
     expect(find.textContaining('Close Mosh completely'), findsNothing);
     expect(find.textContaining('close Mosh completely'), findsNothing);
+  });
+
+  group('a VPN that blocks the bypass', () {
+    Future<void> pumpSettings(WidgetTester tester, ScriptableBridge bridge) =>
+        pumpScreen(
+          tester,
+          Scaffold(
+            body: BindInterfaceField(
+                bridge: bridge,
+                l: lookupAppLocalizations(const Locale('en')),
+                onAccept: () async {}),
+          ),
+          overrides: [bridgeFacadeProvider.overrideWithValue(bridge)],
+        );
+
+    testWidgets('is explained under the switch, with both ways out',
+        (tester) async {
+      final bridge = _wifiUnderVpn()
+        ..seedVpnConsent(const VpnBypassConsent(interface_: 'en0', index: 14))
+        ..seedVpnBypassBlocked(true);
+      await pumpSettings(tester, bridge);
+
+      expect(find.text('Your VPN is blocking the bypass'), findsOneWidget);
+      expect(find.textContaining('kill switch'), findsOneWidget);
+    });
+
+    testWidgets('is not claimed while the bypass is off', (tester) async {
+      // Off: a stale verdict must not accuse a VPN nobody is going around.
+      final off = _wifiUnderVpn()..seedVpnBypassBlocked(true);
+      await pumpSettings(tester, off);
+      expect(find.text('Your VPN is blocking the bypass'), findsNothing);
+    });
+
+    testWidgets('a working bypass shows no warning', (tester) async {
+      final working = _wifiUnderVpn()
+        ..seedVpnConsent(const VpnBypassConsent(interface_: 'en0', index: 14));
+      await pumpSettings(tester, working);
+      expect(find.text('Your VPN is blocking the bypass'), findsNothing);
+    });
+
+    testWidgets('an unreadable verdict is not a warning', (tester) async {
+      final bridge = _wifiUnderVpn()
+        ..seedVpnConsent(const VpnBypassConsent(interface_: 'en0', index: 14))
+        ..seedVpnBypassBlocked(true)
+        ..failAlways(BridgeMethod.vpnBypassBlocked, error: Exception('boom'));
+      await pumpSettings(tester, bridge);
+      expect(find.text('Your VPN is blocking the bypass'), findsNothing);
+    });
+
+    testWidgets('is announced once when it starts, and again after it clears',
+        (tester) async {
+      final bridge = _wifiUnderVpn()
+        ..seedVpnConsent(const VpnBypassConsent(interface_: 'en0', index: 14));
+      await _pumpOverlay(tester, bridge);
+      final container = ProviderScope.containerOf(
+          tester.element(find.byType(VpnConsentOverlay)));
+      final blocked = container.read(vpnBypassBlockedProvider.notifier);
+      final toaster = container.read(toasterProvider);
+      int toasts() => toaster.toasts
+          .where((toast) => toast.message.contains('your VPN is blocking it'))
+          .length;
+
+      await blocked.refresh();
+      await tester.pump();
+      expect(toasts(), 0);
+
+      bridge.seedVpnBypassBlocked(true);
+      await blocked.refresh();
+      await blocked.refresh();
+      await tester.pump();
+      expect(toasts(), 1);
+      expect(toaster.toasts.single.kind, ToastKind.error);
+
+      toaster.dismiss(toaster.toasts.single.id);
+      bridge.seedVpnBypassBlocked(false);
+      await blocked.refresh();
+      bridge.seedVpnBypassBlocked(true);
+      await blocked.refresh();
+      await tester.pump();
+      expect(toasts(), 1, reason: 'a new block is a new event');
+      toaster.dismiss(toaster.toasts.single.id);
+      await tester.pumpAndSettle();
+    });
   });
 }

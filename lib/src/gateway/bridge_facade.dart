@@ -81,7 +81,12 @@ import 'package:mosh/src/rust/api/network.dart' as network_api
 import 'package:mosh/src/rust/api/onion_relay.dart' as onion_api
     show onionRelayEnabled, setOnionRelayEnabled;
 import 'package:mosh/src/rust/api/vpn.dart' as vpn_api
-    show detectVpn, getBindInterface, getVpnBypassConsent, setVpnBypassConsent;
+    show
+        detectVpn,
+        getBindInterface,
+        getVpnBypassConsent,
+        setVpnBypassConsent,
+        vpnBypassBlocked;
 import 'package:mosh/src/rust/api/vpn.dart' show VpnDetection;
 import 'package:mosh/src/rust/network_inventory.dart' show NetworkInterfaceInfo;
 import 'package:mosh/src/rust/org_runtime.dart'
@@ -336,6 +341,8 @@ class BridgeFacade
   Future<VpnDetection> detectVpn() => vpn_api.detectVpn();
 
   Future<String?> getBindInterface() => vpn_api.getBindInterface();
+
+  Future<bool> vpnBypassBlocked() => vpn_api.vpnBypassBlocked();
 
   Future<VpnBypassConsent?> getVpnBypassConsent() =>
       vpn_api.getVpnBypassConsent();

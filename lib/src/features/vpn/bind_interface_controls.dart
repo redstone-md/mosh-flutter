@@ -4,6 +4,7 @@ import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/app/mosh_select.dart';
 import 'package:mosh/src/app/mosh_switch.dart';
 import 'package:mosh/src/app/mosh_theme.dart';
+import 'package:mosh/src/features/shared/mosh_notice.dart';
 import 'package:mosh/src/rust/network_inventory.dart';
 
 import 'bypass_adapter.dart';
@@ -23,6 +24,7 @@ class BindInterfaceControls extends StatelessWidget {
     required this.needsRestart,
     required this.canRelaunch,
     this.appliesLive = false,
+    this.blocked = false,
     required this.onPick,
     required this.onToggle,
     required this.onRefresh,
@@ -39,6 +41,9 @@ class BindInterfaceControls extends StatelessWidget {
   final bool needsRestart;
   final bool canRelaunch;
   final bool appliesLive;
+
+  /// The bypass is on and the VPN appears to block it (a kill switch).
+  final bool blocked;
   final ValueChanged<String> onPick;
   final ValueChanged<bool> onToggle;
   final VoidCallback onRefresh;
@@ -51,6 +56,17 @@ class BindInterfaceControls extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _toggle(),
+        if (blocked && current != null) ...[
+          const SizedBox(height: 12),
+          MoshNotice(
+            tone: MoshNoticeTone.warning,
+            icon: MoshIcons.warning,
+            title: l.vpnBypassBlockedTitle,
+            detail: l.vpnBypassBlockedDetail,
+            inline: true,
+            announced: true,
+          ),
+        ],
         // A host that follows the network binds whichever interface is up,
         // so there is no adapter to show or pick.
         if (stateKnown && !appliesLive) ...[

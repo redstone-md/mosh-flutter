@@ -110,6 +110,7 @@ enum BridgeMethod {
   listInterfaces,
   detectVpn,
   getBindInterface,
+  vpnBypassBlocked,
   getVpnBypassConsent,
   setVpnBypassConsent,
   onionRelayEnabled,
@@ -171,6 +172,7 @@ abstract class _ScriptableBridgeState
   List<NetworkInterfaceInfo> _interfaces = const [];
   VpnDetection? _vpnDetection;
   String? _bindInterface;
+  bool _vpnBypassBlocked = false;
   VpnBypassConsent? _vpnConsent;
   bool _onionRelayEnabled = false;
   native_media.Snapshot? _nativeCallSnapshot;
@@ -248,6 +250,8 @@ abstract class _ScriptableBridgeState
   void seedVpnDetection(VpnDetection detection) => _vpnDetection = detection;
 
   void seedBindInterface(String? name) => _bindInterface = name;
+
+  void seedVpnBypassBlocked(bool blocked) => _vpnBypassBlocked = blocked;
 
   void seedVpnConsent(VpnBypassConsent? consent) => _vpnConsent = consent;
 

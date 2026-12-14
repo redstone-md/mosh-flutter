@@ -12,6 +12,9 @@ All notable changes to Mosh are documented here. Format follows
   asks once, applies the answer without a restart, and keeps the bypass as
   you move between Wi-Fi and mobile data. It used to stay on the network it
   started on and lose its connection when you left it.
+- When VPN bypass is on and the VPN blocks it, as a kill switch does, Mosh
+  says so in Settings → Connection and in a notice, instead of looking
+  offline for no reason.
 - On iPhone and Mac, the built-in IKEv2 VPN is recognised as a VPN, and the
   Personal Hotspot and AirDrop links are no longer offered as adapters.
 - The Android launcher names the app Mosh, not mosh.
