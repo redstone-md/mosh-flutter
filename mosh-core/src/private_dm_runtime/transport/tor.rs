@@ -41,6 +41,7 @@ use crate::contact_address::ContactAddressError;
 use crate::conversation::mesh::MeshInfo;
 use crate::moss_ffi::MossReceivedMessage;
 use crate::onion_address::OnionAddress;
+pub use bridges::transports as bridge_transports;
 pub use status::{TorPhase, TorStatus};
 
 /// Where arti keeps its state (guards, the onion service keys) and its

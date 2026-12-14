@@ -69,3 +69,21 @@ func TestStoppingClosesThePort(t *testing.T) {
 		t.Fatal("still accepting")
 	}
 }
+
+func TestOnlyAConnectionWithTorsCurrentWordIsCarried(t *testing.T) {
+	gate.Store("")
+	if fromTor(args()) || fromTor(args(gateSetting, "")) {
+		t.Fatal("carried before Tor gave a word")
+	}
+	gate.Store("first")
+	if !fromTor(args("url", "https://broker.example/", gateSetting, "first")) {
+		t.Fatal("Tor's connection turned away")
+	}
+	if fromTor(args("url", "https://broker.example/")) || fromTor(args(gateSetting, "guess")) {
+		t.Fatal("carried without the word")
+	}
+	gate.Store("second")
+	if fromTor(args(gateSetting, "first")) {
+		t.Fatal("carried with the word of an earlier start")
+	}
+}

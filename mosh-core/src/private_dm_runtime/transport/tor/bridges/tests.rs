@@ -115,4 +115,32 @@ async fn a_snowflake_bridge_is_entered_through_the_snowflake_library() {
     let bridged = format!("{bridged:?}");
     assert!(bridged.contains("broker.example"), "{bridged}");
     assert_eq!(bridged.matches("proxy_addr: Some(127.0.0.1:").count(), 1);
+    assert_eq!(bridged.matches("mosh-gate").count(), 1);
+}
+
+// SOCKS5 gives a bridge's settings 510 bytes, and Tor adds its own word.
+#[test]
+fn a_bridge_whose_settings_would_not_reach_its_transport_is_refused() {
+    let long = format!("{WEBTUNNEL} servername={}", "a".repeat(450));
+    assert_eq!(
+        checked(&long).unwrap_err(),
+        "line 1: the bridge's settings are too long"
+    );
+}
+
+// Regression: the ports carried any caller's bytes to any bridge or URL.
+#[tokio::test]
+async fn tor_gives_every_obfuscated_bridge_the_word_its_ports_ask_for() {
+    let dir = TempDirectory::new("mosh-tor-bridges-gate");
+    let (tor, _) = transport(&dir);
+    tor.set_bridges(&format!("{OBFS4}\n{WEBTUNNEL}\n{PLAIN}"))
+        .unwrap();
+
+    let bridged = config(&TorDirs::under(dir.path()), &Handle::current()).unwrap();
+    assert_eq!(format!("{bridged:?}").matches("mosh-gate").count(), 2);
+}
+
+#[test]
+fn the_transports_of_this_build_are_named_for_the_settings_screen() {
+    assert_eq!(transports(), ["obfs4", "webtunnel", "snowflake"]);
 }

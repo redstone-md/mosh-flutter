@@ -18,3 +18,8 @@ Future<List<String>> torBridges() =>
 /// as saved.
 Future<List<String>> setTorBridges({required String pasted}) =>
     RustLib.instance.api.crateApiTorBridgesSetTorBridges(pasted: pasted);
+
+/// The transports a bridge line may use in this build, by the name the
+/// line starts with: Snowflake is a library some platforms do not ship yet.
+Future<List<String>> torBridgeTransports() =>
+    RustLib.instance.api.crateApiTorBridgesTorBridgeTransports();

@@ -28,8 +28,11 @@ async fn echo(mut stream: impl AsyncRead + AsyncWrite + Unpin) {
     }
 }
 
+const WORD: &str = "mosh-gate=the-word-arti-was-given";
+
 fn port(transport: Transport) -> SocketAddr {
-    listen(&Handle::current(), &[transport]).unwrap()[0].1
+    let gate = Gate("the-word-arti-was-given".to_string());
+    listen(&Handle::current(), &[transport], &gate).unwrap()[0].1
 }
 
 /// What arti sends a transport it did not start: the settings as the
@@ -71,7 +74,7 @@ async fn echoed(app: &mut TcpStream, sent: &[u8]) -> Vec<u8> {
 #[tokio::test]
 async fn bytes_reach_an_obfs4_bridge_and_come_back() {
     let bridge = obfs4::Server::getrandom();
-    let settings = bridge.client_params().as_opts();
+    let settings = format!("{};{WORD}", bridge.client_params().as_opts());
     let at = server(move |stream| {
         let bridge = bridge.clone();
         async move {
@@ -91,7 +94,8 @@ async fn bytes_reach_an_obfs4_bridge_and_come_back() {
 // the address simply hangs up.
 #[tokio::test]
 async fn an_address_that_is_no_obfs4_bridge_is_not_reached() {
-    let settings = obfs4::Server::getrandom().client_params().as_opts();
+    let other = obfs4::Server::getrandom().client_params().as_opts();
+    let settings = format!("{other};{WORD}");
     let at = server(|stream| async move { drop(stream) }).await;
 
     let (_, reached) = ask(port(Transport::Obfs4), &settings, at).await;
@@ -125,29 +129,54 @@ async fn bytes_reach_a_webtunnel_bridge_by_its_url_and_come_back() {
     let placeholder = SocketAddr::from((Ipv4Addr::LOCALHOST, 1));
     let port = port(Transport::Webtunnel);
 
-    let settings = format!("url=http://{at}/secret-path;ver=0.0.3");
+    let settings = format!("url=http://{at}/secret-path;ver=0.0.3;{WORD}");
     let (mut app, reached) = ask(port, &settings, placeholder).await;
     assert!(reached);
     assert_eq!(echoed(&mut app, b"a tor cell").await, b"a tor cell");
 
-    let wrong = format!("url=http://{at}/guessed");
+    let wrong = format!("url=http://{at}/guessed;{WORD}");
     assert!(!ask(port, &wrong, placeholder).await.1);
 }
 
 #[tokio::test]
 async fn a_request_without_bridge_settings_is_refused() {
     let at = server(|_| async {}).await;
-    assert!(!ask(port(Transport::Obfs4), "", at).await.1);
+    assert!(!ask(port(Transport::Obfs4), WORD, at).await.1);
+}
+
+// Any program on the device can connect to a loopback port. One that does
+// not have the word Tor was given gets nothing carried anywhere, whatever
+// bridge it names.
+#[tokio::test]
+async fn a_program_that_is_not_tor_reaches_nothing_through_the_ports() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let reached = std::sync::Arc::new(AtomicBool::new(false));
+    let seen = std::sync::Arc::clone(&reached);
+    let at = server(move |stream| {
+        seen.store(true, Ordering::SeqCst);
+        webtunnel_bridge(stream)
+    })
+    .await;
+    let nowhere = SocketAddr::from((Ipv4Addr::LOCALHOST, 1));
+    let port = port(Transport::Webtunnel);
+
+    let url = format!("url=http://{at}/secret-path");
+    assert!(!ask(port, &url, nowhere).await.1);
+    let guessed = format!("{url};mosh-gate=a-guess");
+    assert!(!ask(port, &guessed, nowhere).await.1);
+    assert!(!reached.load(Ordering::SeqCst));
 }
 
 // No broker is asked: a setting the client cannot read turns the
-// connection away before it reaches for the network.
+// connection away before it reaches for the network, and so does a caller
+// without Tor's word.
 #[tokio::test]
-async fn the_snowflake_library_serves_one_port_and_reads_the_bridge_settings() {
+async fn the_snowflake_library_serves_one_port_for_tor_alone() {
     let port = port(Transport::Snowflake);
     assert_eq!(port, self::port(Transport::Snowflake), "started once");
 
     let nowhere = SocketAddr::from((Ipv4Addr::LOCALHOST, 1));
-    let unreadable = "url=https://broker.example/;max=many";
-    assert!(!ask(port, unreadable, nowhere).await.1);
+    let unreadable = format!("url=https://broker.example/;max=many;{WORD}");
+    assert!(!ask(port, &unreadable, nowhere).await.1);
+    assert!(!ask(port, "url=https://broker.example/", nowhere).await.1);
 }

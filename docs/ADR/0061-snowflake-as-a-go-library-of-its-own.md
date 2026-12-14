@@ -41,6 +41,17 @@ the life of the process; a connection ends when arti closes its side.
 A build without the library refuses snowflake lines as "not part of this
 build" and is otherwise unchanged.
 
+**The port carries only Tor's connections.** `MoshSnowflake_Start` takes
+the word of ADR 0060, the one this start of Tor adds to every bridge's
+settings as `mosh-gate`, and the client refuses a request that does not
+carry it, so another program on the device cannot make the app run a
+rendezvous for it. The client reads the settings it knows and no other,
+so the word goes no further.
+
+**pion/dtls is held at a fixed release.** The client's own requirement
+resolves to a release with published advisories, so `go.mod` names a later
+one directly. The line goes when the client requires that release itself.
+
 **The client's log is discarded.** It names brokers, proxies and addresses.
 
 ## Consequences

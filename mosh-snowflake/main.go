@@ -24,10 +24,15 @@ var (
 // MoshSnowflake_Start opens the SOCKS port and gives its number. A port
 // that is already open is given again. 0 means it could not be opened.
 //
+// Any program on the device can connect to the port. From this call on it
+// carries only connections whose bridge settings hold word under
+// "mosh-gate": Tor is given a new word at each of its starts.
+//
 //export MoshSnowflake_Start
-func MoshSnowflake_Start() C.int {
+func MoshSnowflake_Start(word *C.char) C.int {
 	mu.Lock()
 	defer mu.Unlock()
+	gate.Store(C.GoString(word))
 	if running == nil {
 		// The library's log names brokers, proxies and addresses.
 		log.SetOutput(io.Discard)

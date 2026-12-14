@@ -18,3 +18,9 @@ pub fn tor_bridges() -> Result<Vec<String>, String> {
 pub fn set_tor_bridges(pasted: String) -> Result<Vec<String>, String> {
     anonymity().tor.set_bridges(&pasted)
 }
+
+/// The transports a bridge line may use in this build, by the name the
+/// line starts with: Snowflake is a library some platforms do not ship yet.
+pub fn tor_bridge_transports() -> Vec<String> {
+    crate::private_dm_runtime::bridge_transports()
+}

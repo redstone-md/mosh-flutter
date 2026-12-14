@@ -25,27 +25,31 @@ const LIBRARY_NAME: &str = "libmoshsnowflake.so";
 /// Where `scripts/snowflake-prepare.mjs` leaves the library in a checkout.
 const RUNTIME_DIR: &str = "snowflake-runtime";
 
-type Start = unsafe extern "C" fn() -> std::os::raw::c_int;
+type Start = unsafe extern "C" fn(*const std::os::raw::c_char) -> std::os::raw::c_int;
 
 /// Whether this build carries the library.
 pub(super) fn available() -> bool {
     found(&candidates()).is_some()
 }
 
-/// The loopback port of the running client, started on first use.
-pub(super) fn port() -> Result<SocketAddr, String> {
+/// The loopback port of the running client, started on first use. From
+/// now on it takes only connections that carry `word` among their bridge
+/// settings ([`super::Gate`]).
+pub(super) fn port(word: &str) -> Result<SocketAddr, String> {
+    let word = std::ffi::CString::new(word).map_err(|error| error.to_string())?;
     static OPENED: OnceLock<Result<Library, String>> = OnceLock::new();
     let library = OPENED
         .get_or_init(|| open(&candidates()))
         .as_ref()
         .map_err(Clone::clone)?;
     // SAFETY: the symbol is the library's own export, of this signature
-    // (mosh-snowflake/main.go), and takes no pointers.
+    // (mosh-snowflake/main.go). It copies the word before it returns, and
+    // `word` lives until then.
     let port = unsafe {
         let start = library
             .get::<Start>(b"MoshSnowflake_Start\0")
             .map_err(|error| error.to_string())?;
-        start()
+        start(word.as_ptr())
     };
     match u16::try_from(port) {
         Ok(port) if port != 0 => Ok(SocketAddr::from((Ipv4Addr::LOCALHOST, port))),

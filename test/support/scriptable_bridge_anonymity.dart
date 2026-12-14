@@ -7,9 +7,12 @@ mixin _BridgeAnonymity on _ScriptableBridgeState {
   bool _alwaysAnonymous = false;
   bool _maxAnonymousCalls = false;
   List<String> _torBridges = const [];
+  List<String> _torBridgeTransports = const ['obfs4', 'webtunnel'];
 
   void seedTorStatus(TorStatus status) => _torStatus = status;
   void seedTorBridges(List<String> lines) => _torBridges = lines;
+  void seedTorBridgeTransports(List<String> names) =>
+      _torBridgeTransports = names;
 
   @override
   Future<TorStatus> torStatus() =>
@@ -42,6 +45,10 @@ mixin _BridgeAnonymity on _ScriptableBridgeState {
   @override
   Future<List<String>> torBridges() =>
       runScripted(BridgeMethod.torBridges, const {}, () => _torBridges);
+
+  @override
+  Future<List<String>> torBridgeTransports() => runScripted(
+      BridgeMethod.torBridgeTransports, const {}, () => _torBridgeTransports);
 
   @override
   Future<List<String>> setTorBridges({required String pasted}) =>

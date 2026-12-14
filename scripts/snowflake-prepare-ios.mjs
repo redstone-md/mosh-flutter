@@ -26,11 +26,17 @@ try {
   const clang = run("xcrun", ["--sdk", "iphoneos", "--find", "clang"]).trim();
   const target = ["-isysroot", sdk, "-arch", "arm64", `-miphoneos-version-min=${MIN_IOS}`];
 
-  buildArchive([clang, ...target].join(" "));
+  buildArchive([clang, ...target].map(quoted).join(" "));
   console.log(`snowflake.ios.runtime=${await linkFramework(clang, target)}`);
 } catch (error) {
   console.error(`snowflake-prepare-ios: ${error.message}`);
   process.exitCode = 1;
+}
+
+// Go splits CC like a shell does, so a path with a space in it, such as an
+// Xcode named "Xcode beta.app", has to be quoted to stay one argument.
+function quoted(argument) {
+  return /[\s"'\\]/.test(argument) ? `"${argument.replace(/(["\\])/g, "\\$1")}"` : argument;
 }
 
 function buildArchive(cc) {

@@ -1,11 +1,13 @@
 package main
 
 import (
+	"crypto/subtle"
 	"io"
 	"net"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	pt "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/goptlib"
 	sf "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/client/lib"
@@ -14,6 +16,19 @@ import (
 // One WebRTC peer at a time unless the bridge line says otherwise, as in
 // Tor's own client.
 const defaultPeers = 1
+
+// gateSetting is the bridge setting that carries Tor's word.
+const gateSetting = "mosh-gate"
+
+// gate is the word a connection has to carry; empty until Tor gave one.
+var gate atomic.Value
+
+// fromTor says whether a connection's settings carry Tor's current word.
+func fromTor(args pt.Args) bool {
+	word, _ := gate.Load().(string)
+	given, _ := args.Get(gateSetting)
+	return word != "" && subtle.ConstantTimeCompare([]byte(given), []byte(word)) == 1
+}
 
 // client is the open SOCKS port and the connections through it.
 type client struct {
@@ -73,6 +88,10 @@ func (c *client) accept() {
 // carry takes one of arti's connections to the bridge its SOCKS arguments
 // describe, until either side closes or the client stops.
 func (c *client) carry(conn *pt.SocksConn) {
+	if !fromTor(conn.Req.Args) {
+		conn.Reject()
+		return
+	}
 	config, err := configured(conn.Req.Args)
 	if err != nil {
 		conn.Reject()

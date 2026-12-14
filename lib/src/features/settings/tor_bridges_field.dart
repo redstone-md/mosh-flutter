@@ -27,6 +27,10 @@ class _TorBridgesFieldState extends ConsumerState<TorBridgesField> {
   /// fold, which keeps whether it is open under the same storage.
   final _scroll = PageStorageBucket();
   int? _saved;
+
+  /// The transports this build can enter Tor through; Snowflake is not in
+  /// every build. Empty until read, and the help then names none.
+  List<String> _transports = const [];
   String? _error;
   bool _busy = true;
 
@@ -34,6 +38,16 @@ class _TorBridgesFieldState extends ConsumerState<TorBridgesField> {
   void initState() {
     super.initState();
     _run(() => ref.read(bridgeFacadeProvider).torBridges());
+    _nameTransports();
+  }
+
+  Future<void> _nameTransports() async {
+    try {
+      final names = await ref.read(bridgeFacadeProvider).torBridgeTransports();
+      if (mounted) setState(() => _transports = names);
+    } catch (_) {
+      // The help stays without the names; a refused line still says why.
+    }
   }
 
   @override
@@ -83,7 +97,7 @@ class _TorBridgesFieldState extends ConsumerState<TorBridgesField> {
     final text = Theme.of(context).textTheme.bodySmall;
     final saved = _saved;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(l.torBridgesHelp, style: text),
+      Text(l.torBridgesHelp(_transports.join(', ')), style: text),
       const SizedBox(height: MoshSpace.s3),
       MoshField(
         label: l.torBridgesLabel,
@@ -91,6 +105,9 @@ class _TorBridgesFieldState extends ConsumerState<TorBridgesField> {
             bucket: _scroll,
             child: TextField(
               controller: _lines,
+              // A read or a save that is under way ends by writing the saved
+              // lines here: nothing typed meanwhile is there to be lost.
+              enabled: !_busy,
               minLines: 3,
               maxLines: 6,
               autocorrect: false,
@@ -115,8 +132,12 @@ class _TorBridgesFieldState extends ConsumerState<TorBridgesField> {
       if (_error case final error?)
         InlineError(message: error)
       else if (saved != null)
-        Text(saved == 0 ? l.torBridgesOff : l.torBridgesSaved(saved),
-            style: text),
+        // Announced when a save or a removal changes it.
+        Semantics(
+          liveRegion: true,
+          child: Text(saved == 0 ? l.torBridgesOff : l.torBridgesSaved(saved),
+              style: text),
+        ),
     ]);
   }
 }

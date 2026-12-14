@@ -13,7 +13,7 @@ use arti_client::config::{BridgeConfigBuilder, TorClientConfig, TorClientConfigB
 use serde::{Deserialize, Serialize};
 use tokio::runtime::Handle;
 
-use super::obfuscation::{self, Transport};
+use super::obfuscation::{self, Gate, Transport, SETTINGS_LIMIT};
 use super::{TorDirs, TorDmTransport};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::json_setting;
@@ -50,13 +50,14 @@ pub fn checked(pasted: &str) -> Result<Vec<String>, String> {
 /// A bridge and the transport it is reached through; none is a bridge
 /// that speaks plain Tor.
 fn bridge(line: &str) -> Result<(BridgeConfigBuilder, Option<Transport>), String> {
-    let bridge: BridgeConfigBuilder = line.parse().map_err(text)?;
+    let mut bridge: BridgeConfigBuilder = line.parse().map_err(text)?;
     bridge.build().map_err(text)?;
     let transport = match bridge.get_transport() {
-        None | Some("") => None,
-        Some(name) => Some(usable(name)?),
+        None | Some("") => return Ok((bridge, None)),
+        Some(name) => usable(name)?,
     };
-    Ok((bridge, transport))
+    fits(&mut bridge)?;
+    Ok((bridge, Some(transport)))
 }
 
 fn usable(name: &str) -> Result<Transport, String> {
@@ -65,6 +66,21 @@ fn usable(name: &str) -> Result<Transport, String> {
         Some(_) => Err(format!("{name} bridges are not part of this build")),
         None => Err(format!("{name} bridges are not supported")),
     }
+}
+
+/// Whether the settings of `bridge`, with Tor's word, reach its transport:
+/// arti hands them over as a SOCKS5 username and password, `key=value;…`
+/// with `;` and `\` escaped.
+fn fits(bridge: &mut BridgeConfigBuilder) -> Result<(), String> {
+    let encoded = |text: &String| text.len() + text.matches([';', '\\']).count();
+    let settings = bridge.settings().iter();
+    let length: usize = settings
+        .map(|(key, value)| encoded(key) + encoded(value) + 2)
+        .sum();
+    if length + Gate::LENGTH > SETTINGS_LIMIT {
+        return Err("the bridge's settings are too long".to_string());
+    }
+    Ok(())
 }
 
 fn dir(dirs: &TorDirs) -> &Path {
@@ -85,7 +101,8 @@ pub(super) fn config(dirs: &TorDirs, handle: &Handle) -> Result<TorClientConfig,
     let lines = load(dirs)?;
     let mut builder = TorClientConfigBuilder::from_directories(&dirs.state, &dirs.cache);
     if !lines.is_empty() {
-        through(&mut builder, &lines, handle)?;
+        let gate = Gate::new();
+        through(&mut builder, &lines, handle, &gate)?;
         let note = format!("entering through {} bridge(s)", lines.len());
         dlog::write(LogLevel::Info, kinds::CONNECT, "tor", &note);
     }
@@ -96,14 +113,19 @@ fn through(
     builder: &mut TorClientConfigBuilder,
     lines: &[String],
     handle: &Handle,
+    gate: &Gate,
 ) -> Result<(), String> {
     let mut transports = Vec::new();
     for line in lines {
-        let (bridge, transport) = bridge(line)?;
+        let (mut bridge, transport) = bridge(line)?;
+        if transport.is_some() {
+            let (key, word) = gate.setting();
+            bridge.push_setting(key, word);
+        }
         builder.bridges().bridges().push(bridge);
         transports.extend(transport.filter(|needed| !transports.contains(needed)));
     }
-    for (transport, port) in obfuscation::listen(handle, &transports)? {
+    for (transport, port) in obfuscation::listen(handle, &transports, gate)? {
         let mut config = TransportConfigBuilder::default();
         config
             .protocols(vec![transport.name().parse().map_err(text)?])
@@ -111,6 +133,14 @@ fn through(
         builder.bridges().transports().push(config);
     }
     Ok(())
+}
+
+/// The names of the transports a bridge line may use in this build.
+pub fn transports() -> Vec<String> {
+    let usable = Transport::ALL.into_iter().filter(|known| known.available());
+    usable
+        .map(|transport| transport.name().to_string())
+        .collect()
 }
 
 impl TorDmTransport {
@@ -123,13 +153,27 @@ impl TorDmTransport {
     /// restarts a running Tor, so the change holds from now on.
     pub fn set_bridges(&self, pasted: &str) -> Result<Vec<String>, String> {
         let lines = checked(pasted)?;
-        let stored = Stored {
-            lines: lines.clone(),
-        };
-        json_setting::save(dir(&self.dirs), FILE_NAME, &stored).map_err(text)?;
+        // One save and its restart at a time: of two at once, Tor would
+        // otherwise run on the lines of whichever restarted first.
+        static SAVING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _saving = SAVING
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        save(&self.dirs, &lines).map_err(text)?;
         self.engine.restart(&self.shared, &self.dirs);
         Ok(lines)
     }
+}
+
+/// Writes the lines beside the file and moves them over it, so a start of
+/// Tor reads the old lines or the new ones, never half a file.
+fn save(dirs: &TorDirs, lines: &[String]) -> std::io::Result<()> {
+    let stored = Stored {
+        lines: lines.to_vec(),
+    };
+    let written = format!("{FILE_NAME}.new");
+    json_setting::save(dir(dirs), &written, &stored)?;
+    std::fs::rename(dir(dirs).join(written), dir(dirs).join(FILE_NAME))
 }
 
 #[cfg(test)]
