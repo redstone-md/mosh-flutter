@@ -14,6 +14,9 @@ All notable changes to Mosh are documented here. Format follows
   connected without sound until then.
 - A contact address stays reachable when its onion service fails to start:
   the start is tried again, and two starts at once no longer fight over it.
+- A chat that was closed before the contact answered an accepted request
+  leaves no broken record behind, so the log no longer reports "MLS group
+  not initialized" at every launch.
 
 ## [0.37.1] - 2026-12-12
 
