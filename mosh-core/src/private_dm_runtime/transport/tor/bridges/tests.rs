@@ -13,7 +13,11 @@ const OBFS4: &str = "obfs4 192.0.2.55:38114 316E643333645F6D79216558614D3931657A
 const WEBTUNNEL: &str = "webtunnel [2001:db8:9f3a:1c2d:5e6f:7a8b:9c0d:1e2f]:443 \
     0BAC39417268B96B9F514E7F63FA6FBA1A788955 url=https://bridge.example/Xq3 ver=0.0.3";
 const PLAIN: &str = "192.0.2.83:80 0BAC39417268B96B9F514EF763FA6FBA1A788956";
-const SNOWFLAKE: &str = "snowflake 192.0.2.3:80 2B280B23E1107BB62ABFC40DDCC8824814F80A72";
+const MEEK: &str = "meek_lite 192.0.2.18:80 BE776A53492E1E044A26F17306E1BC46A55A1625";
+// Made up, in the shape Tor Browser's built-in Snowflake bridge has.
+const SNOWFLAKE: &str = "snowflake 192.0.2.3:80 2B280B23E1107BB62ABFC40DDCC8824814F80A72 \
+    fingerprint=2B280B23E1107BB62ABFC40DDCC8824814F80A72 url=https://broker.example/ \
+    fronts=front.example ice=stun:stun.example:3478 utls-imitate=hellorandomizedalpn";
 
 fn transport(dir: &TempDirectory) -> (Arc<TorDmTransport>, Arc<AtomicUsize>) {
     let starts = Arc::new(AtomicUsize::new(0));
@@ -38,8 +42,8 @@ fn pasted_text_is_read_a_bridge_per_line() {
 
 #[test]
 fn a_line_that_cannot_be_used_refuses_the_text_and_is_named() {
-    let unknown = checked(&format!("{PLAIN}\n\n{SNOWFLAKE}")).unwrap_err();
-    assert_eq!(unknown, "line 2: snowflake bridges are not supported");
+    let unknown = checked(&format!("{PLAIN}\n\n{MEEK}")).unwrap_err();
+    assert_eq!(unknown, "line 2: meek_lite bridges are not supported");
     assert!(checked("hello there").unwrap_err().starts_with("line 1: "));
 }
 
@@ -50,7 +54,7 @@ fn saved_bridges_are_kept_and_refused_ones_change_nothing() {
     assert_eq!(tor.bridges().unwrap(), Vec::<String>::new());
 
     tor.set_bridges(&format!("{OBFS4}\n{WEBTUNNEL}")).unwrap();
-    assert!(tor.set_bridges(SNOWFLAKE).is_err());
+    assert!(tor.set_bridges(MEEK).is_err());
 
     let (again, _) = transport(&dir);
     assert_eq!(again.bridges().unwrap(), [OBFS4, WEBTUNNEL]);
@@ -97,4 +101,18 @@ async fn bridges_that_cannot_be_read_keep_tor_from_starting_openly() {
 
     let refused = config(&dirs, &Handle::current()).unwrap_err();
     assert!(refused.starts_with("the saved bridges cannot be read"));
+}
+
+// Snowflake is Tor's Go client in a library of its own
+// (scripts/snowflake-prepare.mjs), loaded here beside Moss's.
+#[tokio::test]
+async fn a_snowflake_bridge_is_entered_through_the_snowflake_library() {
+    let dir = TempDirectory::new("mosh-tor-bridges-snowflake");
+    let (tor, _) = transport(&dir);
+    tor.set_bridges(SNOWFLAKE).unwrap();
+
+    let bridged = config(&TorDirs::under(dir.path()), &Handle::current()).unwrap();
+    let bridged = format!("{bridged:?}");
+    assert!(bridged.contains("broker.example"), "{bridged}");
+    assert_eq!(bridged.matches("proxy_addr: Some(127.0.0.1:").count(), 1);
 }

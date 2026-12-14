@@ -39,7 +39,8 @@ main loop, with the only `unsafe` code of the family.
 
 **A line for another transport is refused**, with its number, so a saved
 line is always one Tor can use. Snowflake, the transport reported to hold
-up best in Russia, has no Rust client and is not offered.
+up best in Russia, has no Rust client; it is a library of its own
+([ADR 0061](0061-snowflake-as-a-go-library-of-its-own.md)).
 
 ## Consequences
 

@@ -291,11 +291,11 @@
   "@torBridgesLabel": {
     "description": "Label of the field the bridge lines are pasted into"
   },
-  "torBridgesHint": "obfs4 … or webtunnel …, one per line",
+  "torBridgesHint": "obfs4 …, webtunnel … or snowflake …, one per line",
   "@torBridgesHint": {
     "description": "Placeholder of the bridge lines field"
   },
-  "torBridgesHelp": "Bridges are handed out at bridges.torproject.org. obfs4 and webtunnel bridges work. While any line is saved, Mosh enters Tor only through bridges.",
+  "torBridgesHelp": "Bridges are handed out at bridges.torproject.org. obfs4, webtunnel and snowflake bridges work. While any line is saved, Mosh enters Tor only through bridges.",
   "@torBridgesHelp": {
     "description": "What bridges are and where to get them"
   },

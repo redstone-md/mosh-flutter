@@ -1,11 +1,13 @@
-//! obfs4 and webtunnel inside the process: the pluggable transports that
-//! hide Tor from a network that blocks it.
+//! obfs4, webtunnel and Snowflake inside the process: the pluggable
+//! transports that hide Tor from a network that blocks it.
 //!
-//! A phone cannot start a transport binary, so the transports are Rust
-//! libraries here, and arti reaches them the way it reaches any transport
-//! it did not start itself: a SOCKS5 port per transport on loopback. A
-//! connection to a port is one connection to a bridge.
+//! A phone cannot start a transport binary, so the transports are libraries
+//! here, and arti reaches them the way it reaches any transport it did not
+//! start itself: a SOCKS5 port per transport on loopback. A connection to a
+//! port is one connection to a bridge. obfs4 and webtunnel are Rust and
+//! their ports are served here; Snowflake serves its own (`snowflake`).
 
+mod snowflake;
 mod socks;
 
 use std::net::{Ipv4Addr, SocketAddr};
@@ -26,33 +28,57 @@ const STEP: Duration = Duration::from_secs(30);
 pub(super) enum Transport {
     Obfs4,
     Webtunnel,
+    Snowflake,
 }
 
 impl Transport {
-    pub(super) const ALL: [Transport; 2] = [Transport::Obfs4, Transport::Webtunnel];
+    const ALL: [Transport; 3] = [Transport::Obfs4, Transport::Webtunnel, Transport::Snowflake];
 
     /// The name a bridge line and arti's config use.
     pub(super) fn name(self) -> &'static str {
         match self {
             Transport::Obfs4 => "obfs4",
             Transport::Webtunnel => "webtunnel",
+            Transport::Snowflake => "snowflake",
         }
+    }
+
+    /// The transport a bridge line names, if it is one of ours.
+    pub(super) fn named(name: &str) -> Option<Transport> {
+        Transport::ALL
+            .into_iter()
+            .find(|known| known.name() == name)
+    }
+
+    /// Whether this build can speak it: Snowflake is a library that a
+    /// platform may not ship yet.
+    pub(super) fn available(self) -> bool {
+        self != Transport::Snowflake || snowflake::available()
     }
 }
 
-/// Opens a loopback port per transport on `handle`'s runtime; they close
-/// with it.
-pub(super) fn listen(handle: &Handle) -> std::io::Result<Vec<(Transport, SocketAddr)>> {
-    Transport::ALL
-        .into_iter()
-        .map(|transport| {
-            let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
-            listener.set_nonblocking(true)?;
-            let port = listener.local_addr()?;
-            handle.spawn(serve(listener, transport));
-            Ok((transport, port))
-        })
+/// The loopback port of each of `transports`. The ports served here are
+/// on `handle`'s runtime and close with it.
+pub(super) fn listen(
+    handle: &Handle,
+    transports: &[Transport],
+) -> Result<Vec<(Transport, SocketAddr)>, String> {
+    let port = |transport| match transport {
+        Transport::Snowflake => snowflake::port(),
+        served => serve_on(handle, served).map_err(text),
+    };
+    transports
+        .iter()
+        .map(|transport| Ok((*transport, port(*transport)?)))
         .collect()
+}
+
+fn serve_on(handle: &Handle, transport: Transport) -> std::io::Result<SocketAddr> {
+    let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+    listener.set_nonblocking(true)?;
+    let port = listener.local_addr()?;
+    handle.spawn(serve(listener, transport));
+    Ok(port)
 }
 
 async fn serve(listener: std::net::TcpListener, transport: Transport) {
@@ -86,6 +112,7 @@ async fn carry(mut app: TcpStream, transport: Transport) -> Result<(), String> {
     let reached = match transport {
         Transport::Obfs4 => obfs4_bridge(&request).await,
         Transport::Webtunnel => webtunnel_bridge(&request).await,
+        Transport::Snowflake => Err("snowflake serves its own port".to_string()),
     };
     let _ = socks::answer(&mut app, reached.is_ok()).await;
     let mut bridge = reached?;

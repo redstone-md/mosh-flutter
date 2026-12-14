@@ -6,7 +6,6 @@
 //! state: they are read before the encrypted store opens, and with any
 //! line saved Tor is never entered without a bridge.
 
-use std::net::SocketAddr;
 use std::path::Path;
 
 use arti_client::config::pt::TransportConfigBuilder;
@@ -48,13 +47,23 @@ pub fn checked(pasted: &str) -> Result<Vec<String>, String> {
         .collect()
 }
 
-fn bridge(line: &str) -> Result<BridgeConfigBuilder, String> {
+/// A bridge and the transport it is reached through; none is a bridge
+/// that speaks plain Tor.
+fn bridge(line: &str) -> Result<(BridgeConfigBuilder, Option<Transport>), String> {
     let bridge: BridgeConfigBuilder = line.parse().map_err(text)?;
     bridge.build().map_err(text)?;
-    match bridge.get_transport() {
-        None | Some("") => Ok(bridge),
-        Some(name) if Transport::ALL.iter().any(|known| known.name() == name) => Ok(bridge),
-        Some(name) => Err(format!("{name} bridges are not supported")),
+    let transport = match bridge.get_transport() {
+        None | Some("") => None,
+        Some(name) => Some(usable(name)?),
+    };
+    Ok((bridge, transport))
+}
+
+fn usable(name: &str) -> Result<Transport, String> {
+    match Transport::named(name) {
+        Some(transport) if transport.available() => Ok(transport),
+        Some(_) => Err(format!("{name} bridges are not part of this build")),
+        None => Err(format!("{name} bridges are not supported")),
     }
 }
 
@@ -76,8 +85,7 @@ pub(super) fn config(dirs: &TorDirs, handle: &Handle) -> Result<TorClientConfig,
     let lines = load(dirs)?;
     let mut builder = TorClientConfigBuilder::from_directories(&dirs.state, &dirs.cache);
     if !lines.is_empty() {
-        let ports = obfuscation::listen(handle).map_err(text)?;
-        through(&mut builder, &lines, &ports)?;
+        through(&mut builder, &lines, handle)?;
         let note = format!("entering through {} bridge(s)", lines.len());
         dlog::write(LogLevel::Info, kinds::CONNECT, "tor", &note);
     }
@@ -87,16 +95,19 @@ pub(super) fn config(dirs: &TorDirs, handle: &Handle) -> Result<TorClientConfig,
 fn through(
     builder: &mut TorClientConfigBuilder,
     lines: &[String],
-    ports: &[(Transport, SocketAddr)],
+    handle: &Handle,
 ) -> Result<(), String> {
+    let mut transports = Vec::new();
     for line in lines {
-        builder.bridges().bridges().push(bridge(line)?);
+        let (bridge, transport) = bridge(line)?;
+        builder.bridges().bridges().push(bridge);
+        transports.extend(transport.filter(|needed| !transports.contains(needed)));
     }
-    for (transport, port) in ports {
+    for (transport, port) in obfuscation::listen(handle, &transports)? {
         let mut config = TransportConfigBuilder::default();
         config
             .protocols(vec![transport.name().parse().map_err(text)?])
-            .proxy_addr(*port);
+            .proxy_addr(port);
         builder.bridges().transports().push(config);
     }
     Ok(())

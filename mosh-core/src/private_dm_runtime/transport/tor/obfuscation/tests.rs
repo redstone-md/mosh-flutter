@@ -29,12 +29,7 @@ async fn echo(mut stream: impl AsyncRead + AsyncWrite + Unpin) {
 }
 
 fn port(transport: Transport) -> SocketAddr {
-    let ports = listen(&Handle::current()).unwrap();
-    ports
-        .into_iter()
-        .find(|(of, _)| *of == transport)
-        .unwrap()
-        .1
+    listen(&Handle::current(), &[transport]).unwrap()[0].1
 }
 
 /// What arti sends a transport it did not start: the settings as the
@@ -143,4 +138,16 @@ async fn bytes_reach_a_webtunnel_bridge_by_its_url_and_come_back() {
 async fn a_request_without_bridge_settings_is_refused() {
     let at = server(|_| async {}).await;
     assert!(!ask(port(Transport::Obfs4), "", at).await.1);
+}
+
+// No broker is asked: a setting the client cannot read turns the
+// connection away before it reaches for the network.
+#[tokio::test]
+async fn the_snowflake_library_serves_one_port_and_reads_the_bridge_settings() {
+    let port = port(Transport::Snowflake);
+    assert_eq!(port, self::port(Transport::Snowflake), "started once");
+
+    let nowhere = SocketAddr::from((Ipv4Addr::LOCALHOST, 1));
+    let unreadable = "url=https://broker.example/;max=many";
+    assert!(!ask(port, unreadable, nowhere).await.1);
 }

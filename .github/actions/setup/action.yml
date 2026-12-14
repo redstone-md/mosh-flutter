@@ -64,13 +64,24 @@ runs:
         path: moss-runtime
         key: moss-desktop-${{ runner.os }}-go1.25.9-${{ hashFiles('moss/**/*.go', 'moss/**/*.mmdb.gz', 'moss/go.mod', 'moss/go.sum', 'scripts/moss-prepare.mjs') }}
 
+    # The Snowflake transport is a second cgo library (mosh-snowflake/), which
+    # the Tor bridge tests of mosh-core load beside Moss. Cached like Moss, on
+    # its sources. It builds with the Go its own go.mod names, which the
+    # installed Go downloads (GOTOOLCHAIN in scripts/support/snowflake.mjs).
+    - if: inputs.moss == 'true'
+      id: snowflake-desktop
+      uses: actions/cache/restore@v4
+      with:
+        path: snowflake-runtime
+        key: snowflake-desktop-${{ runner.os }}-${{ hashFiles('mosh-snowflake/**', 'scripts/snowflake-prepare.mjs', 'scripts/support/snowflake.mjs') }}
+
     # moss-prepare pins GOTOOLCHAIN=go1.25.9; installing that exact version
     # makes the toolchain directive a no-op (no on-the-fly download). No Go
     # cache: setup-go would save it from pull requests too, and the moss
     # library cache above skips the Go build in every desktop job. Only the
     # moss builds and the license job run Go, so a desktop job with its
     # library restored installs none: 20 seconds on Windows.
-    - if: inputs.go == 'true' || (inputs.moss == 'true' && steps.moss-desktop.outputs.cache-hit != 'true')
+    - if: inputs.go == 'true' || (inputs.moss == 'true' && (steps.moss-desktop.outputs.cache-hit != 'true' || steps.snowflake-desktop.outputs.cache-hit != 'true'))
       uses: actions/setup-go@v5
       with:
         go-version: '1.25.9'
@@ -162,3 +173,13 @@ runs:
       with:
         path: moss-runtime
         key: ${{ steps.moss-desktop.outputs.cache-primary-key }}
+
+    - if: inputs.moss == 'true' && steps.snowflake-desktop.outputs.cache-hit != 'true'
+      shell: bash
+      run: node scripts/snowflake-prepare.mjs
+
+    - if: inputs.moss == 'true' && steps.snowflake-desktop.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@v4
+      with:
+        path: snowflake-runtime
+        key: ${{ steps.snowflake-desktop.outputs.cache-primary-key }}
