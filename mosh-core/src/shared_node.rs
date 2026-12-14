@@ -275,6 +275,7 @@ fn start_node_on(
     Ok(node)
 }
 
+mod binding;
 mod onion_relay;
 
 #[cfg(test)]

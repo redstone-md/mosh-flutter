@@ -2,6 +2,7 @@
 //!
 //! Read leases cover every FFI operation. Suspension holds the write lease, so
 //! Stop cannot race publication/media, and existing session Arcs remain valid.
+use super::config::with_bind;
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Deref;
@@ -31,6 +32,9 @@ pub(super) struct NativeNode {
     /// When the current handle's node was born, which is when its network
     /// id started.
     pub born_ms: u64,
+    /// The interface a later rebind chose, replacing whatever the birth
+    /// config named. `Some(None)` routes by the OS table again.
+    pub bind: Option<Option<String>>,
 }
 
 impl NativeNode {
@@ -39,6 +43,7 @@ impl NativeNode {
             handle: Some(handle),
             registrations: Registrations::default(),
             born_ms: crate::conversation::now_ms(),
+            bind: None,
         }
     }
 }
@@ -153,6 +158,36 @@ impl MossNode {
         }
     }
 
+    /// Moves a running node onto `bind`, or back to the OS routing table
+    /// for `None`, without a process restart: Moss resolves the interface
+    /// only when a node is born, so the native node is replaced and every
+    /// registration moves with it. A suspended node takes the binding on
+    /// resume. A binding Moss refuses must not leave the node down (the
+    /// adapter can vanish between the inventory and the bind), so the
+    /// replacement then falls back to default routing.
+    pub(crate) fn rebind_transport(&self, bind: Option<String>) -> Result<(), MossFfiError> {
+        let mut state = self
+            .native
+            .write()
+            .unwrap_or_else(|error| error.into_inner());
+        let pinned = bind.is_some();
+        state.bind = Some(bind);
+        let Some(handle) = state.handle.take() else {
+            return Ok(());
+        };
+        if let Err(error) = self.stop_native(handle) {
+            log_rebind(&format!("the old node did not stop cleanly: {error}"));
+        }
+        match self.replace_native(&mut state) {
+            Err(error) if pinned => {
+                log_rebind(&format!("binding refused, using default routing: {error}"));
+                state.bind = Some(None);
+                self.replace_native(&mut state)
+            }
+            result => result,
+        }
+    }
+
     fn stop_native(&self, handle: MossHandle) -> Result<(), MossFfiError> {
         // SAFETY: the caller holds the exclusive lease, which has drained all
         // calls using this handle. Moss_Stop releases the handle whatever it
@@ -168,7 +203,8 @@ impl MossNode {
     /// Births a native node with a network id of its own and moves every
     /// registration onto it.
     fn replace_native(&self, state: &mut NativeNode) -> Result<(), MossFfiError> {
-        let replacement = self.runtime.init_node(&self.mesh_id, &self.config_json)?;
+        let config = with_bind(&self.config_json, state.bind.as_ref());
+        let replacement = self.runtime.init_node(&self.mesh_id, &config)?;
         replacement.restore(&state.registrations)?;
         let handle = replacement
             .native
@@ -220,4 +256,13 @@ impl MossNode {
         }
         Ok(())
     }
+}
+
+fn log_rebind(message: &str) {
+    crate::diagnostics_log::write(
+        crate::diagnostics_log::LogLevel::Warn,
+        crate::diagnostics_log::kinds::CONNECT,
+        "vpn-bypass",
+        message,
+    );
 }

@@ -166,3 +166,21 @@ fn build_test_moss_library() -> std::path::PathBuf {
 
     output_path
 }
+
+/// A rebind edits only the binding: every other key Moss was born with,
+/// including a test override, reaches the replacement node unchanged.
+#[test]
+fn a_rebind_replaces_only_the_binding_in_the_node_config() {
+    let born = r#"{"listen_port":17,"bind_interface":"Ethernet","nat":{"upnp_enabled":true}}"#;
+    let parse = |json: String| serde_json::from_str::<serde_json::Value>(&json).unwrap();
+
+    assert_eq!(config::with_bind(born, None), born);
+    let moved = parse(config::with_bind(born, Some(&Some("en0".into()))));
+    assert_eq!(moved["bind_interface"], "en0");
+    assert_eq!(moved["listen_port"], 17);
+    assert_eq!(moved["nat"]["upnp_enabled"], true);
+    let unbound = parse(config::with_bind(born, Some(&None)));
+    assert!(unbound.get("bind_interface").is_none());
+    assert_eq!(unbound["listen_port"], 17);
+    assert_eq!(config::with_bind("not json", Some(&None)), "not json");
+}
