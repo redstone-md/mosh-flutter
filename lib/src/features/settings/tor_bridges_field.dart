@@ -91,6 +91,9 @@ class _TorBridgesFieldState extends ConsumerState<TorBridgesField> {
             bucket: _scroll,
             child: TextField(
               controller: _lines,
+              // A read or a save that is under way ends by writing the saved
+              // lines here: nothing typed meanwhile is there to be lost.
+              enabled: !_busy,
               minLines: 3,
               maxLines: 6,
               autocorrect: false,
@@ -115,8 +118,12 @@ class _TorBridgesFieldState extends ConsumerState<TorBridgesField> {
       if (_error case final error?)
         InlineError(message: error)
       else if (saved != null)
-        Text(saved == 0 ? l.torBridgesOff : l.torBridgesSaved(saved),
-            style: text),
+        // Announced when a save or a removal changes it.
+        Semantics(
+          liveRegion: true,
+          child: Text(saved == 0 ? l.torBridgesOff : l.torBridgesSaved(saved),
+              style: text),
+        ),
     ]);
   }
 }
