@@ -45,6 +45,7 @@ pubspec.lock.
 | Moss | MIT | Ours. |
 | Rust crates of `mosh-core`, the libwebrtc engine and the camera helper | MIT, MIT-0, Apache-2.0 (also WITH LLVM-exception), 0BSD, BSD-1/2/3-Clause, ISC, Zlib, zlib-acknowledgement, Unicode-3.0, BSL-1.0, Unlicense, CC0-1.0 | Permissive. |
 | `hpke-rs` and its backends | MPL-2.0 | File-level copyleft, compatible with the GPL and the stores; its source is public and unmodified. |
+| `webpki-roots` (Tor bridges over webtunnel) | CDLA-Permissive-2.0 | Permissive data license over Mozilla's root certificate list; no copyleft and no notice beyond the license text. |
 | `mozjpeg` (camera helper, desktop) | IJG | Needs the IJG acknowledgement, now in [THIRD_PARTY_NOTICES](../mosh-media/THIRD_PARTY_NOTICES.md). |
 | `r-efi` | MIT OR Apache-2.0 OR LGPL-2.1+ | Used under MIT or Apache-2.0. |
 | `webrtc-sys`, `libwebrtc` crates | Apache-2.0 | Permissive; patches in `third_party/*-patches`. |

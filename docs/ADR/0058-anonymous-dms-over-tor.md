@@ -201,6 +201,8 @@ unless a rename note has to.
 - A linked device of a build before MOSH-178 names no onion in its claim, so
   an anonymous chat still cannot reach it; it fails closed.
 - arti does not call onion services production-ready, so the mode is beta.
+- Where the network blocks Tor, it is entered through bridges the user
+  saved ([ADR 0060](0060-tor-bridges-with-transports-in-the-process.md)).
 - Live Tor is covered by one network test (`mosh-core/tests/tor_dm.rs`), a
   DM, a contact route and an owner restart under a pending request.
 - Once a trusted side heard its counterpart over Moss, it starts Tor for that

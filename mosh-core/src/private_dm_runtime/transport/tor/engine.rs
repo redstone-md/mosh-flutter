@@ -71,6 +71,16 @@ impl Engine {
         }
     }
 
+    /// Stops a running Tor and starts it again, to take a changed config.
+    pub(super) fn restart(&self, shared: &Arc<Shared>, dirs: &TorDirs) {
+        let mut state = lock(&self.state);
+        if let Some(runtime) = state.runtime.take() {
+            runtime.shutdown_background();
+            shared.stopped();
+        }
+        self.apply(&mut state, shared, dirs);
+    }
+
     /// Whether something wants Tor for good, beyond any hold.
     pub(super) fn demanded(&self) -> bool {
         lock(&self.state).wanted

@@ -13,9 +13,8 @@ use tor_hsservice::{handle_rend_requests, HsNickname, StreamRequest};
 use tor_proto::stream::IncomingStreamRequest;
 use tor_rtcompat::tokio::TokioRustlsRuntime;
 
-use super::keys::Keys;
 use super::network::{go_online, Connection, Hosted, Hosting, Network, PORT};
-use super::{Shared, TorDirs, TorPhase, TorStatus};
+use super::{bridges, Shared, TorDirs, TorPhase, TorStatus};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 
 type Client = TorClient<TokioRustlsRuntime>;
@@ -123,9 +122,9 @@ fn launch(
     // arti leaves the TLS provider to the app and panics without one; a
     // provider installed earlier is just as good.
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    let keys = Keys::open(dirs)?;
+    let config = bridges::config(dirs, &handle)?;
     let client = TorClient::with_runtime(TokioRustlsRuntime::from(handle))
-        .config(keys.config().clone())
+        .config(config)
         .create_unbootstrapped()
         .map_err(|error| error.to_string())?;
     let dm = go_online(shared, Arc::new(Arti(Arc::clone(&client))))?;
