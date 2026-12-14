@@ -5,6 +5,8 @@ import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/app/mosh_theme.dart';
 
 import 'package:mosh/src/features/shared/mosh_notice.dart';
+import 'package:mosh/src/features/vpn/network_choice_apply.dart';
+import 'package:mosh/src/platform/desktop_app_relauncher.dart';
 
 import 'first_run_profile.dart';
 
@@ -21,7 +23,12 @@ class SetupHeading extends StatelessWidget {
     final (title, body) = switch (step) {
       SetupStep.name => (l.firstRunNameQuestion, l.firstRunNameBody),
       SetupStep.device => (l.firstRunDeviceTitle, l.firstRunDeviceBody),
-      SetupStep.network => (l.firstRunNetworkTitle, l.firstRunNetworkBody),
+      SetupStep.network => (
+          l.firstRunNetworkTitle,
+          NetworkChoiceApply.of(DesktopAppRelauncherScope.of(context)).isLive
+              ? l.firstRunNetworkBodyLive
+              : l.firstRunNetworkBody
+        ),
     };
     return Column(
         mainAxisSize: MainAxisSize.min,

@@ -20,20 +20,21 @@ class ConnectionSettingsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
     final relauncher = DesktopAppRelauncherScope.of(context);
+    final live = NetworkChoiceApply.of(relauncher).isLive;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const AndroidWaitingSettings(),
       SettingsDisclosure(
         key: const PageStorageKey('connection-vpn'),
         icon: MoshIcons.network,
         title: l.settingsVpnTitle,
-        summary: l.settingsVpnSummary,
+        summary: live ? l.settingsVpnSummaryLive : l.settingsVpnSummary,
         label: l.settingsVpnSetup,
         child: BindInterfaceField(
           bridge: ref.watch(bridgeFacadeProvider),
           l: l,
           onAccept: relauncher.relaunch,
           canRelaunch: relauncher.supported,
-          appliesLive: NetworkChoiceApply.of(relauncher).isLive,
+          appliesLive: live,
         ),
       ),
       const OnionRelayToggle(),

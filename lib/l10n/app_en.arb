@@ -33,6 +33,12 @@
   "firstRunDeviceError": "Could not finish the device step. Retry or cancel the pending link.",
   "firstRunNetworkTitle": "Choose your connection",
   "firstRunNetworkBody": "Use the system connection, or choose a physical network interface if a VPN interferes with discovery.",
+  "firstRunNetworkBodyLive": "Use the system connection, or go around a VPN if it interferes with discovery.",
+  "@firstRunNetworkBodyLive": {"description": "Setup network step body on hosts that follow the active network instead of a picked adapter (iOS)."},
+  "firstRunBypassLive": "Go around the VPN",
+  "@firstRunBypassLive": {"description": "Setup connection option on iOS: VPN bypass without naming an adapter."},
+  "firstRunBypassHintLive": "Mosh will connect outside your VPN over Wi-Fi or mobile data, whichever is up, and follow you between them. Peers and trackers may see your real network address.",
+  "@firstRunBypassHintLive": {"description": "Hint under the setup connection choice on iOS when VPN bypass is picked."},
   "firstRunVpnDetected": "Your VPN currently carries the default network route.",
   "firstRunNetworkAdapter": "Connection",
   "firstRunAutomatic": "Automatic, system connection",
@@ -1991,6 +1997,8 @@
     "description": "Line in the VPN card of Connection settings that opens the bypass switch and the choice of a network adapter"
   },
   "settingsVpnSummary": "Choose an adapter to route Mosh around a VPN.",
+  "settingsVpnSummaryLive": "Route Mosh around a VPN over Wi-Fi and mobile data.",
+  "@settingsVpnSummaryLive": {"description": "Summary of the VPN bypass disclosure on hosts with no adapter selector (iOS)."},
   "settingsOnionRelayTitle": "Relay traffic for others",
   "@settingsOnionRelayTitle": {
     "description": "Desktop-only settings switch: consent to relay other users' onion-routed packets"
