@@ -18,9 +18,9 @@ const EGRESS_PROBE: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(1, 1, 
 const APPLE_VPN_PREFIXES: &[&str] = &["utun", "ipsec", "ppp"];
 
 /// Apple interfaces that are up and addressed but lead nowhere a peer can be
-/// reached: AirDrop/AirPlay links, the Personal Hotspot bridge and its access
-/// point, and the legacy tunnel stubs.
-const APPLE_VIRTUAL_PREFIXES: &[&str] = &["awdl", "llw", "bridge", "ap", "anpi", "gif", "stf"];
+/// reached: AirDrop/AirPlay links, the Personal Hotspot access point, and the
+/// legacy tunnel stubs.
+const APPLE_VIRTUAL_PREFIXES: &[&str] = &["awdl", "llw", "ap", "anpi", "gif", "stf"];
 
 pub fn enumerate() -> Result<Vec<NetworkInterfaceInfo>, String> {
     let raw = if_addrs::get_if_addrs().map_err(|e| e.to_string())?;
@@ -106,9 +106,17 @@ fn classify_apple(info: &mut NetworkInterfaceInfo) {
     if APPLE_VPN_PREFIXES.contains(&kind) {
         info.is_virtual = true;
         info.is_vpn = true;
-    } else if APPLE_VIRTUAL_PREFIXES.contains(&kind) {
+    } else if APPLE_VIRTUAL_PREFIXES.contains(&kind) || is_sharing_bridge(&info.name) {
         info.is_virtual = true;
     }
+}
+
+/// Personal Hotspot and Internet Sharing bridges are numbered from 100.
+/// `bridge0` on a Mac is the Thunderbolt Bridge, a real link to another host.
+fn is_sharing_bridge(name: &str) -> bool {
+    name.strip_prefix("bridge")
+        .and_then(|unit| unit.parse::<u32>().ok())
+        .is_some_and(|unit| unit >= 100)
 }
 
 fn is_routable(ip: IpAddr) -> bool {

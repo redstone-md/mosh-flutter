@@ -102,45 +102,77 @@ pub fn next_binding(
     (wanted.as_deref() != current).then_some(wanted)
 }
 
+/// What one watcher keeps between checks.
+#[derive(Default)]
+pub(crate) struct Follower {
+    /// The adapter Moss last refused. It is not asked for again until the
+    /// choice changes: every attempt replaces the node, and a node replaced
+    /// every few seconds reaches nobody.
+    refused: Option<String>,
+}
+
 /// Starts following network changes for the life of `node`, on hosts whose
-/// policy is to follow. Elsewhere it does nothing.
-pub(crate) fn watch(data_dir: PathBuf, node: Weak<SharedMossNode>) {
+/// policy is to follow. Elsewhere it does nothing. `moved` replaces the
+/// running node the way a network id rotation does, so every room and call
+/// hears of it.
+pub(crate) fn watch(data_dir: PathBuf, node: Weak<SharedMossNode>, moved: fn()) {
     if BindingPolicy::host() != BindingPolicy::Follow {
         return;
     }
     let spawned = std::thread::Builder::new()
         .name("vpn-follow".into())
         .spawn(move || {
-            while let Some(node) = node.upgrade() {
-                check(&data_dir, &node);
-                drop(node);
+            let mut follower = Follower::default();
+            loop {
                 std::thread::sleep(WATCH_INTERVAL);
+                let Some(node) = node.upgrade() else {
+                    return;
+                };
+                follower.check(&data_dir, &node, moved);
             }
         });
     if let Err(error) = spawned {
-        log(&format!("network changes are not followed: {error}"));
+        log(
+            LogLevel::Warn,
+            &format!("network changes are not followed: {error}"),
+        );
     }
 }
 
-/// One comparison of the saved consent and live interfaces with the binding.
-pub(crate) fn check(data_dir: &Path, node: &SharedMossNode) {
-    let Ok(interfaces) = crate::network_inventory::list_interfaces() else {
-        return;
-    };
-    let consent = vpn_consent::load(data_dir);
-    let current = crate::moss_ffi::current_bind_interface();
-    let Some(next) = next_binding(consent.as_ref(), &interfaces, current.as_deref()) else {
-        return;
-    };
-    let target = next.clone().unwrap_or_else(|| "default routing".into());
-    match node.rebind(next) {
-        Ok(()) => log(&format!("VPN bypass moved to {target}")),
-        Err(error) => log(&format!("VPN bypass could not move to {target}: {error}")),
+impl Follower {
+    /// One comparison of the saved consent and live interfaces with the
+    /// binding.
+    pub(crate) fn check(&mut self, data_dir: &Path, node: &SharedMossNode, moved: impl Fn()) {
+        let Ok(interfaces) = crate::network_inventory::list_interfaces() else {
+            return;
+        };
+        let consent = vpn_consent::load(data_dir);
+        let current = crate::moss_ffi::current_bind_interface();
+        let Some(next) = next_binding(consent.as_ref(), &interfaces, current.as_deref()) else {
+            self.refused = None;
+            return;
+        };
+        if next.is_some() && next == self.refused {
+            return;
+        }
+        node.rebind(next.clone());
+        moved();
+        let target = next.clone().unwrap_or_else(|| "default routing".into());
+        if crate::moss_ffi::current_bind_interface() == next {
+            self.refused = None;
+            log(LogLevel::Info, &format!("VPN bypass moved to {target}"));
+        } else {
+            log(
+                LogLevel::Warn,
+                &format!("VPN bypass could not move to {target}"),
+            );
+            self.refused = next;
+        }
     }
 }
 
-fn log(message: &str) {
-    dlog::write(LogLevel::Warn, kinds::CONNECT, "vpn-bypass", message);
+fn log(level: LogLevel, message: &str) {
+    dlog::write(level, kinds::CONNECT, "vpn-bypass", message);
 }
 
 #[cfg(test)]

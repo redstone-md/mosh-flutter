@@ -165,34 +165,86 @@ fn only_ios_follows_the_network() {
     assert_eq!(BindingPolicy::host(), expected);
 }
 
+/// Restores the process-wide binding the test started with.
+struct RestoreBinding(Option<String>);
+
+impl Drop for RestoreBinding {
+    fn drop(&mut self) {
+        crate::moss_ffi::set_bind_interface(self.0.take());
+    }
+}
+
+fn idle_node() -> std::sync::Arc<SharedMossNode> {
+    let moss = crate::moss_ffi::MossFfiRuntime::load_default().expect("Moss runtime");
+    SharedMossNode::new(std::sync::Arc::new(moss))
+}
+
 /// The watcher's one step against the real inventory: saved consent binds
-/// the interface that is up, and withdrawing it unbinds, with no restart.
+/// the interface that is up, and withdrawing it unbinds. Each change asks
+/// for the node to be moved once; a settled binding asks for nothing.
 #[test]
 fn a_check_applies_saved_consent_and_its_withdrawal_to_the_process() {
     let _lock = crate::moss_ffi::MOSS_TEST_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let before = crate::moss_ffi::current_bind_interface();
+    let _binding = RestoreBinding(crate::moss_ffi::current_bind_interface());
     crate::moss_ffi::set_bind_interface(None);
     let directory = crate::test_temp_directory::TempDirectory::new("vpn-follow-check");
-    let moss = crate::moss_ffi::MossFfiRuntime::load_default().expect("Moss runtime");
-    let node = SharedMossNode::new(std::sync::Arc::new(moss));
+    let node = idle_node();
     let interfaces = crate::network_inventory::list_interfaces().expect("inventory");
     let live = follow(&interfaces).map(|iface| iface.name.clone());
+    let moves = std::cell::Cell::new(0);
+    let moved = || moves.set(moves.get() + 1);
+    let mut follower = Follower::default();
 
-    check(directory.path(), &node);
+    follower.check(directory.path(), &node, moved);
     assert_eq!(
         crate::moss_ffi::current_bind_interface(),
         None,
         "no consent"
     );
+    assert_eq!(moves.get(), 0);
 
     vpn_consent::save(directory.path(), &consent("saved-elsewhere")).expect("save");
-    check(directory.path(), &node);
+    follower.check(directory.path(), &node, moved);
+    follower.check(directory.path(), &node, moved);
     assert_eq!(crate::moss_ffi::current_bind_interface(), live);
+    assert_eq!(moves.get(), usize::from(live.is_some()));
 
     vpn_consent::clear(directory.path()).expect("clear");
-    check(directory.path(), &node);
+    follower.check(directory.path(), &node, moved);
     assert_eq!(crate::moss_ffi::current_bind_interface(), None);
-    crate::moss_ffi::set_bind_interface(before);
+    assert_eq!(moves.get(), 2 * usize::from(live.is_some()));
+}
+
+/// Moss refusing the adapter leaves the app on default routing. Asking
+/// again on every check would replace the node every few seconds.
+#[test]
+fn a_refused_adapter_is_not_asked_for_again_until_the_choice_changes() {
+    let _lock = crate::moss_ffi::MOSS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _binding = RestoreBinding(crate::moss_ffi::current_bind_interface());
+    crate::moss_ffi::set_bind_interface(None);
+    let interfaces = crate::network_inventory::list_interfaces().expect("inventory");
+    if follow(&interfaces).is_none() {
+        // Offline hosts never ask for an adapter, which the pure cases cover.
+        return;
+    }
+    let directory = crate::test_temp_directory::TempDirectory::new("vpn-follow-refused");
+    vpn_consent::save(directory.path(), &consent("en0")).expect("save");
+    let node = idle_node();
+    let moves = std::cell::Cell::new(0);
+    // Stands in for Moss refusing the adapter: the node comes up unbound.
+    let refuse = || {
+        moves.set(moves.get() + 1);
+        crate::moss_ffi::set_bind_interface(None);
+    };
+    let mut follower = Follower::default();
+
+    follower.check(directory.path(), &node, refuse);
+    follower.check(directory.path(), &node, refuse);
+    follower.check(directory.path(), &node, refuse);
+    assert_eq!(moves.get(), 1);
+    assert_eq!(crate::moss_ffi::current_bind_interface(), None);
 }

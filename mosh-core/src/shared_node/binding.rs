@@ -1,18 +1,18 @@
-//! Moving the shared node to another network interface while it runs.
+//! Choosing the network interface the shared node runs on while it is up.
 use super::*;
 
 impl SharedMossNode {
-    /// Binds every node from now on to `bind`, and moves the running one
-    /// there. `None` returns to the OS routing table. The app-wide binding is
-    /// updated first, under the node lock, so a node born concurrently cannot
-    /// start on the interface that was just left.
-    pub(crate) fn rebind(&self, bind: Option<String>) -> Result<(), SharedNodeError> {
+    /// Binds every node from now on to `bind`; `None` returns to the OS
+    /// routing table. The running node takes it when it is next replaced,
+    /// which the caller asks for through the same path that rotates a
+    /// network id, so rooms and calls hear that the node moved. Nothing here
+    /// waits on Moss.
+    pub(crate) fn rebind(&self, bind: Option<String>) {
         let state = self.lock();
         crate::moss_ffi::set_bind_interface(bind.clone());
         if let Some(node) = state.node.as_ref() {
-            node.rebind_transport(bind)?;
+            node.set_binding(bind);
         }
-        Ok(())
     }
 }
 
@@ -59,24 +59,29 @@ mod tests {
         node.subscribe_room(&room, "chat").expect("subscribe");
         let born = node.public_key_hex().expect("network id");
 
-        let Some(adapter) = physical_adapter() else {
-            eprintln!("no physical IPv4 adapter; live adapter bind not exercised");
-            return;
-        };
-        shared.rebind(Some(adapter.clone())).expect("rebind");
-        assert_eq!(crate::moss_ffi::current_bind_interface(), Some(adapter));
-        assert!(node.transport_running());
-        assert!(node.subscribed_to_room(&room, "chat"));
-        assert_ne!(node.public_key_hex().expect("network id"), born);
-
-        shared.rebind(None).expect("unbind");
+        shared.rebind(None);
+        node.rotate_network_id();
         assert_eq!(crate::moss_ffi::current_bind_interface(), None);
         assert!(node.transport_running());
+        assert!(node.subscribed_to_room(&room, "chat"));
+        let unbound = node.public_key_hex().expect("network id");
+        assert_ne!(unbound, born, "a replacement node, not the old one");
+
+        // A host with no connected adapter still proved the swap above.
+        if let Some(adapter) = physical_adapter() {
+            shared.rebind(Some(adapter.clone()));
+            node.rotate_network_id();
+            assert_eq!(crate::moss_ffi::current_bind_interface(), Some(adapter));
+            assert!(node.transport_running());
+            assert!(node.subscribed_to_room(&room, "chat"));
+            assert_ne!(node.public_key_hex().expect("network id"), unbound);
+        }
         shared.release();
     }
 
     /// An adapter that vanished between the inventory and the bind must
-    /// cost the binding, never the node.
+    /// cost the binding, never the node, and the app must stop reporting a
+    /// bypass that is not in force.
     #[test]
     fn an_adapter_moss_refuses_leaves_the_node_running_on_default_routing() {
         let _lock = crate::moss_ffi::MOSS_TEST_LOCK
@@ -89,17 +94,17 @@ mod tests {
         let shared = shared_node();
         let node = shared.acquire(0, None).expect("node starts");
 
-        shared
-            .rebind(Some("mosh-no-such-adapter".into()))
-            .expect("falls back instead of failing");
+        shared.rebind(Some("mosh-no-such-adapter".into()));
+        node.rotate_network_id();
         assert!(node.transport_running());
+        assert_eq!(crate::moss_ffi::current_bind_interface(), None);
         shared.release();
     }
 
     /// A suspended node has no native node to replace; it must stay
-    /// suspended and come up on the new binding when resumed.
+    /// suspended, and resume even when the adapter chosen meanwhile is gone.
     #[test]
-    fn a_suspended_node_takes_the_binding_when_it_resumes() {
+    fn a_suspended_node_resumes_past_a_binding_that_went_stale() {
         let _lock = crate::moss_ffi::MOSS_TEST_LOCK
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -111,10 +116,12 @@ mod tests {
         shared.start_suspended_if_idle(true);
         let node = shared.acquire(0, None).expect("a suspended node is built");
 
-        shared.rebind(None).expect("rebind while suspended");
-        assert!(!node.transport_running());
-        node.resume_transport().expect("resumes");
+        shared.rebind(Some("mosh-no-such-adapter".into()));
+        assert!(!node.transport_running(), "a rebind never resumes a node");
+        node.resume_transport()
+            .expect("resumes despite a stale adapter");
         assert!(node.transport_running());
+        assert_eq!(crate::moss_ffi::current_bind_interface(), None);
         shared.release();
     }
 }

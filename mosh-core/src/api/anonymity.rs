@@ -158,7 +158,7 @@ fn update(data_dir: &Path, change: impl FnOnce(&mut AlwaysAnonymous)) -> Result<
 
 /// Moves the node once every chat left the direct path. Without a chat
 /// runtime there is no chat to leave, so the node, if any, moves at once.
-fn move_node() {
+pub(crate) fn move_node() {
     match crate::api::private_dm::ensure_runtime() {
         Ok(runtime) => runtime.move_node(),
         Err(_) => {

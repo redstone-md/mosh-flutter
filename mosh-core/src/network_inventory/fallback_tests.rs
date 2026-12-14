@@ -121,3 +121,10 @@ fn the_live_inventory_marks_at_most_the_egress_interface() {
     let marked = list.iter().filter(|iface| iface.is_default_route).count();
     assert_eq!(marked, usize::from(egress_ipv4().is_some()));
 }
+
+/// A Mac's Thunderbolt Bridge links two computers and can carry Moss.
+#[test]
+fn a_thunderbolt_bridge_stays_a_physical_adapter() {
+    let list = inventory(&[address("bridge0", 9, "169.254.20.1")], None, true);
+    assert!(!named(&list, "bridge0").is_virtual);
+}
