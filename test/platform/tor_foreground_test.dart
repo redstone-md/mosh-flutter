@@ -1,3 +1,4 @@
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
@@ -92,6 +93,8 @@ void main() {
     final container = ProviderContainer(overrides: [
       iosSystemCallsProvider.overrideWithValue(IosSystemCalls()),
       bridgeFacadeProvider.overrideWithValue(bridge),
+      // The calls' own say on Tor, without the grace after leaving.
+      torBackgroundGraceProvider.overrideWithValue(Duration.zero),
     ]);
     addTearDown(container.dispose);
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -125,6 +128,8 @@ void main() {
     final container = ProviderContainer(overrides: [
       iosSystemCallsProvider.overrideWithValue(calls),
       bridgeFacadeProvider.overrideWithValue(bridge),
+      // The calls' own say on Tor, without the grace after leaving.
+      torBackgroundGraceProvider.overrideWithValue(Duration.zero),
     ]);
     addTearDown(container.dispose);
     Future<void> runnerSays(String method) =>
@@ -159,5 +164,92 @@ void main() {
     expect(allowed(), [true, false, true], reason: 'the shown call runs on');
     await runnerSays('end');
     expect(allowed(), [true, false, true, false]);
+  });
+
+  group('an iPhone that leaves the screen', () {
+    const grace = Duration(seconds: 30);
+    late ScriptableBridge bridge;
+    late DateTime now;
+
+    List<bool> allowed() =>
+        bridge.argValues<bool>(BridgeMethod.setTorAllowed, 'allowed');
+    void background() => [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused
+        ].forEach(binding.handleAppLifecycleStateChanged);
+    void foreground() => [
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed
+        ].forEach(binding.handleAppLifecycleStateChanged);
+
+    /// Runs `body` on an iPhone whose timers and clock the test moves.
+    void onPhone(void Function(FakeAsync async) body) {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      bridge = ScriptableBridge();
+      now = DateTime(2026, 12, 14, 19, 40);
+      fakeAsync((async) {
+        final container = ProviderContainer(overrides: [
+          iosSystemCallsProvider.overrideWithValue(null),
+          bridgeFacadeProvider.overrideWithValue(bridge),
+          torBackgroundGraceProvider.overrideWithValue(grace),
+          torClockProvider.overrideWithValue(() => now),
+        ]);
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        container.listen(torForegroundProvider, (_, __) {});
+        body(async);
+        container.dispose();
+      });
+    }
+
+    /// Time passes with the process running, so timers fire.
+    void awake(FakeAsync async, Duration time) {
+      now = now.add(time);
+      async.elapse(time);
+    }
+
+    // Regression: a user who switched apps for a few seconds came back to
+    // a Tor that was stopped and had to start anew, so a contact never
+    // reached the phone's onion service in the time Mosh stayed open.
+    test('keeps Tor when it comes back within the grace', () {
+      onPhone((async) {
+        background();
+        awake(async, const Duration(seconds: 10));
+        foreground();
+        awake(async, grace * 2);
+
+        expect(allowed(), [true]);
+      });
+    });
+
+    test('stops Tor once the grace is over', () {
+      onPhone((async) {
+        background();
+        awake(async, grace - const Duration(seconds: 1));
+        expect(allowed(), [true]);
+
+        awake(async, const Duration(seconds: 1));
+        expect(allowed(), [true, false]);
+
+        foreground();
+        expect(allowed(), [true, false, true]);
+      });
+    });
+
+    // iOS suspends the process, so the grace timer never runs: the clock
+    // says how long Mosh was away.
+    test('starts Tor anew after a suspension longer than the grace', () {
+      onPhone((async) {
+        background();
+        now = now.add(const Duration(minutes: 5));
+        foreground();
+
+        expect(allowed(), [true, false, true]);
+        awake(async, grace * 2);
+        expect(allowed(), [true, false, true], reason: 'no timer is left');
+      });
+    });
   });
 }

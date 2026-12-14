@@ -55,4 +55,6 @@ mod local_claim_tests;
 #[cfg(test)]
 mod node_tests;
 #[cfg(test)]
+mod unjoined_record_tests;
+#[cfg(test)]
 mod verification_tests;

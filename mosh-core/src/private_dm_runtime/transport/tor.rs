@@ -334,11 +334,7 @@ impl ContactRoutes for TorDmTransport {
         self.shared.routes.host(room, channels);
         self.demand();
         let room = room.to_string();
-        self.spawn(move |shared| async move {
-            if let Some(shared) = shared.upgrade() {
-                routes::launch_host(&shared, &room);
-            }
-        });
+        self.spawn(move |shared| routes::keep_hosted(shared, room));
         Ok(())
     }
 
@@ -385,6 +381,8 @@ impl ContactRoutes for TorDmTransport {
 
 #[cfg(test)]
 mod redial_tests;
+#[cfg(test)]
+mod route_hosting_tests;
 #[cfg(test)]
 mod route_tests;
 #[cfg(test)]
