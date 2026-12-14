@@ -51,7 +51,9 @@ class BindInterfaceControls extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _toggle(),
-        if (stateKnown) ...[
+        // A host that follows the network binds whichever interface is up,
+        // so there is no adapter to show or pick.
+        if (stateKnown && !appliesLive) ...[
           const SizedBox(height: 16),
           Text(
               current == null
@@ -61,7 +63,9 @@ class BindInterfaceControls extends StatelessWidget {
         ],
         if (!loading || stateKnown || error != null) ...[
           const SizedBox(height: 16),
-          if (stateKnown)
+          if (stateKnown && appliesLive)
+            const SizedBox.shrink()
+          else if (stateKnown)
             _pickerRow(context, candidates)
           else
             Align(

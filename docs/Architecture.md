@@ -448,7 +448,11 @@ Its feature owns responsive section navigation; shared cards/disclosures provide
 layout. `NetworkChoiceController` serializes saving and restarting, retaining
 restart knowledge beyond an individual screen lifetime. Settings reads saved
 consent; setup also inspects live binding. A changed binding takes effect on the
-next launch. Windows can relaunch automatically; other platforms explain restart.
+next launch. Windows can relaunch automatically; macOS, Linux and Android explain
+restart and are not asked the VPN question. iOS cannot relaunch and changes
+network all day, so there `vpn_follow` re-reads the interfaces every few seconds
+and moves the running node to the physical one that is up, through the same
+replacement a network id rotation uses; a changed choice needs no restart.
 Missing adapters fall back to default routing while retaining the saved choice.
 Audio picks persist independently and use system defaults for disconnected
 hardware. See [settings behavior](Features/settings-redesign.md).

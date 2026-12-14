@@ -6,7 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mosh/src/app/mosh_select.dart';
 import 'package:mosh/src/app/mosh_switch.dart';
+import 'package:mosh/src/features/vpn/network_choice_provider.dart';
 import 'package:mosh/src/features/vpn/bind_interface_field.dart';
 import 'package:mosh/src/features/vpn/network_choice_apply.dart';
 import 'package:mosh/src/features/vpn/vpn_consent_modal.dart';
@@ -29,8 +32,8 @@ DesktopAppRelauncher _relauncher({required bool windows}) =>
       terminate: (_) {},
     );
 
-/// A phone on Wi-Fi whose VPN owns the default route.
-ScriptableBridge _phoneUnderVpn() => ScriptableBridge()
+/// A host on Wi-Fi whose VPN owns the default route.
+ScriptableBridge _wifiUnderVpn() => ScriptableBridge()
   ..seedVpnDetection(const VpnDetection(
     vpnLikely: true,
     suspectInterfaces: ['utun4'],
@@ -88,11 +91,14 @@ void main() {
       (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final bridge = _phoneUnderVpn();
+    final bridge = _wifiUnderVpn();
     await _pumpOverlay(tester, bridge);
 
     expect(find.text(_title), findsOneWidget);
     expect(find.textContaining('applies right away'), findsOneWidget);
+    expect(find.textContaining('Wi-Fi or mobile data'), findsOneWidget);
+    expect(find.textContaining('en0'), findsNothing,
+        reason: 'kernel interface names mean nothing to a phone owner');
     expect(find.textContaining('restarts'), findsNothing);
 
     await tester.tap(find.text('Route around the VPN'));
@@ -105,6 +111,14 @@ void main() {
         'en0');
     expect(find.text(_title), findsNothing,
         reason: 'the prompt must not wait for a relaunch that never comes');
+
+    // Turning the bypass off in Settings clears the saved consent. The
+    // question was answered this launch and must not come back.
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(VpnConsentOverlay)));
+    await container.read(networkChoiceProvider(bridge).notifier).clear();
+    await tester.pumpAndSettle();
+    expect(find.text(_title), findsNothing);
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -112,7 +126,7 @@ void main() {
       (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final bridge = _phoneUnderVpn();
+    final bridge = _wifiUnderVpn();
     await _pumpOverlay(tester, bridge);
 
     expect(find.text(_title), findsNothing);
@@ -122,7 +136,7 @@ void main() {
 
   testWidgets('a failed save on a live host returns to the question',
       (tester) async {
-    final bridge = _phoneUnderVpn()
+    final bridge = _wifiUnderVpn()
       ..failAlways(BridgeMethod.setVpnBypassConsent, error: Exception('boom'));
     await pumpScreen(
       tester,
@@ -145,7 +159,7 @@ void main() {
 
   testWidgets('the settings switch on a live host never asks for a restart',
       (tester) async {
-    final bridge = _phoneUnderVpn();
+    final bridge = _wifiUnderVpn();
     var restarts = 0;
     await pumpScreen(
       tester,
@@ -160,6 +174,9 @@ void main() {
       ),
     );
     expect(find.textContaining('with no restart'), findsOneWidget);
+    expect(find.textContaining('en0'), findsNothing);
+    expect(find.byType(MoshSelect<String>), findsNothing,
+        reason: 'the followed interface is not a pick');
 
     await tester.tap(find.byType(MoshSwitchRow));
     await tester.pumpAndSettle();

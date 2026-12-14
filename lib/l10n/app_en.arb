@@ -2001,6 +2001,8 @@
   "@settingsOnionRelayDetailsTitle": {"description": "Heading of the expandable explanation under the relay switch."},
   "settingsOnionRelayDetails": "Packets are encrypted in layers. You cannot read them, and you never learn both who sent a packet and who receives it. Relaying takes some of your bandwidth, and the nodes next to you on a route see your IP address.",
   "@settingsOnionRelayDetails": {"description": "What relaying others' traffic means for privacy and the connection."},
+  "vpnConsentBodyLive": "Everything Mosh sends goes through your VPN, which stops other people from finding you. Mosh can go around it over Wi-Fi or mobile data instead.",
+  "@vpnConsentBodyLive": {"description": "VPN-consent body on hosts that follow the network instead of binding one named adapter (iOS)."},
   "vpnConsentCaveatLive": "Peers will see your real network address rather than the VPN's. This applies right away, and you can change it later in Settings.",
   "@vpnConsentCaveatLive": {"description": "Caveat under the VPN-consent body on hosts that apply the answer without a restart (iOS)."},
   "bindAdapterLiveApply": "Changes apply within a few seconds, with no restart. Mosh follows you between Wi-Fi and mobile data.",

@@ -106,8 +106,13 @@ class _VpnConsentModalState extends ConsumerState<VpnConsentModal> {
       // onAccept relaunches; if it returns (test), stay saving so the
       // dialog does not flicker back to asking. A live host has nothing to
       // wait for: the saved answer hides the prompt.
+      // The question is answered for this launch: turning the bypass off
+      // in Settings later must not bring it back.
       if (widget.appliesLive && mounted) {
-        setState(() => _phase = VpnConsentPhase.asking);
+        setState(() {
+          _phase = VpnConsentPhase.asking;
+          _adapter = '';
+        });
       }
     } catch (err) {
       appLogFailure(
@@ -195,7 +200,9 @@ class _VpnConsentModalState extends ConsumerState<VpnConsentModal> {
         mainAxisSize: MainAxisSize.min,
         spacing: MoshSpace.s4,
         children: [
-          Text(l.vpnConsentBody(_adapter!)),
+          Text(widget.appliesLive
+              ? l.vpnConsentBodyLive
+              : l.vpnConsentBody(_adapter!)),
           Text(
               widget.appliesLive ? l.vpnConsentCaveatLive : l.vpnConsentCaveat),
           if (_error != null) InlineError(message: _error),

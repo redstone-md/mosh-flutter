@@ -106,3 +106,7 @@ runtime handle. Initialization is idempotent under the OnceLock.
   inventory, preserves explicit process overrides and uses default routing
   if the saved adapter is unavailable. Writes apply on the next process
   launch, so settings reads use persisted consent rather than runtime binding.
+  iOS is the exception: the saved consent is re-read every few seconds by
+  the `vpn-follow` thread, which names the interface that is up now and has
+  the running node replaced on it. The binding reported to the UI is the
+  one the node was really born with, so a refused adapter reads as unbound.
