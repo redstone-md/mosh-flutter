@@ -54,7 +54,8 @@ private-material recovery contract.
 The path after `mosh://invite/` is unpadded canonical Base64URL. Its binary layout
 is version byte `1`, flags byte, mesh token 8 bytes, session token 8 bytes,
 Moss public key 32 bytes and MLS public key 32 bytes. Flag `2` adds an 8-byte
-admission token; flag `1` adds the 32-byte intended Moss identity. Two 64-byte
+admission token; flag `1` adds the 32-byte intended Moss identity; flag `4`
+adds the creator's 32-byte onion key after it (ADR 0058). Two 64-byte
 Ed25519 signatures follow the payload, Moss first and MLS second. Unknown flags,
 wrong lengths, noncanonical encoding and appended URL fields fail parsing.
 
@@ -71,8 +72,12 @@ canonical URL proof and parser. Existing links and encrypted records stay
 readable; older application versions cannot read the new compact path.
 Device linking and group invitations retain their existing formats.
 
-Flutter extracts structural route/fingerprint data for invite detection and
-navigation. The native parser verifies both signatures before admission.
+Flutter keeps no copy of this layout. Invite detection recognises a compact
+link by the `mosh://invite/` prefix followed only by canonical unpadded
+Base64URL, so a query, fragment, userinfo or port never passes. The native
+codec alone reads the version, flags and lengths and verifies both signatures
+before admission, so a new flag needs no Flutter change. Navigation uses the
+session the native side returns.
 `SessionSnapshot.invite_available` supplies invitation actions from real durable
 state. Native and Flutter callers gain create-pending, list-pending, replace and
 open bridge operations; root bridge code generation updates committed bindings.
