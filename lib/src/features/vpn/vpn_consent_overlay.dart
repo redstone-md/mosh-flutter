@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:mosh/l10n/app_localizations.dart';
+import 'package:mosh/src/features/vpn/network_choice_apply.dart';
 import 'package:mosh/src/features/vpn/vpn_consent_modal.dart';
 import 'package:mosh/src/platform/desktop_app_relauncher.dart';
 import 'package:mosh/src/state/gateway_provider.dart' show bridgeFacadeProvider;
@@ -16,17 +17,20 @@ class VpnConsentOverlay extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
+    final relauncher = DesktopAppRelauncherScope.of(context);
+    final apply = NetworkChoiceApply.of(relauncher);
     // The modal returns `SizedBox.shrink()` when it has nothing to ask, so
     // the Stack is effectively pass-through except while a prompt is up.
     return Stack(
       textDirection: TextDirection.ltr,
       children: [
         child,
-        if (l != null)
+        if (l != null && apply.prompts)
           VpnConsentModal(
             bridge: ref.watch(bridgeFacadeProvider),
             l: l,
-            onAccept: DesktopAppRelauncherScope.of(context).relaunch,
+            onAccept: relauncher.relaunch,
+            appliesLive: apply.isLive,
           ),
       ],
     );

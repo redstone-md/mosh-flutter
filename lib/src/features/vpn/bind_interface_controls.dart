@@ -22,6 +22,7 @@ class BindInterfaceControls extends StatelessWidget {
     required this.error,
     required this.needsRestart,
     required this.canRelaunch,
+    this.appliesLive = false,
     required this.onPick,
     required this.onToggle,
     required this.onRefresh,
@@ -37,6 +38,7 @@ class BindInterfaceControls extends StatelessWidget {
   final String? error;
   final bool needsRestart;
   final bool canRelaunch;
+  final bool appliesLive;
   final ValueChanged<String> onPick;
   final ValueChanged<bool> onToggle;
   final VoidCallback onRefresh;
@@ -78,17 +80,17 @@ class BindInterfaceControls extends StatelessWidget {
         Text(l.bindAdapterHint, style: text.bodySmall),
         const SizedBox(height: 8),
         Semantics(
-          liveRegion: needsRestart,
-          child: Text(
-              needsRestart
-                  ? l.bindAdapterRestartNeeded
-                  : canRelaunch
-                      ? l.bindAdapterAutoRestart
-                      : l.bindAdapterManualRestart,
-              style: text.bodySmall),
+          liveRegion: needsRestart && !appliesLive,
+          child: Text(_applyNote(), style: text.bodySmall),
         ),
       ],
     );
+  }
+
+  String _applyNote() {
+    if (appliesLive) return l.bindAdapterLiveApply;
+    if (needsRestart) return l.bindAdapterRestartNeeded;
+    return canRelaunch ? l.bindAdapterAutoRestart : l.bindAdapterManualRestart;
   }
 
   Widget _toggle() => MoshSwitchRow(

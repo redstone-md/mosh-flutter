@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mosh/l10n/app_localizations.dart';
 import 'package:mosh/src/app/mosh_icons.dart';
 import 'package:mosh/src/features/vpn/bind_interface_field.dart';
+import 'package:mosh/src/features/vpn/network_choice_apply.dart';
 import 'package:mosh/src/platform/desktop_app_relauncher.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
 
@@ -32,6 +33,7 @@ class ConnectionSettingsSection extends ConsumerWidget {
           l: l,
           onAccept: relauncher.relaunch,
           canRelaunch: relauncher.supported,
+          appliesLive: NetworkChoiceApply.of(relauncher).isLive,
         ),
       ),
       const OnionRelayToggle(),

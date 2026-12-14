@@ -15,12 +15,16 @@ class BindInterfaceField extends ConsumerStatefulWidget {
     required this.l,
     required this.onAccept,
     this.canRelaunch = true,
+    this.appliesLive = false,
   });
 
   final BridgeFacade bridge;
   final AppLocalizations l;
   final Future<void> Function() onAccept;
   final bool canRelaunch;
+
+  /// True where the running node follows the saved choice without a restart.
+  final bool appliesLive;
 
   @override
   ConsumerState<BindInterfaceField> createState() => _BindInterfaceFieldState();
@@ -101,6 +105,7 @@ class _BindInterfaceFieldState extends ConsumerState<BindInterfaceField> {
       error: _error,
       needsRestart: choice.needsRestart,
       canRelaunch: widget.canRelaunch,
+      appliesLive: widget.appliesLive,
       onPick: (value) => setState(() => _picked = value),
       onToggle: _setEnabled,
       onRefresh: _refresh,

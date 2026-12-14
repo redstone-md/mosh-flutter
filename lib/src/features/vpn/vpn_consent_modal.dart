@@ -27,6 +27,7 @@ class VpnConsentModal extends ConsumerStatefulWidget {
     required this.bridge,
     required this.l,
     required this.onAccept,
+    this.appliesLive = false,
   });
 
   /// The bridge facade (getVpnBypassConsent/detectVpn/listInterfaces/
@@ -43,6 +44,10 @@ class VpnConsentModal extends ConsumerStatefulWidget {
   /// unsupported platforms use a safe no-op. Failures are caught and
   /// shown by the modal.
   final Future<void> Function() onAccept;
+
+  /// True where the running node takes the answer without a restart. The
+  /// prompt then closes once the answer is saved, and says nothing of one.
+  final bool appliesLive;
 
   @override
   ConsumerState<VpnConsentModal> createState() => _VpnConsentModalState();
@@ -95,11 +100,15 @@ class _VpnConsentModalState extends ConsumerState<VpnConsentModal> {
       _error = null;
     });
     try {
-      await ref
-          .read(networkChoiceProvider(widget.bridge).notifier)
-          .apply(_adapter, restart: widget.onAccept);
+      await ref.read(networkChoiceProvider(widget.bridge).notifier).apply(
+          _adapter,
+          restart: widget.appliesLive ? () async {} : widget.onAccept);
       // onAccept relaunches; if it returns (test), stay saving so the
-      // dialog does not flicker back to asking.
+      // dialog does not flicker back to asking. A live host has nothing to
+      // wait for: the saved answer hides the prompt.
+      if (widget.appliesLive && mounted) {
+        setState(() => _phase = VpnConsentPhase.asking);
+      }
     } catch (err) {
       appLogFailure(
           'VPN consent not applied'
@@ -187,7 +196,8 @@ class _VpnConsentModalState extends ConsumerState<VpnConsentModal> {
         spacing: MoshSpace.s4,
         children: [
           Text(l.vpnConsentBody(_adapter!)),
-          Text(l.vpnConsentCaveat),
+          Text(
+              widget.appliesLive ? l.vpnConsentCaveatLive : l.vpnConsentCaveat),
           if (_error != null) InlineError(message: _error),
         ],
       ),
@@ -202,7 +212,11 @@ class _VpnConsentModalState extends ConsumerState<VpnConsentModal> {
           child: FilledButton.icon(
             onPressed: _accept,
             icon: saving ? const MoshSpinner() : null,
-            label: Text(saving ? l.vpnConsentAcceptSaving : l.vpnConsentAccept),
+            label: Text(!saving
+                ? l.vpnConsentAccept
+                : widget.appliesLive
+                    ? l.bindAdapterSaving
+                    : l.vpnConsentAcceptSaving),
           ),
         ),
       ],

@@ -9,6 +9,7 @@ import 'package:mosh/src/app/mosh_theme.dart';
 import 'package:mosh/src/features/shared/mosh_dialog.dart';
 import 'package:mosh/src/features/shared/mosh_dialog_route.dart';
 import 'package:mosh/src/features/vpn/bypass_adapter.dart';
+import 'package:mosh/src/features/vpn/network_choice_apply.dart';
 import 'package:mosh/src/features/vpn/network_choice_provider.dart';
 import 'package:mosh/src/platform/desktop_app_relauncher.dart';
 import 'package:mosh/src/state/gateway_provider.dart';
@@ -49,6 +50,7 @@ class _FirstRunNetworkFormState extends ConsumerState<FirstRunNetworkForm> {
     if (_saving || !_selectionAvailable) return;
     final setup = ref.read(firstRunProfileProvider.notifier);
     final relauncher = DesktopAppRelauncherScope.of(context);
+    final live = NetworkChoiceApply.of(relauncher).isLive;
     final navigator = Navigator.of(context, rootNavigator: true);
     setState(() {
       _busy = true;
@@ -63,7 +65,7 @@ class _FirstRunNetworkFormState extends ConsumerState<FirstRunNetworkForm> {
         restart: () async {
           if (relauncher.supported) {
             await relauncher.relaunch();
-          } else if (navigator.mounted) {
+          } else if (!live && navigator.mounted) {
             await _manualRestart(navigator.context);
           }
         },
@@ -118,6 +120,7 @@ class _FirstRunNetworkFormState extends ConsumerState<FirstRunNetworkForm> {
     ref.watch(networkChoiceProvider(ref.watch(bridgeFacadeProvider)));
     final l = AppLocalizations.of(context)!;
     final relauncher = DesktopAppRelauncherScope.of(context);
+    final live = NetworkChoiceApply.of(relauncher).isLive;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -137,7 +140,7 @@ class _FirstRunNetworkFormState extends ConsumerState<FirstRunNetworkForm> {
             context,
           ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
         ),
-        if (_needsRestart) ...[
+        if (_needsRestart && !live) ...[
           const SizedBox(height: MoshSpace.s3),
           Text(l.bindAdapterRestartNeeded),
         ],

@@ -92,6 +92,9 @@ writes wait for storage recovery. See ADR 0037.
 Persisted VPN-bypass consent naming a physical adapter, or automatic routing
 when unset. It differs from the running node's binding. Applying a changed
 choice requires a process restart; saving setup completion precedes restart.
+On iOS the choice is consent to leave the tunnel, not a pinned adapter: the
+running node follows whichever physical interface is up (Wi-Fi before
+cellular) and takes a changed choice within seconds, with no restart.
 
 ## Conversation attachment
 
