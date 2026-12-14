@@ -12,6 +12,8 @@ All notable changes to Mosh are documented here. Format follows
 - A device that just started carries an anonymous call at once. It used to
   hear of no relay for its first minutes on a busy network, so its calls
   connected without sound until then.
+- A contact address stays reachable when its onion service fails to start:
+  the start is tried again, and two starts at once no longer fight over it.
 
 ## [0.37.1] - 2026-12-12
 

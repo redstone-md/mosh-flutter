@@ -7,7 +7,7 @@
 //! other's IP, and an opener never sees another opener's frames.
 //!
 //! The registrations outlive the Tor engine: a restart launches every hosted
-//! route and dials every joined one again.
+//! route (`hosting`) and dials every joined one again.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
@@ -22,7 +22,7 @@ use tokio::task::AbortHandle;
 use super::framing::{read_frame, write_frame};
 use super::network::{Connection, Hosting};
 use super::{lock, Shared};
-use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
+use crate::diagnostics_log::{self as dlog, kinds};
 use crate::moss_ffi::MossReceivedMessage;
 use crate::onion_address::OnionAddress;
 use crate::stream_transport::{frame_for_channel, framed_message};
@@ -45,6 +45,9 @@ type Writer = mpsc::Sender<Vec<u8>>;
 struct Host {
     channels: Vec<String>,
     service: Option<Hosting>,
+    /// One launch of the service is under way; a second would find arti's
+    /// lock on the service's state taken and fail.
+    launching: bool,
     /// Open opener streams, by stream number, with the channels each listens on.
     openers: HashMap<u64, (Vec<String>, Writer)>,
 }
@@ -80,6 +83,9 @@ impl Drop for HostLink {
     }
 }
 
+mod hosting;
+pub(super) use hosting::keep_hosted;
+
 #[derive(Default)]
 struct Inner {
     hosts: HashMap<String, Host>,
@@ -98,6 +104,7 @@ impl Routes {
             Host {
                 channels: channels.to_vec(),
                 service: None,
+                launching: false,
                 openers: HashMap::new(),
             },
         );
@@ -183,6 +190,7 @@ impl Routes {
         let mut inner = lock(&self.0);
         for host in inner.hosts.values_mut() {
             host.service = None;
+            host.launching = false;
             host.openers.clear();
         }
         for link in inner.guests.values_mut().flat_map(|guest| &mut guest.links) {
@@ -197,35 +205,6 @@ impl Routes {
             inner.inbox.push(message);
         }
     }
-}
-
-/// Launches the onion service of the hosted `room`, unless it runs. A
-/// failure is logged; the next engine start tries again.
-pub(super) fn launch_host(shared: &Arc<Shared>, room: &str) {
-    if let Err(error) = try_launch_host(shared, room) {
-        dlog::write(LogLevel::Warn, kinds::ROOM, room, &error);
-    }
-}
-
-fn try_launch_host(shared: &Arc<Shared>, room: &str) -> Result<(), String> {
-    let network = shared.network().ok_or("tor is not running")?;
-    if lock(&shared.routes.0)
-        .hosts
-        .get(room)
-        .is_none_or(|host| host.service.is_some())
-    {
-        return Ok(());
-    }
-    let hosted = network.host(&super::keys::nickname(room)?)?;
-    if let Some(host) = lock(&shared.routes.0).hosts.get_mut(room) {
-        host.service = Some(hosted.service);
-    }
-    tokio::spawn(accept(
-        Arc::downgrade(shared),
-        room.to_string(),
-        hosted.incoming,
-    ));
-    Ok(())
 }
 
 pub(super) async fn accept(
