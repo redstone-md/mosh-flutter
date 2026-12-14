@@ -3,8 +3,9 @@
 
 The DMG installer window background: create-dmg lays out the app icon
 (left) and the Applications symlink (right) over this image. Palette comes
-from the mosh-landing theme (dark #0a0b0c..#16181b, moss #b7d84a, moss
-glow rgba(183,216,74,.16)) so the installer matches the site.
+from the app's dark theme in lib/src/app/mosh_palette.dart
+(surfaceContainerLowest #1e1b18 to surface #282421, primaryContainer
+saffron #f2b34c) so the installer matches the app and its icon.
 
 Standard library only: the image is encoded with zlib, so regeneration
 needs nothing beyond python3.
@@ -17,10 +18,10 @@ import zlib
 # @2x of create-dmg's 660x400 window (retina rendering on macOS).
 W, H = 1320, 800
 
-# mosh-landing theme.css palette.
-TOP = (0x0A, 0x0B, 0x0C)
-BOTTOM = (0x16, 0x18, 0x1B)
-MOSS = (0xB7, 0xD8, 0x4A)
+# The app's dark palette.
+TOP = (0x1E, 0x1B, 0x18)
+BOTTOM = (0x28, 0x24, 0x21)
+SAFFRON = (0xF2, 0xB3, 0x4C)
 GLOW_ALPHA = 0.14
 ARROW_ALPHA = 0.55
 
@@ -41,7 +42,7 @@ def lerp(a, b, t):
 
 
 def background(x, y):
-    """Base pixel: vertical dark gradient + one soft moss glow."""
+    """Base pixel: vertical dark gradient + one soft saffron glow."""
     t = y / (H - 1)
     r = lerp(TOP[0], BOTTOM[0], t)
     g = lerp(TOP[1], BOTTOM[1], t)
@@ -53,15 +54,15 @@ def background(x, y):
     if dist < GLOW_RADIUS:
         falloff = 1 - dist / GLOW_RADIUS
         a = GLOW_ALPHA * falloff * falloff
-        r = r * (1 - a) + MOSS[0] * a
-        g = g * (1 - a) + MOSS[1] * a
-        b = b * (1 - a) + MOSS[2] * a
+        r = r * (1 - a) + SAFFRON[0] * a
+        g = g * (1 - a) + SAFFRON[1] * a
+        b = b * (1 - a) + SAFFRON[2] * a
 
     return r, g, b
 
 
 def arrow_blend(x, y, r, g, b):
-    """Draws the moss arrow pointing at the Applications slot."""
+    """Draws the saffron arrow pointing at the Applications slot."""
     dy = abs(y - ARROW_Y)
     tip = ARROW_X1 + HEAD_WIDTH
     in_shaft = ARROW_X0 <= x <= ARROW_X1 and dy <= ARROW_HALF
@@ -73,9 +74,9 @@ def arrow_blend(x, y, r, g, b):
     if not (in_shaft or in_head):
         return r, g, b
     return (
-        r * (1 - ARROW_ALPHA) + MOSS[0] * ARROW_ALPHA,
-        g * (1 - ARROW_ALPHA) + MOSS[1] * ARROW_ALPHA,
-        b * (1 - ARROW_ALPHA) + MOSS[2] * ARROW_ALPHA,
+        r * (1 - ARROW_ALPHA) + SAFFRON[0] * ARROW_ALPHA,
+        g * (1 - ARROW_ALPHA) + SAFFRON[1] * ARROW_ALPHA,
+        b * (1 - ARROW_ALPHA) + SAFFRON[2] * ARROW_ALPHA,
     )
 
 
