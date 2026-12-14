@@ -80,6 +80,28 @@ pub(crate) struct OutgoingRequest {
     /// from its acknowledgement; the code is shown once it is known.
     #[serde(default)]
     pub meeting_nonce: Option<[u8; 16]>,
+    /// The join of `chat` while it waits for its Welcome: a chat is only
+    /// saved by its first Welcome, so after a restart the join goes on from
+    /// here with the same KeyPackage. Gone once the chat is saved.
+    #[serde(default)]
+    pub join: Option<SavedJoin>,
+}
+
+/// What a join that still waits for its Welcome goes on from after a
+/// restart: the invitation and the MLS material its KeyPackage came from.
+/// Kept only in the encrypted store, never sent to a linked device.
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct SavedJoin {
+    pub invite_uri: String,
+    pub signer_public: Vec<u8>,
+    pub recovery: crate::org_runtime::PendingJoinRecovery,
+}
+
+impl std::fmt::Debug for SavedJoin {
+    /// Never the key material.
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("SavedJoin")
+    }
 }
 
 /// When something repeated until the other side answers is due next: at
@@ -146,6 +168,7 @@ impl Withdrawal {
             request: OutgoingRequest {
                 texts: Vec::new(),
                 acked: BTreeSet::new(),
+                join: None,
                 ..request
             },
             withdrawn_ms: now,

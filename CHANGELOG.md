@@ -19,6 +19,9 @@ All notable changes to Mosh are documented here. Format follows
   not initialized" at every launch.
 - On an iPhone, a tap on a "New message" alert is answered, so iOS no
   longer warns that its completion handler was never called.
+- A chat that an accepted request is turning into survives a restart of
+  the app. A phone that restarted before the contact's answer arrived used
+  to start over each time and could never finish.
 
 ## [0.37.1] - 2026-12-12
 
