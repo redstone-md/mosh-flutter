@@ -7,6 +7,8 @@ target/
 moss-runtime/*
 !moss-runtime/
 !moss-runtime/.gitkeep
+# The Snowflake transport (built by scripts/snowflake-prepare*.mjs)
+snowflake-runtime/
 moss.dll
 moss.h
 libmoss.so

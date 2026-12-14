@@ -101,6 +101,18 @@ jobs:
           for crate in mosh-core mosh-media/webrtc mosh-media/capture mosh-echo; do
             cargo deny --manifest-path "$crate/Cargo.toml" --config deny.toml check licenses
           done
+      # The Go wrapper around Tor's Snowflake client. The jobs that load
+      # the library only build it (scripts/snowflake-prepare.mjs, from the
+      # setup action); its own format, vet and tests run here, in the job
+      # that has Go anyway, with the Go its go.mod names.
+      - name: Snowflake transport wrapper
+        working-directory: mosh-snowflake
+        env:
+          GOTOOLCHAIN: go1.26.10
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...
       - name: Dart packages and Go modules
         run: |
           node --test scripts/license-check.test.mjs

@@ -17,6 +17,7 @@
 //! runtime, `reach` reports whether that stream is up right now, and a send
 //! only queues the frame on it.
 
+mod bridges;
 mod dialing;
 mod engine;
 mod framing;
@@ -25,6 +26,7 @@ mod links;
 #[cfg(debug_assertions)]
 mod loopback;
 mod network;
+mod obfuscation;
 mod routes;
 mod service;
 pub mod status;
@@ -39,6 +41,7 @@ use crate::contact_address::ContactAddressError;
 use crate::conversation::mesh::MeshInfo;
 use crate::moss_ffi::MossReceivedMessage;
 use crate::onion_address::OnionAddress;
+pub use bridges::transports as bridge_transports;
 pub use status::{TorPhase, TorStatus};
 
 /// Where arti keeps its state (guards, the onion service keys) and its

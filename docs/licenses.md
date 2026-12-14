@@ -45,6 +45,7 @@ pubspec.lock.
 | Moss | MIT | Ours. |
 | Rust crates of `mosh-core`, the libwebrtc engine and the camera helper | MIT, MIT-0, Apache-2.0 (also WITH LLVM-exception), 0BSD, BSD-1/2/3-Clause, ISC, Zlib, zlib-acknowledgement, Unicode-3.0, BSL-1.0, Unlicense, CC0-1.0 | Permissive. |
 | `hpke-rs` and its backends | MPL-2.0 | File-level copyleft, compatible with the GPL and the stores; its source is public and unmodified. |
+| `webpki-roots` (Tor bridges over webtunnel) | CDLA-Permissive-2.0 | Permissive data license over Mozilla's root certificate list; no copyleft and no notice beyond the license text. |
 | `mozjpeg` (camera helper, desktop) | IJG | Needs the IJG acknowledgement, now in [THIRD_PARTY_NOTICES](../mosh-media/THIRD_PARTY_NOTICES.md). |
 | `r-efi` | MIT OR Apache-2.0 OR LGPL-2.1+ | Used under MIT or Apache-2.0. |
 | `webrtc-sys`, `libwebrtc` crates | Apache-2.0 | Permissive; patches in `third_party/*-patches`. |
@@ -53,6 +54,7 @@ pubspec.lock.
 | Dart packages | BSD-3-Clause, MIT, Apache-2.0, BSD-2-Clause | Permissive. |
 | `dbus`, `gtk` (Dart, Linux only) | MPL-2.0 | Compatible; not in Apple builds. |
 | Go modules of Moss | BSD, MIT, Apache-2.0, ISC, MPL-2.0 (anacrolix) | Permissive or file-level copyleft. |
+| Go modules of the Snowflake transport (`mosh-snowflake`) | BSD-3-Clause (Tor Project's Snowflake), CC0-1.0 (goptlib), MIT (pion), Apache-2.0, BSD, ISC, MPL-2.0 | Permissive, public domain or file-level copyleft; unmodified, from the Go module proxy. |
 | libmpv and ffmpeg (media_kit) | LGPL-2.1-or-later; LGPL-3.0 on Windows | Kept, linked dynamically (frameworks on Apple), as VLC ships libVLC on the App Store under the LGPL. Apple uses the `default` build of media-kit's libmpv-darwin-build, made for playback without GPL parts; the Windows build configures ffmpeg with `--disable-gpl --enable-version3` and mpv with `-Dgpl=false`. The license page carries the LGPL texts and each build's release page. |
 | androidx media3 (video_player, Android) | Apache-2.0 | Permissive; from Google's Maven repository. Android has no libmpv ([ADR 0053](ADR/0053-android-playback-through-media3.md)). |
 | Flutter engine and SDK packages | BSD-3-Clause and bundled components | Flutter bundles their notices in every build. |

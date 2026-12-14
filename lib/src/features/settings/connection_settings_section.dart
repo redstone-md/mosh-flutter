@@ -8,6 +8,7 @@ import 'package:mosh/src/state/gateway_provider.dart';
 
 import 'onion_relay_toggle.dart';
 import 'settings_disclosure.dart';
+import 'tor_bridges_field.dart';
 import 'package:mosh/src/features/background/android_waiting_settings.dart';
 
 /// Optional adapter override for networks where VPN interferes with
@@ -33,6 +34,14 @@ class ConnectionSettingsSection extends ConsumerWidget {
           onAccept: relauncher.relaunch,
           canRelaunch: relauncher.supported,
         ),
+      ),
+      SettingsDisclosure(
+        key: const PageStorageKey('connection-tor-bridges'),
+        icon: MoshIcons.shield,
+        title: l.torBridgesTitle,
+        summary: l.torBridgesSummary,
+        label: l.torBridgesSetup,
+        child: const TorBridgesField(),
       ),
       const OnionRelayToggle(),
     ]);

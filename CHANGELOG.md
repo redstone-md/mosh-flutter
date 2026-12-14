@@ -6,6 +6,15 @@ All notable changes to Mosh are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- Tor bridges (beta), in Settings under Connection. Where a provider blocks
+  Tor, paste obfs4 or webtunnel bridge lines from bridges.torproject.org
+  and Mosh enters Tor only through them, on phones too. Off until a line
+  is saved.
+- Snowflake bridges, on Windows and iPhone: the transport that holds up
+  best where obfs4 and webtunnel are blocked too.
+
 ### Fixed
 
 - The Android launcher names the app Mosh, not mosh.

@@ -43,6 +43,7 @@ pub use contracts::{
     SessionListSnapshot, SessionSnapshot, SnapshotEvent, StartSessionRequest, TypingBody,
 };
 use invite::{build_invite_uri, listen_address, ParsedInvite};
+pub use transport::bridge_transports;
 pub use transport::PublishError;
 use transport::SiblingHolds;
 pub use transport::{

@@ -32,6 +32,7 @@ const LICENSES = [
   ["MIT", /Permission is hereby granted, free of charge/i],
   ["ISC", /Permission to use, copy, modify, and(\/or)? distribute/i],
   ["Zlib", /altered source versions must be plainly marked/i],
+  ["CC0-1.0", /CC0 1\.0 Universal/],
 ];
 const COPYLEFT = new Set(["AGPL", "LGPL", "GPL"]);
 
