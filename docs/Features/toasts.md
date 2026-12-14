@@ -16,6 +16,8 @@ one copy showed the same snackbar in both.
 - **What.** Copy confirmations, failed actions (accepting or dismissing an
   invitation, organization actions, starting or running a call, deleting
   messages, opening or picking an attachment, voice messages, hiding a notice),
+  a VPN that starts blocking the bypass (once per block; Settings keeps the
+  standing warning),
   the device-link copy and copying a start menu invite report as toasts.
   Persistent banners, delivery states and inline form errors keep their own
   display.

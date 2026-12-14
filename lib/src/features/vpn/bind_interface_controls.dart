@@ -56,17 +56,7 @@ class BindInterfaceControls extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _toggle(),
-        if (blocked && current != null) ...[
-          const SizedBox(height: 12),
-          MoshNotice(
-            tone: MoshNoticeTone.warning,
-            icon: MoshIcons.warning,
-            title: l.vpnBypassBlockedTitle,
-            detail: l.vpnBypassBlockedDetail,
-            inline: true,
-            announced: true,
-          ),
-        ],
+        if (blocked && current != null) ..._blockedNotice(),
         // A host that follows the network binds whichever interface is up,
         // so there is no adapter to show or pick.
         if (stateKnown && !appliesLive) ...[
@@ -76,25 +66,22 @@ class BindInterfaceControls extends StatelessWidget {
                   ? l.bindAdapterUnboundBody
                   : l.bindAdapterBoundBody(current!),
               style: text.bodyMedium),
-        ],
-        if (!loading || stateKnown || error != null) ...[
           const SizedBox(height: 16),
-          if (stateKnown && appliesLive)
-            const SizedBox.shrink()
-          else if (stateKnown)
-            _pickerRow(context, candidates)
-          else
-            Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: _refresh(MoshColors.of(context))),
-          if (error != null) ...[
-            const SizedBox(height: 12),
-            Semantics(
-                liveRegion: true,
-                child: Text(error!,
-                    style: text.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.error))),
-          ],
+          _pickerRow(context, candidates),
+        ],
+        if (!stateKnown && (!loading || error != null)) ...[
+          const SizedBox(height: 16),
+          Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _refresh(MoshColors.of(context))),
+        ],
+        if (error != null) ...[
+          const SizedBox(height: 12),
+          Semantics(
+              liveRegion: true,
+              child: Text(error!,
+                  style: text.bodySmall
+                      ?.copyWith(color: Theme.of(context).colorScheme.error))),
         ],
         const SizedBox(height: 16),
         Text(l.bindAdapterHint, style: text.bodySmall),
@@ -106,6 +93,18 @@ class BindInterfaceControls extends StatelessWidget {
       ],
     );
   }
+
+  List<Widget> _blockedNotice() => [
+        const SizedBox(height: 12),
+        MoshNotice(
+          tone: MoshNoticeTone.warning,
+          icon: MoshIcons.warning,
+          title: l.vpnBypassBlockedTitle,
+          detail: l.vpnBypassBlockedDetail,
+          inline: true,
+          announced: true,
+        ),
+      ];
 
   String _applyNote() {
     if (appliesLive) return l.bindAdapterLiveApply;

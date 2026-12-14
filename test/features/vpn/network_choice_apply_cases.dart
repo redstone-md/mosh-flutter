@@ -11,6 +11,7 @@ import 'package:mosh/src/app/mosh_select.dart';
 import 'package:mosh/src/app/mosh_switch.dart';
 import 'package:mosh/src/features/shared/toasts/toaster.dart';
 import 'package:mosh/src/features/vpn/network_choice_provider.dart';
+import 'package:mosh/src/features/vpn/vpn_bypass_blocked_announcer.dart';
 import 'package:mosh/src/features/vpn/vpn_bypass_blocked_provider.dart';
 import 'package:mosh/src/rust/vpn_consent.dart';
 import 'package:mosh/src/features/vpn/bind_interface_field.dart';
@@ -64,7 +65,8 @@ Future<void> _pumpOverlay(WidgetTester tester, ScriptableBridge bridge) =>
         tester,
         DesktopAppRelauncherScope(
             relauncher: _relauncher(windows: false),
-            child: VpnConsentOverlay(child: const SizedBox())),
+            child: VpnBypassBlockedAnnouncer(
+                child: VpnConsentOverlay(child: const SizedBox()))),
         overrides: [bridgeFacadeProvider.overrideWithValue(bridge)]);
 
 void main() {
@@ -272,7 +274,15 @@ void main() {
       await blocked.refresh();
       await tester.pump();
       expect(toasts(), 1, reason: 'a new block is a new event');
+
+      // A read that fails mid-block is not the block ending.
       toaster.dismiss(toaster.toasts.single.id);
+      bridge.failAlways(BridgeMethod.vpnBypassBlocked,
+          error: Exception('boom'));
+      await blocked.refresh();
+      await tester.pump();
+      expect(container.read(vpnBypassBlockedProvider), isTrue);
+      expect(toasts(), 0);
       await tester.pumpAndSettle();
     });
   });

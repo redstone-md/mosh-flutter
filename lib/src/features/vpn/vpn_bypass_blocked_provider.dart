@@ -14,7 +14,8 @@ final vpnBypassBlockedIntervalProvider = Provider<Duration?>((ref) => null);
 
 /// Whether VPN bypass is on and the VPN appears to block it, which is what
 /// a kill switch does. The core decides; this only carries its answer to the
-/// screens. An unreadable answer is "not blocked": a warning must be true.
+/// screens. It starts as "not blocked" and an unreadable answer changes
+/// nothing: a warning must be true.
 final vpnBypassBlockedProvider =
     NotifierProvider<VpnBypassBlocked, bool>(VpnBypassBlocked.new);
 
@@ -35,12 +36,12 @@ class VpnBypassBlocked extends Notifier<bool> {
     // asked, even when the bridge fails before its first await.
     await Future<void>.value();
     if (!startedUnder.mounted) return;
-    var blocked = false;
     try {
-      blocked = await ref.read(bridgeFacadeProvider).vpnBypassBlocked();
+      final blocked = await ref.read(bridgeFacadeProvider).vpnBypassBlocked();
+      if (startedUnder.mounted) state = blocked;
     } catch (_) {
-      blocked = false;
+      // Keep the last answer: a failed read is neither a block nor its end,
+      // and flipping on it would announce the same block twice.
     }
-    if (startedUnder.mounted) state = blocked;
   }
 }
