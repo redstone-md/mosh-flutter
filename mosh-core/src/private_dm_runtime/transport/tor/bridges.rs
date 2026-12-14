@@ -14,7 +14,7 @@ use arti_client::config::{BridgeConfigBuilder, TorClientConfig, TorClientConfigB
 use serde::{Deserialize, Serialize};
 use tokio::runtime::Handle;
 
-use super::obfuscation::{self, Transport};
+use super::obfuscation::{self, Gate, Transport, SETTINGS_LIMIT};
 use super::{TorDirs, TorDmTransport};
 use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
 use crate::json_setting;
@@ -49,13 +49,29 @@ pub fn checked(pasted: &str) -> Result<Vec<String>, String> {
 }
 
 fn bridge(line: &str) -> Result<BridgeConfigBuilder, String> {
-    let bridge: BridgeConfigBuilder = line.parse().map_err(text)?;
+    let mut bridge: BridgeConfigBuilder = line.parse().map_err(text)?;
     bridge.build().map_err(text)?;
     match bridge.get_transport() {
-        None | Some("") => Ok(bridge),
-        Some(name) if Transport::ALL.iter().any(|known| known.name() == name) => Ok(bridge),
-        Some(name) => Err(format!("{name} bridges are not supported")),
+        None | Some("") => return Ok(bridge),
+        Some(name) if Transport::ALL.iter().any(|known| known.name() == name) => {}
+        Some(name) => return Err(format!("{name} bridges are not supported")),
     }
+    // arti hands a bridge's settings to its transport as a SOCKS5 username
+    // and password, `key=value;…` with `;` and `\` escaped.
+    let encoded = |text: &String| text.len() + text.matches([';', '\\']).count();
+    let settings = bridge.settings().iter();
+    let length: usize = settings
+        .map(|(key, value)| encoded(key) + encoded(value) + 2)
+        .sum();
+    if length + Gate::LENGTH > SETTINGS_LIMIT {
+        return Err("the bridge's settings are too long".to_string());
+    }
+    Ok(bridge)
+}
+
+/// Whether `bridge` is reached through a transport of ours.
+fn obfuscated(bridge: &BridgeConfigBuilder) -> bool {
+    !matches!(bridge.get_transport(), None | Some(""))
 }
 
 fn dir(dirs: &TorDirs) -> &Path {
@@ -76,8 +92,9 @@ pub(super) fn config(dirs: &TorDirs, handle: &Handle) -> Result<TorClientConfig,
     let lines = load(dirs)?;
     let mut builder = TorClientConfigBuilder::from_directories(&dirs.state, &dirs.cache);
     if !lines.is_empty() {
-        let ports = obfuscation::listen(handle).map_err(text)?;
-        through(&mut builder, &lines, &ports)?;
+        let gate = Gate::new();
+        let ports = obfuscation::listen(handle, &gate).map_err(text)?;
+        through(&mut builder, &lines, &ports, &gate)?;
         let note = format!("entering through {} bridge(s)", lines.len());
         dlog::write(LogLevel::Info, kinds::CONNECT, "tor", &note);
     }
@@ -88,9 +105,15 @@ fn through(
     builder: &mut TorClientConfigBuilder,
     lines: &[String],
     ports: &[(Transport, SocketAddr)],
+    gate: &Gate,
 ) -> Result<(), String> {
     for line in lines {
-        builder.bridges().bridges().push(bridge(line)?);
+        let mut bridge = bridge(line)?;
+        if obfuscated(&bridge) {
+            let (key, word) = gate.setting();
+            bridge.push_setting(key, word);
+        }
+        builder.bridges().bridges().push(bridge);
     }
     for (transport, port) in ports {
         let mut config = TransportConfigBuilder::default();
@@ -112,13 +135,27 @@ impl TorDmTransport {
     /// restarts a running Tor, so the change holds from now on.
     pub fn set_bridges(&self, pasted: &str) -> Result<Vec<String>, String> {
         let lines = checked(pasted)?;
-        let stored = Stored {
-            lines: lines.clone(),
-        };
-        json_setting::save(dir(&self.dirs), FILE_NAME, &stored).map_err(text)?;
+        // One save and its restart at a time: of two at once, Tor would
+        // otherwise run on the lines of whichever restarted first.
+        static SAVING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _saving = SAVING
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        save(&self.dirs, &lines).map_err(text)?;
         self.engine.restart(&self.shared, &self.dirs);
         Ok(lines)
     }
+}
+
+/// Writes the lines beside the file and moves them over it, so a start of
+/// Tor reads the old lines or the new ones, never half a file.
+fn save(dirs: &TorDirs, lines: &[String]) -> std::io::Result<()> {
+    let stored = Stored {
+        lines: lines.to_vec(),
+    };
+    let written = format!("{FILE_NAME}.new");
+    json_setting::save(dir(dirs), &written, &stored)?;
+    std::fs::rename(dir(dirs).join(written), dir(dirs).join(FILE_NAME))
 }
 
 #[cfg(test)]
