@@ -3,8 +3,9 @@
 
 The DMG installer window background: create-dmg lays out the app icon
 (left) and the Applications symlink (right) over this image. Palette comes
-from the mosh-landing theme (dark #0a0b0c..#16181b, moss #b7d84a, moss
-glow rgba(183,216,74,.16)) so the installer matches the site.
+from the app's dark theme in lib/src/app/mosh_palette.dart
+(surfaceContainerLowest #1e1b18 to surface #282421, primaryContainer
+saffron #f2b34c) so the installer matches the app and its icon.
 
 Standard library only: the image is encoded with zlib, so regeneration
 needs nothing beyond python3.
@@ -17,21 +18,27 @@ import zlib
 # @2x of create-dmg's 660x400 window (retina rendering on macOS).
 W, H = 1320, 800
 
-# mosh-landing theme.css palette.
-TOP = (0x0A, 0x0B, 0x0C)
-BOTTOM = (0x16, 0x18, 0x1B)
-MOSS = (0xB7, 0xD8, 0x4A)
+# The app's dark palette.
+TOP = (0x1E, 0x1B, 0x18)
+BOTTOM = (0x28, 0x24, 0x21)
+SAFFRON = (0xF2, 0xB3, 0x4C)
 GLOW_ALPHA = 0.14
-ARROW_ALPHA = 0.55
+ARROW_ALPHA = 0.9
 
 # Layout, in @2x coordinates: app icon slot at (180, 190) in 1x, the
-# Applications drop link at (480, 190); the arrow bridges the two.
+# Applications drop link at (480, 190). The 128 pt icons end at x = 488 and
+# start at x = 832, so the arrow keeps clear of both.
 ARROW_Y = 380
-ARROW_X0 = 560
-ARROW_X1 = 800
-ARROW_HALF = 5
-HEAD_WIDTH = 56
-HEAD_HALF = 30
+ARROW_X0 = 596
+ARROW_X1 = 724
+ARROW_HEAD = 34
+ARROW_HALF = 4
+# The strokes of the arrow: the shaft and the two arms of an open head.
+ARROW_STROKES = (
+    (ARROW_X0, ARROW_Y, ARROW_X1, ARROW_Y),
+    (ARROW_X1 - ARROW_HEAD, ARROW_Y - ARROW_HEAD, ARROW_X1, ARROW_Y),
+    (ARROW_X1 - ARROW_HEAD, ARROW_Y + ARROW_HEAD, ARROW_X1, ARROW_Y),
+)
 GLOW_CENTER = (360, 380)
 GLOW_RADIUS = 360
 
@@ -41,7 +48,7 @@ def lerp(a, b, t):
 
 
 def background(x, y):
-    """Base pixel: vertical dark gradient + one soft moss glow."""
+    """Base pixel: vertical dark gradient + one soft saffron glow."""
     t = y / (H - 1)
     r = lerp(TOP[0], BOTTOM[0], t)
     g = lerp(TOP[1], BOTTOM[1], t)
@@ -53,29 +60,36 @@ def background(x, y):
     if dist < GLOW_RADIUS:
         falloff = 1 - dist / GLOW_RADIUS
         a = GLOW_ALPHA * falloff * falloff
-        r = r * (1 - a) + MOSS[0] * a
-        g = g * (1 - a) + MOSS[1] * a
-        b = b * (1 - a) + MOSS[2] * a
+        r = r * (1 - a) + SAFFRON[0] * a
+        g = g * (1 - a) + SAFFRON[1] * a
+        b = b * (1 - a) + SAFFRON[2] * a
 
     return r, g, b
 
 
+def stroke_distance(x, y, stroke):
+    """Distance from a pixel to one stroke's centre line."""
+    x0, y0, x1, y1 = stroke
+    dx, dy = x1 - x0, y1 - y0
+    t = ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)
+    t = min(1.0, max(0.0, t))
+    return ((x - x0 - t * dx) ** 2 + (y - y0 - t * dy) ** 2) ** 0.5
+
+
 def arrow_blend(x, y, r, g, b):
-    """Draws the moss arrow pointing at the Applications slot."""
-    dy = abs(y - ARROW_Y)
-    tip = ARROW_X1 + HEAD_WIDTH
-    in_shaft = ARROW_X0 <= x <= ARROW_X1 and dy <= ARROW_HALF
-    # Arrowhead: triangle with its base at the shaft end, tip past it.
-    in_head = (
-        ARROW_X1 <= x <= tip
-        and dy <= max(ARROW_HALF, HEAD_HALF * (tip - x) / HEAD_WIDTH)
-    )
-    if not (in_shaft or in_head):
+    """Draws the saffron arrow pointing at the Applications slot: round
+    caps and joins, with one pixel of smoothing at the edge."""
+    if not (
+        ARROW_X0 - 8 <= x <= ARROW_X1 + 8
+        and abs(y - ARROW_Y) <= ARROW_HEAD + 8
+    ):
         return r, g, b
+    dist = min(stroke_distance(x, y, stroke) for stroke in ARROW_STROKES)
+    a = ARROW_ALPHA * min(1.0, max(0.0, ARROW_HALF + 0.5 - dist))
     return (
-        r * (1 - ARROW_ALPHA) + MOSS[0] * ARROW_ALPHA,
-        g * (1 - ARROW_ALPHA) + MOSS[1] * ARROW_ALPHA,
-        b * (1 - ARROW_ALPHA) + MOSS[2] * ARROW_ALPHA,
+        r * (1 - a) + SAFFRON[0] * a,
+        g * (1 - a) + SAFFRON[1] * a,
+        b * (1 - a) + SAFFRON[2] * a,
     )
 
 

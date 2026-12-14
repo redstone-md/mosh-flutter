@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mosh/src/features/sessions/sessions_screen.dart';
+import 'package:mosh/src/features/voice_call/call_strip.dart';
 import 'package:mosh/src/features/voice_call/call_window.dart';
 import 'package:mosh/src/routing/app_router.dart';
 import 'package:mosh/src/rust/api/diagnostics.dart' show NativeRuntimeStatus;
@@ -273,7 +274,9 @@ void _capture(_Listing listing, _Device device) {
     // Let the call surface finish expanding.
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(CallWindow), findsOneWidget);
+    // The phone opens the call; the desktop keeps it in the strip.
+    expect(
+        find.byType(device == _phone ? CallWindow : CallStrip), findsOneWidget);
     await _save(tester, listing, device, 3);
     // The owner outlives the tree; stopping it ends media polling.
     owner.dispose();
