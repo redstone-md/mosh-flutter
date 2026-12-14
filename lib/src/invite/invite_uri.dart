@@ -101,7 +101,6 @@ final RegExp _tokenPattern = RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]*$');
 final RegExp _fingerprintPattern = RegExp(r'^[a-fA-F0-9-]+$');
 
 const String _compactPrefix = 'mosh://invite/';
-final RegExp _base64UrlPattern = RegExp(r'^[A-Za-z0-9_-]+$');
 
 // Public parsing entry points (top-level pure functions).
 
@@ -149,14 +148,13 @@ bool isCompactInvite(String rawInvite) {
     return false;
   }
   final encoded = value.substring(_compactPrefix.length);
-  if (!_base64UrlPattern.hasMatch(encoded) || encoded.length % 4 == 1) {
-    return false;
-  }
   try {
+    // As the native codec does: decode, then require the exact re-encoding.
+    // That refuses padding, the standard alphabet and any appended field.
     final bytes = base64Url.decode(base64Url.normalize(encoded));
-    return base64Url.encode(bytes).replaceAll('=', '') == encoded;
+    return bytes.isNotEmpty &&
+        base64Url.encode(bytes).replaceAll('=', '') == encoded;
   } on FormatException {
-    // The decoder refuses non-zero trailing bits itself.
     return false;
   }
 }

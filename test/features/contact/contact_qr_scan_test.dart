@@ -88,9 +88,10 @@ Uint8List _qrPng(String text) {
 /// A one-time invite in the compact form a created invite carries. Only its
 /// shape is read here; the core verifies it on Connect.
 String _compactInvite() {
-  final bytes = Uint8List(218)
+  // Token and onion flags, as an installation with an onion address issues.
+  final bytes = Uint8List(250)
     ..[0] = 1
-    ..[1] = 2;
+    ..[1] = 6;
   for (var i = 2; i < 82; i++) {
     bytes[i] = i;
   }

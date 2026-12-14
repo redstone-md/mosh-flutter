@@ -63,6 +63,8 @@ void main() {
     final valid = _invite();
     for (final raw in [
       'mosh://invite/!bad',
+      // Percent-encoded padding is still padding.
+      'mosh://invite/AA%3D%3D',
       // A single trailing character cannot encode a byte.
       'mosh://invite/AAAAA',
       // Unused trailing bits must be zero: `AA` is canonical, `AB` is not.
