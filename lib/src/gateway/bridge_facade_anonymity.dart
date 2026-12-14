@@ -21,6 +21,14 @@ mixin AnonymityBridge {
   Future<void> setMaxAnonymousCalls({required bool enabled}) =>
       anonymity_api.setMaxAnonymousCalls(enabled: enabled);
 
+  /// The saved Tor bridge lines; none means Tor is entered directly.
+  Future<List<String>> torBridges() => tor_bridges_api.torBridges();
+
+  /// Saves the bridge lines in [pasted] in place of the saved ones and
+  /// gives them back; a refused line throws `line N: reason`.
+  Future<List<String>> setTorBridges({required String pasted}) =>
+      tor_bridges_api.setTorBridges(pasted: pasted);
+
   Future<SessionSnapshot> setContactTrusted(
           {required String sessionId, required bool trusted}) =>
       anonymity_api.setContactTrusted(sessionId: sessionId, trusted: trusted);

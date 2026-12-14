@@ -130,6 +130,8 @@ enum BridgeMethod {
   setAlwaysAnonymous,
   maxAnonymousCalls,
   setMaxAnonymousCalls,
+  torBridges,
+  setTorBridges,
   setContactTrusted,
 }
 
