@@ -6,6 +6,8 @@ All notable changes to Mosh are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-15
+
 ### Added
 
 - Tor bridges (beta), in Settings under Connection. Where a provider blocks
@@ -15,8 +17,15 @@ All notable changes to Mosh are documented here. Format follows
 - Snowflake bridges, on Windows and iPhone: the transport that holds up
   best where obfs4 and webtunnel are blocked too.
 
+### Changed
+
+- The app icon is the mesh M on a saffron tile, the colour the app itself
+  uses.
+
 ### Fixed
 
+- "Join by link" accepts an invitation from a device that has an onion
+  address. It used to reject every such link, which left Connect disabled.
 - VPN bypass works on iPhone. Mosh notices a VPN carrying its traffic and
   asks once, applies the answer without a restart, and keeps the bypass as
   you move between Wi-Fi and mobile data. It used to stay on the network it

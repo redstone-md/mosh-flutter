@@ -1,0 +1,4 @@
+• Tor bridges (beta): obfs4 and webtunnel lines where Tor is blocked.
+• "Join by link" accepts invitations that carry an onion address.
+• A chat from an accepted request survives a restart of the app.
+• New app icon.
