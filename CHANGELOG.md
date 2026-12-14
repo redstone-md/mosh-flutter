@@ -22,6 +22,9 @@ All notable changes to Mosh are documented here. Format follows
 - A chat that an accepted request is turning into survives a restart of
   the app. A phone that restarted before the contact's answer arrived used
   to start over each time and could never finish.
+- An iPhone keeps Tor running for 30 seconds after Mosh leaves the screen.
+  Switching apps for a moment used to restart Tor, so anonymous chats and
+  requests rarely got through to an iPhone.
 
 ## [0.37.1] - 2026-12-12
 
