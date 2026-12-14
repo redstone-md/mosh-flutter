@@ -1,0 +1,125 @@
+//! The Tor bridges the user gave: unlisted relays that Tor is entered
+//! through where the network blocks the listed ones.
+//!
+//! A bridge line is what bridges.torproject.org hands out, with or without
+//! its leading `Bridge`. Lines are kept as a plain JSON file beside arti's
+//! state: they are read before the encrypted store opens, and with any
+//! line saved Tor is never entered without a bridge.
+
+use std::net::SocketAddr;
+use std::path::Path;
+
+use arti_client::config::pt::TransportConfigBuilder;
+use arti_client::config::{BridgeConfigBuilder, TorClientConfig, TorClientConfigBuilder};
+use serde::{Deserialize, Serialize};
+use tokio::runtime::Handle;
+
+use super::obfuscation::{self, Transport};
+use super::{TorDirs, TorDmTransport};
+use crate::diagnostics_log::{self as dlog, kinds, LogLevel};
+use crate::json_setting;
+
+const FILE_NAME: &str = "bridges.json";
+
+#[derive(Default, Serialize, Deserialize)]
+struct Stored {
+    lines: Vec<String>,
+}
+
+fn text(error: impl std::fmt::Display) -> String {
+    error.to_string()
+}
+
+/// The bridge lines in `pasted`, one per line of text. Refuses the whole
+/// text at the first line that is no bridge or needs a transport that is
+/// not built in, naming the line by its number.
+pub fn checked(pasted: &str) -> Result<Vec<String>, String> {
+    let lines = pasted
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty());
+    lines
+        .enumerate()
+        .map(|(index, line)| {
+            bridge(line)
+                .map(|_| line.to_string())
+                .map_err(|reason| format!("line {}: {reason}", index + 1))
+        })
+        .collect()
+}
+
+fn bridge(line: &str) -> Result<BridgeConfigBuilder, String> {
+    let bridge: BridgeConfigBuilder = line.parse().map_err(text)?;
+    bridge.build().map_err(text)?;
+    match bridge.get_transport() {
+        None | Some("") => Ok(bridge),
+        Some(name) if Transport::ALL.iter().any(|known| known.name() == name) => Ok(bridge),
+        Some(name) => Err(format!("{name} bridges are not supported")),
+    }
+}
+
+fn dir(dirs: &TorDirs) -> &Path {
+    dirs.state.parent().unwrap_or(&dirs.state)
+}
+
+/// The saved lines. A file that cannot be read is an error, not "no
+/// bridges": Tor must not be entered openly because a file was damaged.
+fn load(dirs: &TorDirs) -> Result<Vec<String>, String> {
+    json_setting::read::<Stored>(dir(dirs), FILE_NAME)
+        .map(|stored| stored.unwrap_or_default().lines)
+        .map_err(|error| format!("the saved bridges cannot be read: {error}"))
+}
+
+/// arti's config for `dirs`: through the saved bridges when there are any,
+/// with the transports they need listening on `handle`'s runtime.
+pub(super) fn config(dirs: &TorDirs, handle: &Handle) -> Result<TorClientConfig, String> {
+    let lines = load(dirs)?;
+    let mut builder = TorClientConfigBuilder::from_directories(&dirs.state, &dirs.cache);
+    if !lines.is_empty() {
+        let ports = obfuscation::listen(handle).map_err(text)?;
+        through(&mut builder, &lines, &ports)?;
+        let note = format!("entering through {} bridge(s)", lines.len());
+        dlog::write(LogLevel::Info, kinds::CONNECT, "tor", &note);
+    }
+    builder.build().map_err(text)
+}
+
+fn through(
+    builder: &mut TorClientConfigBuilder,
+    lines: &[String],
+    ports: &[(Transport, SocketAddr)],
+) -> Result<(), String> {
+    for line in lines {
+        builder.bridges().bridges().push(bridge(line)?);
+    }
+    for (transport, port) in ports {
+        let mut config = TransportConfigBuilder::default();
+        config
+            .protocols(vec![transport.name().parse().map_err(text)?])
+            .proxy_addr(*port);
+        builder.bridges().transports().push(config);
+    }
+    Ok(())
+}
+
+impl TorDmTransport {
+    /// The bridges Tor is entered through; none means the open network.
+    pub fn bridges(&self) -> Result<Vec<String>, String> {
+        load(&self.dirs)
+    }
+
+    /// Replaces the bridges with the lines in `pasted` (empty: none) and
+    /// restarts a running Tor, so the change holds from now on.
+    pub fn set_bridges(&self, pasted: &str) -> Result<Vec<String>, String> {
+        let lines = checked(pasted)?;
+        let stored = Stored {
+            lines: lines.clone(),
+        };
+        json_setting::save(dir(&self.dirs), FILE_NAME, &stored).map_err(text)?;
+        self.engine.restart(&self.shared, &self.dirs);
+        Ok(lines)
+    }
+}
+
+#[cfg(test)]
+mod tests;

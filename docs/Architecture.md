@@ -256,7 +256,9 @@ and is finished; one signed by another leaf is a rejoin and stays.
 A DM uses `DmTransport`; production answers with `RoutedDmTransport`, which
 sends a trusted contact through `MossDmTransport` and every other contact only
 through `TorDmTransport` (embedded arti, one onion service per installation;
-[ADR 0058](ADR/0058-anonymous-dms-over-tor.md)). Groups share that transport
+[ADR 0058](ADR/0058-anonymous-dms-over-tor.md); where the network blocks Tor,
+through bridges the user saved, with obfs4 and webtunnel inside the core,
+[ADR 0060](ADR/0060-tor-bridges-with-transports-in-the-process.md)). Groups share that transport
 and its policy: a group is on Moss only while every other member is a known,
 trusted contact or one of our own linked devices. Otherwise each frame goes to
 every member's onion. Members prove their account and onion with claims signed

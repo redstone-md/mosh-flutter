@@ -58,10 +58,6 @@ impl Keys {
         })
     }
 
-    pub(super) fn config(&self) -> &TorClientConfig {
-        &self.config
-    }
-
     /// This installation's DM onion, created on first use.
     pub(super) fn dm_onion(&self) -> Result<OnionAddress, String> {
         self.onion_or_new(&nickname(DM_SERVICE)?)
