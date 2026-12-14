@@ -1,7 +1,7 @@
 //! The opener joins the chat an owner offers, and the request names that
 //! chat until the app has opened it.
 use super::*;
-use crate::contact_address::OutgoingRequest;
+use crate::contact_address::{OutgoingRequest, SavedJoin};
 
 impl PrivateDmRuntime {
     /// The chat `request` was joined into, while this installation holds it.
@@ -12,28 +12,89 @@ impl PrivateDmRuntime {
             .filter(|chat| self.sessions.holds(chat))
     }
 
-    /// A join is only saved by its first Welcome, so a restart before it
-    /// loses the chat. The request then asks again, and the owner, still
-    /// waiting for the opener, answers with the invitation once more.
-    /// Returns whether the request had a lost chat to forget.
-    pub(super) fn forget_lost_chat(&mut self, request: &OutgoingRequest) -> bool {
+    /// Whether `request` became a chat this installation holds or took up
+    /// again just now, so nothing is asked of the owner for it. A join is
+    /// only saved by its first Welcome, so a restart before it loses the
+    /// chat: the join then goes on from what the request saved, with the
+    /// same KeyPackage, which the owner answers with the Welcome it kept.
+    /// Without that the request asks again, and the owner, still waiting
+    /// for the opener, answers with the invitation once more.
+    pub(super) fn keeps_its_chat(&mut self, request: &OutgoingRequest) -> bool {
+        if let Some(chat) = self.joined_chat(request).map(str::to_string) {
+            self.forget_saved_join(request, &chat);
+            return true;
+        }
         if request.chat.is_none() {
             return false;
         }
+        if self.resume_join(request) {
+            return true;
+        }
         let mut asking = request.clone();
         asking.chat = None;
+        asking.join = None;
+        self.save_request(asking, "could not forget a lost chat");
+        true
+    }
+
+    /// Takes the join of a lost chat up again; false when the request saved
+    /// none, or what it saved does not restore.
+    fn resume_join(&mut self, request: &OutgoingRequest) -> bool {
+        let Some(join) = request.join.clone() else {
+            return false;
+        };
+        let resumed = self.accept_invite_restoring(
+            AcceptInviteRequest {
+                invite_uri: join.invite_uri,
+                display_name: request.intro.name.clone(),
+                listen_port: 0,
+                static_peer: None,
+                in_person: request.in_person,
+            },
+            Some((join.signer_public, join.recovery)),
+        );
+        match resumed {
+            Ok(joined) => {
+                if let Some(session) = self.sessions.get_mut(&joined.session_id) {
+                    super::import_texts(session, &request.texts, &request.intro.name, true);
+                }
+                true
+            }
+            Err(error) => {
+                dlog::write(
+                    LogLevel::Warn,
+                    kinds::REHYDRATE,
+                    "contact request",
+                    &format!("could not take the join up again: {error}"),
+                );
+                false
+            }
+        }
+    }
+
+    /// The chat is saved once its Welcome arrived: the join material has
+    /// done its work and leaves the request.
+    fn forget_saved_join(&mut self, request: &OutgoingRequest, chat: &str) {
+        let joined = (self.sessions.get(chat)).is_some_and(|session| session.crypto.is_ready());
+        if request.join.is_some() && joined {
+            let mut settled = request.clone();
+            settled.join = None;
+            self.save_request(settled, "could not drop a finished join");
+        }
+    }
+
+    fn save_request(&mut self, request: OutgoingRequest, failure: &str) {
         let saved = self
             .contact_book()
-            .and_then(|mut book| Ok(book.sent.save_outgoing(asking)?));
+            .and_then(|mut book| Ok(book.sent.save_outgoing(request)?));
         if let Err(error) = saved {
             dlog::write(
                 LogLevel::Warn,
                 kinds::PERSIST,
                 "contact request",
-                &format!("could not forget a lost chat: {error}"),
+                &format!("{failure}: {error}"),
             );
         }
-        true
     }
 
     /// The app has opened the chat a sent request became: the request
@@ -87,6 +148,7 @@ impl PrivateDmRuntime {
             super::import_texts(session, &request.texts, &request.intro.name, true);
         }
         let address = request.address();
+        request.join = self.saved_join(&joined.session_id, invite_uri);
         request.chat = Some(joined.session_id);
         self.contact_book()
             .map_err(|error| error.to_string())?
@@ -95,5 +157,15 @@ impl PrivateDmRuntime {
             .map_err(|error| error.to_string())?;
         self.leave_route_if_idle(&address);
         Ok(())
+    }
+
+    /// What the join of `chat` goes on from after a restart. Without it the
+    /// request only asks again, as before.
+    fn saved_join(&self, chat: &str, invite_uri: &str) -> Option<SavedJoin> {
+        Some(SavedJoin {
+            invite_uri: invite_uri.to_string(),
+            signer_public: self.session_signer_public(chat).ok()?,
+            recovery: self.join_recovery(chat).ok()?,
+        })
     }
 }

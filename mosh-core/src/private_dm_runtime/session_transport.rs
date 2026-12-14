@@ -148,15 +148,16 @@ impl PrivateDmSession {
     /// disk before the peer hears it. Frames sealed one after another leave
     /// after one save, and a frame that sealed nothing since the last save
     /// writes nothing. A joiner that still waits for its Welcome has sealed
-    /// nothing, and its key package leaves whether or not the store takes
-    /// its placeholder.
+    /// nothing and saves no record, whether or not its device identity gave
+    /// it a membership already: a record without an MLS group can never be
+    /// restored.
     pub(super) fn saved(&self) -> Result<Saved<'_>, PrivateDmRuntimeError> {
         self.describe_counterpart();
         if self.devices_live() {
             self.device_frames_may_leave()?;
         }
         if let Some(store) = &self.store {
-            if self.membership.is_some() || self.record_is_final() {
+            if self.record_is_final() {
                 let (record, snapshot) = self.transition()?;
                 store.keep_dm_transition(&self.session_id, &record, &snapshot)?;
             }

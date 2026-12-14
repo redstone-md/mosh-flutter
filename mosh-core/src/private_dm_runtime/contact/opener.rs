@@ -146,6 +146,7 @@ impl PrivateDmRuntime {
             owner_wakes: Default::default(),
             in_person,
             meeting_nonce: None,
+            join: None,
         })
     }
 
@@ -200,9 +201,7 @@ impl PrivateDmRuntime {
         let mut serving = Vec::new();
         for mut sending in routes {
             sending.retain(|sent| match sent {
-                Sending::Ask(request) => {
-                    self.joined_chat(request).is_none() && !self.forget_lost_chat(request)
-                }
+                Sending::Ask(request) => !self.keeps_its_chat(request),
                 Sending::Withdraw(_) => true,
             });
             if !sending.is_empty() {

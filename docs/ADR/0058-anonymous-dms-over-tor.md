@@ -116,7 +116,14 @@ ended, as CallKit keeps the app running through it: one placed or answered
 on screen, or one a VoIP push woke it for.
 Leaving stops Tor, which closes its streams and services; coming back
 starts it again from the warm state dirs with the same addresses, and
-dials again every peer and route asked for before. A sleeping phone's first
+dials again every peer and route asked for before. An iPhone waits 30 s
+after Mosh left the screen before it stops Tor (since 2026-12-14): a user
+who switches apps for a moment used to come back to a Tor that had to
+start anew each time, so a contact never reached the phone's onion service
+while Mosh was open. iOS suspends the process a few seconds after it left
+the screen, with Tor still up, and a timer does not run then; a return
+after more than the 30 s therefore stops Tor and starts it anew, since its
+circuits did not survive (`lib/src/platform/tor_foreground.dart`). A sleeping phone's first
 frame may take 10 to 30 s. The other side redials a lost peer on a backoff
 of up to a minute; an authenticated frame from a peer it has no path to ends
 that wait, so the phone is reached again as soon as it is heard, not only

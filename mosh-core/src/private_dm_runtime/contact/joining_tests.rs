@@ -128,8 +128,19 @@ fn a_repeated_invitation_joins_one_chat_whose_id_outlives_a_restart() {
     assert_eq!(joined_chat(&mut opener), chat[0]);
 }
 
+/// The opener's saved request, to look at what it keeps for its join.
+fn saved_request(opener: &mut Installation) -> crate::contact_address::OutgoingRequest {
+    let book = opener.runtime.contact_book().unwrap();
+    let request = book.sent.outgoing().next().cloned();
+    request.unwrap()
+}
+
+// Regression: a phone that restarted before the owner's Welcome lost the
+// chat, had to reach the owner's address and be invited again, and never
+// finished while it kept restarting. The join now goes on by itself with
+// the KeyPackage it had, which the owner answers with the Welcome it kept.
 #[test]
-fn a_join_a_restart_lost_before_its_welcome_asks_again() {
+fn a_join_a_restart_interrupted_before_its_welcome_goes_on_by_itself() {
     let dir = TempDirectory::new("mosh-contact-joining-lost");
     let Accepted {
         net,
@@ -144,12 +155,44 @@ fn a_join_a_restart_lost_before_its_welcome_asks_again() {
     assert_eq!(lost.len(), 1);
     let mut opener = restarted(&net, opener);
     net.refuse_publishes(&opener.peer, false);
-    assert!(chats(&mut opener).is_empty());
-    assert_eq!(
-        requests(&mut opener)[0].chat_session_id,
-        None,
-        "a chat this installation does not hold is not named"
+
+    // The owner is not heard from: no new invitation brings the chat back.
+    opener.runtime.service();
+    assert_eq!(chats(&mut opener), lost, "the join is taken up again");
+
+    service(&mut [&mut owner, &mut opener]);
+    assert!(
+        saved_request(&mut opener).join.is_none(),
+        "a saved chat needs its join material no longer"
     );
+    assert_eq!(joined_chat(&mut opener), lost[0]);
+}
+
+// A join whose saved material does not restore falls back to asking the
+// owner again, as every join did before.
+#[test]
+fn a_lost_join_that_cannot_go_on_asks_the_owner_again() {
+    let dir = TempDirectory::new("mosh-contact-joining-unreadable");
+    let Accepted {
+        net,
+        mut owner,
+        mut opener,
+        ..
+    } = accepted(&dir);
+    net.refuse_publishes(&opener.peer, true);
+    opener.runtime.service();
+    let lost = chats(&mut opener);
+    let mut broken = saved_request(&mut opener);
+    broken.join.as_mut().unwrap().recovery.provider_snapshot = b"not a snapshot".to_vec();
+    (opener.runtime.contact_book().unwrap().sent)
+        .save_outgoing(broken)
+        .unwrap();
+    let mut opener = restarted(&net, opener);
+    net.refuse_publishes(&opener.peer, false);
+
+    opener.runtime.service();
+    assert!(chats(&mut opener).is_empty());
+    assert_eq!(requests(&mut opener)[0].chat_session_id, None);
 
     service(&mut [&mut owner, &mut opener]);
     assert_eq!(joined_chat(&mut opener), lost[0]);
