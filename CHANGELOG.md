@@ -17,6 +17,8 @@ All notable changes to Mosh are documented here. Format follows
 - A chat that was closed before the contact answered an accepted request
   leaves no broken record behind, so the log no longer reports "MLS group
   not initialized" at every launch.
+- On an iPhone, a tap on a "New message" alert is answered, so iOS no
+  longer warns that its completion handler was never called.
 
 ## [0.37.1] - 2026-12-12
 
