@@ -26,6 +26,7 @@ import 'api/plus.dart';
 import 'api/private_dm.dart';
 import 'api/private_group.dart';
 import 'api/shared_runtime.dart';
+import 'api/tor_bridges.dart';
 import 'api/voice_call_ringtone.dart';
 import 'api/voice_clip.dart';
 import 'api/vpn.dart';

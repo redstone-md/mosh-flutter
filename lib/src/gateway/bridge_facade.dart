@@ -1,5 +1,6 @@
 import 'package:mosh/src/rust/api/native_call.dart' as native_call_api;
 import 'package:mosh/src/rust/api/anonymity.dart' as anonymity_api;
+import 'package:mosh/src/rust/api/tor_bridges.dart' as tor_bridges_api;
 import 'package:mosh/src/rust/api/contact_address.dart' as contact_api;
 import 'package:mosh/src/rust/api/contact_address.dart'
     show ContactMeeting, ContactOpenResult;

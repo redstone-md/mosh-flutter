@@ -275,6 +275,72 @@
       }
     }
   },
+  "torBridgesTitle": "Tor bridges (beta)",
+  "@torBridgesTitle": {
+    "description": "Title of the Tor bridges card in connection settings"
+  },
+  "torBridgesSummary": "Enter Tor through bridges where the network blocks it",
+  "@torBridgesSummary": {
+    "description": "Summary line of the Tor bridges card"
+  },
+  "torBridgesSetup": "Set up bridges",
+  "@torBridgesSetup": {
+    "description": "Line that opens the Tor bridges controls"
+  },
+  "torBridgesLabel": "Bridge lines",
+  "@torBridgesLabel": {
+    "description": "Label of the field the bridge lines are pasted into"
+  },
+  "torBridgesHint": "obfs4 … or webtunnel …, one per line",
+  "@torBridgesHint": {
+    "description": "Placeholder of the bridge lines field"
+  },
+  "torBridgesHelp": "Bridges are handed out at bridges.torproject.org. obfs4 and webtunnel bridges work. While any line is saved, Mosh enters Tor only through bridges.",
+  "@torBridgesHelp": {
+    "description": "What bridges are and where to get them"
+  },
+  "torBridgesSave": "Save bridges",
+  "@torBridgesSave": {
+    "description": "Button that saves the pasted bridge lines"
+  },
+  "torBridgesClear": "Remove bridges",
+  "@torBridgesClear": {
+    "description": "Button that removes every saved bridge"
+  },
+  "torBridgesSaved": "{count, plural, one{{count} bridge saved. Tor enters through it} other{{count} bridges saved. Tor enters through them}}",
+  "@torBridgesSaved": {
+    "description": "Notice after bridge lines were saved",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "torBridgesOff": "No bridges are saved. Tor enters the network directly",
+  "@torBridgesOff": {
+    "description": "Notice when no bridge is saved"
+  },
+  "torBridgesBadLine": "Line {line} cannot be used: {reason}",
+  "@torBridgesBadLine": {
+    "description": "A pasted bridge line was refused",
+    "placeholders": {
+      "line": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "torBridgesFailed": "Bridges were not saved: {reason}",
+  "@torBridgesFailed": {
+    "description": "Saving or reading the bridges failed",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "torStarting": "Tor is starting. Anonymous chats wait until it connects",
   "@torStarting": {
     "description": "Settings notice while Tor is still connecting"
