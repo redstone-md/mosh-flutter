@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:image/image.dart' as img;
 
 const _source = 'assets/branding/mosh-mark.png';
-final _lime = img.ColorRgb8(183, 216, 74);
+final _saffron = img.ColorRgb8(242, 179, 76);
 
 Future<void> main() async {
   final logo = img.decodePng(await File(_source).readAsBytes());
@@ -77,7 +77,7 @@ Future<void> _apple(img.Image logo, String directory,
     final size = (logicalSize * scale).round();
     final canvas =
         img.Image(width: size, height: size, numChannels: opaque ? 3 : 4);
-    if (opaque) img.fill(canvas, color: _lime);
+    if (opaque) img.fill(canvas, color: _saffron);
     final mark = _resize(logo, inset ? (size * .8).round() : size);
     img.compositeImage(canvas, mark, center: true);
     await _writePng('$directory/$filename', canvas);

@@ -107,7 +107,7 @@ void main() {
     final harness =
         FirstRunHarness(profile: const FirstRunProfile(displayName: 'Alex'));
     await harness.pump(tester, size: const Size(1280, 720));
-    expect(find.text('Choose your name'), findsOneWidget);
+    expect(find.text('What should people call you?'), findsOneWidget);
     expect(find.text('Alex'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await saveSetupPreview(tester, 'readme-first-run');

@@ -2,13 +2,16 @@
 
 ## Logo
 
-`mosh-mark.svg` is the existing Mosh mesh-node M from the landing page's
-`public/favicon.svg`. Its geometry and colors are unchanged. It has a fixed
-lime background so it stays legible in GitHub's light and dark themes.
+`mosh-mark.svg` is the Mosh mesh-node M: the geometry of the landing page's
+`public/favicon.svg` in the colors of the app's dark palette, a
+`primaryContainer` saffron tile (`#F2B34C`) with the mesh in
+`onPrimaryContainer` (`#2A1B04`). The fixed saffron background keeps it
+legible in GitHub's light and dark themes.
 
 The app titlebar draws the same mesh in code (`MoshMark`), on a tile in the
 palette's `primaryContainer` with the controls' corner and the mesh in
-`onPrimaryContainer`: saffron with a dark mesh in the light and the dark theme. The app icons keep the lime file.
+`onPrimaryContainer`: saffron with a dark mesh in the light and the dark
+theme. The app icons are generated from this file, so they match it.
 
 `assets/branding/mosh-mark.png` is a transparent 1024px export of this SVG and
 the master of the app icons. The outside corners have zero alpha, with no white
@@ -17,7 +20,7 @@ matte.
 Run `dart run scripts/generate_app_icons.dart` after exporting a new master.
 The script uses the existing `image` dependency to generate the Windows ICO,
 macOS and iOS asset catalogs, and Android launcher images. Windows and macOS
-keep transparent corners; iOS uses a solid lime background for the system's
+keep transparent corners; iOS uses a solid saffron background for the system's
 icon mask. The macOS icon has padding matching the existing app-icon layout.
 Linux loads the bundled PNG when creating its window. No new dependency is
 required.
@@ -65,7 +68,9 @@ copies that image into this directory.
 
 `mesh-conversations.png` was generated with the built-in `imagegen` tool on
 2026-10-03. It is decorative artwork, not a diagram of runtime topology or
-evidence of a security property. Its generated pixels are preserved.
+evidence of a security property. On 2026-12-14 its hue was rotated from the
+former lime to the saffron of the current palette; nothing else changed. The
+prompt below is the original one and still names the lime palette.
 
 Prompt:
 
@@ -78,7 +83,8 @@ Use case: stylized-concept. Asset type: a wide editorial banner illustration for
 `linked-devices.png` was generated with the built-in `imagegen` tool on
 2026-10-03. `mesh-conversations.png` was the material, lighting and palette
 reference. The laptop and phone are conceptual artwork; their screens do not
-represent app UI. Its generated pixels are preserved.
+represent app UI. Its hue was rotated to saffron together with
+`mesh-conversations.png`; the prompt below is the original one.
 
 Prompt:
 
