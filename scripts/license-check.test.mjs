@@ -8,10 +8,13 @@ const MPL = "Mozilla Public License Version 2.0\n===============================
 const GPL = "                    GNU GENERAL PUBLIC LICENSE\n                       Version 3, 29 June 2007";
 // The ISC text btcsuite and decred ship says "and distribute", not "and/or".
 const ISC_OLD = "ISC License\n\nPermission to use, copy, modify, and distribute this software for any\npurpose with or without fee is hereby granted";
+// goptlib, the SOCKS side of the Snowflake transport, is public domain.
+const CC0 = "Creative Commons Legal Code\n\nCC0 1.0 Universal\n";
 const LGPL = "                   GNU LESSER GENERAL PUBLIC LICENSE\n                       Version 2.1, February 1999";
 
 test("permissive and MPL-2.0 packages pass", () => {
   assert.deepEqual(audit([
+    { id: "go:gitlab.torproject.org/goptlib", texts: [CC0] },
     { id: "dart:riverpod", texts: [MIT] },
     { id: "go:github.com/anacrolix/torrent", texts: [MPL] },
     { id: "go:github.com/btcsuite/btclog", texts: [ISC_OLD] },

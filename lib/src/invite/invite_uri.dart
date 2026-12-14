@@ -100,6 +100,8 @@ final RegExp _tokenPattern = RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._-]*$');
 // Hex + dashes (before dash-stripping); mirrors /^[a-f0-9-]+$/i.
 final RegExp _fingerprintPattern = RegExp(r'^[a-fA-F0-9-]+$');
 
+const String _compactPrefix = 'mosh://invite/';
+
 // Public parsing entry points (top-level pure functions).
 
 /// Parses a single-DM Mosh invite URI. Throws [InviteParseError] on any
@@ -112,7 +114,8 @@ MoshInvite parseMoshInvite(String rawInvite) {
   }
 
   if (uri.path.isNotEmpty && uri.path != '/') {
-    return _parseCompactInvite(uri);
+    // A path is the compact form, which only the native codec reads.
+    throw InviteParseError(InviteParseErrorCode.invalidUrl);
   }
 
   final meshId = _readToken(uri, _meshParam, InviteParseErrorCode.missingMesh);
@@ -132,40 +135,27 @@ MoshInvite parseMoshInvite(String rawInvite) {
   );
 }
 
-/// This screen extracts routing fields only. Native admission verifies both
-/// signatures and the intended recipient before accepting the invitation.
-MoshInvite _parseCompactInvite(Uri uri) {
+/// Whether [rawInvite] has the envelope of a compact invitation (ADR 0042):
+/// the `mosh://invite/` prefix followed only by canonical unpadded Base64URL,
+/// so a query, fragment, userinfo or port never passes.
+///
+/// The byte layout is deliberately not read here. The native codec owns it
+/// and verifies the version, flags, lengths, both signatures and the intended
+/// recipient when the link is opened, so a new flag needs no change in Dart.
+bool isCompactInvite(String rawInvite) {
+  final value = rawInvite.trim();
+  if (!value.startsWith(_compactPrefix)) {
+    return false;
+  }
+  final encoded = value.substring(_compactPrefix.length);
   try {
-    if (uri.hasQuery ||
-        uri.hasFragment ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasPort) {
-      throw const FormatException('Unexpected compact invitation fields');
-    }
-    final encoded = uri.path.substring(1);
+    // As the native codec does: decode, then require the exact re-encoding.
+    // That refuses padding, the standard alphabet and any appended field.
     final bytes = base64Url.decode(base64Url.normalize(encoded));
-    if (bytes.length < 210 ||
-        bytes[0] != 1 ||
-        bytes[1] & ~3 != 0 ||
-        base64Url.encode(bytes).replaceAll('=', '') != encoded) {
-      throw const FormatException('Invalid compact invitation');
-    }
-    final length =
-        210 + ((bytes[1] & 2) != 0 ? 8 : 0) + ((bytes[1] & 1) != 0 ? 32 : 0);
-    if (bytes.length != length) {
-      throw const FormatException('Invalid compact invitation length');
-    }
-    String hex(int start, int end) => bytes
-        .sublist(start, end)
-        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-        .join();
-    return MoshInvite(
-      meshId: 'mesh-${hex(2, 10)}',
-      sessionId: 'session-${hex(10, 18)}',
-      fingerprint: hex(50, 66).toUpperCase(),
-    );
+    return bytes.isNotEmpty &&
+        base64Url.encode(bytes).replaceAll('=', '') == encoded;
   } on FormatException {
-    throw InviteParseError(InviteParseErrorCode.invalidUrl);
+    return false;
   }
 }
 

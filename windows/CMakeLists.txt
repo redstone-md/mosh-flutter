@@ -129,6 +129,16 @@ if(EXISTS "${MOSS_RUNTIME_DLL}")
     COMPONENT Runtime)
 endif()
 
+# === moshsnowflake.dll: the Snowflake transport for Tor bridges ===
+# Built by `node scripts/snowflake-prepare.mjs` into snowflake-runtime/ and
+# opened by mosh-core only when a saved bridge needs it. Without it the app
+# runs as before and refuses snowflake bridge lines.
+set(SNOWFLAKE_RUNTIME_DLL "${CMAKE_CURRENT_SOURCE_DIR}/../snowflake-runtime/moshsnowflake.dll")
+if(EXISTS "${SNOWFLAKE_RUNTIME_DLL}")
+  install(FILES "${SNOWFLAKE_RUNTIME_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    COMPONENT Runtime)
+endif()
+
 # Fully re-copy the assets directory on each build to avoid having stale files
 # from a previous install.
 set(FLUTTER_ASSET_DIR_NAME "flutter_assets")

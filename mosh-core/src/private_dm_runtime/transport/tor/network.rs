@@ -54,7 +54,7 @@ pub(super) fn go_online(
     let dm = network.host(&nickname(DM_SERVICE)?)?;
     tokio::spawn(receive_all(Arc::downgrade(shared), dm.incoming));
     for room in shared.routes.hosted() {
-        routes::launch_host(shared, &room);
+        tokio::spawn(routes::keep_hosted(Arc::downgrade(shared), room));
     }
     Ok(dm.service)
 }

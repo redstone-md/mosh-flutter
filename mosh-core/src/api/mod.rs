@@ -40,6 +40,9 @@ pub mod channel;
 /// Facade for the `private_group_*` family of commands.
 pub mod private_group;
 
+/// Facade for the Tor bridges the user entered.
+pub mod tor_bridges;
+
 /// Facade for waking iPhones, in DMs and groups alike.
 pub mod wake;
 

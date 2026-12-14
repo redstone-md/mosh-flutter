@@ -40,6 +40,8 @@ check_frameworks() {
   local frameworks="$ARCHIVE/Products/Applications/Runner.app/Frameworks"
   nm -gU "$frameworks/Moss.framework/Moss" | grep ' _Moss_Init$' >/dev/null ||
     fail "the app has no Moss.framework exporting Moss_Init"
+  nm -gU "$frameworks/MoshSnowflake.framework/MoshSnowflake" | grep ' _MoshSnowflake_Start$' >/dev/null ||
+    fail "the app has no MoshSnowflake.framework exporting MoshSnowflake_Start"
   nm -gU "$frameworks/MoshMedia.framework/MoshMedia" | grep ' _mosh_media_protocol$' >/dev/null ||
     fail "the app has no MoshMedia.framework exporting mosh_media_protocol"
   # Without it a closed iPhone shows "New message" for every text.

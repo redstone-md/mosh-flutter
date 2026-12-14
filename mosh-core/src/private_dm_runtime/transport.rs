@@ -41,7 +41,7 @@ pub use moss::MossDmTransport;
 pub use node_addressing::NodeAddressing;
 pub use route_policy::{RoutePolicy, SiblingHolds};
 pub use routed::{AnonymitySettings, RoutedDmTransport};
-pub use tor::{TorDirs, TorDmTransport, TorPhase, TorStatus};
+pub use tor::{bridge_transports, TorDirs, TorDmTransport, TorPhase, TorStatus};
 
 /// How the counterpart is reachable through the transport right now.
 #[frb(non_opaque)]

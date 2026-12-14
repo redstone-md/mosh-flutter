@@ -269,6 +269,7 @@ fn outgoing(link: String) -> OutgoingRequest {
         owner_wakes: Default::default(),
         in_person: false,
         meeting_nonce: None,
+        join: None,
     }
 }
 

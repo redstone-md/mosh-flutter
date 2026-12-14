@@ -101,6 +101,17 @@ void main() {
     expect(bridge.countOf(BridgeMethod.nativeRuntimeStatus), 0);
   });
 
+  testWidgets('Tor bridges are read only when their controls are opened',
+      (tester) async {
+    final bridge = _bridge()..seedTorBridges(['obfs4 192.0.2.55:38114']);
+    await _pump(tester, bridge);
+    expect(find.text('Tor bridges (beta)'), findsOneWidget);
+    expect(bridge.countOf(BridgeMethod.torBridges), 0);
+    await _open(tester, 'Set up bridges');
+    expect(bridge.countOf(BridgeMethod.torBridges), 1);
+    expect(find.textContaining('1 bridge saved'), findsOneWidget);
+  });
+
   testWidgets(
       'unsupported relaunch saves and shows manual restart after collapse',
       (tester) async {

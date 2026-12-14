@@ -116,7 +116,14 @@ ended, as CallKit keeps the app running through it: one placed or answered
 on screen, or one a VoIP push woke it for.
 Leaving stops Tor, which closes its streams and services; coming back
 starts it again from the warm state dirs with the same addresses, and
-dials again every peer and route asked for before. A sleeping phone's first
+dials again every peer and route asked for before. An iPhone waits 30 s
+after Mosh left the screen before it stops Tor (since 2026-12-14): a user
+who switches apps for a moment used to come back to a Tor that had to
+start anew each time, so a contact never reached the phone's onion service
+while Mosh was open. iOS suspends the process a few seconds after it left
+the screen, with Tor still up, and a timer does not run then; a return
+after more than the 30 s therefore stops Tor and starts it anew, since its
+circuits did not survive (`lib/src/platform/tor_foreground.dart`). A sleeping phone's first
 frame may take 10 to 30 s. The other side redials a lost peer on a backoff
 of up to a minute; an authenticated frame from a peer it has no path to ends
 that wait, so the phone is reached again as soon as it is heard, not only
@@ -201,6 +208,8 @@ unless a rename note has to.
 - A linked device of a build before MOSH-178 names no onion in its claim, so
   an anonymous chat still cannot reach it; it fails closed.
 - arti does not call onion services production-ready, so the mode is beta.
+- Where the network blocks Tor, it is entered through bridges the user
+  saved ([ADR 0060](0060-tor-bridges-with-transports-in-the-process.md)).
 - Live Tor is covered by one network test (`mosh-core/tests/tor_dm.rs`), a
   DM, a contact route and an owner restart under a pending request.
 - Once a trusted side heard its counterpart over Moss, it starts Tor for that

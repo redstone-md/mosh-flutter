@@ -244,20 +244,21 @@ enum Restored {
 }
 
 /// The MLS state of a stored session. A joiner record written before its
-/// Welcome carries an empty group_id and can never rebuild, so its dead row
-/// is deleted instead of warned about at every startup. A final record
-/// without its snapshot is corruption: its history rows stay recoverable,
-/// so the row is kept.
+/// Welcome carries an empty group_id and can never rebuild, with or without
+/// a snapshot, so its dead row is deleted instead of warned about at every
+/// startup; only a linked device's own join resumes from such a record. A
+/// final record without its snapshot is corruption: its history rows stay
+/// recoverable, so the row is kept.
 fn restore_crypto(p: &Persistence, rec: &contracts::PersistedSession) -> Restored {
+    let joining = rec.group_id.is_empty()
+        && (rec.membership.as_ref()).is_some_and(|membership| membership.is_joining());
     let snapshot = match p.get_mls_snapshot(&rec.session_id) {
+        Ok(Some(_)) if rec.group_id.is_empty() && !joining => {
+            return drop_dead_joiner(p, rec, "saved before its Welcome");
+        }
         Ok(Some(s)) => s,
         Ok(None) if rec.group_id.is_empty() => {
-            let message = match p.delete_session(&rec.session_id) {
-                Ok(()) => "dropping joiner record without MLS snapshot".to_string(),
-                Err(e) => format!("joiner record without MLS snapshot; delete failed: {e}"),
-            };
-            dlog::write(LogLevel::Info, kinds::REHYDRATE, &rec.session_id, &message);
-            return Restored::Dropped;
+            return drop_dead_joiner(p, rec, "without MLS snapshot");
         }
         Ok(None) => {
             let message = "record without MLS snapshot; row kept";
@@ -270,8 +271,6 @@ fn restore_crypto(p: &Persistence, rec: &contracts::PersistedSession) -> Restore
             return Restored::Broken;
         }
     };
-    let joining = rec.group_id.is_empty()
-        && (rec.membership.as_ref()).is_some_and(|membership| membership.is_joining());
     let restored = if joining {
         MlsSessionCrypto::restore_unjoined(&rec.display_name, &rec.signer_public, &snapshot)
     } else {
@@ -290,4 +289,15 @@ fn restore_crypto(p: &Persistence, rec: &contracts::PersistedSession) -> Restore
             Restored::Broken
         }
     }
+}
+
+/// Deletes the row of a join that never saw its Welcome; `why` says which
+/// kind in the field log.
+fn drop_dead_joiner(p: &Persistence, rec: &contracts::PersistedSession, why: &str) -> Restored {
+    let message = match p.delete_session(&rec.session_id) {
+        Ok(()) => format!("dropping joiner record {why}"),
+        Err(e) => format!("joiner record {why}; delete failed: {e}"),
+    };
+    dlog::write(LogLevel::Info, kinds::REHYDRATE, &rec.session_id, &message);
+    Restored::Dropped
 }

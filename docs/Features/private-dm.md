@@ -163,8 +163,9 @@ local state ever marked anything "verified".
 - The fingerprint surface is read-only (the row + dialog above); the
   runtime has no confirm-fingerprint call, and the UI keeps no
   confirmed-fingerprint state.
-- Compact `mosh://invite/<base64url>` and legacy query links are parsed by
-  `invite_uri.dart`; manual
+- `invite_uri.dart` parses legacy query links and recognises a compact
+  `mosh://invite/<base64url>` link by its envelope only; the native codec
+  reads the compact layout (ADR 0042). Manual
   paste only, no OS deep-link association (ADR 0015).
 - Sessions list and per-session snapshot come from the DM entry of
   `conversationListProvider` and `activeSessionProvider.family`; both consume

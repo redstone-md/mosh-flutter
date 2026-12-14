@@ -288,7 +288,8 @@ Opener side, one outgoing request per address key:
 | `sending` | any frame acknowledged | `delivered` |
 | `sending`, `delivered` | valid invitation | `joining` (ADR 0042 accept, texts imported, route left); the request names the chat |
 | `joining` | the app opened the chat and dismissed the request | retired |
-| `joining` | a restart before the first Welcome loses the chat | `delivered`; the route is joined again, and an owner still waiting for the opener sends the invitation again |
+| `joining` | a restart before the first Welcome loses the chat | `joining`: the request keeps the invitation and the MLS material of the join until the Welcome saves the chat, so the join goes on with the same KeyPackage, which the owner answers with the Welcome it kept |
+| `joining` | what the request kept does not restore | `delivered`; the route is joined again, and an owner still waiting for the opener sends the invitation again |
 | `joining` | the user deletes it | removed |
 | `sending`, `delivered` | the user deletes it | withdrawing: the withdrawal is repeated until acknowledged or 30 days pass |
 | withdrawing | the withdrawal acknowledged or expired | removed; the route is left unless another request or withdrawal there needs it |

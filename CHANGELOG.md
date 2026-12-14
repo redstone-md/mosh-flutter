@@ -6,6 +6,15 @@ All notable changes to Mosh are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- Tor bridges (beta), in Settings under Connection. Where a provider blocks
+  Tor, paste obfs4 or webtunnel bridge lines from bridges.torproject.org
+  and Mosh enters Tor only through them, on phones too. Off until a line
+  is saved.
+- Snowflake bridges, on Windows and iPhone: the transport that holds up
+  best where obfs4 and webtunnel are blocked too.
+
 ### Fixed
 
 - VPN bypass works on iPhone. Mosh notices a VPN carrying its traffic and
@@ -21,6 +30,19 @@ All notable changes to Mosh are documented here. Format follows
 - A device that just started carries an anonymous call at once. It used to
   hear of no relay for its first minutes on a busy network, so its calls
   connected without sound until then.
+- A contact address stays reachable when its onion service fails to start:
+  the start is tried again, and two starts at once no longer fight over it.
+- A chat that was closed before the contact answered an accepted request
+  leaves no broken record behind, so the log no longer reports "MLS group
+  not initialized" at every launch.
+- On an iPhone, a tap on a "New message" alert is answered, so iOS no
+  longer warns that its completion handler was never called.
+- A chat that an accepted request is turning into survives a restart of
+  the app. A phone that restarted before the contact's answer arrived used
+  to start over each time and could never finish.
+- An iPhone keeps Tor running for 30 seconds after Mosh leaves the screen.
+  Switching apps for a moment used to restart Tor, so anonymous chats and
+  requests rarely got through to an iPhone.
 
 ## [0.37.1] - 2026-12-12
 
