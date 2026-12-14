@@ -75,5 +75,6 @@ invitations, newest-first order, deletion and its refusal after admission,
 replacement refusal, old/tokenless admission rejection, admission
 races, Welcome retry and consumption after restart. Codec tests cover every
 signed byte, malformed encodings and extended legacy transcripts. Flutter
-parser tests cover routing extraction and malformed compact links; Rust owns
-signature verification.
+recognises a compact link by its prefix and canonical Base64URL only, and its
+tests cover every flag combination, broken encodings and appended fields; Rust
+owns the byte layout and signature verification.

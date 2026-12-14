@@ -125,9 +125,13 @@ _InviteFamily _detectInviteFamily(String value) {
 }
 
 /// Attempts a DM (mosh://invite) parse. Returns the error code on failure,
-/// null on success. Delegates to the canonical `parseMoshInvite` parser
+/// null on success. A compact link is recognised by its envelope alone; the
+/// query form delegates to the canonical `parseMoshInvite` parser
 /// (invite_uri.dart) and reads the thrown `InviteParseError.code`.
 InviteParseErrorCode? _tryParseDm(String value) {
+  if (isCompactInvite(value)) {
+    return null;
+  }
   try {
     parseMoshInvite(value);
     return null;
