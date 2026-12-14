@@ -129,11 +129,35 @@ fn a_launch_that_failed_is_tried_again_until_the_service_runs() {
 fn a_service_launched_for_a_stopped_engine_is_not_kept() {
     let shared = Arc::new(Shared::new());
     shared.routes.host(ROOM, &[format!("{ROOM}-req")]);
-    assert!(shared.routes.begin_launch(ROOM));
+    let stale = shared.routes.begin_launch(ROOM).unwrap();
     shared.routes.stopped();
 
-    shared.routes.end_launch(ROOM, Some(Box::new(())));
+    shared.routes.end_launch(ROOM, stale, Some(Box::new(())));
 
     assert!(!shared.routes.serves(ROOM));
-    assert!(shared.routes.begin_launch(ROOM), "the next start launches");
+    assert!(
+        shared.routes.begin_launch(ROOM).is_some(),
+        "the next start launches"
+    );
+}
+
+// Regression: a launch still under way when the engine restarted ended the
+// restarted engine's claim and left its own dead service on the route.
+#[test]
+fn a_launch_that_outlived_a_restart_leaves_the_new_launch_its_claim() {
+    let shared = Arc::new(Shared::new());
+    shared.routes.host(ROOM, &[format!("{ROOM}-req")]);
+    let stale = shared.routes.begin_launch(ROOM).unwrap();
+    shared.routes.stopped();
+    let current = shared.routes.begin_launch(ROOM).unwrap();
+
+    shared.routes.end_launch(ROOM, stale, Some(Box::new(())));
+    assert!(!shared.routes.serves(ROOM), "the dead service is dropped");
+    assert!(
+        shared.routes.begin_launch(ROOM).is_none(),
+        "the new launch still holds the route"
+    );
+
+    shared.routes.end_launch(ROOM, current, Some(Box::new(())));
+    assert!(shared.routes.serves(ROOM));
 }

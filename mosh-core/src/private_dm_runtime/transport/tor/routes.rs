@@ -47,7 +47,7 @@ struct Host {
     service: Option<Hosting>,
     /// One launch of the service is under way; a second would find arti's
     /// lock on the service's state taken and fail.
-    launching: bool,
+    launching: Option<hosting::Claim>,
     /// Open opener streams, by stream number, with the channels each listens on.
     openers: HashMap<u64, (Vec<String>, Writer)>,
 }
@@ -104,7 +104,7 @@ impl Routes {
             Host {
                 channels: channels.to_vec(),
                 service: None,
-                launching: false,
+                launching: None,
                 openers: HashMap::new(),
             },
         );
@@ -190,7 +190,7 @@ impl Routes {
         let mut inner = lock(&self.0);
         for host in inner.hosts.values_mut() {
             host.service = None;
-            host.launching = false;
+            host.launching = None;
             host.openers.clear();
         }
         for link in inner.guests.values_mut().flat_map(|guest| &mut guest.links) {

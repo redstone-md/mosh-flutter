@@ -9,6 +9,7 @@
 //! yet, is tried again instead of leaving the address unreachable until the
 //! next start.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
@@ -48,12 +49,12 @@ fn launch(shared: &Arc<Shared>, room: &str) -> Result<(), String> {
     let Some(network) = shared.network() else {
         return Ok(());
     };
-    if !shared.routes.begin_launch(room) {
+    let Some(claim) = shared.routes.begin_launch(room) else {
         return Ok(());
-    }
+    };
     match super::super::keys::nickname(room).and_then(|name| network.host(&name)) {
         Ok(hosted) => {
-            shared.routes.end_launch(room, Some(hosted.service));
+            shared.routes.end_launch(room, claim, Some(hosted.service));
             tokio::spawn(accept(
                 Arc::downgrade(shared),
                 room.to_string(),
@@ -62,34 +63,47 @@ fn launch(shared: &Arc<Shared>, room: &str) -> Result<(), String> {
             Ok(())
         }
         Err(error) => {
-            shared.routes.end_launch(room, None);
+            shared.routes.end_launch(room, claim, None);
             Err(error)
         }
     }
 }
 
+/// One launch's hold on a route. Numbered, so a launch that outlived its
+/// engine cannot end the claim of the launch a restarted engine began.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in super::super) struct Claim(u64);
+
+impl Claim {
+    fn next() -> Self {
+        static LAST: AtomicU64 = AtomicU64::new(0);
+        Self(LAST.fetch_add(1, Ordering::Relaxed))
+    }
+}
+
 impl Routes {
-    /// Claims the launch of the hosted `room`'s onion service. False when
+    /// Claims the launch of the hosted `room`'s onion service. None when
     /// the service runs, another launch holds the claim or the room is no
     /// longer hosted.
-    pub(in super::super) fn begin_launch(&self, room: &str) -> bool {
+    pub(in super::super) fn begin_launch(&self, room: &str) -> Option<Claim> {
         let mut inner = lock(&self.0);
-        let Some(host) = inner.hosts.get_mut(room) else {
-            return false;
-        };
-        if host.service.is_some() || host.launching {
-            return false;
+        let host = inner.hosts.get_mut(room)?;
+        if host.service.is_some() || host.launching.is_some() {
+            return None;
         }
-        host.launching = true;
-        true
+        let claim = Claim::next();
+        host.launching = Some(claim);
+        Some(claim)
     }
 
-    /// Ends the claim [`Self::begin_launch`] gave, with the service the
+    /// Ends the `claim` [`Self::begin_launch`] gave, with the service the
     /// launch brought up. An engine that stopped meanwhile took the claim
-    /// back, and its service is dropped here instead of kept.
-    pub(in super::super) fn end_launch(&self, room: &str, service: Option<Hosting>) {
+    /// back, and its service is dropped here instead of kept, whether or
+    /// not another launch has claimed the route since.
+    pub(in super::super) fn end_launch(&self, room: &str, claim: Claim, service: Option<Hosting>) {
         if let Some(host) = lock(&self.0).hosts.get_mut(room) {
-            if std::mem::take(&mut host.launching) {
+            if host.launching == Some(claim) {
+                host.launching = None;
                 host.service = service;
             }
         }
