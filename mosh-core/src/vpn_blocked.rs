@@ -36,6 +36,9 @@ pub(crate) struct Sample {
     pub vpn_owns_route: bool,
     /// Peers Moss is connected to; `None` when no node is running.
     pub peers: Option<i32>,
+    /// When the running node was born. A replaced node starts with no peers
+    /// and is owed the grace again.
+    pub born_ms: u64,
 }
 
 impl Sample {
@@ -50,9 +53,9 @@ impl Sample {
         let vpn_owns_route = bound
             && crate::network_inventory::list_interfaces()
                 .is_ok_and(|list| list.iter().any(|i| i.is_vpn && i.is_default_route));
-        let peers = (bound && vpn_owns_route)
-            .then(|| node.current())
-            .flatten()
+        let running = (bound && vpn_owns_route).then(|| node.current()).flatten();
+        let born_ms = running.as_ref().map_or(0, |node| node.born_ms());
+        let peers = running
             .and_then(|node| node.mesh_info_json())
             .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
             .and_then(|info| info["peer_count"].as_i64())
@@ -61,6 +64,7 @@ impl Sample {
             bound,
             vpn_owns_route,
             peers,
+            born_ms,
         }
     }
 }
@@ -69,6 +73,7 @@ impl Sample {
 #[derive(Default)]
 pub(crate) struct BlockedWatch {
     suspicious_since: Option<Instant>,
+    born_ms: u64,
 }
 
 impl BlockedWatch {
@@ -81,8 +86,11 @@ impl BlockedWatch {
     }
 
     fn verdict(&mut self, sample: Sample, now: Instant) -> bool {
-        if !sample.suspicious() {
+        if !sample.suspicious() || sample.born_ms != self.born_ms {
+            self.born_ms = sample.born_ms;
             self.suspicious_since = None;
+        }
+        if !sample.suspicious() {
             return false;
         }
         let since = *self.suspicious_since.get_or_insert(now);
@@ -98,6 +106,7 @@ mod tests {
         bound: true,
         vpn_owns_route: true,
         peers: Some(0),
+        born_ms: 0,
     };
 
     #[test]
@@ -122,6 +131,21 @@ mod tests {
         assert!(!watch.verdict(connected, start + BLOCKED_AFTER));
         assert!(!watch.verdict(BLOCKED_SAMPLE, start + BLOCKED_AFTER * 3 / 2));
         assert!(watch.verdict(BLOCKED_SAMPLE, start + BLOCKED_AFTER * 5 / 2));
+    }
+
+    /// The watcher itself replaces the node when the network changes, and a
+    /// new node has no peers yet: that silence is not the VPN's doing.
+    #[test]
+    fn a_replaced_node_gets_the_grace_again() {
+        let mut watch = BlockedWatch::default();
+        let start = Instant::now();
+        watch.verdict(BLOCKED_SAMPLE, start);
+        let replaced = Sample {
+            born_ms: 7,
+            ..BLOCKED_SAMPLE
+        };
+        assert!(!watch.verdict(replaced, start + BLOCKED_AFTER));
+        assert!(watch.verdict(replaced, start + BLOCKED_AFTER * 2));
     }
 
     /// Each fact alone is ordinary: an outage without a bypass, a bypass
@@ -185,7 +209,8 @@ mod tests {
             Sample {
                 bound: false,
                 vpn_owns_route: false,
-                peers: None
+                peers: None,
+                born_ms: 0,
             }
         );
     }
