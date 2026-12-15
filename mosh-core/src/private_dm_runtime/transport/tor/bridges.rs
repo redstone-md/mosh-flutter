@@ -165,15 +165,13 @@ impl TorDmTransport {
     }
 }
 
-/// Writes the lines beside the file and moves them over it, so a start of
-/// Tor reads the old lines or the new ones, never half a file.
+/// A start of Tor reads the old lines or the new ones, never half a file:
+/// `json_setting::save` moves the whole file into place.
 fn save(dirs: &TorDirs, lines: &[String]) -> std::io::Result<()> {
     let stored = Stored {
         lines: lines.to_vec(),
     };
-    let written = format!("{FILE_NAME}.new");
-    json_setting::save(dir(dirs), &written, &stored)?;
-    std::fs::rename(dir(dirs).join(written), dir(dirs).join(FILE_NAME))
+    json_setting::save(dir(dirs), FILE_NAME, &stored)
 }
 
 #[cfg(test)]
