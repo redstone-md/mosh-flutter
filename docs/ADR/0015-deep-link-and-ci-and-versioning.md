@@ -537,3 +537,34 @@ OpenMLS, 90 to 190 seconds on Windows. With the tree restored it no longer
 did, but three builds each way, two of them side by side, took the same
 time: on four cores mosh-core took the freed time. The extra key segment
 would have turned every OpenMLS patch bump into a cold build.
+
+## Update 2026-12-15: packaging proofs follow what a pull request changes
+
+Runner minutes are free, runners are not unlimited. Over the 40 CI runs
+before this change the longest job ran for a median of 24 minutes, yet jobs
+queued for a median of 5 to 18 minutes and up to two hours, the macOS ones
+worst. One pull request took 74 minutes, 55 of them a macOS job waiting for
+a runner, and 14 of the last 100 runs on main were green: most of the rest
+lost a macOS job GitHub cancelled because no runner took it.
+
+Every run started twenty jobs, four of them on macOS. The four release
+packaging proofs (`windows-installer`, `windows-msix`, `macos-dmg`,
+`ios-app`) were about 75 runner minutes of that, two of them on macOS, and
+on most pull requests they proved nothing the other jobs had not: Dart
+compiles the same for every platform, and the core is compiled on Windows by
+`rust-core` and `integration-test` and on macOS by `rust-core-macos`.
+
+They now wait for `packaging-scope`, which lists the paths a pull request
+changes (`scripts/ci-packaging-scope.mjs`). A proof is skipped only when
+every path is known not to reach it: documentation, tests, `lib/`, the other
+platforms' folders and, for Windows and macOS, the core's sources. The iOS
+archive still runs for core changes, since nothing else compiles the core
+for iOS. Any other path, a workflow, a script, a lockfile or the Moss
+submodule included, keeps all proofs. Pushes to main run all four, so a
+release-only break a skipped proof would have caught shows on main, not on
+the tag.
+
+Not changed: the two Windows proofs still build the app twice, once per
+distribution channel. Sharing one build means reworking the workflow that
+releases use, which is a separate change.
+

@@ -36,10 +36,42 @@ permissions:
 # Job order: every job starts at once. The repo is public, so runner minutes
 # are free and wall-clock is the only cost; gating the platform builds behind
 # the cheap checks put ~15 min of dead time on the critical path. The tagged
-# release still gates through release.yml's verify. Native device-link checks
+# release still gates through release.yml's verify.
+#
+# Runners are not unlimited though: with several pull requests open, jobs
+# queue for longer than they run, the macOS ones worst (a median of 12 to 18
+# minutes, up to two hours, and GitHub cancels a job no runner takes). So the
+# release packaging proofs (windows-installer, windows-msix, macos-dmg,
+# ios-app) wait for packaging-scope and run on a pull request only when it
+# changes something they alone prove. Pushes to main always run them all. Native device-link checks
 # build the Rust library and peer executable for flutter_tester without
 # building the desktop app.
 jobs:
+  # Seconds; see scripts/ci-packaging-scope.mjs for what skips a proof.
+  packaging-scope:
+    name: Packaging scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      windows: ${{ steps.scope.outputs.windows }}
+      macos: ${{ steps.scope.outputs.macos }}
+      ios: ${{ steps.scope.outputs.ios }}
+    steps:
+      # A pull request checks out its merge commit, whose first parent is
+      # the base: two commits are enough to list what it changes.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            git diff --name-only HEAD^1 HEAD | node scripts/ci-packaging-scope.mjs | tee -a "$GITHUB_OUTPUT"
+          else
+            node scripts/ci-packaging-scope.mjs --all | tee -a "$GITHUB_OUTPUT"
+          fi
+
   test-policy:
     name: Test suite policy
     runs-on: ubuntu-latest
@@ -157,7 +189,7 @@ jobs:
         run: node scripts/native-media-build.mjs
       - name: Packaging and CI script regressions
         if: runner.os == 'Linux'
-        run: node --test scripts/android-version-code.test.mjs scripts/macos-package.test.mjs scripts/ios-profile.test.mjs scripts/msix-manifest.test.mjs scripts/plus-build-config.test.mjs scripts/store-listing.test.mjs scripts/cache-cleanup.test.mjs scripts/verified-download.test.mjs scripts/call-video-bench.test.mjs scripts/android-ndk.test.mjs
+        run: node --test scripts/android-version-code.test.mjs scripts/macos-package.test.mjs scripts/ios-profile.test.mjs scripts/msix-manifest.test.mjs scripts/plus-build-config.test.mjs scripts/store-listing.test.mjs scripts/cache-cleanup.test.mjs scripts/ci-packaging-scope.test.mjs scripts/verified-download.test.mjs scripts/call-video-bench.test.mjs scripts/android-ndk.test.mjs
       - name: Engine and camera helper format, lint and tests
         shell: bash
         run: |
@@ -551,6 +583,8 @@ jobs:
   # Proves main still packages into the setup .exe users install. The same
   # reusable workflow builds the artifact a release publishes.
   windows-installer:
+    needs: packaging-scope
+    if: needs.packaging-scope.outputs.windows == 'true'
     uses: ./.github/workflows/build-windows.yml
     with:
       parallel-codegen: true
@@ -558,6 +592,8 @@ jobs:
   # Same proof for the Microsoft Store package: makeappx validates the
   # manifest, so a broken package fails here instead of at release.
   windows-msix:
+    needs: packaging-scope
+    if: needs.packaging-scope.outputs.windows == 'true'
     uses: ./.github/workflows/build-windows.yml
     with:
       parallel-codegen: true
@@ -566,6 +602,8 @@ jobs:
   # Same proof for the macOS DMG. On PRs, builds the fast host arm64 slice;
   # on main branch pushes or release tags, builds the full universal binary.
   macos-dmg:
+    needs: packaging-scope
+    if: needs.packaging-scope.outputs.macos == 'true'
     uses: ./.github/workflows/build-macos.yml
     with:
       universal: ${{ github.event_name != 'pull_request' }}
@@ -574,6 +612,8 @@ jobs:
 
   # The iOS archive, unsigned: signing and TestFlight belong to releases.
   ios-app:
+    needs: packaging-scope
+    if: needs.packaging-scope.outputs.ios == 'true'
     uses: ./.github/workflows/build-ios.yml
     with:
       parallel-codegen: true
