@@ -81,13 +81,20 @@ function git(args) {
   return result.stdout.trim();
 }
 
+/** Whether the packages were resolved after the pubspec last changed. */
+export function packagesCurrent(tree) {
+  const changed = (file) => fs.statSync(path.join(tree, file), { throwIfNoEntry: false })?.mtimeMs;
+  const resolved = changed(path.join(".dart_tool", "package_config.json"));
+  return resolved !== undefined && ["pubspec.yaml", "pubspec.lock"].every((file) => (changed(file) ?? 0) <= resolved);
+}
+
 /**
- * What `flutter test --no-pub` leaves out: packages once per checkout, and
- * the localizations on every run, or a changed ARB would draw its old text.
+ * What `flutter test --no-pub` leaves out: packages when the pubspec is
+ * newer than their resolution, and the localizations on every run, or a
+ * changed ARB would draw its old text.
  */
 function prepare(tree) {
-  const resolved = fs.existsSync(path.join(tree, ".dart_tool", "package_config.json"));
-  if (!resolved && run("flutter", ["pub", "get"], tree) !== 0) throw new Error("flutter pub get failed");
+  if (!packagesCurrent(tree) && run("flutter", ["pub", "get"], tree) !== 0) throw new Error("flutter pub get failed");
   if (run("flutter", ["gen-l10n"], tree) !== 0) throw new Error("flutter gen-l10n failed");
 }
 
