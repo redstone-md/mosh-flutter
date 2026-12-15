@@ -31,14 +31,15 @@ pub(crate) fn read<T: DeserializeOwned>(config_dir: &Path, name: &str) -> io::Re
 /// Writes `value` to `config_dir/name`, creating the dir. The answer is
 /// written beside the file and moved over it, so a reader, or a launch after
 /// a crash, finds the old answer or the new one and never half a file. One
-/// save at a time: two would write the same file beside it.
+/// save at a time here, and the file beside it carries this process's id, so
+/// neither another thread nor another process writes into it.
 pub(crate) fn save<T: Serialize>(config_dir: &Path, name: &str, value: &T) -> io::Result<()> {
     static SAVING: Mutex<()> = Mutex::new(());
     let body = serde_json::to_vec_pretty(value)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     let _saving = SAVING.lock().unwrap_or_else(PoisonError::into_inner);
     fs::create_dir_all(config_dir)?;
-    let written = config_dir.join(format!("{name}.new"));
+    let written = config_dir.join(format!("{name}.{}.new", std::process::id()));
     fs::write(&written, body)?;
     fs::rename(written, config_dir.join(name))
 }
