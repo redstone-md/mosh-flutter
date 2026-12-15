@@ -10,7 +10,7 @@ function linux(missing = {}) {
     has: (command) => !lacks("commands", command),
     pkg: (name) => !lacks("packages", name),
     exists: (relative) => !lacks("paths", relative),
-    files: (relative) => (lacks("paths", relative) ? [] : ["libmoss.so"]),
+    files: (relative) => (lacks("paths", relative) ? [] : ["libmoss.so", "libmoss.dylib"]),
     read: () => '{"flutter": "3.44.8"}',
     flutterVersion: () => ("flutter" in missing ? missing.flutter : "3.44.8"),
   };
@@ -51,6 +51,12 @@ test("Go is asked for only while the Moss library is still to be built", () => {
   assert.deepEqual(failed(checks(["core"], linux({ commands: ["go"] }))), []);
   assert.deepEqual(failed(checks(["core"], linux({ commands: ["go"], paths: ["moss-runtime"] }))),
     ["install Go 1.25 or later", "node scripts/moss-prepare.mjs"]);
+});
+
+test("another system's Moss library does not count as built", () => {
+  const leftover = { ...linux(), files: () => ["moss.dll", "libmoss.dylib"] };
+  assert.deepEqual(failed(checks(["core"], leftover)), ["node scripts/moss-prepare.mjs"]);
+  assert.deepEqual(failed(checks(["core"], { ...leftover, platform: "win32" })), []);
 });
 
 test("system headers are a Linux matter", () => {

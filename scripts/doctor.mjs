@@ -48,7 +48,10 @@ function flutterChecks(on) {
 }
 
 function coreChecks(on) {
-  const runtime = on.files("moss-runtime").some((file) => /^(lib)?moss\.(so|dll|dylib)$/.test(file));
+  // The name scripts/moss-prepare.mjs builds here: another system's library
+  // left in the directory is not one this machine can load.
+  const library = { win32: "moss.dll", darwin: "libmoss.dylib" }[on.platform] ?? "libmoss.so";
+  const runtime = on.files("moss-runtime").includes(library);
   return [
     { name: "cargo", ok: on.has("cargo"), fix: "install rustup from https://rustup.rs; rust-toolchain.toml pins the version" },
     { name: "Moss submodule checked out", ok: on.exists("moss/go.mod"), fix: "git submodule update --init moss" },
