@@ -391,6 +391,14 @@ jobs:
       - name: flutter test
         run: flutter test
 
+      # scripts/scene.mjs is how a UI change is looked at; nothing else runs
+      # the scenes it draws, so one area is drawn here to keep both working.
+      - name: Scene renderer and checkout doctor
+        run: |
+          node --test scripts/scene.test.mjs scripts/doctor.test.mjs
+          node scripts/doctor.mjs flutter
+          node scripts/scene.mjs render onboarding --device desktop
+
   integration-test:
     name: Integration test (real bridge, slice one)
     runs-on: windows-latest
