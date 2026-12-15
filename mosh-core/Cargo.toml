@@ -119,6 +119,15 @@ debug = "line-tables-only"
 split-debuginfo = "packed"
 strip = "none"
 
+# Test binaries keep file and line for backtraces and drop the rest of the
+# debug information. Each of the 29 test targets links the whole core: with
+# full debug information they are 600 to 840 MB apiece and rebuilding them
+# after a core change takes 68 s on a four-core Linux host, against 36 s and
+# 170 to 360 MB like this. To step through a test in a debugger, run it with
+# CARGO_PROFILE_TEST_DEBUG=full.
+[profile.test]
+debug = "line-tables-only"
+
 # Multi-device tests verify signed rosters and message origins on every poll.
 # Unoptimized curve arithmetic can exhaust their protocol deadlines on CI.
 [profile.test.package.curve25519-dalek]
