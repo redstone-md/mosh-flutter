@@ -31,7 +31,9 @@ void fakeRecorder(WidgetTester tester) {
   String? path;
   messenger.setMockMethodCallHandler(paths, (call) async => cache.path);
   messenger.setMockMethodCallHandler(record, (call) async {
-    final args = call.arguments is Map ? call.arguments as Map : const {};
+    final args = call.arguments is Map
+        ? call.arguments as Map
+        : const <Object?, Object?>{};
     switch (call.method) {
       case 'create':
         final id = args['recorderId'];

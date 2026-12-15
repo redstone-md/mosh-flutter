@@ -27,7 +27,8 @@ class CrashReportScrubber {
     }
     for (final exception in event.exceptions ?? const <SentryException>[]) {
       exception.value = _scrubOrNull(exception.value);
-      for (final frame in exception.stackTrace?.frames ?? const []) {
+      for (final frame
+          in exception.stackTrace?.frames ?? const <SentryStackFrame>[]) {
         frame
           ..absPath = _scrubOrNull(frame.absPath)
           ..fileName = _scrubOrNull(frame.fileName)
