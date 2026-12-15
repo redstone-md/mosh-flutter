@@ -300,7 +300,10 @@ class RecoveryRefreshBilling extends MainnetTestBilling {
   Future<Map<String, dynamic>> recoveryStatus(PlusRecoverySession session,
       {String? after}) async {
     recoveryChecks++;
-    return {...await startRecovery(mainnetSeries, session), 'orders': []};
+    return {
+      ...await startRecovery(mainnetSeries, session),
+      'orders': <Object?>[]
+    };
   }
 }
 

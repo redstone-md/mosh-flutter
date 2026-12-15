@@ -86,11 +86,17 @@ void main() {
     expect(harness.state.snapshot.phase, DeviceLinkPhase.showingQr);
     await harness.controller.approve('CODE');
     expect(harness.state.connected, isTrue);
-    expect(harness.commands.lastCall(DeviceLinkMethod.approve)!.arg('code'),
+    expect(
+        harness.commands
+            .lastCall(DeviceLinkMethod.approve)!
+            .arg<String>('code'),
         'CODE');
     await harness.controller.revoke('device-1');
     expect(harness.state.snapshot.devices, hasLength(1));
-    expect(harness.commands.lastCall(DeviceLinkMethod.revoke)!.arg('deviceId'),
+    expect(
+        harness.commands
+            .lastCall(DeviceLinkMethod.revoke)!
+            .arg<String>('deviceId'),
         'device-1');
     expect(harness.state.busy, isFalse);
   });

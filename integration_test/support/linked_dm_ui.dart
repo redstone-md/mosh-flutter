@@ -63,7 +63,7 @@ final class LinkedDmUi {
     while (true) {
       final done = await ready();
       final error = tester.takeException();
-      if (error != null) throw error;
+      if (error != null) throw error as Object;
       if (done) return;
       expect(DateTime.now().isBefore(deadline), isTrue,
           reason:

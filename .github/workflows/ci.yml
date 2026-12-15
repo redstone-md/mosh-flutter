@@ -374,6 +374,16 @@ jobs:
       - name: flutter gen-l10n
         run: flutter gen-l10n
 
+      # The two checks AGENTS.md asks of every change, here so that a miss
+      # fails a job instead of waiting for a reviewer. Analysis follows
+      # gen-l10n because the code imports the generated localizations; its
+      # strict modes are in analysis_options.yaml.
+      - name: dart format
+        run: dart format --output=none --set-exit-if-changed lib test integration_test
+
+      - name: flutter analyze
+        run: flutter analyze
+
       - name: PLUS configuration in compiled release code
         run: node --test scripts/plus-runtime-config.test.mjs
 
