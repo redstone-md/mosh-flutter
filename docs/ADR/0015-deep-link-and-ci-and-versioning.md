@@ -568,3 +568,24 @@ Not changed: the two Windows proofs still build the app twice, once per
 distribution channel. Sharing one build means reworking the workflow that
 releases use, which is a separate change.
 
+
+## Update 2026-12-15: test binaries carry line tables only
+
+`rust-core` spent 3 min 50 s to 5 min 29 s building the test targets with a
+warm cache before running any test. The dependencies were cached; the time
+went to the core and the 29 test targets that each link it. On a four-core
+Linux host, after touching `mosh-core/src/lib.rs`:
+
+| `cargo test --no-run` | full debug information | line tables only |
+| --- | ---: | ---: |
+| rebuild | 68 s | 36 s |
+| one test binary | 600 to 840 MB | 170 to 360 MB |
+| `target/debug/deps` | 27 GB | 11 GB |
+
+`[profile.test]` now sets `debug = "line-tables-only"`. Panics and backtraces
+keep file and line; a debugger no longer shows variables in tests unless the
+run sets `CARGO_PROFILE_TEST_DEBUG=full`. The setting lives in `Cargo.toml`,
+not in a workflow, so every job and workflow sharing a Cargo cache builds
+the same artifacts. The Windows and macOS figures are not measured yet: the
+first run on main after this change saves the smaller cache, and the runs
+after it show them.
