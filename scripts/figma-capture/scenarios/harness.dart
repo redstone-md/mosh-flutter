@@ -4,6 +4,8 @@
 //
 // Run through the capture script, which also publishes to Figma:
 //   node scripts/figma-capture/capture.mjs [area ...]
+// or through scripts/scene.mjs, which only renders and needs no Figma.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -52,6 +54,11 @@ void figmaSurface(WidgetTester tester, Size size) {
 }
 
 void figmaScenes(String area, List<FigmaScene> scenes) {
+  // scripts/scene.mjs: SCENE_LIST writes the area's scenes instead of
+  // rendering them.
+  if (const bool.fromEnvironment('SCENE_LIST')) {
+    return test('$area scene list', () => _writeList(area, scenes));
+  }
   const recorder = MethodChannel('com.llfbandit.record/messages');
   TestDefaultBinaryMessenger messenger() =>
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -62,7 +69,11 @@ void figmaScenes(String area, List<FigmaScene> scenes) {
   // moshThemeData is built once per isolate with the platform of its first
   // use, so each run captures one form factor: --dart-define=FIGMA_DEVICE=desktop|mobile.
   const only = String.fromEnvironment('FIGMA_DEVICE');
+  // scripts/scene.mjs: SCENE_ONLY renders the named scenes alone.
+  const wanted = String.fromEnvironment('SCENE_ONLY');
+  final picked = wanted.isEmpty ? null : wanted.split(',').toSet();
   for (final (index, scene) in scenes.indexed) {
+    if (picked != null && !picked.contains(scene.id)) continue;
     for (final device in scene.devices) {
       if (only.isNotEmpty && device.name != only) continue;
       testWidgets('$area ${scene.id} ${device.name}', (tester) async {
@@ -83,6 +94,21 @@ void figmaScenes(String area, List<FigmaScene> scenes) {
       });
     }
   }
+}
+
+/// The area's scenes in canvas order, for `scripts/scene.mjs list`.
+void _writeList(String area, List<FigmaScene> scenes) {
+  final file = File('build/figma-capture/$area/scenes.json');
+  file.parent.createSync(recursive: true);
+  file.writeAsStringSync(jsonEncode([
+    for (final scene in scenes)
+      {
+        'id': scene.id,
+        'title': scene.title,
+        'devices': [for (final device in scene.devices) device.name],
+        if (scene.note != null) 'note': scene.note,
+      }
+  ]));
 }
 
 Future<void> _capture(WidgetTester tester, String area, int index,
