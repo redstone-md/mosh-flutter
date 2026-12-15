@@ -138,7 +138,10 @@ function render(names, devices) {
   const { scenes, failed } = renderAll(REPO, pickAreas([area]), devices, ids);
   for (const png of scenes.values()) console.log(path.relative(REPO, png));
   const missing = ids.filter((id) => ![...scenes.keys()].some((key) => key.endsWith(`/${id}`)));
-  if (missing.length) throw new Error(`No such scene in ${area}: ${missing.join(", ")}. See node scripts/scene.mjs list ${area}`);
+  if (missing.length) {
+    throw new Error(`Not drawn in ${area} for ${devices.join(" or ")}: ${missing.join(", ")}. ` +
+      `node scripts/scene.mjs list ${area} names each scene and its form factors`);
+  }
   if (failed) throw new Error("A scene failed to render");
 }
 
@@ -169,6 +172,10 @@ function diff(names, devices, base) {
   const before = renderAll(baseTree(commit), areas, devices);
   const after = renderAll(REPO, areas, devices);
   const result = compareScenes(hashes(before.scenes), hashes(after.scenes));
+  // Pairs of an earlier comparison would read as this one's.
+  for (const area of areas) for (const device of devices) {
+    fs.rmSync(path.join(DIFF_OUT, area, device), { recursive: true, force: true });
+  }
   for (const kind of ["changed", "added", "removed"]) {
     for (const key of result[kind]) console.log(`${kind.padEnd(8)} ${copyPair(key, before.scenes.get(key), after.scenes.get(key))}`);
   }
