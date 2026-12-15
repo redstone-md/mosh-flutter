@@ -6,6 +6,7 @@
 use super::*;
 use crate::test_temp_directory::TempDirectory;
 use proptest::prelude::*;
+use std::collections::BTreeMap;
 
 const NAMES: [&str; 3] = ["Аня", "Анна", "Ann"];
 const ACCOUNTS: [&str; 2] = ["first", "second"];
@@ -72,7 +73,7 @@ struct Kept {
     asked: Option<String>,
     retired: Vec<(String, Retired)>,
     past: Vec<String>,
-    rotations: Vec<String>,
+    rotations: BTreeMap<String, String>,
 }
 
 fn kept(address: &Address) -> Kept {
@@ -85,12 +86,7 @@ fn kept(address: &Address) -> Kept {
             .map(|(name, retired)| (name.clone(), retired.clone()))
             .collect(),
         past: address.generations.past().cloned().collect(),
-        rotations: address
-            .rotations
-            .onto("current")
-            .into_iter()
-            .map(|rotation| rotation.from)
-            .collect(),
+        rotations: address.rotations.queued().clone(),
     }
 }
 

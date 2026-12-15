@@ -104,6 +104,12 @@ impl WakeRotations {
         Ok(())
     }
 
+    /// Every queued request wake secret with the address it came from.
+    #[cfg(test)]
+    pub fn queued(&self) -> &BTreeMap<String, String> {
+        &self.queued
+    }
+
     /// Drops everything in memory; the rows are gone already.
     pub fn clear(&mut self) {
         self.queued.clear();
