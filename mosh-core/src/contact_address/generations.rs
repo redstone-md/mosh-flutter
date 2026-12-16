@@ -104,9 +104,12 @@ impl Generations {
 
     /// `address` became the current address again, so it is not retired.
     pub fn restore(&mut self, address: &str) -> Result<(), PersistenceError> {
-        if self.retired.remove(address).is_some() {
+        if self.retired.contains_key(address) {
+            // The row goes first: a delete that fails keeps the secret here
+            // as storage keeps it.
             self.store
                 .delete_contact_address_row(&retired_key(address))?;
+            self.retired.remove(address);
         }
         Ok(())
     }

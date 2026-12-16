@@ -68,9 +68,12 @@ impl WakeRotations {
 
     /// `address` is the current address again: its handle keeps waking.
     pub fn cancel(&mut self, address: &str) -> Result<(), PersistenceError> {
-        if self.queued.remove(address).is_some() {
+        if self.queued.contains_key(address) {
+            // The row goes first: a delete that fails keeps the rotation
+            // queued here as storage keeps it.
             self.store
                 .delete_contact_address_row(&queued_key(address))?;
+            self.queued.remove(address);
         }
         Ok(())
     }
@@ -99,6 +102,12 @@ impl WakeRotations {
             self.cancel(&address)?;
         }
         Ok(())
+    }
+
+    /// Every queued request wake secret with the address it came from.
+    #[cfg(test)]
+    pub fn queued(&self) -> &BTreeMap<String, String> {
+        &self.queued
     }
 
     /// Drops everything in memory; the rows are gone already.

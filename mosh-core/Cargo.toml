@@ -76,6 +76,12 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 futures = "0.3"
 tokio = { version = "1", features = ["io-util", "net", "sync", "time", "rt-multi-thread", "macros"] }
 
+[dev-dependencies]
+# Random command sequences with write faults, shrunk to the shortest that
+# fails (contact_address/address/crash_consistency_tests.rs). No forked runs:
+# the cases stay in the test's own process.
+proptest = { version = "1.12", default-features = false, features = ["std"] }
+
 [target.'cfg(target_os = "android")'.dependencies]
 # Reuse CPAL's pinned JNI/context dependencies for the Flutter Activity bootstrap.
 jni = "=0.22.4"

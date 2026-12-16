@@ -271,3 +271,6 @@ impl Address {
             .ok_or_else(|| ContactAddressError::Failed("unreadable address name".into()))
     }
 }
+
+#[cfg(test)]
+mod crash_consistency_tests;
